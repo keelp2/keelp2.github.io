@@ -3127,9 +3127,20 @@ function makeCharacter(kind, opt = {}) {
   try { if (!o && window.BP_ASSETS && window.BP_ASSETS.soldier && window.BP_SkeletonUtils) o = makeSoldierChar(kind, opt); } catch (e) { console.warn('soldier model failed, using fallback', e); o = null; }
   if (!o) o = makeProcChar(kind, opt);
   o.kind = kind; setCharWeapon(o, opt.weapon || 'rifle');
+  if (opt.byClass) try { if (kind === CLASSES.assault.model) topHat(o); } catch (e) {} /* the Assault operator's signature look */
   if (opt.sash !== undefined && !o.troop) { const m = new THREE.Mesh(CG.box, new THREE.MeshBasicMaterial({ color: opt.sash })); m.scale.set(0.5, 0.07, 0.3); m.rotation.z = 0.7; m.position.y = o.skinned ? 0 : 1.22; (o.chestAcc || o.inner).add(m); }
   return o;
 }
+function topHat(o) { /* a proper silk top hat, sat on the helmet and riding the head bone through every animation */
+  if (!o.headAcc || !o.bones || !o.bones.Head) return; const g = new THREE.Group(), silk = MAT({ color: 0x141416, roughness: 0.35, metalness: 0.1 }), band = MAT({ color: 0x6e1420, roughness: 0.5 });
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.012, 28), silk); brim.scale.set(1, 1, 1.12); g.add(brim);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.11, 0.19, 28), silk); crown.position.y = 0.1; g.add(crown);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.118, 0.006, 28), silk); top.position.y = 0.198; g.add(top);
+  const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.1135, 0.1125, 0.035, 28), band); rib.position.y = 0.026; g.add(rib);
+  g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  o.group.updateMatrixWorld(true); const h = new V3(), t = new V3(); o.bones.Head.getWorldPosition(h); (o.bones.HeadTop_End || o.bones.Head).getWorldPosition(t); o.inner.worldToLocal(h); o.inner.worldToLocal(t);
+  const up = t.sub(h), lift = o.bones.HeadTop_End ? -0.075 : 0.13; g.position.copy(up).add(new V3(0, lift, -0.01)); g.rotation.set(-0.08, 0, 0.06); /* a jaunty tilt */
+  o.headAcc.add(g); o.topHat = g; }
 function setCharWeapon(o, id) {
   const ak = o.showAtt ? JSON.stringify(settings.att[id] || {}) : ''; if (o.weaponId === id && o.gunHolder && o.attKey === ak) return; o.attKey = ak;
   if (o.gunHolder) o.inner.remove(o.gunHolder);
@@ -6694,7 +6705,7 @@ function updatePreview(dt) {
   const cv = PV.r.domElement, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
   if (cv.width !== Math.floor(w * PV.r.getPixelRatio()) || cv.height !== Math.floor(h * PV.r.getPixelRatio())) { PV.r.setSize(w, h, false); PV.cam.aspect = w / h; PV.cam.updateProjectionMatrix(); }
   PV.t += dt; const lt = menuTab === 'loadout';
-  if (PV.mode === 'char') { const zm = PV.zoom || 1, cz = (lt ? 3.7 : 4.3) * zm, cy = lt ? 1.2 : 1.25, ly = lt ? 0.98 : 0.95; PV.cz = damp(PV.cz || cz, cz, 5, dt); PV.cy = damp(PV.cy || cy, cy, 5, dt); PV.ly = damp(PV.ly || ly, ly, 5, dt); PV.cam.position.set(lt ? 0.25 : 0, PV.cy, PV.cz); PV.cam.lookAt(0, PV.ly, 0); }
+  if (PV.mode === 'char') { const zm = PV.zoom || 1, hat = PV.char && PV.char.topHat ? 1 : 0, cz = (lt ? 3.7 : 4.3) * zm + hat * 0.35, cy = (lt ? 1.2 : 1.25) + hat * 0.1, ly = (lt ? 0.98 : 0.95) + hat * 0.1; /* frame the top hat too */ PV.cz = damp(PV.cz || cz, cz, 5, dt); PV.cy = damp(PV.cy || cy, cy, 5, dt); PV.ly = damp(PV.ly || ly, ly, 5, dt); PV.cam.position.set(lt ? 0.25 : 0, PV.cy, PV.cz); PV.cam.lookAt(0, PV.ly, 0); }
   PV.idleT = (PV.idleT || 0) + dt; const auto = PV.idleT > 4; if (auto) PV.userRot = damp(PV.userRot || 0, 0, 1.5, dt);
   PV.obj.rotation.y = (PV.mode === 'gun' ? Math.PI / 2 + Math.sin(PV.t * 0.6) * 0.6 : lt ? 0.55 + (auto ? Math.sin(PV.t * 0.45) * 0.3 : 0) : PV.t * 0.5) + (PV.userRot || 0); // loadout: hold a three-quarter view so the gun reads
   if (PV.mode === 'char' && PV.char) animChar(PV.char, dt, 0, Math.sin(PV.t * 0.7) * 0.15);
