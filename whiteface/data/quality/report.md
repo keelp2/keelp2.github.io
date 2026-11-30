@@ -1,18 +1,20 @@
 # Data quality report
 
-Run 2026-11-30 20:25: 0 errors, 0 warnings, 38 passed.
+Run 2026-11-30 20:43: 0 errors, 0 warnings, 40 passed.
 
 | | Dataset | Check | Detail |
 |---|---|---|---|
 | ✅ | `app/conditions.json` | at least 7 days of recommendations | 16 |
 | ✅ | `app/conditions.json` | every recommendation has rating 0-5 and summary |  |
 | ✅ | `app/conditions.json` | no recommended depth deeper than the lake |  |
-| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T20:25 |
+| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T20:40 |
+| ✅ | `app/conditions.json` | depth adjustment for water level within -6..+2 ft | -0.08 ft vs map pool 1452.9 |
 | ✅ | `app/lake.json` | displayed lake/fish stats match raw sources | 4 facts, 58 survey values, creel rates |
 | ✅ | `derived/daily_conditions.csv` | no duplicate date |  |
 | ✅ | `derived/daily_conditions.csv` | water_temp_f in [32, 90] |  |
 | ✅ | `derived/daily_conditions.csv` | freeze-up date within 7 days (MAE) | 5.0 days over 35 years |
 | ✅ | `gis/depth_grid.npz` | area-by-depth within 5 points of USGS | max diff 1.8 points |
+| ✅ | `gis/whiteface_outline.geojson` | depth map position vs Sentinel-2 within 20 m | best-fit shift 10 m over 8 scenes |
 | ✅ | `log/reservoir_level.csv` | no duplicate retrieved_local |  |
 | ✅ | `log/reservoir_level.csv` | head_elev_ft in [1440, 1460] |  |
 | ✅ | `log/reservoir_level.csv` | outflow_cfs in [0, 5000] |  |

@@ -840,6 +840,9 @@
   "landsat_n": 175,
   "landsat_years": "2013-2026",
   "landsat_r": 0.934,
+  "map_shift_m": 10,
+  "map_scenes": 8,
+  "map_shore_median_m": 17,
   "freeze_mae_days": 5.0,
   "freeze_n": 35
  }

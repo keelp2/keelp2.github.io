@@ -180,6 +180,13 @@ def main():
                  "outflow_cfs": latest["outflow_cfs"], "summer_target_ft": 1452.92,
                  "change_7d_ft": round(float(latest["head_elev_ft"]) - float(week[-1]["head_elev_ft"]), 2) if week else None}
 
+    # Water level vs the depth map's reference pool: actual depth = map depth + offset
+    ref = load_params("map_reference.json")
+    depth_offset = 0.0
+    if level:
+        depth_offset = round(level["elev_ft"] - ref["map_pool_ft"], 2)
+        level.update(map_pool_ft=ref["map_pool_ft"], depth_offset_ft=depth_offset, map_pool_basis=ref["basis"])
+
     today = dt.date.today().isoformat()
     # ---- series for the app's drill-down charts
     t0 = (dt.date.today() - dt.timedelta(days=60)).isoformat()
@@ -223,7 +230,7 @@ def main():
         used = set()
         for spec in sorted(rec["species"].values(), key=lambda v: -v.get("rating", 0)):
             if spec.get("rating", 0) > 0:
-                spec["spots"] = pick_spots(spec, structure, used=used)
+                spec["spots"] = pick_spots(spec, structure, used=used, depth_offset=depth_offset)
         recs.append(rec)
 
     app = {

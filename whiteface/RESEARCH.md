@@ -12,7 +12,8 @@ Every claim the app uses, its source, and whether it was checked against a prima
 | Water clarity | median 4 ft Secchi, 825 readings 1976–2025 | [Water Quality Portal](https://www.waterqualitydata.us) (MPCA) | ✅ |
 | Stained water | color 70–160 PCU | Water Quality Portal | ✅ |
 | Summer layering / low oxygen at depth | 2019 profiles; 23 temp profiles 1986–2019 | MPCA; USGS (Corson-Dosch 2023) training data | ✅ (2 years of oxygen data) |
-| Depth map | 1997 DNR survey | [MN Geospatial Commons bathymetry](https://gis.data.mn.gov) | ✅ (checked vs USGS, ≤1.8 pts) |
+| Depth map | 1997 DNR survey; outline from 1991 aerial photos | [MN Geospatial Commons bathymetry](https://gis.data.mn.gov) | ✅ areas vs USGS ≤1.8 pts; position vs 8 Sentinel-2 scenes: best-fit shift 10 m (1 pixel), so no correction applied |
+| Depth map water level | ~1452.9 ft pool | Map legend: outlet gauge 32.9 on 1998-10-07; read with a 1420 ft gauge zero (matches the 1452.92 ft summer target) | 🟡 inference; depths shown are adjusted by today's level minus 1452.9 |
 | Ice-out / freeze-up dates | Whiteface + Loon Lake records | [DNR ice-out](https://www.dnr.state.mn.us/ice_out/index.html) | ✅ |
 | Water level | hourly | Minnesota Power via NWS Duluth RR1 | ✅ |
 | Fish abundance, older years | 1955, 1978, 1985 (2 nets only), 1986, 1989 | [DNR 2019 management update](https://files.dnr.state.mn.us/areas/fisheries/duluth/whiteface_management_update-2019.pdf) | ✅ |

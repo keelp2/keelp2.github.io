@@ -100,6 +100,7 @@
     const v = c ? state.dockDist[c[0] * g.w + c[1]] : Infinity;
     return isFinite(v) ? Math.round(v * 100) / 100 : null;
   }
+  const depthOffset = () => (state.cond && state.cond.level && state.cond.level.depth_offset_ft) || 0;
   function strength(p) {  // same as scripts/wf_recommend.structure_strength
     if (p.strength != null) return p.strength;
     if (p.kind === "drop-off") return Math.min(1, (p.slope_ft_per_100ft || 0) / 12);
@@ -109,15 +110,16 @@
   function pickSpots(spec, used) {  // same ranking as scripts/wf_recommend.pick_spots: distance is NOT a factor
     const kinds = spec.structure || ["drop-off", "hump", "flat"], [lo, hi] = spec.depth_ft, out = [];
     const mid = (lo + hi) / 2, half = Math.max(1, (hi - lo) / 2);
+    const off = depthOffset();
     const cands = state.structure.features.map((f) => {
-      const p = f.properties;
-      if (!kinds.includes(p.kind) || p.depth_ft < lo - 1 || p.depth_ft > hi + 1) return null;
-      return [kinds.indexOf(p.kind) * 0.8 - strength(p) + 0.5 * Math.abs(p.depth_ft - mid) / half + (used.has(p.id) ? 1.5 : 0), f];
+      const p = f.properties, d = p.depth_ft + off;
+      if (!kinds.includes(p.kind) || d < lo - 1 || d > hi + 1) return null;
+      return [kinds.indexOf(p.kind) * 0.8 - strength(p) + 0.5 * Math.abs(d - mid) / half + (used.has(p.id) ? 1.5 : 0), f];
     }).filter(Boolean).sort((a, b) => a[0] - b[0]);
     for (const [, f] of cands) {
       const [lon, lat] = f.geometry.coordinates;
       if (out.every((q) => Math.hypot((lon - q.lon) * 47, (lat - q.lat) * 69) >= 0.35))
-        out.push({ id: f.properties.id, kind: f.properties.kind, depth_ft: f.properties.depth_ft, lat, lon,
+        out.push({ id: f.properties.id, kind: f.properties.kind, depth_ft: f.properties.depth_ft + off, lat, lon,
                    boat_miles: milesFromDock(lon, lat), ramp: "your dock" });
       if (out.length >= 5) break;
     }
@@ -368,7 +370,9 @@
           <tr><td>Water temperature</td><td>±${(L.models.water_temp_rmse_c * 1.8).toFixed(1)}°F</td><td>vs ${L.models.water_temp_n_obs} measured days, held-out years</td></tr>
           <tr><td>Ice-out date</td><td>±${L.models.ice_out_mae_days} d</td><td>held-out years</td></tr>
           <tr><td>Freeze-up date</td><td>±${L.models.freeze_mae_days || "–"} d</td><td>${L.models.freeze_n || "–"} years of DNR records</td></tr>
-          <tr><td>Depth map</td><td>≤1.8 pts</td><td>vs USGS, % of lake at each depth</td></tr>
+          <tr><td>Depth map position</td><td>~${L.models.map_shift_m ?? "–"} m</td><td>vs ${L.models.map_scenes || "–"} Sentinel-2 scenes; shoreline within ~${L.models.map_shore_median_m || "–"} m (median)</td></tr>
+          <tr><td>Depth map areas</td><td>≤1.8 pts</td><td>vs USGS, % of lake at each depth</td></tr>
+          <tr><td>Depth at a spot</td><td>±3 ft</td><td>5-ft contours, adjusted for today's level</td></tr>
         </table>
         <p>Typical error on data the models weren't fitted to. Water temperature also agrees with ${L.models.landsat_n || "–"} Landsat satellite passes within ±${L.models.landsat_rmse_c ? (L.models.landsat_rmse_c * 1.8).toFixed(1) : "–"}°F (a consistency check: the satellite has its own error).</p>
         <p><b>Scores</b> follow published fisheries research: water temperature, light and oxygen weigh most; recent fishing pressure a little. Not scored: wind and barometric pressure (no peer-reviewed effect found), moon (small effect in one study; will test against Dad's trips). <b>Not yet tested against catches.</b></p>
@@ -491,7 +495,8 @@
       const lv = ser.level_hourly || [];
       openSheet("Reservoir level · last 14 days", lineChart([{ pts: lv.map((p) => [new Date(p[0]), p[1]]), color: "var(--lake-2)", label: "Pool elevation (ft above sea level)" }], { refs: [{ y: 1452.92, label: "summer target 1452.92" }] }) +
         lineChart([{ pts: lv.map((p) => [new Date(p[0]), +p[2]]), color: "#2e8b57", label: "Dam outflow (cfs)" }], { height: 140, yMin: 0 }) +
-        `<div class="note"><p>Hourly readings from Minnesota Power (via NWS Duluth), logged by this app since Nov 2026. Minnesota Power draws the reservoir down in winter (up to ~4 ft, from ~Nov 1) and refills it by spring.</p></div>`);
+        `<div class="note"><p>Hourly readings from Minnesota Power (via NWS Duluth), logged by this app since Nov 2026. Minnesota Power draws the reservoir down in winter (up to ~4 ft, from ~Nov 1) and refills it by spring.</p>
+        <p><b>Depths are adjusted for this.</b> The DNR depth map is referenced to a ~1452.9 ft pool (its legend's outlet-gauge reading of 32.9, Oct 1998, read with a 1420 ft gauge zero, which matches the 1452.92 ft summer target). Today the lake is ${(c.level.depth_offset_ft >= 0 ? "+" : "") + (c.level.depth_offset_ft || 0).toFixed(2)} ft from that, so map depths shift by the same amount.</p></div>`);
     } else if (kind === "fish") {
       const name = opts.species, s = L0.surveys[name];
       const creel = L0.creel || {};
@@ -535,8 +540,10 @@
     map.on("click", (e) => {
       const d = depthAt(e.latlng.lat, e.latlng.lng);
       if (d == null) return;
+      const off = depthOffset(), today = Math.max(0, d + off);
       const mi = state.dockDist ? milesFromDock(e.latlng.lng, e.latlng.lat) : null;
-      L.popup({ offset: [0, -4] }).setLatLng(e.latlng).setContent(`<b>~${d} ft deep</b>${mi != null ? `<br>${mi} mi by boat from the cabin` : ""}<br><span class="tiny">1997 DNR depth survey; summer pool level</span>`).openOn(map);
+      const adj = Math.abs(off) >= 0.05 ? `<br><span class="tiny">Map ${d} ft at 1452.9 ft pool; lake is ${off > 0 ? "+" : ""}${off.toFixed(2)} ft today</span>` : "";
+      L.popup({ offset: [0, -4] }).setLatLng(e.latlng).setContent(`<b>~${Math.round(today)} ft deep today</b> <span class="tiny">(±3 ft)</span>${adj}${mi != null ? `<br>${mi} mi by boat from the cabin` : ""}<br><span class="tiny">1997 DNR depth survey</span>`).openOn(map);
     });
     layers.structure = L.layerGroup();
     layers.spots = L.layerGroup().addTo(map);
