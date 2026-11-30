@@ -88,6 +88,7 @@ function setupPost() {
   try {
     const c = new P.EffectComposer(renderer); c.setPixelRatio(renderer.getPixelRatio()); c.setSize(innerWidth, innerHeight);
     c.addPass(new P.RenderPass(scene, camera));
+    { const at = cinAtmosPass(P, c); if (at) c.addPass(at); } /* light shafts & height fog read this frame's depth, so they go straight after the scene */
     if (ULTRA) { const ao = new P.GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 16 }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 }); ao.blendIntensity = 0.9; c.addPass(ao); }
     c.addPass(new P.UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), ULTRA ? 0.32 : 0.22, 0.45, 0.88));
     c.addPass(new P.OutputPass());
@@ -107,6 +108,76 @@ function resize() {
 }
 addEventListener('resize', resize);
 
+// ============================================================ CINEMATIC EXTRAS — light shafts & height fog, bounce lighting, detailed props
+// Each one is a Settings switch (Auto / On / Off). Auto follows the graphics tier: shafts & fog and bounce lighting on High and Ultra,
+// detailed props on Ultra. Light shafts & fog need the High/Ultra post-processing chain; bounce lighting is captured once per map, so
+// it costs nothing while you play.
+const CIN = { atmos: null, probe: null };
+const cinOn = k => { const v = settings['cin_' + k]; if (v === 'on') return k !== 'atmos' || HQ; if (v === 'off') return false; return k === 'props' ? ULTRA : HQ; };
+
+/* Light shafts + height fog, in one pass on the linear HDR image (before tone mapping), reading the scene depth:
+   - height fog: exponential in height, integrated along each view ray, so streets fill with haze while rooftops and the sky stay clear;
+     it glows toward the sun (in-scattering) like real atmosphere
+   - light shafts: the sky that is visible around buildings is smeared toward the sun on screen, so beams stream past rooflines */
+const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, projInv: { value: new THREE.Matrix4() }, viewInv: { value: new THREE.Matrix4() },
+    camPos: { value: new THREE.Vector3() }, camQ: { value: new THREE.Matrix3() }, tanH: { value: 0.7 }, aspect: { value: 1.7 }, cNear: { value: 0.05 }, cFar: { value: 600 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunUv: { value: new THREE.Vector2(0.5, 0.5) }, sunVis: { value: 0 },
+    fogCol: { value: new THREE.Color(0xb8c4cc) }, sunCol: { value: new THREE.Color(0xfff0d0) }, density: { value: 0.014 }, falloff: { value: 0.09 }, base: { value: 0 }, shafts: { value: 1 }, fogOn: { value: 1 }, dbg: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform mat4 projInv, viewInv; uniform mat3 camQ; uniform float tanH, aspect, cNear, cFar; uniform vec3 camPos, sunDir, fogCol, sunCol; uniform vec2 sunUv; uniform float sunVis, density, falloff, base, shafts, fogOn, dbg; varying vec2 vUv;
+    vec3 worldAt(vec2 uv, float d){ vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (viewInv * v).xyz; }
+    void main(){ vec4 src = texture2D(tDiffuse, vUv); vec3 col = src.rgb; float d = texture2D(tDepth, vUv).x; bool sky = d > 0.99999;
+      vec3 vr = vec3((vUv.x * 2.0 - 1.0) * tanH * aspect, (vUv.y * 2.0 - 1.0) * tanH, -1.0); /* view-space ray through this pixel */
+      float z = cNear * cFar / (cFar - d * (cFar - cNear)); /* linear depth along the view axis */
+      vec3 rd = normalize(camQ * vr); float dist = sky ? 400.0 : z * length(vr); if (dist > 250.0) { sky = true; dist = 250.0; } /* the sky dome is a big sphere, not infinity */
+      if (fogOn > 0.5) { /* exponential height fog, integrated along the ray */
+        float h0 = max(camPos.y - base, 0.0), dy = max(rd.y * dist, -h0 - 1.5), k = falloff, f; /* a ray can't sink below the ground: that would blow the integral up */
+        f = abs(dy) < 0.01 ? density * dist * exp(-k * h0) : density * dist * exp(-k * h0) * (1.0 - exp(-k * dy)) / (k * dy);
+        float a = 1.0 - exp(-max(f, 0.0)); if (sky) a *= 0.35;
+        float s = pow(max(dot(rd, sunDir), 0.0), 7.0); vec3 fc = mix(fogCol, sunCol * 1.25, s * 0.65);
+        col = mix(col, fc, clamp(a, 0.0, 0.55)); if (dbg > 1.5) col = vec3(a, f * 0.2, fc.b); }
+      if (shafts > 0.5 && sunVis > 0.001) { /* screen-space light shafts: march toward the sun gathering visible sky */
+        vec2 dlt = (sunUv - vUv) / 28.0; vec2 uv = vUv; float sum = 0.0, w = 1.0;
+        for (int i = 0; i < 28; i++) { uv += dlt; float dd = texture2D(tDepth, clamp(uv, 0.0, 1.0)).x; sum += (dd > 0.99999 ? 1.0 : 0.0) * w * smoothstep(0.45, 0.0, distance(uv, sunUv)); w *= 0.95; } /* only sky near the sun glows */
+        sum /= 15.0; float fall = 1.0 - smoothstep(0.0, 0.85, distance(vUv, sunUv));
+        col += sunCol * sum * fall * sunVis * 0.28; }
+      if (dbg > 0.5 && dbg < 1.5) col = vec3(pow(d, 64.0), sky ? 1.0 : 0.0, dist / 200.0);
+      gl_FragColor = vec4(col, src.a); }` };
+function cinAtmosPass(P, c) { /* wired in setupPost, right after the scene render so the depth it reads is this frame's */
+  if (!P.ShaderPass) return null; c.renderTarget1.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight); c.renderTarget2.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
+  const sp = new P.ShaderPass(ATMOS), r0 = sp.render.bind(sp); sp.render = (renderer, wb, rb, dt, mask) => { sp.uniforms.tDepth.value = rb.depthTexture; r0(renderer, wb, rb, dt, mask); }; CIN.atmos = sp; return sp; }
+const _sunNdc = new V3();
+function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmos') && !!world; A.enabled = on; if (!on) return; const U = A.uniforms;
+  camera.updateMatrixWorld(); U.camPos.value.copy(camera.position); U.camQ.value.setFromMatrix4(camera.matrixWorld); U.tanH.value = Math.tan(camera.fov * Math.PI / 360); U.aspect.value = camera.aspect; U.cNear.value = camera.near; U.cFar.value = camera.far;
+  const sd = world.sunDir || new V3(0.4, 0.8, 0.3); U.sunDir.value.copy(sd);
+  _sunNdc.copy(camera.position).addScaledVector(sd, 500).project(camera); const fwd = camera.getWorldDirection(new V3()).dot(sd);
+  U.sunUv.value.set(_sunNdc.x * 0.5 + 0.5, _sunNdc.y * 0.5 + 0.5); U.sunVis.value = _sunNdc.z < 1 && fwd > 0 ? clamp(fwd * 1.4 - 0.25, 0, 1) * (1 - clamp((Math.abs(_sunNdc.x) + Math.abs(_sunNdc.y) - 1.2) / 0.8, 0, 1)) : 0;
+  const th = world.def.theme; if (scene.fog) U.fogCol.value.copy(scene.fog.color); U.sunCol.value.setHex(th.sunLight || 0xfff0d0);
+  U.density.value = th.hazeDensity || (th.stars ? 0.0035 : 0.0055); U.base.value = (world.L && world.L.groundY) || 0;
+  U.shafts.value = settings.cin_shafts === 'off' ? 0 : 1; }
+
+/* Bounce lighting: once per map, render the level from a few points into a tiny cube map and project it onto spherical harmonics.
+   The result is a light probe — an ambient term coloured by the actual walls, ground and sky around you (warm sand, cool concrete)
+   that fills the shadows the way bounced light does. Captured once, so free at runtime. */
+function cinBounce() {
+  if (CIN.probe) { scene.remove(CIN.probe); CIN.probe = null; } const hemi = world && world.group.children.find(o => o.isHemisphereLight);
+  if (hemi && hemi.userData.i0 !== undefined) hemi.intensity = hemi.userData.i0;
+  if (!world || !cinOn('bounce')) return;
+  try { const N = 16, rt = new THREE.WebGLCubeRenderTarget(N, { type: THREE.UnsignedByteType }), cc = new THREE.CubeCamera(0.5, 300, rt), [x0, z0, x1, z1] = world.L.bounds, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const sh = new THREE.SphericalHarmonics3(), buf = new Uint8Array(N * N * 4), col = new THREE.Color(), dir = new V3(); let wsum = 0;
+    const spots = [[cx, cz], [lerp(x0, x1, 0.25), lerp(z0, z1, 0.3)], [lerp(x0, x1, 0.75), lerp(z0, z1, 0.7)], [lerp(x0, x1, 0.3), lerp(z0, z1, 0.75)], [lerp(x0, x1, 0.7), lerp(z0, z1, 0.25)]];
+    const hid = []; for (const o of [...enemies, ...remoteList]) if (o.group && o.group.visible) { o.group.visible = false; hid.push(o.group); } if (avatar && avatar.group.visible) { avatar.group.visible = false; hid.push(avatar.group); }
+    const fogWas = scene.fog; scene.fog = null; scene.add(cc);
+    for (const [sx, sz] of spots) { cc.position.set(sx, TH(sx, sz) + 1.6, sz); cc.update(renderer, scene);
+      for (let face = 0; face < 6; face++) { renderer.readRenderTargetPixels(rt, 0, 0, N, N, buf, face);
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const cl = -1 + (i + 0.5) * 2 / N, rw = 1 - (j + 0.5) * 2 / N, k = (j * N + i) * 4; /* same face layout as three's LightProbeGenerator */
+          switch (face) { case 0: dir.set(-1, rw, -cl); break; case 1: dir.set(1, rw, cl); break; case 2: dir.set(-cl, 1, -rw); break; case 3: dir.set(-cl, -1, rw); break; case 4: dir.set(-cl, rw, 1); break; default: dir.set(cl, rw, -1); }
+          const l2 = dir.lengthSq(), w = 4 / (Math.sqrt(l2) * l2); dir.normalize(); col.setRGB(buf[k] / 255, buf[k + 1] / 255, buf[k + 2] / 255); /* the cube target holds linear colour */
+          const b = THREE.SphericalHarmonics3.getBasisAt(dir, []); for (let q = 0; q < 9; q++) { sh.coefficients[q].x += b[q] * col.r * w; sh.coefficients[q].y += b[q] * col.g * w; sh.coefficients[q].z += b[q] * col.b * w; } wsum += w; } } }
+    scene.remove(cc); scene.fog = fogWas; for (const g of hid) g.visible = true; rt.dispose();
+    const norm = 4 * Math.PI / wsum; for (const c of sh.coefficients) c.multiplyScalar(norm);
+    const probe = new THREE.LightProbe(sh, HQ ? 1.6 : 1.3); scene.add(probe); CIN.probe = probe;
+    if (hemi) { if (hemi.userData.i0 === undefined) hemi.userData.i0 = hemi.intensity; hemi.intensity = hemi.userData.i0 * 0.45; } /* the probe now carries most of the ambient: shadows take on the colour of what's around them */
+  } catch (e) { console.warn('bounce lighting failed', e); } }
 // ============================================================ TEXTURES
 const TEX = {};
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -2134,6 +2205,44 @@ const MAPS = [
 ];
 if (!MAPS[settings.map]) settings.map = 0;
 
+// ============================================================ DETAILED PROPS (Settings → Detailed props) — photoscanned CC0 models from Poly Haven
+// Crates become real wooden / military crates (instanced, sized to the same collision box, so cover and gameplay don't change),
+// explosive barrels become red steel drums, and kerbside clutter (tyres, sacks, bin bags, gas bottles) is scattered along walls.
+// Models load only when the setting is on; until they arrive a map uses the procedural props, so nothing ever goes missing.
+const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank'];
+const DPROP = { models: {}, loading: false };
+function dpropLoad() { if (DPROP.loading || !cinOn('props') || !window.BP_GLTF) return; DPROP.loading = true;
+  const next = i => { if (i >= DPROP_IDS.length) return; const id = DPROP_IDS[i];
+    window.BP_GLTF.load('models/props/' + id + '/model.gltf', g => { const parts = []; g.scene.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g.scene), sz = bb.getSize(new V3()), c = bb.getCenter(new V3());
+      g.scene.traverse(m => { if (m.isMesh) { m.material.envMapIntensity = 0.9; parts.push({ geo: m.geometry, mat: m.material, mtx: m.matrixWorld.clone() }); } });
+      DPROP.models[id] = { parts, size: sz, base: new V3(c.x, bb.min.y, c.z) }; next(i + 1); }, undefined, () => next(i + 1)); };
+  next(0); }
+addEventListener('bp-gltf', dpropLoad);
+const dpropReady = () => cinOn('props') && DPROP.models.wooden_crate_02 && DPROP.models.barrel_03;
+/* called while a map is built, before its meshes are merged: crates handed over to the models are skipped by the merge */
+function dpropClaim(L) { if (!dpropReady()) return null; const crates = L.boxes.filter(b => b.m === 'crate' && !b.noRender && b.x1 - b.x0 < 3.2 && b.z1 - b.z0 < 3.2 && b.y1 - b.y0 < 2.6); for (const b of crates) b.noRender = true; return crates; }
+function dpropInstance(id, mats, group) { const M = DPROP.models[id]; if (!M || !mats.length) return; const nm = new THREE.Matrix4(), out = new THREE.Matrix4();
+  const norm = new THREE.Matrix4().makeScale(1 / M.size.x, 1 / M.size.y, 1 / M.size.z).multiply(new THREE.Matrix4().makeTranslation(-M.base.x, -M.base.y, -M.base.z)); /* model → unit box, standing on y = 0 */
+  for (const p of M.parts) { const im = new THREE.InstancedMesh(p.geo, p.mat, mats.length); im.castShadow = im.receiveShadow = true;
+    mats.forEach((m, i) => { out.copy(m).multiply(norm).multiply(p.mtx); im.setMatrixAt(i, out); }); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); group.add(im); } }
+function dpropBuild(L, crates, group) {
+  if (crates && crates.length) { const big = [], mil = []; const R = seeded(hashStr(world.def.name + 'crates'));
+    for (const b of crates) { const sx = b.x1 - b.x0, sy = b.y1 - b.y0, sz = b.z1 - b.z0, yaw = R() < 0.5 ? 0 : Math.PI / 2, m = new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), yaw ? new V3(sz, sy, sx) : new V3(sx, sy, sz));
+      (sy < sx * 0.7 && DPROP.models.wooden_military_crate ? mil : big).push(m); } /* long low crates read as military ammo crates */
+    dpropInstance('wooden_crate_02', big, group); dpropInstance('wooden_military_crate', mil, group); }
+  /* kerbside clutter along walls: purely visual, never in a doorway or a lane you walk */
+  const kinds = ['old_tyre', 'trashbag', 'cement_bag', 'propane_tank'].filter(k => DPROP.models[k]); if (!kinds.length || !world.nav) return;
+  const R = seeded(hashStr(world.def.name + 'clutter')), byKind = {}, nav = world.nav; let placed = 0;
+  for (let tries = 0; tries < 900 && placed < 46; tries++) { const n = nav.randomNode(); if (n < 0) continue; const [x, y, z] = nav.nodePos(n); if (y - TH(x, z) > 0.3) continue;
+    let wall = null; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (anyOverlap(x + dx * 1.1, y + 0.3, z + dz * 1.1, 0.15, 1.2)) { wall = [dx, dz]; break; } if (!wall) continue;
+    const px = x + wall[0] * 0.65, pz = z + wall[1] * 0.65; if (anyOverlap(px, y + 0.05, pz, 0.25, 0.6)) continue;
+    const k = kinds[Math.floor(R() * kinds.length)], M = DPROP.models[k], s = { old_tyre: 0.75, trashbag: 0.7, cement_bag: 0.65, propane_tank: 0.55 }[k] * (0.85 + R() * 0.3), yaw = R() * 6.28;
+    const dims = M.size.clone().multiplyScalar(s / Math.max(M.size.x, M.size.z)); (byKind[k] || (byKind[k] = [])).push(new THREE.Matrix4().compose(new V3(px, y, pz), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), dims)); placed++; }
+  for (const k in byKind) dpropInstance(k, byKind[k], group); }
+/* explosive barrels: a red steel drum in place of the wooden barrel (same collision, same explosion) */
+function dpropBarrel(b) { const M = DPROP.models.barrel_03; if (!M || !cinOn('props')) return; for (const c of b.mesh.children) c.visible = false;
+  const g = new THREE.Group(), s = new V3(0.8 / M.size.x, 1.1 / M.size.y, 0.8 / M.size.z); for (const p of M.parts) { const mat = p.mat.clone(); mat.color = new THREE.Color().setRGB(2.6, 0.62, 0.42); /* the scan is blue-grey steel: push it to a warning red */ const m = new THREE.Mesh(p.geo, mat); m.applyMatrix4(p.mtx); m.castShadow = true; g.add(m); }
+  g.scale.copy(s); g.position.set(-M.base.x * s.x, -M.base.y * s.y, -M.base.z * s.z); b.mesh.add(g); }
 // ============================================================ GEOMETRY MERGE
 const FACES = [
   { n: [1, 0, 0], c: b => [[b.x1, b.y0, b.z1], [b.x1, b.y0, b.z0], [b.x1, b.y1, b.z0], [b.x1, b.y1, b.z1]], uv: p => [-p[2], p[1]], ul: (x, y, z) => [1 - z, y] },
@@ -4426,11 +4535,12 @@ function loadMap(i) {
       world.boxes = L.boxes; world.nav = new Nav(L.boxes, L.bounds, L.links); L.rstairs = L.rstairs.filter(r => !dl.has(r.link)); } else break;
   }
   world.nav.markSafe(L.spawn.x, L.spawn.y, L.spawn.z);
-  buildLevelMeshes(L, th, world.group);
+  const dCrates = dpropClaim(L); /* detailed props: crates handed to the real models skip the merge */
+  buildLevelMeshes(L, th, world.group); if (dCrates) try { dpropBuild(L, dCrates, world.group); } catch (e) { console.warn('detailed props failed', e); }
   world.anim = {}; buildScenery(L, th, world.group); buildEnvironment(L, th, world.group, world.anim);
   for (const pk of L.pickups) if (!world.nav.freeAt(pk[1], pk[2], pk[3]) && !world.nav.freeAt(pk[1], TH(pk[1], pk[3]), pk[3])) { const k = world.nav.nearestFree(pk[1], pk[3], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); pk[1] = cx; pk[2] = TH(cx, cz); pk[3] = cz; } }
   for (const br of L.barrels) if (!world.nav.freeAt(br[0], 0, br[1])) { const k = world.nav.nearestFree(br[0], br[1], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); br[0] = cx; br[1] = cz; } }
-  for (const [x, z] of L.barrels) barrels.push(new Barrel(x, z));
+  for (const [x, z] of L.barrels) { const b = new Barrel(x, z); barrels.push(b); if (dCrates) try { dpropBarrel(b); } catch (e) {} }
   for (const [t, x, y, z] of L.pickups) { const p = new Pickup(t, x, y, z, false); p.idx = pickups.length; pickups.push(p); }
   scene.add(world.group);
   // radar
@@ -4441,6 +4551,7 @@ function loadMap(i) {
     g.fillStyle = b.pad ? '#39ff88' : `rgb(${v},${v},${v + 10})`; g.fillRect((b.x0 - x0 + 2) * RS, (b.z0 - z0 + 2) * RS, (b.x1 - b.x0) * RS, (b.z1 - b.z0) * RS);
   }
   radarImg = { c, x0: x0 - 2, z0: z0 - 2, RS };
+  { const w0 = world; setTimeout(() => { if (world === w0) cinBounce(); }, 1500); } /* after textures arrive, so the bounce picks up real wall colours */
 }
 
 // sky reflections for physically based materials
@@ -7020,7 +7131,7 @@ function frameStep(now) {
   sfx.listen(camera);
   updateSunShadow(); if (!composer && window.BP_POST) setupPost();
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
-  if (composer && !menuFrame) { if (composer.grade) composer.grade.uniforms.time.value = (game.time * 7.13) % 1; composer.render(dt); renderer.setRenderTarget(null); }
+  if (composer && !menuFrame) { cinTick(); if (composer.grade) composer.grade.uniforms.time.value = (game.time * 7.13) % 1; composer.render(dt); renderer.setRenderTarget(null); }
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;
   if ((game.state === 'play' || game.state === 'paused' || game.state === 'dying' || game.state === 'armory') && settings.view !== 'third' && !(game.intro && (game.intro.showAvatar || game.intro.t < 3.95)) && !(game.outro && game.outro.t > 1.4) && !game.potg && !PRED.on && !game.nukeEnd) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
@@ -7106,11 +7217,11 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['view', 'view', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['hmSound', 'hmSound', String]]) {
-  const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
+for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['view', 'view', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['hmSound', 'hmSound', String]]) {
+  const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
 addEventListener('pointerdown', firstTouch); addEventListener('keydown', firstTouch);
 requestAnimationFrame(frame);
-window.__bp = { net: d => netSend(d), ksLab: () => ({ nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
+window.__bp = { dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
 })();
