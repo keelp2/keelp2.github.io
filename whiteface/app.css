@@ -232,7 +232,7 @@ body.map-open main { display: none; }
 @media (prefers-color-scheme: dark) { .desk-tabs button[aria-selected="true"] { color: #08202d; } }
 
 .more-spots { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; padding: 10px 16px; text-align: left; color: var(--lake); font-weight: 600; font-size: 14.5px; cursor: pointer; }
-.cabin-marker svg { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35)); overflow: visible; }
+.cabin-marker { font-size: 28px; line-height: 34px; text-align: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 
 .tap { cursor: pointer; }
 .stat.tap:active, .card.tap:active, .trend-row.tap:active { transform: scale(.985); }

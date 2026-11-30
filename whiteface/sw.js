@@ -1,5 +1,5 @@
 /* Offline support: app shell cached, data network-first with cached fallback, map tiles cached as viewed. */
-const VERSION = "wf-v5";
+const VERSION = "wf-v6";
 const SHELL = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-180.png",
   "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js"];
 const DATA = ["data/app/conditions.json", "data/app/lake.json", "data/app/structure.geojson", "data/app/ramps.geojson", "data/app/contours.geojson", "data/app/depth_grid.json", "data/app/depth_meta.json", "data/app/depth.png", "data/app/regulations.json"];
