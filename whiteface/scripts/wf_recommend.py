@@ -20,22 +20,22 @@ WALLEYE = {
     "ice-out / cold water": dict(
         score=2, where="Shallow rock and gravel near inflows and current (Whiteface River and Skunk Creek mouths)",
         structure=["flat", "drop-off"], depth=(3, 10), what="Jig and minnow, fished slowly",
-        why="Water under 42°F. Walleye gather near spawning areas but feed slowly."),
+        why="Water under 42°F: before the spawn. Walleye stage near spawning areas; cold water means slow feeding."),
     "spawn": dict(
         score=2, where="Shallow rock and gravel, inflow areas", structure=["flat"], depth=(2, 8),
-        what="Jig and minnow, slow", why="Spawning water temps (42–50°F). Fish are shallow but focused on spawning."),
+        what="Jig and minnow, slow", why="Spawning temperatures (best 45–50°F per USFWS). Fish are shallow and focused on spawning."),
     "post-spawn": dict(
         score=4, where="Shallow flats and the first drop-off next to them", structure=["flat", "drop-off"],
         depth=(5, 12), what="Jig and minnow, or a slip bobber with a leech or minnow",
-        why="Post-spawn recovery (50–60°F). Walleye feed actively in the shallows."),
+        why="Post-spawn (50–60°F). Walleye recover and feed in the shallows."),
     "early summer": dict(
         score=5, where="Drop-offs and hump tops near flats", structure=["drop-off", "hump"], depth=(8, 16),
         what="Live-bait rig or jig with a leech or nightcrawler",
-        why="Warming water (60–68°F) and growing appetites. Usually the best stretch of the year."),
+        why="Warming water (60–68°F): fish active and feeding, and deep water still has oxygen."),
     "summer": dict(
         score=3, where="Flat edges and hump tops, staying shallow", structure=["hump", "drop-off", "flat"],
         depth=(6, 13), what="Crawler harness, leech rigs, or trolled crankbaits",
-        why="Warm water (68°F+). Deep water is likely low in oxygen, so fish hold in the top ~13 ft."),
+        why="Warm water (68°F+). Deep water is likely low in oxygen (walleye avoid under ~3–5 mg/L), so fish hold in the top ~13 ft."),
     "late summer / early fall": dict(
         score=4, where="Drop-offs, as the lake starts to mix again", structure=["drop-off", "hump"],
         depth=(10, 20), what="Jig with a minnow or plastic, crankbaits along edges",
@@ -56,10 +56,10 @@ PANFISH = {  # bluegill + crappie (Whiteface's quality fish; limits 5 sunfish, 5
     "spawn": dict(score=2, where="Shallow dark-bottom bays that warm first", depth=(2, 6),
                   what="Tiny jig or a minnow under a small bobber", why="Crappie start moving shallow as bays warm."),
     "post-spawn": dict(score=3, where="Shallow bays warming first, near cover", depth=(2, 8),
-                       what="Small jig or a tiny minnow under a bobber", why="Crappie move shallow as water passes 55°F."),
+                       what="Small jig or a tiny minnow under a bobber", why="Crappie move toward shallow spawning areas as the water warms."),
     "early summer": dict(score=5, where="Shallow bays, flooded timber and weed edges", depth=(2, 6),
                          what="Small jigs or a waxworm under a bobber; crappie on small minnows",
-                         why="Spawning window: crappie 58–68°F, bluegill 65–75°F. Fish are shallow and easy to find."),
+                         why="Spawning: crappie peak at 61–68°F (WI DNR); bluegill roughly 65–75°F. Fish are shallow and easy to find."),
     "summer": dict(score=4, where="Weed edges and timber; crappie suspend off drop-offs", depth=(6, 12),
                    what="Small jigs, leech pieces; crappie at dusk", why="Post-spawn summer pattern."),
     "late summer / early fall": dict(score=3, where="Weed edges and basin edges", depth=(8, 15),
@@ -72,11 +72,11 @@ PANFISH = {  # bluegill + crappie (Whiteface's quality fish; limits 5 sunfish, 5
 
 PIKE = {
     "post-spawn": dict(score=4, where="Shallow bays and weedy flats", depth=(3, 10),
-                       what="Spoons, spinnerbaits, suckers", why="Pike feed hard in shallow bays after spawning."),
+                       what="Spoons, spinnerbaits, suckers", why="After spawning (done by ~55°F), pike feed in shallow bays."),
     "early summer": dict(score=4, where="Weed edges and flats", depth=(5, 12), what="Spinnerbaits, spoons, swimbaits",
                          why="Active in warming water."),
     "summer": dict(score=3, where="Weed edges and points, cooler water near drop-offs", depth=(8, 14),
-                   what="Spoons, jerkbaits", why="Big pike seek cooler water; oxygen limits depth."),
+                   what="Spoons, jerkbaits", why="Large pike prefer cooler water, but low oxygen limits how deep they can go."),
     "late summer / early fall": dict(score=4, where="Weed edges and points", depth=(6, 15),
                                      what="Spinnerbaits, swimbaits", why="Fall feeding starts."),
     "fall": dict(score=4, where="Points and drop-offs", depth=(8, 20), what="Large spoons, suckers", why="Fall feeding."),
@@ -154,6 +154,9 @@ def recommend(day, hours=None, sunrise=None, sunset=None):
         basis = "11 of 12" if day["oxygen_squeeze"] == "high" else "6 of 7"
         out["flags"].append(f"Deep water likely low on oxygen ({basis} measured profiles at this water temp were layered). "
                             f"Stay above ~{day['oxygen_max_depth_ft']} ft.")
+    w_depth = (WALLEYE.get(stage) or {}).get("depth", (0, 0))[1]
+    if w_depth > 30:
+        out["flags"].append("Fish caught deeper than ~30 ft die more often after release: 15% vs 1.5% shallower (Lyon et al. 2022).")
     if wt >= 68:
         out["flags"].append("Water 68°F+: release fish fast and keep them wet. Walleye release deaths went from ~0% to 12% above 68°F (Mille Lacs study).")
 
@@ -165,13 +168,13 @@ def recommend(day, hours=None, sunrise=None, sunset=None):
         reasons = [w["why"]]
         if cloud >= 70:
             score += 0.5
-            reasons.append("Overcast: walleye roam and feed more.")
+            reasons.append("Overcast: low light favors walleye feeding (Ryder 1977; lower light raised catch in Shaw et al. 2021).")
         elif cloud <= 20:
             score -= 0.3
-            reasons.append("Bright sun: focus on dawn and dusk, though dark water softens this.")
+            reasons.append("Bright sun: dawn and dusk matter more. Whiteface's dark water softens this (walleye sit shallower in stained lakes).")
         if d.weekday() >= 5 or is_holiday_weekend(d):
             score -= 0.3
-            reasons.append("Weekend/holiday: more boats, more pressure on the obvious spots.")
+            reasons.append("Weekend/holiday: heavy recent fishing lowers catch rates (shown for pike, Kuparinen et al. 2010).")
         if wind >= 18:
             score -= 0.5
         if wt < 40 and stage == "late fall":

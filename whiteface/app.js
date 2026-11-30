@@ -211,7 +211,7 @@
   }
   const errText = () => {
     const m = state.lake ? state.lake.models : {};
-    const c = m.landsat_rmse_c || m.water_temp_rmse_c || 3;
+    const c = m.water_temp_rmse_c || 3;
     return `±${(c * 1.8).toFixed(1)}°F`;
   };
 
@@ -342,16 +342,15 @@
       <div class="section-title">How accurate is this</div>
       <div class="card note">
         <table class="cal">
-          <tr><td>Water temp vs satellite</td><td>±${L.models.landsat_rmse_c ? (L.models.landsat_rmse_c * 1.8).toFixed(1) : "–"}°F</td><td>${L.models.landsat_n || "–"} Landsat passes, ${esc(L.models.landsat_years || "")}</td></tr>
-          <tr><td>Water temp vs measured</td><td>±${(L.models.water_temp_rmse_c * 1.8).toFixed(1)}°F</td><td>${L.models.water_temp_n_obs} days, held-out years</td></tr>
+          <tr><td>Water temperature</td><td>±${(L.models.water_temp_rmse_c * 1.8).toFixed(1)}°F</td><td>vs ${L.models.water_temp_n_obs} measured days, held-out years</td></tr>
           <tr><td>Ice-out date</td><td>±${L.models.ice_out_mae_days} d</td><td>held-out years</td></tr>
-          <tr><td>Freeze-up date</td><td>±${L.models.freeze_mae_days || "–"} d</td><td>${L.models.freeze_n || "–"} years</td></tr>
-          <tr><td>Depth map vs USGS</td><td>≤1.8 pts</td><td>% of lake deeper than each depth</td></tr>
+          <tr><td>Freeze-up date</td><td>±${L.models.freeze_mae_days || "–"} d</td><td>${L.models.freeze_n || "–"} years of DNR records</td></tr>
+          <tr><td>Depth map</td><td>≤1.8 pts</td><td>vs USGS, % of lake at each depth</td></tr>
         </table>
-        <p>Errors are typical (RMSE or mean absolute) on data the models were not fitted to.</p>
-        <p><b>Scores</b> are rules from fisheries research, weighted by evidence strength: water temperature, light and oxygen most; weekend pressure a little; wind direction, barometric pressure and moon not used (no reliable effect found). <b>Not yet tested against catches.</b></p>
+        <p>Typical error on data the models weren't fitted to. Water temperature also agrees with ${L.models.landsat_n || "–"} Landsat satellite passes within ±${L.models.landsat_rmse_c ? (L.models.landsat_rmse_c * 1.8).toFixed(1) : "–"}°F (a consistency check: the satellite has its own error).</p>
+        <p><b>Scores</b> follow published fisheries research: water temperature, light and oxygen weigh most; recent fishing pressure a little. Not scored: wind and barometric pressure (no peer-reviewed effect found), moon (small effect in one study; will test against Dad's trips). <b>Not yet tested against catches.</b></p>
         <p class="tiny">Updates every 2 h. Weather: Open-Meteo (CC BY 4.0). Level: Minnesota Power via NWS. Fish, depths, lake: MN DNR. Water quality: MPCA/USGS. Satellite: USGS Landsat. 1997 depth map: not for navigation.</p>
-        <p class="tiny"><a href="data/quality/report.md">Data quality report</a> · <a href="reports/Round%203%20analysis.md">Analysis</a></p>
+        <p class="tiny"><a href="RESEARCH.md">Sources and evidence</a> · <a href="data/quality/report.md">Data quality report</a> · <a href="reports/Round%203%20analysis.md">Analysis</a></p>
       </div>`;
   }
 
@@ -393,11 +392,61 @@
         .bindPopup(popupFor(f.properties)).addTo(layers.structure);
     });
   }
+  // Isometric cabin, drawn after the family's cabin: two charcoal volumes on concrete piers,
+  // standing-seam metal roofs, an orange panel, and a covered stair bridge between them.
+  function cabinSVG(w = 64) {
+    const C = Math.cos(Math.PI / 6), S = 0.5, all = [];
+    const P = (x, y, z) => { const p = [(x - y) * C, (x + y) * S - z]; all.push(p); return p; };
+    const poly = (pts, fill, sw = 0.35, stroke = "#1b2026") =>
+      `<polygon points="${pts.map((p) => P(...p).map((v) => v.toFixed(2)).join(",")).join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+    // visible faces for a viewer looking from +x,+y: front (y+d), right (x+w), top
+    const box = (x, y, z, wd, d, h, top, front, right) =>
+      poly([[x, y + d, z], [x + wd, y + d, z], [x + wd, y + d, z + h], [x, y + d, z + h]], front) +
+      poly([[x + wd, y, z], [x + wd, y + d, z], [x + wd, y + d, z + h], [x + wd, y, z + h]], right) +
+      (top ? poly([[x, y, z + h], [x + wd, y, z + h], [x + wd, y + d, z + h], [x, y + d, z + h]], top) : "");
+    const roof = (x, y, z, wd, d, rise, o = 0.9) => {   // gable, ridge along x
+      const a = x - o, b = x + wd + o, c = y - o, e = y + d + o, m = (y + y + d) / 2, r = z + rise;
+      return poly([[a, c, z], [b, c, z], [b, m, r], [a, m, r]], "#f1f4f6") +
+             poly([[a, m, r], [b, m, r], [b, e, z], [a, e, z]], "#cdd5db") +
+             poly([[b, c, z], [b, m, r], [b, e, z]], "#9aa6af");
+    };
+    const winF = (x, y, z, wd, h) => poly([[x, y, z], [x + wd, y, z], [x + wd, y, z + h], [x, y, z + h]], "#d7ecfa", 0.45, "#ffffff");
+    const winR = (x, y, z, d, h) => poly([[x, y, z], [x, y + d, z], [x, y + d, z + h], [x, y, z + h]], "#a8cde8", 0.45, "#ffffff");
+    const pier = (x, y) => box(x, y, 0, 1.3, 1.3, 4, "#dcdcd6", "#c2c2bb", "#a3a39c");
+    const charcoal = ["#454e57", "#323941"];
+    let out = "";
+    // back volume (main house) and its piers
+    out += [[0.5, 0.5], [9, 0.5], [0.5, 7.5], [9, 7.5]].map(([x, y]) => pier(x, y)).join("");
+    out += box(0, 0, 4, 11, 9, 8.5, null, ...charcoal);
+    out += poly([[3, 9, 5.5], [7, 9, 5.5], [7, 9, 12], [3, 9, 12]], "#e46a24", 0.35, "#b9531b");
+    out += winF(3.8, 9, 8.6, 2.4, 2.6) + winF(0.9, 9, 6.2, 1.5, 2.2) + winF(8.5, 9, 6.2, 1.7, 2.2) + winR(11, 1.5, 8.8, 2.4, 2.2) + winR(11, 5.6, 6.2, 2, 2);
+    out += roof(0, 0, 12.5, 11, 9, 2.2, 0.7);
+    // front-right wing
+    out += [[14.5, 8.5], [21.5, 8.5], [14.5, 14], [21.5, 14]].map(([x, y]) => pier(x, y)).join("");
+    out += box(14, 8, 4, 9, 7.5, 7, null, ...charcoal);
+    out += winF(15.6, 15.5, 6.8, 2, 2.2) + winF(19.4, 15.5, 6.8, 2, 2.2) + winR(23, 10, 6.8, 2.4, 2.2) + winR(23, 13.1, 6.8, 1.6, 2.2);
+    out += roof(14, 8, 11, 9, 7.5, 1.9, 0.7);
+    // covered stair rising from the ground (front) up to the deck between the volumes
+    const s0 = 17, s1 = 9.5;   // y where the stair starts (ground) and ends (deck)
+    for (let k = 0; k < 7; k++) {
+      const y = s0 - (k + 1) * (s0 - s1) / 7, z = (k + 1) * 8 / 7;
+      out += box(11.6, y, z - 0.5, 2.6, (s0 - s1) / 7, 0.5, "#e6e6df", "#c9c9c1", "#aeaea6");
+    }
+    out += poly([[11.2, s0 + 0.6, 4.2], [14.6, s0 + 0.6, 4.2], [14.6, s1, 12.4], [11.2, s1, 12.4]], "#c3ccd3", 0.35);
+    out += poly([[14.6, s0 + 0.6, 4.2], [14.6, s1, 12.4], [14.6, s1, 10.9], [14.6, s0 + 0.6, 2.7]], "#8d9aa4", 0.3);
+    const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+    const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 2.5;
+    const g = P(12, 12, 0);
+    const shadow = `<ellipse cx="${g[0].toFixed(1)}" cy="${(g[1] + 0.5).toFixed(1)}" rx="${((x1 - x0) * 0.42).toFixed(1)}" ry="3.2" fill="rgba(0,0,0,.25)"/>`;
+    const h = Math.round(w * (y1 - y0) / (x1 - x0));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}" width="${w}" height="${h}">${shadow}${out}</svg>`;
+  }
+
   function drawRamps() {
     if (!map || !state.ramps) return;
     layers.ramps.clearLayers();
-    if (state.dock) L.marker([state.dock.lat, state.dock.lon], { icon: L.divIcon({ className: "", html: '<div class="ramp-marker" style="background:#1f7a4a">⌂</div>', iconSize: [26, 26], iconAnchor: [13, 13] }) })
-      .bindPopup("<b>Your dock</b><br><span class='tiny'>Saved on this device only.</span>").addTo(layers.ramps);
+    if (state.dock) L.marker([state.dock.lat, state.dock.lon], { zIndexOffset: 500, icon: L.divIcon({ className: "cabin-marker", html: cabinSVG(60), iconSize: [60, 48], iconAnchor: [30, 42] }) })
+      .bindPopup("<b>The cabin</b><br><span class='tiny'>Spot distances are by boat from here. Saved on this device only.</span>").addTo(layers.ramps);
     state.ramps.features.forEach((f) => {
       const [lon, lat] = f.geometry.coordinates;
       L.marker([lat, lon], { icon: L.divIcon({ className: "", html: '<div class="ramp-marker">⛵</div>', iconSize: [26, 26], iconAnchor: [13, 13] }) })

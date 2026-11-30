@@ -31,10 +31,13 @@ FORECAST = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lo
             "&forecast_days=16&timezone=America%2FChicago&temperature_unit=fahrenheit"
             "&wind_speed_unit=mph&precipitation_unit=inch")
 
-# Spawning windows by water temperature (F). Sources: fish_ecology_evidence.md (round 1 research).
+# Spawning windows by water temperature (F). Sources and verification status: RESEARCH.md
 SPAWN = {
-    "northern_pike": (40, 52), "walleye": (42, 50), "yellow_perch": (45, 54),
-    "black_crappie": (58, 68), "bluegill": (65, 75),
+    "northern_pike": (46, 55),   # USFWS HSI (Inskip 1982): starts ~8 C, done once >=13 C
+    "walleye": (45, 50),         # USFWS 1993 compilation (DTIC ADA322591): best 7.2-10 C
+    "yellow_perch": (45, 52),    # Krieger et al. 1983 (via secondary citation): 7-11 C
+    "black_crappie": (61, 68),   # WI DNR species sheet (not peer-reviewed)
+    "bluegill": (65, 75),        # approximate; not verified against a primary source
 }
 
 
