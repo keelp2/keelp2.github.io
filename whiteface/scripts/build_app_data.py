@@ -104,6 +104,15 @@ def lake():
                   "species": "Walleye, northern pike, black crappie, bluegill, pumpkinseed, rock bass, yellow perch, "
                              "burbot, channel catfish, black bullhead. No smallmouth bass in any DNR survey."},
         "surveys": series,
+        "creel": {
+            "source": "MN DNR 2017-18 creel survey of Whiteface (1,300 angler interviews, 55,605 angler-hours)",
+            "avg_trip_hours": 3.4,
+            "catch_per_hour_targeted": {"walleye": 0.43, "crappie & bluegill": {"black crappie": 0.29, "bluegill": 0.74},
+                                        "northern pike": 0.24},
+            "avg_size_in": {"walleye": {"kept": 14.1, "released": 10.2}, "black crappie": {"kept": 11.4, "released": 9.5},
+                            "bluegill": {"kept": 8.6, "released": 7.9}, "northern pike": {"kept": 20.1, "released": 15.5}},
+            "pct_anglers_targeting": {"walleye": 71.3, "black crappie": 18.3, "bluegill": 5.9, "northern pike": 4.3},
+        },
         "walleye_size": a["walleye_size_by_survey"],
         "season": a["season_summary_1981_2026"],
         "by_month": a["by_month"],
@@ -116,9 +125,25 @@ def lake():
     json.dump(out, open(os.path.join(D, "app", "lake.json"), "w"), indent=1)
 
 
+def water_grid():
+    """Water mask (cells >= 2 ft deep) so the app can compute boat distance from a private dock
+    location on the phone itself. Needs numpy."""
+    import base64
+    import numpy as np
+    g = np.load(os.path.join(D, "gis", "depth_grid.npz"))
+    dep = g["depth_ft"]
+    water = (~np.isnan(dep)) & (np.nan_to_num(dep) >= 2)
+    bits = np.packbits(water.astype(np.uint8).ravel())
+    json.dump({"h": int(dep.shape[0]), "w": int(dep.shape[1]), "x0": float(g["x0"]), "y0": float(g["y0"]),
+               "cell": float(g["cell_m"]), "lat0": float(g["lat0"]), "lon0": float(g["lon0"]),
+               "kx": float(g["kx"]), "ky": float(g["ky"]), "mask": base64.b64encode(bits.tobytes()).decode()},
+              open(os.path.join(D, "app", "water_grid.json"), "w"), separators=(",", ":"))
+
+
 if __name__ == "__main__":
     os.makedirs(os.path.join(D, "app"), exist_ok=True)
     contours()
     lake()
-    for f in ("contours.geojson", "lake.json"):
+    water_grid()
+    for f in ("contours.geojson", "lake.json", "water_grid.json"):
         print(f, os.path.getsize(os.path.join(D, "app", f)) // 1024, "KB")

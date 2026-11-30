@@ -179,6 +179,42 @@
    ]
   }
  },
+ "creel": {
+  "source": "MN DNR 2017-18 creel survey of Whiteface (1,300 angler interviews, 55,605 angler-hours)",
+  "avg_trip_hours": 3.4,
+  "catch_per_hour_targeted": {
+   "walleye": 0.43,
+   "crappie & bluegill": {
+    "black crappie": 0.29,
+    "bluegill": 0.74
+   },
+   "northern pike": 0.24
+  },
+  "avg_size_in": {
+   "walleye": {
+    "kept": 14.1,
+    "released": 10.2
+   },
+   "black crappie": {
+    "kept": 11.4,
+    "released": 9.5
+   },
+   "bluegill": {
+    "kept": 8.6,
+    "released": 7.9
+   },
+   "northern pike": {
+    "kept": 20.1,
+    "released": 15.5
+   }
+  },
+  "pct_anglers_targeting": {
+   "walleye": 71.3,
+   "black crappie": 18.3,
+   "bluegill": 5.9,
+   "northern pike": 4.3
+  }
+ },
  "walleye_size": {
   "1996": {
    "n": 148,

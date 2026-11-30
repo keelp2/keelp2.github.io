@@ -10,7 +10,8 @@
     "flat": { cls: "k-flat", color: "#2e8b57", label: "Flat" },
   };
   const WORD = ["Ice", "Slow", "Fair", "OK", "Good", "Great"];
-  const state = { cond: null, lake: null, structure: null, ramps: null, contours: null, day: 0, tab: "today" };
+  const state = { cond: null, lake: null, structure: null, ramps: null, contours: null, day: 0, tab: "today",
+                  grid: null, dock: null, dockDist: null };
 
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -30,6 +31,101 @@
     return r.json();
   }
 
+  // ---------------------------------------------------------------- private dock (never leaves the phone)
+  function readDock() {
+    const m = location.hash.match(/dock=(-?[\d.]+),(-?[\d.]+)/);
+    if (m) {
+      const d = { lat: +m[1], lon: +m[2] };
+      try { localStorage.setItem("wf_dock", JSON.stringify(d)); } catch (e) { /* private mode */ }
+      history.replaceState(null, "", location.pathname);  // drop it from the address bar
+      return d;
+    }
+    try { return JSON.parse(localStorage.getItem("wf_dock") || "null"); } catch (e) { return null; }
+  }
+  function decodeGrid(g) {
+    const raw = atob(g.mask), n = g.w * g.h, bits = new Uint8Array(n);
+    for (let i = 0; i < n; i++) bits[i] = (raw.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
+    return { ...g, water: bits };
+  }
+  function cellOf(g, lon, lat) {
+    return [Math.round(((lat - g.lat0) * g.ky - g.y0) / g.cell), Math.round(((lon - g.lon0) * g.kx - g.x0) / g.cell)];
+  }
+  function nearestWater(g, iy, ix) {
+    for (let r = 0; r < 60; r++)
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dy), Math.abs(dx)) !== r) continue;
+        const y = iy + dy, x = ix + dx;
+        if (y >= 0 && y < g.h && x >= 0 && x < g.w && g.water[y * g.w + x]) return [y, x];
+      }
+    return null;
+  }
+  function boatDistances(g, lon, lat) {  // Dijkstra through water cells, 8-way; result in miles
+    const start = nearestWater(g, ...cellOf(g, lon, lat));
+    if (!start) return null;
+    const N = g.w * g.h, dist = new Float64Array(N).fill(Infinity), heap = [];
+    const push = (d, i) => { heap.push([d, i]); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+    const s0 = start[0] * g.w + start[1]; dist[s0] = 0; push(0, s0);
+    const steps = [[-1, -1, Math.SQRT2], [-1, 0, 1], [-1, 1, Math.SQRT2], [0, -1, 1], [0, 1, 1], [1, -1, Math.SQRT2], [1, 0, 1], [1, 1, Math.SQRT2]];
+    while (heap.length) {
+      const [d, i] = pop();
+      if (d > dist[i]) continue;
+      const y = (i / g.w) | 0, x = i % g.w;
+      for (const [dy, dx, c] of steps) {
+        const ny = y + dy, nx = x + dx;
+        if (ny < 0 || ny >= g.h || nx < 0 || nx >= g.w) continue;
+        const j = ny * g.w + nx;
+        if (!g.water[j]) continue;
+        const nd = d + c;
+        if (nd < dist[j]) { dist[j] = nd; push(nd, j); }
+      }
+    }
+    const k = g.cell / 1609.34;
+    for (let i = 0; i < N; i++) dist[i] *= k;
+    return dist;
+  }
+  function milesFromDock(lon, lat) {
+    const g = state.grid, c = nearestWater(g, ...cellOf(g, lon, lat));
+    const v = c ? state.dockDist[c[0] * g.w + c[1]] : Infinity;
+    return isFinite(v) ? Math.round(v * 100) / 100 : null;
+  }
+  function pickSpots(spec, used) {  // same scoring as scripts/wf_recommend.pick_spots, distance from the dock
+    const kinds = spec.structure || ["drop-off", "hump", "flat"], [lo, hi] = spec.depth_ft, out = [];
+    const cands = state.structure.features.map((f) => {
+      const p = f.properties;
+      if (!kinds.includes(p.kind) || p.depth_ft < lo - 1 || p.depth_ft > hi + 1) return null;
+      const mi = milesFromDock(...f.geometry.coordinates);
+      if (mi == null) return null;
+      return [kinds.indexOf(p.kind) * 0.8 + mi + (used.has(p.id) ? 1.5 : 0), f, mi];
+    }).filter(Boolean).sort((a, b) => a[0] - b[0]);
+    for (const [, f, mi] of cands) {
+      const [lon, lat] = f.geometry.coordinates;
+      if (out.every((q) => Math.hypot((lon - q.lon) * 47, (lat - q.lat) * 69) >= 0.35))
+        out.push({ id: f.properties.id, kind: f.properties.kind, depth_ft: f.properties.depth_ft, lat, lon, boat_miles: mi, ramp: "your dock" });
+      if (out.length >= 5) break;
+    }
+    out.forEach((q) => used.add(q.id));
+    return out.sort((a, b) => a.boat_miles - b.boat_miles);
+  }
+  const spotCache = {};
+  function spotsFor(rec, name) {
+    if (!state.dockDist || !state.structure) return rec.species[name].spots || [];
+    if (!spotCache[rec.date]) {
+      const used = new Set(), m = {};
+      Object.entries(rec.species).filter(([, v]) => v.rating > 0).sort((a, b) => b[1].rating - a[1].rating)
+        .forEach(([k, v]) => { m[k] = pickSpots(v, used); });
+      spotCache[rec.date] = m;
+    }
+    return spotCache[rec.date][name] || [];
+  }
+  async function setupDock() {
+    state.dock = readDock();
+    if (!state.dock) return;
+    state.grid = state.grid || decodeGrid(await getJSON("water_grid.json"));
+    state.dockDist = boatDistances(state.grid, state.dock.lon, state.dock.lat);
+    Object.keys(spotCache).forEach((k) => delete spotCache[k]);
+  }
+
   // ---------------------------------------------------------------- render: header + day chips
   function renderHeader() {
     const c = state.cond;
@@ -44,14 +140,24 @@
   }
 
   // ---------------------------------------------------------------- render: today
-  function speciesCard(name, sp) {
+  function creelLine(name) {
+    const c = state.lake && state.lake.creel;
+    if (!c) return "";
+    const r = c.catch_per_hour_targeted[name];
+    if (r == null) return "";
+    const txt = typeof r === "number" ? `${r} fish/hour` : Object.entries(r).map(([k, v]) => `${k} ${v}/hour`).join(", ");
+    return `<dt>Expect</dt><dd>${txt} <span class="tiny">(Whiteface average for anglers targeting them, DNR creel 2017–18)</span></dd>`;
+  }
+
+  function speciesCard(name, sp, rec) {
     const closed = sp.closed ? `<div class="closed">${esc(sp.closed)}</div>` : "";
-    const spots = (sp.spots || []).map((s, k) => (k === 3 ? `<button class="more-spots" data-more>More spots ›</button><div hidden>` : "") +
+    const list = spotsFor(rec, name);
+    const spots = list.map((s, k) => (k === 3 ? `<button class="more-spots" data-more>More spots ›</button><div hidden>` : "") +
       `<button class="spot" data-lat="${s.lat}" data-lon="${s.lon}" data-id="${esc(s.id)}">
          <span class="badge ${KIND[s.kind].cls}">${k + 1}</span>
          <span class="meta"><span class="t">${KIND[s.kind].label}, ${Math.round(s.depth_ft)} ft</span><br>
-           <span class="small muted">${s.boat_miles} mi by boat from the ${esc(s.ramp.split(" (")[0].toLowerCase())}</span></span>
-         <span class="go">Map ›</span></button>`).join("") + ((sp.spots || []).length > 3 ? "</div>" : "");
+           <span class="small muted">${s.boat_miles} mi by boat from ${s.ramp === "your dock" ? "your dock" : "the " + esc(s.ramp.split(" (")[0].toLowerCase())}</span></span>
+         <span class="go">Map ›</span></button>`).join("") + (list.length > 3 ? "</div>" : "");
     return `<div class="card species">
       <div class="head"><div class="score r${sp.rating}">${sp.rating || "–"}</div>
         <div><h3>${esc(cap(name))}</h3>
@@ -61,6 +167,7 @@
           <dt>Where</dt><dd>${esc(sp.where)}</dd>
           <dt>Depth</dt><dd><b>${sp.depth_ft[0]}–${sp.depth_ft[1]} ft</b></dd>
           <dt>Use</dt><dd>${esc(sp.what)}</dd>
+          ${creelLine(name)}
         </dl>
         ${closed}
         <div class="why"><b>Why</b><ul>${sp.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
@@ -151,7 +258,7 @@
 
     const sp = Object.entries(rec.species || {}).sort((a, b) => b[1].rating - a[1].rating);
     if (sp.length && rec.rating) {
-      html += `<div class="section-title">By species</div>` + sp.map(([k, v]) => speciesCard(k, v)).join("");
+      html += `<div class="section-title">By species</div>` + sp.map(([k, v]) => speciesCard(k, v, rec)).join("");
     }
     html += `<p class="tiny" style="margin-top:18px">Scores are rule-based (fisheries research + this lake's data), not yet tested against catches.</p>`;
     $("#today-view").innerHTML = html;
@@ -289,6 +396,8 @@
   function drawRamps() {
     if (!map || !state.ramps) return;
     layers.ramps.clearLayers();
+    if (state.dock) L.marker([state.dock.lat, state.dock.lon], { icon: L.divIcon({ className: "", html: '<div class="ramp-marker" style="background:#1f7a4a">⌂</div>', iconSize: [26, 26], iconAnchor: [13, 13] }) })
+      .bindPopup("<b>Your dock</b><br><span class='tiny'>Saved on this device only.</span>").addTo(layers.ramps);
     state.ramps.features.forEach((f) => {
       const [lon, lat] = f.geometry.coordinates;
       L.marker([lat, lon], { icon: L.divIcon({ className: "", html: '<div class="ramp-marker">⛵</div>', iconSize: [26, 26], iconAnchor: [13, 13] }) })
@@ -301,7 +410,7 @@
     const rec = state.cond.recommendations[state.day];
     const top = Object.entries(rec.species || {}).filter(([, v]) => v.rating > 0).sort((a, b) => b[1].rating - a[1].rating)[0];
     if (!top) return;
-    (top[1].spots || []).forEach((s, k) => {
+    spotsFor(rec, top[0]).forEach((s, k) => {
       const f = state.structure && state.structure.features.find((x) => x.properties.id === s.id);
       L.marker([s.lat, s.lon], { icon: L.divIcon({ className: "", html: `<div class="spot-marker" style="background:${KIND[s.kind].color}">${k + 1}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 1000 })
         .bindPopup(`<b>#${k + 1} for ${esc(top[0])}</b><br>` + (f ? popupFor(f.properties) : `${KIND[s.kind].label} · ${Math.round(s.depth_ft)} ft`))
@@ -321,6 +430,14 @@
       () => { map.removeLayer(layers.topo); layers.photo.addTo(map); layers.photo.bringToBack(); },
       () => { map.removeLayer(layers.photo); layers.topo.addTo(map); layers.topo.bringToBack(); });
     $("#t-me").onclick = (e) => toggle(e.currentTarget, startLocate, stopLocate);
+    $("#t-dock").onclick = () => {
+      if (!navigator.geolocation) return;
+      if (!confirm("Save your current location as your dock? It stays on this device only.")) return;
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        location.hash = `dock=${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
+        await setupDock(); renderToday(); drawRamps(); drawSpots();
+      }, (err) => alert("Couldn't get your location: " + err.message), { enableHighAccuracy: true });
+    };
   }
   function startLocate() {
     if (!navigator.geolocation) return alert("Location isn't available on this device.");
@@ -392,6 +509,7 @@
         getJSON("conditions.json"), getJSON("lake.json").catch(() => null),
         getJSON("structure.geojson").catch(() => null), getJSON("ramps.geojson").catch(() => null)]);
       Object.assign(state, { cond, lake, structure, ramps });
+      await setupDock().catch(() => {});
       // Start on today's date if the file is from an earlier day
       const today = new Date().toLocaleDateString("en-CA");
       const idx = cond.recommendations.findIndex((r) => r.date === today);

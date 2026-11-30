@@ -233,6 +233,7 @@ def pick_spots(spec, structure, n=5, min_gap_mi=0.35, used=None):
             picked.append(f)
         if len(picked) >= n:
             break
+    picked.sort(key=lambda f: f["properties"]["nearest_ramp_miles"])
     return [{"id": f["properties"]["id"], "kind": f["properties"]["kind"], "depth_ft": f["properties"]["depth_ft"],
              "lat": f["geometry"]["coordinates"][1], "lon": f["geometry"]["coordinates"][0],
              "ramp": f["properties"]["nearest_ramp"], "boat_miles": f["properties"]["nearest_ramp_miles"]}
