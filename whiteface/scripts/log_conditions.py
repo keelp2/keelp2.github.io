@@ -23,7 +23,7 @@ LOG_DIR = os.path.join(HERE, "..", "data", "log")
 LAT, LON = 47.325, -92.146
 UA = "whiteface-fishing-logger (github.com/keelp2/keelp2.github.io)"
 
-RR1_URL = "https://forecast.weather.gov/product.php?site=NWS&product=RR1&issuedby=DLH&format=txt"
+RR1_URL = "https://forecast.weather.gov/product.php?site=NWS&product=RR1&issuedby=DLH"
 DAILY_VARS = [
     "temperature_2m_max", "temperature_2m_min", "temperature_2m_mean",
     "precipitation_sum", "wind_speed_10m_max", "wind_gusts_10m_max",
@@ -82,21 +82,58 @@ def parse_rr1(text):
     return retrieved, head, tail, (round(flow * 1000) if flow is not None else None)
 
 
+NWS_API = "https://api.weather.gov/products/types/RR1/locations/DLH"
+
+
+def rr1_texts():
+    """Yield (issued_utc, text) for every RR1 bulletin the NWS API still holds (~7 days).
+    Falls back to the single latest bulletin on the forecast.weather.gov page."""
+    try:
+        graph = json.loads(fetch(NWS_API))["@graph"]
+        for item in graph:
+            yield item["issuanceTime"], item["@id"]
+    except Exception as e:
+        print(f"  NWS API unavailable ({e}); using latest bulletin page")
+        yield None, RR1_URL
+
+
 def log_level():
     path = os.path.join(LOG_DIR, "reservoir_level.csv")
     fields = ["retrieved_local", "logged_utc", "head_elev_ft", "tail_elev_ft", "outflow_cfs"]
     rows = read_csv(path)
-    retrieved, head, tail, flow = parse_rr1(fetch(RR1_URL))
-    if any(r["retrieved_local"] == retrieved for r in rows):
-        print("level: already logged", retrieved)
-        return
-    rows.append({
-        "retrieved_local": retrieved,
-        "logged_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
-        "head_elev_ft": head, "tail_elev_ft": tail, "outflow_cfs": flow,
-    })
+    have = {r["retrieved_local"] for r in rows}
+    seen_issued = set()
+    added = repeats = 0
+    for issued, url in rr1_texts():
+        if issued and issued in seen_issued:
+            continue
+        seen_issued.add(issued)
+        try:
+            raw = fetch(url)
+            text = json.loads(raw)["productText"] if url.startswith("https://api.") else raw
+            retrieved, head, tail, flow = parse_rr1(text)
+        except Exception as e:
+            print(f"  skip {issued}: {e}")
+            continue
+        if retrieved in have:
+            repeats += 1
+            if repeats >= 3:  # bulletins come newest first; the rest are already logged
+                break
+            continue
+        repeats = 0
+        have.add(retrieved)
+        rows.append({
+            "retrieved_local": retrieved,
+            "logged_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+            "head_elev_ft": head, "tail_elev_ft": tail, "outflow_cfs": flow,
+        })
+        added += 1
+    if not added and not rows:
+        raise RuntimeError("no RR1 bulletin could be parsed")
+    rows.sort(key=lambda r: r["retrieved_local"])
     write_csv(path, rows, fields)
-    print("level:", retrieved, head, "ft", flow, "cfs")
+    print(f"level: +{added} readings, {len(rows)} total; latest {rows[-1]['retrieved_local']} "
+          f"{rows[-1]['head_elev_ft']} ft {rows[-1]['outflow_cfs']} cfs")
 
 
 def log_weather(start=None):

@@ -18,7 +18,9 @@ jobs:
           python-version: '3.12'
       - name: Fetch reservoir level and weather
         run: python whiteface/scripts/log_conditions.py
+        timeout-minutes: 30
       - name: Commit new data
+        if: always()
         run: |
           git config user.name "whiteface-logger"
           git config user.email "actions@users.noreply.github.com"
