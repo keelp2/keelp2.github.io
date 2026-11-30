@@ -1,0 +1,49 @@
+# Call of Doodie — CoD-level roadmap
+
+The scheduled build runs read this file first, do the **next unchecked item**, then tick it here (with a one-line note) in the same commit.
+Work in order. Do one piece well per run rather than many pieces badly.
+
+## Standing rules
+- CoD feel everywhere. Equal hitboxes. Bots never get stuck. PvP K/D counts PvP only. Voices off by default.
+- Online mode (PeerJS) must keep working; killcam online-only and skippable; replays faithful.
+- Every optional visual gets a well-designed Settings switch.
+- Only touch `fps/`. Source is `fps/src/*.js` (order in `src/ORDER`), built into `fps/game.js` by `node fps/tools/build.js`.
+
+## Each run
+1. `node fps/tools/build.js` then `node fps/tools/check.js` — must print `[] true`.
+2. Render what changed (guns: `G=<case> OUT=<scratchpad>/g.jpg node fps/tools/gunstudio.js`) and look at it.
+3. `node fps/tools/build.js --check`, bump `game.js?v=` in `fps/index.html`.
+4. Commit (usual attribution lines), push to `claude/loving-brahmagupta-eti379`, then `git fetch origin main && git merge --no-edit origin/main` and `git push origin HEAD:main`.
+
+## List
+### #38 Gun shapes (`src/22-weapons.js` buildGun) — place details just outside the bevelled surfaces
+- [x] AR / DMR — flat-top upper, port, forward assist, M-LOK handguard, PMAG, birdcage
+- [x] AK — ribbed dust cover, selector lever, carrier, rivets, grooved handguard, ribbed mag, slant brake
+- [x] SMG — fluted receiver, port, cocking handle, selector, grooved handguard, ribbed mag
+- [ ] LMG
+- [ ] Shotgun
+- [ ] Sniper
+- [ ] Pistol / revolver
+- [ ] RPG
+
+### #39 First-person hands and arms
+- [ ] Gloved hands with fingers wrapping the grip and foregrip, knuckles, sleeves with folds, watch/strap detail
+
+### #40 Weapon animation
+- [ ] Per-class reloads (mag out / in, bolt or charging handle), tactical vs empty
+- [ ] Sway, bob, sprint and ADS transitions with inertia
+- [ ] Inspect animation (key bind + Settings)
+
+### #41 Map architecture detail
+- [ ] Window frames and sills, door frames, roof trims and gutters, kerbs, pipes, signs, wall decals
+
+### #42 Combat VFX
+- [ ] Muzzle flash with light and smoke, shell ejection polish
+- [ ] Surface-aware impacts (dust, sparks, splinters, decals)
+- [ ] Explosions (fireball, debris, scorch) and blood
+
+### #43 Character animation
+- [ ] Hit reactions (flinch by hit zone), better death falls, aim offsets
+
+### #44 Weapon audio
+- [ ] Recorded CC0 gunshots / reloads per class, with credits in `fps/audio/CREDITS.md`
