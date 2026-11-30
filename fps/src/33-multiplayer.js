@@ -496,6 +496,7 @@ function mpDie() {
   const by = MP.lastAttacker && game.time - MP.lastAttackT < 8 ? MP.lastAttacker : MP.myId;
   if (MP.players[by] && MP.players[by].bot) MP.botDeaths = (MP.botDeaths || 0) + 1;
   netSend({ t: 'die', by, head: MP.lastHead, w: by === MP.myId ? '' : MP.lastWeapon || '' });
+  killFeed(by === MP.myId ? null : pname(by), null, wShort(by === MP.myId ? '' : MP.lastWeapon || ''), !!MP.lastHead && by !== MP.myId, pname(MP.myId), null, true); /* your own death in your feed (the message goes to everyone else, not back to you) */
   showMsg('ELIMINATED', by === MP.myId ? 'Respawning…' : 'by ' + pname(by), 3); if (by !== MP.myId) { const ke = enemies.find(e => e.netId === by); potgKillcam(ke ? ke._pid : 'r' + by); }
 }
 // ---- lobby UI
