@@ -33,7 +33,7 @@ Run 2026-11-30 21:25: 0 errors, 0 warnings, 43 passed.
 | ✅ | `log/weather_daily.csv` | pressure_msl_mean in [960, 1060] |  |
 | ✅ | `log/weather_daily.csv` | min temp <= max temp |  |
 | ✅ | `models/ice_params.json` | ice-out holdout error <= 5 days | 2.9 days |
-| ✅ | `models/water_temp_params.json` | water temp vs Landsat RMSE <= 3 C | 1.81 C over 175 scenes (2013-2026) |
+| ✅ | `models/water_temp_params.json` | water temp vs Landsat RMSE <= 3 C | 1.82 C over 175 scenes (2013-2026) |
 | ✅ | `models/water_temp_params.json` | out-of-sample RMSE <= 3.0 C | 2.98 C |
 | ✅ | `processed/dnr_catch_by_survey.csv` | cpue in [0, 500] |  |
 | ✅ | `processed/dnr_catch_by_survey.csv` | catch in [0, 100000] |  |

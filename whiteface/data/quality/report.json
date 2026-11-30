@@ -202,7 +202,7 @@
    "level": "OK",
    "dataset": "models/water_temp_params.json",
    "check": "water temp vs Landsat RMSE <= 3 C",
-   "detail": "1.81 C over 175 scenes (2013-2026)"
+   "detail": "1.82 C over 175 scenes (2013-2026)"
   },
   {
    "level": "OK",
