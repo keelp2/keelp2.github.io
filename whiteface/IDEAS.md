@@ -3,8 +3,14 @@
 A data-driven fishing helper for Dad at Whiteface Reservoir (St. Louis County, MN).
 
 **Guiding rule:** every recommendation has to show *why*, and we measure whether
-the recommendations actually work. If an idea doesn't hold up in his data, we
+the recommendations actually work. If an idea doesn't hold up in the data, we
 drop it.
+
+## About Dad (design constraints)
+- **Little or no data entry.** The app has to be useful even if he never types anything.
+- **Doesn't photograph his catches.**
+- **Open water only, no ice fishing.**
+- **One place for everything:** a single UI that works on his phone *and* a laptop.
 
 Status key: 💡 idea · 🔍 needs verifying (does the data exist / cover Whiteface?) · ✅ verified · 🛠️ built
 
@@ -12,14 +18,30 @@ Status key: 💡 idea · 🔍 needs verifying (does the data exist / cover White
 
 ## 1. Core product
 
+The core is a **lake intelligence app**: everything about Whiteface in one place,
+fed by public data, and useful with **zero input from Dad**. Anything he adds is a bonus.
+
+### One UI, phone + laptop
 | Status | Piece | Notes |
 |---|---|---|
-| 💡 | **Catch log (phone web app)** | Huge buttons, one tap on "FISH" auto-records GPS, time and conditions. Must work offline (spotty cell signal on the lake). Details optional: species, length, lure, depth, water temp. |
-| 💡 | **Effort tracking** | Log *where and how long he fished*, including skunk trips, not just catches. Without this, a catch map only shows where he happens to fish. Catch per hour is the real metric. Auto-record the boat's GPS track while a trip is running. |
-| 💡 | **Conditions dashboard** | Wind, clouds, light, temperature trend, sunrise/sunset, and the best windows for today. |
-| 💡 | **Recommendation engine** | Rules based on solid fish biology, updated by his own data (Bayesian: biology is the starting point, his catches adjust it). Output: area type + depth range + presentation + reasons. |
-| 💡 | **Scorekeeping for the engine** | Record what the app recommended each trip against what actually happened. A running hit rate keeps us honest. |
-| 💡 | **Custom map** | Layer the DNR contours, his sonar data, the old river channel, structure, and his catches/effort. |
+| 💡 | **Responsive web app (PWA) on this GitHub Pages site** | Same URL on phone and laptop. Installs to his home screen like an app. Phone layout: big text, quick glance. Laptop layout: big map plus panels for digging in. |
+| 💡 | **Offline mode** | Cache the map and today's plan before he leaves, so it works with no signal on the lake. |
+| 💡 | **Data pipeline** | Live data like weather is fetched in the browser. Heavy data (satellite, USGS models, DNR files) is processed on a schedule (GitHub Actions) into static files the app loads. No server to maintain. |
+
+### Screens
+| Status | Screen | Notes |
+|---|---|---|
+| 💡 | **Today** | "Best bets" for today: where, what depth, what to use, best hours, and why. Plus wind, light, temperatures and the water level. |
+| 💡 | **Map** | One layered map: DNR contours, sonar contours, old river channel, drop-offs, weeds, today's wave exposure, recommended zones. Layers toggle on and off. |
+| 💡 | **Lake** | Fish populations and size structure from DNR surveys, stocking, clarity, temperature by depth, and the season stage (spawn, summer, fall). |
+| 💡 | **Forecast** | Rating for the next several days, so he can pick which day to go. |
+
+### Recommendations
+| Status | Piece | Notes |
+|---|---|---|
+| 💡 | **Recommendation engine** | Rules based on solid fish biology plus public data. Output: area type + depth range + presentation + best hours + reasons. Works with no personal data. |
+| 💡 | **Personal tuning (optional)** | If we get any of his data (see section 5), it adjusts the rules: biology is the starting point, his results shift it. |
+| 💡 | **Scorekeeping** | Harder without his input. Options: one optional 👍/👎 after a trip, or someone asks him "how'd you do?" and enters it. Even a few results per season help. |
 
 ## 2. What the biology supports (rules engine inputs)
 
@@ -67,6 +89,7 @@ Status key: 💡 idea · 🔍 needs verifying (does the data exist / cover White
 | 💡 | Sonar logs: depth + bottom hardness | Rock vs mud vs weeds; hard-to-soft transitions |
 | 💡 | Sonar logs: fish marks | Auto-detect fish arches along his tracks, so we know where fish are even when they aren't biting |
 | 💡 | Fish finder auto-mapping (Garmin Quickdraw / Humminbird AutoChart / Lowrance Genesis) | His unit may build contours itself. Depends on his model. |
+| 💡 | Fish finder companion apps (e.g. Garmin ActiveCaptain) | Some sync contours and waypoints to a phone automatically. Could mean zero effort for him. Depends on his model. |
 | 💡 | Sentinel-2 imagery | Weed bed extent in the shallows, seasonal weed growth |
 
 ### Water conditions
@@ -96,17 +119,21 @@ Status key: 💡 idea · 🔍 needs verifying (does the data exist / cover White
 | 💡 | **Spawn-timing model** | Degree-days after ice-out → walleye, crappie (~62°F), smallmouth, and panfish spawn windows |
 | 💡 | **Mayfly hatch prediction** | Water degree-days → Hexagenia emergence. The bite often slows while fish gorge. |
 | 💡 | **Oxygen floor** | Estimate the depth below which summer oxygen is too low; rule those depths out |
-| 💡 | **Ice safety (winter)** | Freezing degree-days → estimated ice thickness. Useful safety feature for ice fishing. |
-| 💡 | **"Days like today"** | Find his past trips with similar conditions and show what worked |
+| 💡 | **"Days like today"** | Find past days with similar conditions (his trips if we have them, fishing reports otherwise) and show what worked |
+| 💡 | **Day rating** | Combine the signals into a simple rating for each upcoming day |
 
 ## 5. Human and community data
 
+Personal data is optional. It has to come from things he already does, or from someone else doing the entry.
+
 | Status | Source | Notes |
 |---|---|---|
-| 💡 | **Backfill from his camera roll** | Old fish photos carry GPS and time. Rebuild years of catch history and match it to historical weather. Could estimate species and length from the photo. |
-| 💡 | **Interview Dad** | Record his known spots and patterns as a starting knowledge base |
+| 💡 | **Waypoints already on his fish finder** | Many anglers mark spots on the unit. Export them once and we have his spots without any new habit. |
+| 💡 | **Fish finder logs/sync** | If his unit records or syncs automatically, his trips come in with no typing |
+| 💡 | **Interview Dad (one-time, you do it)** | His known spots and patterns become a starting knowledge base the data can confirm or correct |
+| 💡 | **Post-trip check-in by family** | You ask "how'd you do, where, on what?" and enter it for him |
+| 💡 | **Optional one-tap "fish" button** | There if he ever wants it; nothing depends on it |
 | 💡 | Fishing reports | Bait shops, DNR, forums, local Facebook groups. Pull out species, depth and bait with an LLM. Include similar nearby reservoirs. |
-| 💡 | Ice-house clusters in winter imagery | Where the locals fish. Free imagery is likely too low-resolution; check Google Earth historical. |
 | 💡 | Bird activity (eBird: gulls, cormorants, loons, eagles) | Possible baitfish proxy. Probably weak. |
 
 ## 6. Hardware options
@@ -119,18 +146,25 @@ Status key: 💡 idea · 🔍 needs verifying (does the data exist / cover White
 
 ## 7. Make it easy for Dad
 
-- One-tap logging; everything else optional.
-- Laminated card taped to the console for the fish finder's record button.
-- A trip out together to set up the sonar recording the first time.
-- Big text, readable in sunlight, works with gloves on.
+- Zero required input. Open it and it tells him something useful.
+- One link that works on phone and laptop; install to his home screen.
+- Big text, high contrast, readable in sunlight.
+- If we use his fish finder data: a laminated card taped to the console for the record button, and a trip out together to set it up.
+
+## Dropped (don't fit Dad)
+- ~~Rebuilding history from his camera roll~~: he doesn't take catch photos.
+- ~~Ice safety / ice thickness~~ and ~~ice-house clusters~~: he doesn't ice fish. (Ice-out dates still matter for spring timing.)
+- ~~Catch log as the core~~: now optional, not required.
 
 ---
 
 ## Open questions
 - [ ] Dad's fish finder brand and model
 - [ ] Main target species (walleye? pike? crappie? smallmouth?)
-- [ ] Open water only, or ice fishing too?
-- [ ] Does he have years of fish photos on his phone?
+- [x] Open water only, or ice fishing too? → **Open water only**
+- [x] Does he have years of fish photos on his phone? → **No**
+- [ ] Does he mark waypoints on his fish finder?
+- [ ] iPhone or Android? (affects home-screen install and offline behavior)
 
 ## Next research steps
 1. Pre-reservoir maps: dam date, available historical topos and aerial photos.
