@@ -65,9 +65,24 @@ const vmScene = new THREE.Scene();
 const vmCam = new THREE.PerspectiveCamera(54, 1, 0.045, 10);
 vmScene.add(new THREE.HemisphereLight(0xdde6ff, 0x3a3530, 1.5));
 const vmSun = new THREE.DirectionalLight(0xffffff, 1.8); vmSun.position.set(0.4, 1, 0.5); vmScene.add(vmSun);
+/* viewmodel rig, like a shooter's first-person lighting: a soft fill from the viewer so the gun's near side isn't a black silhouette, and a cool rim from behind that traces its edges */
+const vmFill = new THREE.DirectionalLight(0xfff1e0, 0.85); vmFill.position.set(-0.6, 0.25, 1); vmScene.add(vmFill);
+const vmRim = new THREE.DirectionalLight(0xbfd6ff, 1.1); vmRim.position.set(0.7, 0.5, -1); vmScene.add(vmRim);
 let shadowsOn = false;
 let dynScale = 1, dynAcc = 0, dynN = 0;
 let composer = null, postFailed = false;
+/* Cinematic colour grade (modern-shooter look): gentle filmic contrast, teal shadows / warm highlights, a touch more saturation,
+   soft vignette and fine animated film grain. Runs after tone mapping, so it shapes the final image like a colourist's LUT would. */
+const GRADE = { uniforms: { tDiffuse: { value: null }, time: { value: 0 }, amount: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float time, amount; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb, o = c; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.1);                                              /* saturation */
+      c = c + (c - 0.5) * 0.12 * (1.0 - abs(c - 0.5) * 1.6);                 /* soft S-curve contrast */
+      c += vec3(-0.012, 0.006, 0.02) * (1.0 - smoothstep(0.0, 0.5, l)) + vec3(0.03, 0.012, -0.022) * smoothstep(0.45, 1.0, l); /* split tone */
+      vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.55;                       /* vignette */
+      c += (h(vUv * vec2(1931.0, 1097.0) + fract(time)) - 0.5) * 0.028;      /* film grain */
+      gl_FragColor = vec4(mix(o, clamp(c, 0.0, 1.0), amount), 1.0); }` };
 function setupPost() {
   if (!HQ || composer || postFailed || !window.BP_POST) return; const P = window.BP_POST;
   try {
@@ -76,6 +91,7 @@ function setupPost() {
     if (ULTRA) { const ao = new P.GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 16 }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 }); ao.blendIntensity = 0.9; c.addPass(ao); }
     c.addPass(new P.UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), ULTRA ? 0.32 : 0.22, 0.45, 0.88));
     c.addPass(new P.OutputPass());
+    if (P.ShaderPass) { const gr = new P.ShaderPass(GRADE); c.addPass(gr); c.grade = gr; } /* cinematic grade, in display space */
     c.addPass(new P.SMAAPass(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()));
     composer = c;
   } catch (e) { console.warn('post-processing unavailable', e); postFailed = true; composer = null; }
@@ -4380,7 +4396,8 @@ function loadMap(i) {
   scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
   if (stars) { scene.remove(stars); stars = null; } if (th.stars) { stars = makeStars(); scene.add(stars); }
   world.group.add(new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemi * (HQ ? 0.55 : 1)));
-  if (HQ) makeEnvMap(th);
+  makeEnvMap(th); /* every tier: one cheap pre-filtered sky so metal, glass and the gun in your hands reflect the world */
+  vmTheme(th);
   const sun = new THREE.DirectionalLight(th.sunLight, th.sun * (HQ ? 1.12 : 1)); world.sun = sun; world.sunDir = new V3(...th.shadowSun).normalize();
   const sd = new V3(...th.shadowSun).normalize(); sun.position.copy(sd).multiplyScalar(60); sun.target.position.set(0, 0, 0);
   world.group.add(sun, sun.target);
@@ -4428,13 +4445,16 @@ function loadMap(i) {
 
 // sky reflections for physically based materials
 let envRT = null;
+function vmTheme(th) { /* light the gun in your hands with this map's sun and sky, so it sits in the scene instead of looking pasted on */
+  try { vmSun.color.setHex(th.sunLight).lerp(new THREE.Color(0xffffff), 0.35); vmSun.intensity = 1.5 + 0.35 * (th.sun || 1); const sd = new V3(...(th.shadowSun || th.sunDir)).normalize(); vmSun.position.set(sd.x * 0.6 + 0.3, Math.max(0.5, sd.y), sd.z * 0.6 + 0.5);
+    const hm = vmScene.children.find(o => o.isHemisphereLight); if (hm) { hm.color.setHex(th.hemiSky).lerp(new THREE.Color(0xdde6ff), 0.4); hm.groundColor.setHex(th.hemiGround); hm.intensity = 1.25; } } catch (e) {} }
 function makeEnvMap(th) {
   try {
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
     const skyC = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), skyMat); es.add(skyC);
     const gnd = new THREE.Mesh(new THREE.CircleGeometry(99, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(th.farGround || 0x5a5a4a).multiplyScalar(0.7) })); gnd.position.y = -2; es.add(gnd);
     if (envRT) envRT.dispose(); envRT = pm.fromScene(es, 0.02); pm.dispose(); skyC.geometry.dispose(); gnd.geometry.dispose(); gnd.material.dispose();
-    scene.environment = envRT.texture; vmScene.environment = envRT.texture;
+    scene.environment = HQ ? envRT.texture : null; vmScene.environment = envRT.texture; /* Medium keeps its tuned world lighting; the gun always gets reflections */
   } catch (e) { console.warn('env map failed', e); }
 }
 // keep the sun's shadow map centred on the camera so shadows stay sharp on big maps
@@ -7000,7 +7020,7 @@ function frameStep(now) {
   sfx.listen(camera);
   updateSunShadow(); if (!composer && window.BP_POST) setupPost();
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
-  if (composer && !menuFrame) { composer.render(dt); renderer.setRenderTarget(null); }
+  if (composer && !menuFrame) { if (composer.grade) composer.grade.uniforms.time.value = (game.time * 7.13) % 1; composer.render(dt); renderer.setRenderTarget(null); }
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;
   if ((game.state === 'play' || game.state === 'paused' || game.state === 'dying' || game.state === 'armory') && settings.view !== 'third' && !(game.intro && (game.intro.showAvatar || game.intro.t < 3.95)) && !(game.outro && game.outro.t > 1.4) && !game.potg && !PRED.on && !game.nukeEnd) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
