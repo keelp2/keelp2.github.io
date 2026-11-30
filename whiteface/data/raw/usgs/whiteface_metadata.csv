@@ -1,0 +1,2 @@
+site_id,lake_name,state,centroid_lon,centroid_lat,max_depth,area,elevation,clarity,num_observ,driver_nldas_zipfile,driver_nldas_filepath,driver_gcm_cell_no,model_preds_ealstm_nldas,model_preds_glm_nldas,model_preds_glm_gcm,ealstm_group
+nhdhr_120020456,Whiteface Reservoir,MN,-92.17258368082487,47.30061746931163,12.5,14521717.4746377,442,1.117,275,meteorological_inputs_NLDAS_2.zip,NLDAS_time[0.379366]_x[262]_y[178].csv,17700,TRUE,TRUE,TRUE,Training
