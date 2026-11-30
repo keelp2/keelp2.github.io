@@ -22,7 +22,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] SMG — fluted receiver, port, cocking handle, selector, grooved handguard, ribbed mag
 - [x] LMG — feed-cover hinge + latch, port, charging handle, rivets, linked belt, perforated heat shield, gas block, pouch straps, slotted flash hider
 - [x] Shotgun — shell in the port, loading port + lifter, pins, tang safety, action bars, mag cap + swivel, barrel clamp, bead, ribbed pad
-- [ ] Sniper
+- [x] Sniper — fluted barrel, receiver seams, recoil lug, port, forend vents, bipod rail, ribbed mag, cheek riser, monopod, ribbed pad
 - [ ] Pistol / revolver
 - [ ] RPG
 
