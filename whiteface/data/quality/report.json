@@ -1,9 +1,9 @@
 {
- "run": "2026-11-30T19:03",
+ "run": "2026-11-30T19:04",
  "summary": {
   "ERROR": 0,
-  "WARN": 0,
-  "OK": 33
+  "WARN": 1,
+  "OK": 32
  },
  "results": [
   {
@@ -163,10 +163,10 @@
    "detail": ""
   },
   {
-   "level": "OK",
+   "level": "WARN",
    "dataset": "app/conditions.json",
    "check": "at least 7 days of recommendations",
-   "detail": "16"
+   "detail": "0"
   },
   {
    "level": "OK",
@@ -184,7 +184,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-11-30T19:03"
+   "detail": "2026-11-30T19:04"
   },
   {
    "level": "OK",
