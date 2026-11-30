@@ -15,7 +15,18 @@ drop it.
 - **Targets walleye first, but fishes for everything.**
 - **Mostly catch-and-release.** Success means catching fish, not keeping them.
 
-Status key: 💡 idea · 🔍 needs verifying (does the data exist / cover Whiteface?) · ✅ verified · 🛠️ built
+Status key: 💡 idea · 🔍 needs verifying · 📄 found in research, not yet checked against the original source · ✅ verified · 🛠️ built · ❌ ruled out
+
+**Research:** full report in [`reports/Whiteface Reservoir fishing data sources.md`](reports/Whiteface%20Reservoir%20fishing%20data%20sources.md), raw notes in [`research_notes/`](research_notes/). Round 1 (Nov 2026) ran with the data sites blocked, so most facts are 📄 until we pull the originals.
+
+## Key facts so far (📄 unless marked)
+- **DNR lake ID 69037500** (69-0375-00). Max depth ~35 ft. Area quoted anywhere from 3,592 to 5,440 acres (varies with water level and source).
+- **Dammed ~1922–23** on the Whiteface River and Skunk Creek. Owned and run by Minnesota Power (FERC Project 2360) as storage for its St. Louis River hydro plants.
+- **Water level:** summer target ~1,452.92 ft. Winter drawdown of up to ~4 ft starts ~Nov 1 and refills by ~Apr 1. Published on Minnesota Power's water-table page and in the NWS Duluth "RR1" text product.
+- **Fishery:** lots of small walleye (2022: 9.6 per gill net, mean 12.5 in, few over 20 in). The walleye catch rate is several times the statewide median, and there's been no walleye stocking since 1970 (natural reproduction). Pike, crappie and bluegill rated about average. **No smallmouth data found.**
+- **Clarity ~2 m Secchi** (stained water) and phosphorus 25 µg/L (grade B). That clarity is near the walleye light optimum.
+- **Regulations:** special panfish limits since 2021 (5 sunfish, 5 crappie daily), per one source only.
+- **Campground:** Forest Service Whiteface Reservoir Campground with boat launches.
 
 ---
 
@@ -44,7 +55,7 @@ fed by public data, and useful with **zero input from Dad**. Anything he adds is
 ### Recommendations
 | Status | Piece | Notes |
 |---|---|---|
-| 💡 | **Multi-species** | Walleye is the headline, plus a card for each other species in the lake (from DNR surveys: likely pike, smallmouth, crappie, perch, panfish). Includes "what's biting best today" across species. |
+| 💡 | **Multi-species** | Walleye is the headline, plus cards for pike, crappie, bluegill and perch. **Smallmouth only if a DNR survey confirms them.** Includes "what's biting best today" across species. |
 | 💡 | **Optimize for action, not keepers** | He releases most fish, so rank by expected catch rate, not size or harvest |
 | 💡 | **Release-care tips** | Real science: release mortality rises with warm water and when fish come up from deep water (barotrauma, ~25–30 ft+). Flag it on hot days or deep bites. |
 | 💡 | **Regulations** | Show limits and slots for reference; less central since he rarely keeps fish |
@@ -54,47 +65,52 @@ fed by public data, and useful with **zero input from Dad**. Anything he adds is
 
 ## 2. What the biology supports (rules engine inputs)
 
+*Revised after the research (see report). Some of my earlier picks were too confident.*
+
 **Strong:**
-- Water temperature → seasonal phase (spawn, post-spawn, summer, fall, ice).
-- Light: walleye feed in low light (dawn, dusk, clouds, chop, stained water).
-- Wind: windblown shorelines concentrate food, then baitfish, then predators.
-- Structure and edges: breaklines, weed edges, hard-to-soft bottom transitions.
-- Presentation matched to water temperature (slow and small when cold).
+- **Water temperature → seasonal phase and spawn timing.** Walleye spawn ~42–50°F, grow best ~68–75°F. Spawn order: pike → walleye → perch → smallmouth → crappie → bluegill.
+- **Light.** Clarity, time of day and cloud cover. Walleye habitat is best near ~2 m Secchi (Whiteface is right there). In stained water walleye also feed in daytime, so the midday penalty should be moderate.
+- **Recent fishing pressure.** Strong for pike (catch rate drops after heavy pressure), plausible for walleye. New factor: weekends and holidays vs weekdays.
+- **Release mortality vs water temperature and depth.** Mille Lacs walleye: 0% below 68°F, 12% above. Barotrauma risk deeper than ~30 ft (only Whiteface's deepest hole).
 
-**Weak or mixed. Show these, log them, let his data decide:**
-- Barometric pressure.
-- Lure color (contrast matters somewhat in stained water).
+**Mixed. Use a small weight:**
+- Structure and edges (sensible, but thin direct evidence on catch rates).
+- Moon phase/position: a small positive effect for walleye in one large Wisconsin study.
+- Lure color: the best color shifts with clarity (Lake Erie app data).
 
-**Mostly folklore. Log it only to test it:**
-- Solunar tables and moon phase.
+**Weak. Show it, don't lean on it:**
+- ~~Strong~~ Wind / "walleye chop": no direct test, one tracking study found no effect.
+- ~~Strong~~ Presentation matched to temperature: common practice, little hard evidence.
+- Barometric pressure: no peer-reviewed walleye effect found.
+- Mayfly hatches: real prey, but catch effects aren't quantified.
 
 ## 3. Data sources
 
 ### Lake and fish basics
 | Status | Source | What it gives us |
 |---|---|---|
-| 🔍 | MN DNR LakeFinder | Depth contour map, lake stats, fishing regulations |
-| 🔍 | MN DNR fish survey reports | Netting catch rates by species, size and age structure, year-class strength ("lots of 15–18 in walleye right now") |
-| 🔍 | MN DNR stocking records | Fry/fingerling stocking years, so we can predict which year classes reach keeper size |
-| 🔍 | MN Geospatial Commons | Downloadable lake depth contours (GIS) |
-| 🔍 | DNR historical ice-in/ice-out dates | Season calibration, spawn-timing model |
+| 📄 | MN DNR LakeFinder | Depth contour map, lake stats, fishing regulations |
+| 📄 | MN DNR fish survey reports (2017 standard, 2017–18 creel, 2022 assessment) | Netting catch rates by species, size and age structure, year-class strength ("lots of 15–18 in walleye right now") |
+| 📄 | MN DNR stocking records | No walleye stocking since 1970 (natural reproduction), so year-class strength comes from surveys, not stocking |
+| 📄 | MN Geospatial Commons | "Lake Bathymetric Outlines, Contours, and DEM" (~1,900 lakes, file geodatabase + ArcGIS services). Is Whiteface in it? |
+| 📄 | DNR historical ice-out/ice-in dates | No Whiteface record found yet; may need a nearby long-record lake, or detect ice-out from Sentinel-2 (proven within ~3 days) |
 
 ### Water temperature (the big gap)
 | Status | Source | Notes |
 |---|---|---|
-| 🔍 | **USGS modeled lake temperatures** (process-guided deep learning, thousands of MN lakes) | Daily temperature at every depth. Is Whiteface included? How current is it? |
-| 🔍 | **USGS walleye thermal-optical habitat estimates** | How much of the lake has walleye-preferred temperature *and* light |
-| 🔍 | Landsat 8/9 thermal band | Free surface-temperature map about every 8 days (~100 m pixels). Warm bays in spring. |
+| 📄 | **USGS modeled lake temperatures** | Willard 2022 (surface, 185k lakes, 1980–2020) and Corson-Dosch 2023 (full water column, 1979–Apr 2022). Almost certainly include Whiteface. **Not real time; ends 2022.** Use them to calibrate our own model. |
+| 📄 | **USGS walleye thermal-optical habitat (TOHA)** | 881 MN lakes, 1980–2018. Is Whiteface one of them? |
+| 📄 | Landsat 8/9 thermal band | ~1.3°C error in open water, ~4.9°C near shore. Main basin and wide bays only. No-key access via Planetary Computer. |
 | 💡 | His fish finder's temp reading | Most accurate. He types it into the log, or we OCR a photo of the screen. |
-| 💡 | Estimate from air temperature | Fallback model using recent air temps |
+| 💡 | **Estimate from air temperature (air2water)** | **Main plan for current water temp:** calibrate on USGS 1980–2022, drive with Open-Meteo, check against Landsat |
 | 💡 | DIY temperature string | Loggers at several depths on a buoy ($50–100). Real temperature-by-depth all season. |
 
 ### Structure and the bottom
 | Status | Source | Notes |
 |---|---|---|
-| 🔍 | **Pre-reservoir USGS historical topo maps / old aerial photos** | The original river channel, creeks, roads and building sites now underwater. Classic reservoir structure most anglers never find. When was the dam built? |
-| 💡 | **Drawdown shorelines from satellite** | Shoreline at each known water level = a depth contour. Stack many dates to map the shallows. |
-| 🔍 | MN statewide LiDAR | Bank steepness above water predicts drop-offs below it |
+| 📄 | **Pre-reservoir maps** | Dam ~1922–23, so **all USGS topos and aerials (oldest 1939–40) are after flooding.** Only the 1800s General Land Office survey plats and notes (BLM GLO Records / MN DNR) show the river before it. Still worth georeferencing for the old channel. |
+| 📄 | **Drawdown shorelines from satellite** | Limited: most of the drawdown happens under ice. Open-water range is small. |
+| 📄 | MN statewide LiDAR | 2011 Arrowhead collection + 2021–24 statewide refresh. Doesn't see underwater; gives bank slope, canopy height (shading) and the pool level on the flight date. |
 | 💡 | Sonar logs: depth + bottom hardness | Rock vs mud vs weeds; hard-to-soft transitions |
 | 💡 | Sonar logs: fish marks | Auto-detect fish arches along his tracks, so we know where fish are even when they aren't biting |
 | 💡 | Fish finder auto-mapping (Garmin Quickdraw / Humminbird AutoChart / Lowrance Genesis) | His unit may build contours itself. Depends on his model. |
@@ -104,17 +120,17 @@ fed by public data, and useful with **zero input from Dad**. Anything he adds is
 ### Water conditions
 | Status | Source | Notes |
 |---|---|---|
-| 🔍 | MPCA water quality data | Historical Secchi clarity readings, temperature and oxygen profiles: does it stratify? Is there an oxygen floor in summer? |
+| 📄 | MPCA water quality data | Secchi ~2 m, TP 25 µg/L, stable clarity. **No oxygen or temperature profiles found yet.** Likely mixes most of the summer (shallow, large). |
 | 💡 | Sentinel-2 imagery | Algae blooms, mud lines and clarity, ice-out date |
-| 🔍 | Reservoir water level / dam outflow (Minnesota Power?) | Level changes, current near the dam and channel |
-| 🔍 | USGS stream gauges on inflows | Inflow mouths after rain = current, warmer and stained water, food |
+| 📄 | Reservoir water level (Minnesota Power water table, NWS Duluth RR1) | **Start logging daily ASAP:** history we don't record is lost |
+| ❌ | USGS stream gauges | Whiteface River gauges are discontinued; no real-time flow. Use rainfall instead. |
 | 💡 | Rainfall history (Open-Meteo) | Runoff, staining, and inflow activity |
 
 ### Weather and light
 | Status | Source | Notes |
 |---|---|---|
-| 💡 | Open-Meteo (forecast + historical) | Wind, gusts, cloud cover, temperature, pressure, rain. Free. |
-| 💡 | National Weather Service API | Forecast backup, alerts |
+| 📄 | Open-Meteo (forecast + historical) | Free, no key, non-commercial, <10k calls/day, CC BY 4.0 attribution |
+| 📄 | National Weather Service API | Needs a User-Agent header browsers can't set, so fetch it from a scheduled job |
 | 💡 | Sun position (computed) | Exact |
 
 ## 4. Derived signals (computed by us)
@@ -127,7 +143,7 @@ fed by public data, and useful with **zero input from Dad**. Anything he adds is
 | 💡 | **Shoreline shading** | Sun angle + LiDAR tree and terrain heights → which banks are shaded at a given hour |
 | 💡 | **Spawn-timing model** | Degree-days after ice-out → walleye, crappie (~62°F), smallmouth, and panfish spawn windows |
 | 💡 | **Mayfly hatch prediction** | Water degree-days → Hexagenia emergence. The bite often slows while fish gorge. |
-| 💡 | **Oxygen floor** | Estimate the depth below which summer oxygen is too low; rule those depths out |
+| 🔍 | **Oxygen floor** | Blocked: no oxygen profiles found. Probably minor in a shallow, mixed lake. |
 | 💡 | **"Days like today"** | Find past days with similar conditions (his trips if we have them, fishing reports otherwise) and show what worked |
 | 💡 | **Day rating** | Combine the signals into a simple rating for each upcoming day |
 
@@ -142,7 +158,8 @@ Personal data is optional. It has to come from things he already does, or from s
 | 💡 | **Interview Dad (one-time, you do it)** | His known spots and patterns become a starting knowledge base the data can confirm or correct |
 | 💡 | **Post-trip check-in by family** | You ask "how'd you do, where, on what?" and enter it for him |
 | 💡 | **Optional one-tap "fish" button** | There if he ever wants it; nothing depends on it |
-| 💡 | Fishing reports | Bait shops, DNR, forums, local Facebook groups. Pull out species, depth and bait with an LLM. Include similar nearby reservoirs. |
+| 📄 | Fishing reports | No regular Whiteface report exists. Explore Minnesota weekly updates are scrapeable. DNR regional outlooks. Bait shops/forums still to check. Fishbrain has no public API. |
+| 💡 | **Fishing pressure proxy** | Weekends, holidays, campground occupancy (Recreation.gov) as a pressure signal |
 | 💡 | Bird activity (eBird: gulls, cormorants, loons, eagles) | Possible baitfish proxy. Probably weak. |
 
 ## 6. Hardware options
@@ -175,9 +192,16 @@ Personal data is optional. It has to come from things he already does, or from s
 - [ ] Does he mark waypoints on his fish finder?
 - [x] iPhone or Android? → **iPhone**
 
-## Next research steps
-1. Pre-reservoir maps: dam date, available historical topos and aerial photos.
-2. USGS modeled temperature and walleye habitat data: is Whiteface covered, and how current is it?
-3. DNR survey, stocking and contour data for Whiteface.
-4. MPCA water quality records for Whiteface.
-5. Reservoir level and outflow data source.
+## Next steps
+**Network:** the session environment now allows the main data sites (DNR, USGS, MPCA, Open-Meteo, NWS, Minnesota Power, satellite catalogs). Round 2 can pull the originals.
+
+1. Snapshot the DNR LakeFinder survey, stocking and regulation records for 69037500 (settles most conflicts: acreage, survey years, smallmouth, panfish limits).
+2. Start a daily job that logs the reservoir level (Minnesota Power / NWS RR1).
+3. Confirm Open-Meteo works directly from the browser.
+4. Check whether Whiteface is in the DNR bathymetry dataset and the USGS TOHA and temperature datasets; download what's there.
+5. Pull Water Quality Portal / MPCA records (Secchi, any temperature or oxygen profiles).
+6. Calibrate the air2water water-temperature model.
+7. Find and georeference the GLO survey plats for the old river channel.
+8. LiDAR: bank slope, canopy shading, flight-day pool level.
+9. Landsat surface-temperature history over the main basin; Sentinel-2 ice-out history.
+10. **Deep analysis:** combine it all into the first recommendation model.
