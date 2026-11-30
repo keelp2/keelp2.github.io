@@ -142,6 +142,30 @@ def main(check_fresh=True):
         check_dupes(ds, rs, "date")
         check_range(ds, rs, "water_temp_f", 32, 90)
 
+    # App bundle + recommendations
+    path = os.path.join(D, "app", "conditions.json")
+    if os.path.exists(path):
+        app = json.load(open(path))
+        recs = app.get("recommendations", [])
+        add("OK" if len(recs) >= 7 else "WARN", "app/conditions.json", "at least 7 days of recommendations", f"{len(recs)}")
+        bad = [r["date"] for r in recs if not 0 <= r.get("rating", -1) <= 5 or not r.get("summary")]
+        add("ERROR" if bad else "OK", "app/conditions.json", "every recommendation has rating 0-5 and summary", f"{bad[:3]}" if bad else "")
+        deep = [r["date"] for r in recs for sp in r["species"].values()
+                if r.get("stage") and sp.get("depth_ft") and sp["depth_ft"][1] > 37]
+        add("ERROR" if deep else "OK", "app/conditions.json", "no recommended depth deeper than the lake", f"{deep[:3]}" if deep else "")
+        if check_fresh:
+            gen = dt.datetime.fromisoformat(app["generated"])
+            add("OK" if now - gen <= dt.timedelta(hours=30) else "ERROR", "app/conditions.json", "generated within 30 h", app["generated"])
+    else:
+        add("ERROR", "app/conditions.json", "exists", "missing")
+
+    # Depth grid vs USGS hypsography
+    path = os.path.join(D, "quality", "depth_grid_check.json")
+    if os.path.exists(path):
+        c = json.load(open(path))
+        add("OK" if c["max_abs_diff_pct"] <= 5 else "WARN", "gis/depth_grid.npz",
+            "area-by-depth within 5 points of USGS", f"max diff {c['max_abs_diff_pct']:.1f} points")
+
     # Models
     for name, key, limit in [("water_temp_params.json", "validation", None), ("ice_params.json", None, None)]:
         path = os.path.join(D, "models", name)

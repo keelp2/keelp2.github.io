@@ -1,0 +1,290 @@
+{
+ "season_summary_1981_2026": {
+  "ice_out": {
+   "median": "Apr 22",
+   "earliest": "Mar 24",
+   "latest": "May 09",
+   "trend_days_per_decade": -0.45
+  },
+  "walleye_spawn_start": {
+   "median": "Apr 26",
+   "earliest": "Apr 02",
+   "latest": "May 11",
+   "trend_days_per_decade": -0.55
+  },
+  "summer_start": {
+   "median": "Jun 16",
+   "earliest": "May 28",
+   "latest": "Jul 03",
+   "trend_days_per_decade": -1.13
+  },
+  "fall_start": {
+   "median": "Sep 26",
+   "earliest": "Sep 15",
+   "latest": "Oct 15",
+   "trend_days_per_decade": 2.27
+  },
+  "ice_in": {
+   "median": "Nov 20",
+   "earliest": "Nov 05",
+   "latest": "Dec 04",
+   "trend_days_per_decade": 1.2
+  },
+  "open_water_days": {
+   "median": 211.0,
+   "min": 189,
+   "max": 248,
+   "trend_per_decade": 1.84,
+   "r": 0.19
+  },
+  "max_water_f": {
+   "median": 78.65,
+   "min": 74.3,
+   "max": 84.1,
+   "trend_per_decade": 0.19,
+   "r": 0.12
+  },
+  "days_over_75f": {
+   "median": 20.5,
+   "min": 0,
+   "max": 52,
+   "trend_per_decade": 0.76,
+   "r": 0.08
+  },
+  "oxygen_high_days": {
+   "median": 75.0,
+   "min": 50,
+   "max": 88,
+   "trend_per_decade": 1.77,
+   "r": 0.27
+  }
+ },
+ "by_month": {
+  "Apr": {
+   "avg_water_f": 36.6,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 0,
+   "pct_days_wind_under_20mph": 98,
+   "pct_days_wind_under_12mph": 54,
+   "main_stages": [
+    "ice 65%",
+    "ice-out / cold water 17%"
+   ]
+  },
+  "May": {
+   "avg_water_f": 55.1,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 0,
+   "pct_days_wind_under_20mph": 98,
+   "pct_days_wind_under_12mph": 55,
+   "main_stages": [
+    "post-spawn 57%",
+    "spawn 19%"
+   ]
+  },
+  "Jun": {
+   "avg_water_f": 67.8,
+   "pct_oxygen_high": 47,
+   "pct_oxygen_moderate": 41,
+   "pct_days_wind_under_20mph": 99,
+   "pct_days_wind_under_12mph": 63,
+   "main_stages": [
+    "summer 51%",
+    "early summer 46%"
+   ]
+  },
+  "Jul": {
+   "avg_water_f": 74.2,
+   "pct_oxygen_high": 99,
+   "pct_oxygen_moderate": 1,
+   "pct_days_wind_under_20mph": 100,
+   "pct_days_wind_under_12mph": 75,
+   "main_stages": [
+    "summer 100%",
+    "early summer 0%"
+   ]
+  },
+  "Aug": {
+   "avg_water_f": 72.9,
+   "pct_oxygen_high": 94,
+   "pct_oxygen_moderate": 6,
+   "pct_days_wind_under_20mph": 100,
+   "pct_days_wind_under_12mph": 73,
+   "main_stages": [
+    "summer 94%",
+    "late summer / early fall 6%"
+   ]
+  },
+  "Sep": {
+   "avg_water_f": 64.6,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 61,
+   "pct_days_wind_under_20mph": 99,
+   "pct_days_wind_under_12mph": 61,
+   "main_stages": [
+    "late summer / early fall 60%",
+    "summer 23%"
+   ]
+  },
+  "Oct": {
+   "avg_water_f": 50.5,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 0,
+   "pct_days_wind_under_20mph": 98,
+   "pct_days_wind_under_12mph": 54,
+   "main_stages": [
+    "fall 82%",
+    "late fall 14%"
+   ]
+  },
+  "Nov": {
+   "avg_water_f": 36.6,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 0,
+   "pct_days_wind_under_20mph": 98,
+   "pct_days_wind_under_12mph": 60,
+   "main_stages": [
+    "late fall 57%",
+    "ice 37%"
+   ]
+  }
+ },
+ "habitat_acres_by_depth": {
+  "0-4 ft": 872,
+  "4-8 ft": 847,
+  "8-13 ft": 968,
+  "13-20 ft": 1049,
+  "20-25 ft": 585,
+  "25-40 ft": 214
+ },
+ "habitat_note": {
+  "lake_acres_grid": 4534,
+  "acres_shallower_than_15ft": 3131,
+  "pct_lake_usable_during_high_oxygen_squeeze": 69
+ },
+ "survey_trends": {
+  "WAE": {
+   "gear": "Standard gill nets",
+   "first": [
+    1968,
+    5.67
+   ],
+   "last": [
+    2022,
+    9.67
+   ],
+   "change_per_decade": 0.55,
+   "r": 0.7,
+   "n_surveys": 7
+  },
+  "NOP": {
+   "gear": "Standard gill nets",
+   "first": [
+    1968,
+    1.5
+   ],
+   "last": [
+    2022,
+    2.33
+   ],
+   "change_per_decade": -0.03,
+   "r": -0.09,
+   "n_surveys": 7
+  },
+  "YEP": {
+   "gear": "Standard gill nets",
+   "first": [
+    1968,
+    2.67
+   ],
+   "last": [
+    2022,
+    1.53
+   ],
+   "change_per_decade": -0.26,
+   "r": -0.83,
+   "n_surveys": 7
+  },
+  "BLG": {
+   "gear": "Standard trap nets",
+   "first": [
+    1968,
+    0.06
+   ],
+   "last": [
+    2022,
+    3.26
+   ],
+   "change_per_decade": 0.77,
+   "r": 0.85,
+   "n_surveys": 7
+  },
+  "BLC": {
+   "gear": "Standard trap nets",
+   "first": [
+    1968,
+    0.06
+   ],
+   "last": [
+    2022,
+    1.37
+   ],
+   "change_per_decade": 0.39,
+   "r": 0.66,
+   "n_surveys": 7
+  },
+  "RKB": {
+   "gear": "Standard trap nets",
+   "first": [
+    1968,
+    0.5
+   ],
+   "last": [
+    2022,
+    1.68
+   ],
+   "change_per_decade": 0.12,
+   "r": 0.47,
+   "n_surveys": 7
+  }
+ },
+ "walleye_size_by_survey": {
+  "1996": {
+   "n": 148,
+   "median_in": 10.0,
+   "pct_15_plus": 29,
+   "pct_20_plus": 5
+  },
+  "2001": {
+   "n": 126,
+   "median_in": 12.0,
+   "pct_15_plus": 24,
+   "pct_20_plus": 4
+  },
+  "2007": {
+   "n": 176,
+   "median_in": 11.0,
+   "pct_15_plus": 12,
+   "pct_20_plus": 1
+  },
+  "2012": {
+   "n": 166,
+   "median_in": 11.0,
+   "pct_15_plus": 32,
+   "pct_20_plus": 3
+  },
+  "2017": {
+   "n": 174,
+   "median_in": 14.0,
+   "pct_15_plus": 38,
+   "pct_20_plus": 5
+  },
+  "2022": {
+   "n": 196,
+   "median_in": 12.0,
+   "pct_15_plus": 21,
+   "pct_20_plus": 2
+  }
+ },
+ "n_years": 46
+}

@@ -1,9 +1,9 @@
 {
- "run": "2026-11-30T18:57",
+ "run": "2026-11-30T19:03",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
-  "OK": 28
+  "OK": 33
  },
  "results": [
   {
@@ -161,6 +161,36 @@
    "dataset": "derived/daily_conditions.csv",
    "check": "water_temp_f in [32, 90]",
    "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "app/conditions.json",
+   "check": "at least 7 days of recommendations",
+   "detail": "16"
+  },
+  {
+   "level": "OK",
+   "dataset": "app/conditions.json",
+   "check": "every recommendation has rating 0-5 and summary",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "app/conditions.json",
+   "check": "no recommended depth deeper than the lake",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "app/conditions.json",
+   "check": "generated within 30 h",
+   "detail": "2026-11-30T19:03"
+  },
+  {
+   "level": "OK",
+   "dataset": "gis/depth_grid.npz",
+   "check": "area-by-depth within 5 points of USGS",
+   "detail": "max diff 1.8 points"
   },
   {
    "level": "OK",

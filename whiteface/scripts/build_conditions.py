@@ -17,6 +17,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from wf_models import c_to_f, f_to_c, load_params, oxygen_squeeze, simulate_with_ice  # noqa: E402
+from wf_recommend import recommend  # noqa: E402
 
 D = os.path.join(HERE, "..", "data")
 LAT, LON = 47.325, -92.146
@@ -164,12 +165,29 @@ def main():
     by_date = {r["date"]: r for r in out}
     now_row = by_date.get(today) or out[-1]
     upcoming = [r for r in out if r["date"] >= today][:16]
+    # Recommendations for today + forecast days, using hourly forecast for best hours
+    recs = []
+    hourly_by_day = {}
+    if fc_hourly:
+        for i, t in enumerate(fc_hourly["time"]):
+            hourly_by_day.setdefault(t[:10], []).append({
+                "time": dt.datetime.fromisoformat(t), "cloud": fc_hourly["cloud_cover"][i],
+                "wind": fc_hourly["wind_speed_10m"][i], "precip_prob": fc_hourly["precipitation_probability"][i]})
+    sun = {}
+    if fc_daily:
+        for i, day in enumerate(fc_daily["time"]):
+            sun[day] = (dt.datetime.fromisoformat(fc_daily["sunrise"][i]), dt.datetime.fromisoformat(fc_daily["sunset"][i]))
+    for r in upcoming:
+        sr, ss = sun.get(r["date"], (None, None))
+        recs.append(recommend({k: str(v) for k, v in r.items()}, hourly_by_day.get(r["date"]), sr, ss))
+
     app = {
         "generated": dt.datetime.now().isoformat(timespec="minutes"),
         "lake": {"name": "Whiteface Reservoir", "dnr_id": "69037500", "lat": LAT, "lon": LON},
         "today": now_row,
         "level": level,
         "forecast_days": upcoming,
+        "recommendations": recs,
         "sun": ({"sunrise": fc_daily["sunrise"][:16], "sunset": fc_daily["sunset"][:16]} if fc_daily else None),
         "ice_out_predicted_this_year": iceout.get(dt.date.today().year, None) and iceout[dt.date.today().year].isoformat(),
         "models": {"water_temp": load_params()["validation"], "ice": {k: ice[k] for k in ("mae_days", "holdout_test_mae_days")},
@@ -179,6 +197,10 @@ def main():
     }
     os.makedirs(os.path.join(D, "app"), exist_ok=True)
     json.dump(app, open(os.path.join(D, "app", "conditions.json"), "w"), indent=1)
+    src = os.path.join(D, "gis", "structure.geojson")
+    if os.path.exists(src):
+        with open(src) as fi, open(os.path.join(D, "app", "structure.geojson"), "w") as fo:
+            fo.write(fi.read())
     print(f"conditions: {len(out)} days ({out[0]['date']}..{out[-1]['date']}); today {now_row['date']}: "
           f"water {now_row['water_temp_f']}F, {now_row['season_stage']}, ice={now_row['ice']}")
 

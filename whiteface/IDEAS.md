@@ -200,13 +200,11 @@ Personal data is optional. It has to come from things he already does, or from s
 - [x] iPhone or Android? → **iPhone**
 
 ## Next steps
-**Done in round 2:** DNR surveys ✅, water level logger 🛠️, water quality and oxygen ✅, USGS coverage ✅, depth maps ✅, satellite catalogs ✅.
+**Round 3 done** ([report](reports/Round%203%20analysis.md)): water temp model ✅ (±2.4–3.0 °C), ice-out model ✅ (±2.9 days), oxygen rule ✅, DNR depth GIS + structure ✅, data quality checks ✅ (33), recommendation engine v1 🛠️, all automated every 6 h 🛠️.
 
-1. **Merge to the default branch** so the scheduled logger starts (water level history is lost every day it isn't running). It will also finish the weather backfill (1986 → now).
-2. Calibrate the air2water water-temperature model (weather log + 349 measured temperatures).
-3. Oxygen-squeeze model: when does the deep water go bad? (heat + calm stretches, checked against 2019).
-4. Digitize the DNR depth maps (georeference the TIFs, trace contours, old river channel, bogs, timber).
-5. GitHub Action for satellite: Landsat surface temperature over the main basin, Sentinel-2 ice-out dates.
-6. Allow `gis.data.mn.gov` for the DNR bathymetry GIS layer (may save digitizing).
-7. **Deep analysis:** first recommendation model (season stage, light, oxygen, pressure proxy, structure).
-8. Then build the app.
+1. **Interview Dad** ([questions](DAD_INTERVIEW.md)): his spots and patterns.
+2. Collect a few trip outcomes per season to score the engine.
+3. Spot picker: tie recommendations to specific drop-offs/humps near his launch.
+4. Satellite Action: Landsat surface temp (model check), Sentinel-2 ice-out and weed beds.
+5. Hourly wind history to test windblown-shore effects against his reports.
+6. **Build the app** (phone + laptop) on `data/app/conditions.json` + `structure.geojson`.
