@@ -1,0 +1,388 @@
+{
+ "facts": {
+  "acres": 4567,
+  "max_depth_ft": 35,
+  "littoral_acres": 2934,
+  "shoreline_miles": 92.95,
+  "built": 1923,
+  "dnr_id": "69037500",
+  "secchi_median_ft": 4.0,
+  "secchi_n": 825,
+  "color": "Heavily tea-stained (70-160 PCU)",
+  "regs": "Sunfish 5 daily / 20 possession; black crappie 5 daily / 10 possession (since 2021). Walleye and pike: statewide rules; opener the Saturday before Mother's Day.",
+  "species": "Walleye, northern pike, black crappie, bluegill, pumpkinseed, rock bass, yellow perch, burbot, channel catfish, black bullhead. No smallmouth bass in any DNR survey."
+ },
+ "surveys": {
+  "Walleye": {
+   "gear": "gill net",
+   "points": [
+    [
+     1968,
+     5.67
+    ],
+    [
+     1996,
+     7.6
+    ],
+    [
+     2001,
+     8.07
+    ],
+    [
+     2007,
+     9.6
+    ],
+    [
+     2012,
+     7.67
+    ],
+    [
+     2017,
+     7.07
+    ],
+    [
+     2022,
+     9.67
+    ]
+   ]
+  },
+  "Northern pike": {
+   "gear": "gill net",
+   "points": [
+    [
+     1968,
+     1.5
+    ],
+    [
+     1996,
+     2.6
+    ],
+    [
+     2001,
+     1.67
+    ],
+    [
+     2007,
+     1.2
+    ],
+    [
+     2012,
+     0.87
+    ],
+    [
+     2017,
+     1.0
+    ],
+    [
+     2022,
+     2.33
+    ]
+   ]
+  },
+  "Yellow perch": {
+   "gear": "gill net",
+   "points": [
+    [
+     1968,
+     2.67
+    ],
+    [
+     1996,
+     2.67
+    ],
+    [
+     2001,
+     2.4
+    ],
+    [
+     2007,
+     1.6
+    ],
+    [
+     2012,
+     1.8
+    ],
+    [
+     2017,
+     1.4
+    ],
+    [
+     2022,
+     1.53
+    ]
+   ]
+  },
+  "Bluegill": {
+   "gear": "trap net",
+   "points": [
+    [
+     1968,
+     0.06
+    ],
+    [
+     1996,
+     1.18
+    ],
+    [
+     2001,
+     3.07
+    ],
+    [
+     2007,
+     2.94
+    ],
+    [
+     2012,
+     2.72
+    ],
+    [
+     2017,
+     5.17
+    ],
+    [
+     2022,
+     3.26
+    ]
+   ]
+  },
+  "Black crappie": {
+   "gear": "trap net",
+   "points": [
+    [
+     1968,
+     0.06
+    ],
+    [
+     1996,
+     1.06
+    ],
+    [
+     2001,
+     1.4
+    ],
+    [
+     2007,
+     2.88
+    ],
+    [
+     2012,
+     3.11
+    ],
+    [
+     2017,
+     1.78
+    ],
+    [
+     2022,
+     1.37
+    ]
+   ]
+  }
+ },
+ "walleye_size": {
+  "1996": {
+   "n": 148,
+   "median_in": 10.0,
+   "pct_15_plus": 29,
+   "pct_20_plus": 5
+  },
+  "2001": {
+   "n": 126,
+   "median_in": 12.0,
+   "pct_15_plus": 24,
+   "pct_20_plus": 4
+  },
+  "2007": {
+   "n": 176,
+   "median_in": 11.0,
+   "pct_15_plus": 12,
+   "pct_20_plus": 1
+  },
+  "2012": {
+   "n": 166,
+   "median_in": 11.0,
+   "pct_15_plus": 32,
+   "pct_20_plus": 3
+  },
+  "2017": {
+   "n": 174,
+   "median_in": 14.0,
+   "pct_15_plus": 38,
+   "pct_20_plus": 5
+  },
+  "2022": {
+   "n": 196,
+   "median_in": 12.0,
+   "pct_15_plus": 21,
+   "pct_20_plus": 2
+  }
+ },
+ "season": {
+  "ice_out": {
+   "median": "Apr 22",
+   "earliest": "Mar 24",
+   "latest": "May 09",
+   "trend_days_per_decade": -0.45
+  },
+  "walleye_spawn_start": {
+   "median": "Apr 26",
+   "earliest": "Apr 02",
+   "latest": "May 11",
+   "trend_days_per_decade": -0.55
+  },
+  "summer_start": {
+   "median": "Jun 16",
+   "earliest": "May 28",
+   "latest": "Jul 03",
+   "trend_days_per_decade": -1.13
+  },
+  "fall_start": {
+   "median": "Sep 26",
+   "earliest": "Sep 15",
+   "latest": "Oct 15",
+   "trend_days_per_decade": 2.27
+  },
+  "ice_in": {
+   "median": "Nov 20",
+   "earliest": "Nov 05",
+   "latest": "Dec 04",
+   "trend_days_per_decade": 1.2
+  },
+  "open_water_days": {
+   "median": 211.0,
+   "min": 189,
+   "max": 248,
+   "trend_per_decade": 1.84,
+   "r": 0.19
+  },
+  "max_water_f": {
+   "median": 78.65,
+   "min": 74.3,
+   "max": 84.1,
+   "trend_per_decade": 0.19,
+   "r": 0.12
+  },
+  "days_over_75f": {
+   "median": 20.5,
+   "min": 0,
+   "max": 52,
+   "trend_per_decade": 0.76,
+   "r": 0.08
+  },
+  "oxygen_high_days": {
+   "median": 75.0,
+   "min": 50,
+   "max": 88,
+   "trend_per_decade": 1.77,
+   "r": 0.27
+  }
+ },
+ "by_month": {
+  "Apr": {
+   "avg_water_f": 36.6,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 0,
+   "pct_days_wind_under_20mph": 98,
+   "pct_days_wind_under_12mph": 54,
+   "main_stages": [
+    "ice 65%",
+    "ice-out / cold water 17%"
+   ]
+  },
+  "May": {
+   "avg_water_f": 55.1,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 0,
+   "pct_days_wind_under_20mph": 98,
+   "pct_days_wind_under_12mph": 55,
+   "main_stages": [
+    "post-spawn 57%",
+    "spawn 19%"
+   ]
+  },
+  "Jun": {
+   "avg_water_f": 67.8,
+   "pct_oxygen_high": 47,
+   "pct_oxygen_moderate": 41,
+   "pct_days_wind_under_20mph": 99,
+   "pct_days_wind_under_12mph": 63,
+   "main_stages": [
+    "summer 51%",
+    "early summer 46%"
+   ]
+  },
+  "Jul": {
+   "avg_water_f": 74.2,
+   "pct_oxygen_high": 99,
+   "pct_oxygen_moderate": 1,
+   "pct_days_wind_under_20mph": 100,
+   "pct_days_wind_under_12mph": 75,
+   "main_stages": [
+    "summer 100%",
+    "early summer 0%"
+   ]
+  },
+  "Aug": {
+   "avg_water_f": 72.9,
+   "pct_oxygen_high": 94,
+   "pct_oxygen_moderate": 6,
+   "pct_days_wind_under_20mph": 100,
+   "pct_days_wind_under_12mph": 73,
+   "main_stages": [
+    "summer 94%",
+    "late summer / early fall 6%"
+   ]
+  },
+  "Sep": {
+   "avg_water_f": 64.6,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 61,
+   "pct_days_wind_under_20mph": 99,
+   "pct_days_wind_under_12mph": 61,
+   "main_stages": [
+    "late summer / early fall 60%",
+    "summer 23%"
+   ]
+  },
+  "Oct": {
+   "avg_water_f": 50.5,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 0,
+   "pct_days_wind_under_20mph": 98,
+   "pct_days_wind_under_12mph": 54,
+   "main_stages": [
+    "fall 82%",
+    "late fall 14%"
+   ]
+  },
+  "Nov": {
+   "avg_water_f": 36.6,
+   "pct_oxygen_high": 0,
+   "pct_oxygen_moderate": 0,
+   "pct_days_wind_under_20mph": 98,
+   "pct_days_wind_under_12mph": 60,
+   "main_stages": [
+    "late fall 57%",
+    "ice 37%"
+   ]
+  }
+ },
+ "habitat": {
+  "0-4 ft": 872,
+  "4-8 ft": 847,
+  "8-13 ft": 968,
+  "13-20 ft": 1049,
+  "20-25 ft": 585,
+  "25-40 ft": 214
+ },
+ "habitat_note": {
+  "lake_acres_grid": 4534,
+  "acres_shallower_than_15ft": 3131,
+  "pct_lake_usable_during_high_oxygen_squeeze": 69
+ },
+ "models": {
+  "water_temp_rmse_c": 2.98,
+  "water_temp_n_obs": 90,
+  "ice_out_mae_days": 2.9
+ }
+}

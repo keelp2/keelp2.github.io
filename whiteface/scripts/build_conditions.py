@@ -196,9 +196,10 @@ def main():
     for r in upcoming:
         sr, ss = sun.get(r["date"], (None, None))
         rec = recommend({k: str(v) for k, v in r.items()}, hourly_by_day.get(r["date"]), sr, ss)
-        for spec in rec["species"].values():
+        used = set()
+        for spec in sorted(rec["species"].values(), key=lambda v: -v.get("rating", 0)):
             if spec.get("rating", 0) > 0:
-                spec["spots"] = pick_spots(spec, structure)
+                spec["spots"] = pick_spots(spec, structure, used=used)
         recs.append(rec)
 
     app = {
