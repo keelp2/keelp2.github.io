@@ -18,6 +18,7 @@ addEventListener('keydown', e => {
   if (game.state !== 'play') return;
   if (e.code === 'KeyB') openArmory();
   if (e.code === 'KeyR') startReload();
+  if ((e.code === 'KeyI' && settings.inspect === 'i') || (e.code === 'KeyH' && settings.inspect === 'h')) startInspect();
   if (e.code === 'Digit1') switchTo(carry[0]);
   if (e.code === 'Digit2') switchTo(carry[1]);
   if (e.code === 'Digit3') switchTo(carry[2]);

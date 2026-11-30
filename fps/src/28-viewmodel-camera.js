@@ -62,6 +62,13 @@ function updateCamera(dt) {
       rz += tilt * roll - rack * 0.65; rx += -tilt * pitch + out * 0.1 + seat * 0.14 + Math.sin(p * 19) * 0.008 * tilt; ry += tilt * 0.22 + rack * 0.15; // present the mag well -> drop -> seat -> rack
       x -= tilt * 0.045 - rack * 0.03; y -= tilt * (C === 'LMG' ? 0.08 : 0.055) + out * 0.025 - seat * 0.03; z += rack * 0.045 - seat * 0.015; }
   }
+  { /* weapon inspect: roll it over to look down the left side, flip to the right side and top, settle back. Anything you do cancels it */
+    if (wst.inspT > 0) { wst.inspT -= dt; if (mouseL || mouseR || wst.reloading || wst.switchT > 0 || P.sprinting || ng.on || !P.alive) wst.inspT = 0; }
+    vm.insp = damp(vm.insp || 0, wst.inspT > 0 ? 1 : 0, wst.inspT > 0 ? 7 : 11, dt);
+    if (vm.insp > 0.001) { const T = 3.2, p = clamp(1 - Math.max(0, wst.inspT) / T, 0, 1), e = (a, b) => smooth(a, b, p), k = vm.insp, side = e(0.05, 0.3) * (1 - e(0.42, 0.62)), flip = e(0.48, 0.66) * (1 - e(0.82, 0.98));
+      const heavy = w.cat === 'LMG' || w.cat === 'SNIPER' ? 0.7 : 1, pist = w.cat === 'PISTOL';
+      rz += k * (side * 0.95 - flip * 0.5) * heavy; ry += k * (side * 0.55 - flip * 0.18) * heavy; rx += k * (side * 0.12 - flip * 0.12 + Math.sin(p * 9) * 0.01);
+      x -= k * (side * 0.07 - flip * 0.02) * (pist ? 0.6 : 1); y += k * (side * 0.035 + flip * 0.015); z -= k * (side * 0.03 - flip * 0.03) * (pist ? 0.5 : 1); } } /* the flip shows the ejection side and top without swinging the stock into your face */
   if (wst.switchT > 0) { const k = wst.switchT / w.swap; y -= k * 0.35; rx -= k * 0.6; }
   if (P.revK) { y -= P.revK * 0.32; rx -= P.revK * 0.7; rz += P.revK * 0.5; x += P.revK * 0.08; } // gun lowered aside while you work on a teammate
   if (!P.alive) y -= 0.5;
@@ -117,3 +124,4 @@ const dropped = [];
 function dropMag(m) { if (!m.mag) return; const c = m.mag.clone(); m.g.add(c); c.position.copy(m.mag.position); dropped.push({ o: c, vy: -0.4, vz: 0.15, t: 0, spin: 2 + Math.random() * 2 }); }
 function tickDroppedMags(dt) { for (let i = dropped.length - 1; i >= 0; i--) { const d = dropped[i]; d.t += dt; d.vy -= 9.8 * dt; d.o.position.y += d.vy * dt; d.o.position.z += d.vz * dt; d.o.rotation.x += d.spin * dt;
   if (d.t > 0.9) { d.o.parent && d.o.parent.remove(d.o); dropped.splice(i, 1); } } }
+function startInspect() { const w = WEAPONS[wst.cur]; if (settings.inspect === 'off' || w.melee || wst.reloading || wst.switchT > 0 || ng.on || !player.alive || wst.inspT > 0) return; wst.inspT = 3.2; sfx.play('mtap', { vol: 0.35 }); }

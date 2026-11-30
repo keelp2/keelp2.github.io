@@ -63,6 +63,7 @@ function switchTo(i) {
 }
 function startReload() {
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.melee) return;
+  if (!wst.reloading && s.mag >= w.mag && wst.switchT <= 0) { startInspect(); return; } /* reloading a full mag looks the gun over instead, like CoD */
   if (wst.reloading || s.mag >= w.mag || s.res <= 0 || wst.switchT > 0) return;
   wst.reloading = true; wst.reloadT = w.shell ? w.reload + 0.15 : w.reload * (s.mag > 0 ? 0.85 : 1); wst.reloadTotal = wst.reloadT; wst.rlEmpty = s.mag === 0 && !w.shell; wst.rlEv = 0;
   sfx.play(w.shell ? 'shell' : 'magout');
