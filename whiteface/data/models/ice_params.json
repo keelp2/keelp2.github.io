@@ -1,0 +1,11 @@
+{
+  "beta": 0.5,
+  "gamma": 150,
+  "base": -3,
+  "mae_days": 2.1,
+  "holdout_test_mae_days": 2.9,
+  "n_years": 41,
+  "bias_days": -0.5,
+  "pct_within_5_days": 88,
+  "calibration": "DNR ice-out: Whiteface (2004-2015, 6 yrs) else Loon Lake 69042600 (10.7 km), 1981-2026"
+}

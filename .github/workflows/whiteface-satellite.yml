@@ -1,0 +1,34 @@
+name: whiteface satellite check
+on:
+  schedule:
+    - cron: '43 9 * * 1'   # weekly (Mon); Landsat revisits every 8 days
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: whiteface-log
+  cancel-in-progress: false
+jobs:
+  landsat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy scipy rasterio
+      - name: New Landsat scenes vs water temperature model
+        run: python whiteface/scripts/landsat_check.py "$(date +%Y)"
+        timeout-minutes: 40
+      - name: Refresh accuracy numbers and app lake file
+        if: always()
+        run: |
+          python whiteface/scripts/check_data.py || true
+          python whiteface/scripts/build_app_data.py
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "whiteface-logger"
+          git config user.email "actions@users.noreply.github.com"
+          git add whiteface/data/processed/landsat_surface_temp.csv whiteface/data/quality whiteface/data/app/lake.json
+          git diff --cached --quiet || (git commit -m "Whiteface satellite check: $(date -u +%Y-%m-%d)" && git pull --rebase -X theirs && git push)
