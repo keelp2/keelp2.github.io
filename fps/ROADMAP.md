@@ -39,8 +39,8 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] Door frames + steps, roof gutters and eaves on houses (`house2`), kerbs along streets, hanging signs, wall decals (posters, stains, graffiti) — timber door casings + stone thresholds on every ground opening, fascia + gutters + downpipes on houses, pavement + kerb round street blocks, projecting shop signs on brackets, posters and rising-damp stains. `fpshot.js` takes YAW= / POS= to frame a shot
 
 ### #42 Combat VFX
-- [ ] Muzzle flash with light and smoke, shell ejection polish
-- [ ] Surface-aware impacts (dust, sparks, splinters, decals)
+- [x] Muzzle flash with light and smoke, shell ejection polish — crossed ragged forward-flame cone re-rolled every shot (sized by class, shorter with a compensator, none + dim light when suppressed), muzzle smoke wisps that thicken with sustained fire (casings were already ejected per gun)
+- [x] Surface-aware impacts (dust, sparks, splinters, decals) — added lingering surface-coloured dust/smoke clouds (kicked-up plume on soft ground) and a white-hot flash on steel to the existing sparks/chips/decals. `fpshot.js FIRE=1` holds a flash on screen
 - [ ] Explosions (fireball, debris, scorch) and blood
 
 ### #43 Character animation

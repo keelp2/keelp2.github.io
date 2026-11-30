@@ -164,7 +164,10 @@ function fire() {
   wst.fireCD += 60 / (w.burst ? w.burstRpm : w.rpm);
   if (w.id === 'shotgun') { wst.pumpT = 0.45; setTimeout(() => sfx.play('pump', { vol: 0.8 }), 280); }
   const m = vmModels[wst.cur]; m.flash.visible = true; m.flash.material.rotation = Math.random() * 6; const fs = w.id === 'shotgun' || w.id === 'revolver' ? 0.32 : w.id === 'pistol' || w.id === 'smg' ? 0.18 : 0.24; m.flash.scale.set(fs, fs, fs);
-  vm.flashT = 0.045; muzzleLight.position.copy(muzzleW); muzzleLight.intensity = 25;
+  vm.flashT = 0.045; muzzleLight.position.copy(muzzleW); muzzleLight.intensity = w.supp ? 6 : 25;
+  if (m.flame) { m.flame.visible = !w.supp; const L = (w.id === 'shotgun' ? 0.3 : w.cat === 'PISTOL' || w.cat === 'SMG' ? 0.15 : w.cat === 'SNIPER' || w.cat === 'LMG' ? 0.26 : 0.2) * rand(0.7, 1.3) * (w.comp ? 0.7 : 1); m.flame.scale.set(L * rand(0.8, 1.2), L, 1); m.flame.children[0].scale.set(L, 1, 1); m.flame.rotation.z = Math.random() * Math.PI; }
+  if (w.supp) m.flash.scale.multiplyScalar(0.35);
+  muzzleSmoke(muzzleW, _f, w.id, w.supp);
   m.slideT = 1; if (m.cyl) m.cylTarget = (m.cylTarget || 0) + Math.PI / 3;
   if (w.id === 'shotgun') setTimeout(() => { if (vmModels[wst.cur] === m) ejectCasing(m); }, 300); else ejectCasing(m);
   if (w.id !== 'smg') debris.burst(muzzleW.x, muzzleW.y, muzzleW.z, w.id === 'shotgun' || w.id === 'dmr' ? 5 : 2, 0.6, 0.5, 0.5, 0.5, 0.8, -0.15, _f.x * 0.5, 0.3, _f.z * 0.5);

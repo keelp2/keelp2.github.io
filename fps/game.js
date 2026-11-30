@@ -2754,6 +2754,7 @@ function impactFx(p, nx, ny, nz, box, snd) {
   else if (k === 'wood') { debris.burst(x, y, z, 5, 3, 0.45, 0.32, 0.18, 0.7, 1, nx, ny, nz); debris.burst(x, y, z, 3, 1, 0.6, 0.52, 0.4, 1, 0.2, nx, ny, nz); }
   else if (k === 'grass' || k === 'dirt' || k === 'sand') { debris.burst(x, y, z, 7, 3.5, 0.42, 0.34, 0.24, 0.8, 1.4, nx, ny + 1.2, nz); debris.burst(x, y, z, 4, 1, 0.55, 0.48, 0.38, 1.4, 0.15, nx, ny, nz); }
   else { debris.burst(x, y, z, 4, 3, 0.55, 0.53, 0.5, 0.6, 1, nx, ny, nz); debris.burst(x, y, z, 5, 0.8, 0.7, 0.68, 0.64, 1.3, 0.1, nx, ny, nz); if (Math.random() < 0.3) sparks.burst(x, y, z, 2, 3, 1, 0.8, 0.5, 0.15, 1, nx, ny, nz); } // dust puff + chips
+  impactPuff(x, y, z, nx, ny, nz, k, camera.position.distanceTo(p) < 12); if (k === 'metal') sparks.burst(x, y, z, 1, 0.2, 1, 0.95, 0.8, 0.06, 0, 0, 0, 0); /* a brief white-hot spark flash on steel */
   if (snd && camera.position.distanceTo(p) < 40) { const sp = spatial(p); sfx.play('imp_' + k, { vol: 0.5 / (1 + sp.dist * 0.08), pan: sp.pan }); if (k !== 'grass' && k !== 'dirt' && k !== 'sand' && Math.random() < 0.08) sfx.play('ric', { vol: 0.4, pan: sp.pan }); }
 }
 let nmT = 0;
@@ -2820,6 +2821,28 @@ function updateBooms(dt) {
   boomLight.intensity = Math.max(0, boomLight.intensity - dt * 1200);
 }
 
+// ---- soft smoke puffs: muzzle smoke that builds up with sustained fire, and dust/smoke clouds that hang at bullet impacts
+const puffs = []; let _puffTex = null, _flameTex = null;
+function softPuffTex() { if (_puffTex) return _puffTex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  for (let i = 0; i < 14; i++) { const x = 32 + rand(-12, 12), y = 32 + rand(-12, 12), r = rand(8, 20), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  return _puffTex = new THREE.CanvasTexture(c); }
+function flameTex() { if (_flameTex) return _flameTex; const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); /* a ragged forward flame: hot at the muzzle (left), feathered tongues outward */
+  for (let i = 0; i < 9; i++) { const y = 16 + rand(-6, 6), L = rand(60, 124), gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(0.25, 'rgba(255,200,90,0.9)'); gr.addColorStop(1, 'rgba(255,110,20,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(0, y - 4); g.quadraticCurveTo(L * 0.5, y - rand(1, 6), L, y + rand(-2, 2)); g.quadraticCurveTo(L * 0.5, y + rand(1, 6), 0, y + 4); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return _flameTex = t; }
+function spawnPuff(p, v, size, grow, life, col, op) {
+  let o = puffs.find(x => !x.on); if (!o) { if (puffs.length >= 90) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuffTex(), transparent: true, depthWrite: false })); sp.renderOrder = 3; scene.add(sp); o = { sp }; puffs.push(o); }
+  o.on = true; o.t = 0; o.life = life; o.s0 = size; o.grow = grow; o.op = op; o.v = v.clone(); o.sp.visible = true; o.sp.position.copy(p); o.sp.material.color.setRGB(col[0], col[1], col[2]); o.sp.material.rotation = Math.random() * 6.28; o.spin = rand(-0.6, 0.6); }
+function updatePuffs(dt) { for (const o of puffs) if (o.on) { o.t += dt; const k = o.t / o.life; if (k >= 1) { o.on = false; o.sp.visible = false; continue; }
+  o.v.multiplyScalar(Math.exp(-dt * 2.2)); o.v.y += dt * 0.25; o.sp.position.addScaledVector(o.v, dt); o.sp.scale.setScalar(o.s0 * (1 + o.grow * Math.sqrt(k))); o.sp.material.rotation += o.spin * dt; o.sp.material.opacity = o.op * Math.min(1, k * 8) * (1 - k) * (1 - k); } }
+let _heat = 0, _heatT = 0;
+function muzzleSmoke(p, dir, kind, supp) { /* each shot leaves a wisp; holding the trigger thickens it */
+  if (game.time - _heatT > 0.6) _heat = 0; _heatT = game.time; _heat = Math.min(12, _heat + 1); const n = kind === 'shotgun' ? 3 : 1, op = (supp ? 0.06 : 0.1) + _heat * 0.012;
+  for (let i = 0; i < n; i++) spawnPuff(_tb.copy(p).addScaledVector(dir, 0.08 + Math.random() * 0.12), _ta.copy(dir).multiplyScalar(rand(0.4, 1.1)).add(new V3(rand(-0.1, 0.1), rand(0.05, 0.25), rand(-0.1, 0.1))), 0.12, 3.2, rand(0.9, 1.5), [0.82, 0.8, 0.78], op); }
+const PUFFCOL = { metal: [0.6, 0.58, 0.55], wood: [0.62, 0.52, 0.4], grass: [0.55, 0.5, 0.4], dirt: [0.62, 0.52, 0.4], sand: [0.82, 0.72, 0.55], concrete: [0.75, 0.73, 0.7], glass: [0.85, 0.88, 0.9] };
+function impactPuff(x, y, z, nx, ny, nz, k, near) { const c = PUFFCOL[k] || PUFFCOL.concrete, soft = k === 'grass' || k === 'dirt' || k === 'sand';
+  spawnPuff(new V3(x, y, z), new V3(nx * 0.9, ny * 0.9 + 0.15, nz * 0.9), soft ? 0.28 : 0.2, soft ? 3.5 : 2.6, soft ? 1.6 : 1.1, c, near ? 0.55 : 0.4);
+  if (soft) spawnPuff(new V3(x, y + 0.05, z), new V3(nx * 0.3, 1.2, nz * 0.3), 0.18, 2.2, 0.9, c, 0.35); /* a kicked-up plume */ }
 // ============================================================ SKY
 const skyMat = new THREE.ShaderMaterial({
   uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new V3(0, 1, 0) }, sunColor: { value: new THREE.Color() } },
@@ -4362,6 +4385,10 @@ function buildGun(id, att = {}, withHands = true) {
   parts.muzzlePt = mark(mz, my);
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.flash, color: 0xffe0a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   flash.position.set(0, my, -(mz + 0.04)); flash.visible = false; g.add(flash);
+  /* the forward flame: two crossed ragged tongues along the bore, re-rolled every shot */
+  const flame = new THREE.Group(), fm = new THREE.MeshBasicMaterial({ map: flameTex(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, color: 0xffd9a0 });
+  const fg = new THREE.PlaneGeometry(1, 0.32); fg.translate(0.5, 0, 0); for (const r of [0, Math.PI / 2]) { const q = new THREE.Mesh(fg, fm); q.rotation.set(r, 0, 0); flame.add(q); }
+  flame.rotation.y = Math.PI / 2; const fp = new THREE.Group(); fp.add(flame); fp.position.set(0, my, -(mz + 0.01)); fp.visible = false; g.add(fp); parts.flame = fp;
   if (W0.gscale) { g.scale.z = W0.gscale; mz *= W0.gscale; }
   if (W0.finish && gid !== 'rifle' && gid !== 'dmr') { const F = M[W0.finish], swap = new Set([M.park, M.blued, M.fde, M.od, M.wood, M.poly]); g.traverse(o => { if (o.isMesh && swap.has(o.material) && o.material !== F) o.material = F; }); }
   /* reload choreography points (three.js space): where the support hand grabs the magazine, and where it racks the action on an empty reload */
@@ -4993,7 +5020,10 @@ function fire() {
   wst.fireCD += 60 / (w.burst ? w.burstRpm : w.rpm);
   if (w.id === 'shotgun') { wst.pumpT = 0.45; setTimeout(() => sfx.play('pump', { vol: 0.8 }), 280); }
   const m = vmModels[wst.cur]; m.flash.visible = true; m.flash.material.rotation = Math.random() * 6; const fs = w.id === 'shotgun' || w.id === 'revolver' ? 0.32 : w.id === 'pistol' || w.id === 'smg' ? 0.18 : 0.24; m.flash.scale.set(fs, fs, fs);
-  vm.flashT = 0.045; muzzleLight.position.copy(muzzleW); muzzleLight.intensity = 25;
+  vm.flashT = 0.045; muzzleLight.position.copy(muzzleW); muzzleLight.intensity = w.supp ? 6 : 25;
+  if (m.flame) { m.flame.visible = !w.supp; const L = (w.id === 'shotgun' ? 0.3 : w.cat === 'PISTOL' || w.cat === 'SMG' ? 0.15 : w.cat === 'SNIPER' || w.cat === 'LMG' ? 0.26 : 0.2) * rand(0.7, 1.3) * (w.comp ? 0.7 : 1); m.flame.scale.set(L * rand(0.8, 1.2), L, 1); m.flame.children[0].scale.set(L, 1, 1); m.flame.rotation.z = Math.random() * Math.PI; }
+  if (w.supp) m.flash.scale.multiplyScalar(0.35);
+  muzzleSmoke(muzzleW, _f, w.id, w.supp);
   m.slideT = 1; if (m.cyl) m.cylTarget = (m.cylTarget || 0) + Math.PI / 3;
   if (w.id === 'shotgun') setTimeout(() => { if (vmModels[wst.cur] === m) ejectCasing(m); }, 300); else ejectCasing(m);
   if (w.id !== 'smg') debris.burst(muzzleW.x, muzzleW.y, muzzleW.z, w.id === 'shotgun' || w.id === 'dmr' ? 5 : 2, 0.6, 0.5, 0.5, 0.5, 0.8, -0.15, _f.x * 0.5, 0.3, _f.z * 0.5);
@@ -5447,7 +5477,7 @@ function updateCamera(dt) {
     if (!wst.reloading) m.dropped = false; m.mag.position.y = -my * 0.22; m.mag.visible = my < 0.95; }
   reloadHand(m, w, dt); tickDroppedMags(dt);
   updateCasings(dt);
-  vm.flashT -= dt; if (vm.flashT <= 0) m.flash.visible = false;
+  vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.flame) m.flame.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);
   m.g.visible = !(w.scope && a > 0.92);
   vmCam.fov = 60; updateNadeVM(dt);
@@ -7331,7 +7361,7 @@ function frameStep(now) {
     barrels.forEach(b => b.update(dt)); pickups.forEach(p => p.inner.rotation.y += dt);
   }
   updateEnvironment(dt);
-  if (game.state !== 'paused' && game.state !== 'over' && game.state !== 'armory') { sparks.update(dt); debris.update(dt); updateTracers(dt); updateBooms(dt); nukeTick(Math.min(rawDt, 0.05)); /* real time: the end-of-match slow motion must not stretch the white-out */ updateMists(dt); }
+  if (game.state !== 'paused' && game.state !== 'over' && game.state !== 'armory') { sparks.update(dt); debris.update(dt); updateTracers(dt); updateBooms(dt); nukeTick(Math.min(rawDt, 0.05)); /* real time: the end-of-match slow motion must not stretch the white-out */ updateMists(dt); updatePuffs(dt); }
   const tB = performance.now();
   const menuFrame = game.state === 'menu' || game.state === 'mpover'; menuTick = (menuTick + 1) % 2; if (menuFrame !== menuRes) { menuRes = menuFrame; resize(); }
   if (game.state !== 'play') { placeRing(); if (game.state === 'menu') updatePrompts(); } else if (navRing.style.opacity !== '0') navRing.style.opacity = '0';
@@ -7430,5 +7460,5 @@ for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', 
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
 addEventListener('pointerdown', firstTouch); addEventListener('keydown', firstTouch);
 requestAnimationFrame(frame);
-window.__bp = { dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
+window.__bp = { vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
 })();

@@ -1,5 +1,5 @@
 // First-person screenshot in a real match.  Usage: W=ar15 OUT=/tmp/fp.jpg [Q=high] [ADS=1] node fps/tools/fpshot.js
-// W is a weapon id from WEAPONS (omit for the class default). RL=0.2 [EMPTY=1] freezes the viewmodel at that point of a reload.
+// W is a weapon id from WEAPONS (omit for the class default). RL=0.2 [EMPTY=1] freezes the viewmodel at that point of a reload. FIRE=1 fires a burst and holds the muzzle flash.
 const { chromium } = require('playwright'); const fs = require('fs');
 (async () => { const close = await require('./serve')(8792); const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 960, height: 540 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -12,5 +12,6 @@ const { chromium } = require('playwright'); const fs = require('fs');
   if (process.env.ADS) await p.evaluate(() => __bp.setMouse(false, true));
   await p.waitForTimeout(+(process.env.WAIT || 9000));
   if (process.env.RL) { await p.evaluate(([rl, em]) => { const W = __bp.wst; W.reloading = true; W.reloadTotal = 1e4; W.reloadT = 1e4 * (1 - rl); W.rlEmpty = !!em; W.rlEv = 9; }, [+process.env.RL, process.env.EMPTY || '']); await p.waitForTimeout(5000); } /* frozen at that point of the reload */
+  if (process.env.FIRE) { await p.evaluate(() => __bp.setMouse(true, !!0)); await p.waitForTimeout(6000); await p.evaluate(() => { __bp.setMouse(false, false); const v = __bp.vmState(), m = __bp.vmRef()[__bp.wst.cur]; v.flashT = 1e9; m.flash.visible = true; if (m.flame) m.flame.visible = true; }); await p.waitForTimeout(2500); } /* FIRE=1: hold the trigger, then freeze the flash on screen */
   await p.screenshot({ path: process.env.OUT || 'fp.jpg', quality: 88, type: 'jpeg', ...(process.env.CROP ? { clip: { x: 430, y: 260, width: 530, height: 280 } } : {}) });
   console.log(errs.slice(0, 3), process.env.W ? '' : ids.join(' ')); await b.close(); close(); })();

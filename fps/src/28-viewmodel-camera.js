@@ -97,7 +97,7 @@ function updateCamera(dt) {
     if (!wst.reloading) m.dropped = false; m.mag.position.y = -my * 0.22; m.mag.visible = my < 0.95; }
   reloadHand(m, w, dt); tickDroppedMags(dt);
   updateCasings(dt);
-  vm.flashT -= dt; if (vm.flashT <= 0) m.flash.visible = false;
+  vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.flame) m.flame.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);
   m.g.visible = !(w.scope && a > 0.92);
   vmCam.fov = 60; updateNadeVM(dt);

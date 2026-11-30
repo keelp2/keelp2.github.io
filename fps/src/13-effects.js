@@ -83,6 +83,7 @@ function impactFx(p, nx, ny, nz, box, snd) {
   else if (k === 'wood') { debris.burst(x, y, z, 5, 3, 0.45, 0.32, 0.18, 0.7, 1, nx, ny, nz); debris.burst(x, y, z, 3, 1, 0.6, 0.52, 0.4, 1, 0.2, nx, ny, nz); }
   else if (k === 'grass' || k === 'dirt' || k === 'sand') { debris.burst(x, y, z, 7, 3.5, 0.42, 0.34, 0.24, 0.8, 1.4, nx, ny + 1.2, nz); debris.burst(x, y, z, 4, 1, 0.55, 0.48, 0.38, 1.4, 0.15, nx, ny, nz); }
   else { debris.burst(x, y, z, 4, 3, 0.55, 0.53, 0.5, 0.6, 1, nx, ny, nz); debris.burst(x, y, z, 5, 0.8, 0.7, 0.68, 0.64, 1.3, 0.1, nx, ny, nz); if (Math.random() < 0.3) sparks.burst(x, y, z, 2, 3, 1, 0.8, 0.5, 0.15, 1, nx, ny, nz); } // dust puff + chips
+  impactPuff(x, y, z, nx, ny, nz, k, camera.position.distanceTo(p) < 12); if (k === 'metal') sparks.burst(x, y, z, 1, 0.2, 1, 0.95, 0.8, 0.06, 0, 0, 0, 0); /* a brief white-hot spark flash on steel */
   if (snd && camera.position.distanceTo(p) < 40) { const sp = spatial(p); sfx.play('imp_' + k, { vol: 0.5 / (1 + sp.dist * 0.08), pan: sp.pan }); if (k !== 'grass' && k !== 'dirt' && k !== 'sand' && Math.random() < 0.08) sfx.play('ric', { vol: 0.4, pan: sp.pan }); }
 }
 let nmT = 0;
@@ -149,3 +150,25 @@ function updateBooms(dt) {
   boomLight.intensity = Math.max(0, boomLight.intensity - dt * 1200);
 }
 
+// ---- soft smoke puffs: muzzle smoke that builds up with sustained fire, and dust/smoke clouds that hang at bullet impacts
+const puffs = []; let _puffTex = null, _flameTex = null;
+function softPuffTex() { if (_puffTex) return _puffTex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  for (let i = 0; i < 14; i++) { const x = 32 + rand(-12, 12), y = 32 + rand(-12, 12), r = rand(8, 20), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  return _puffTex = new THREE.CanvasTexture(c); }
+function flameTex() { if (_flameTex) return _flameTex; const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); /* a ragged forward flame: hot at the muzzle (left), feathered tongues outward */
+  for (let i = 0; i < 9; i++) { const y = 16 + rand(-6, 6), L = rand(60, 124), gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(0.25, 'rgba(255,200,90,0.9)'); gr.addColorStop(1, 'rgba(255,110,20,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(0, y - 4); g.quadraticCurveTo(L * 0.5, y - rand(1, 6), L, y + rand(-2, 2)); g.quadraticCurveTo(L * 0.5, y + rand(1, 6), 0, y + 4); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return _flameTex = t; }
+function spawnPuff(p, v, size, grow, life, col, op) {
+  let o = puffs.find(x => !x.on); if (!o) { if (puffs.length >= 90) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuffTex(), transparent: true, depthWrite: false })); sp.renderOrder = 3; scene.add(sp); o = { sp }; puffs.push(o); }
+  o.on = true; o.t = 0; o.life = life; o.s0 = size; o.grow = grow; o.op = op; o.v = v.clone(); o.sp.visible = true; o.sp.position.copy(p); o.sp.material.color.setRGB(col[0], col[1], col[2]); o.sp.material.rotation = Math.random() * 6.28; o.spin = rand(-0.6, 0.6); }
+function updatePuffs(dt) { for (const o of puffs) if (o.on) { o.t += dt; const k = o.t / o.life; if (k >= 1) { o.on = false; o.sp.visible = false; continue; }
+  o.v.multiplyScalar(Math.exp(-dt * 2.2)); o.v.y += dt * 0.25; o.sp.position.addScaledVector(o.v, dt); o.sp.scale.setScalar(o.s0 * (1 + o.grow * Math.sqrt(k))); o.sp.material.rotation += o.spin * dt; o.sp.material.opacity = o.op * Math.min(1, k * 8) * (1 - k) * (1 - k); } }
+let _heat = 0, _heatT = 0;
+function muzzleSmoke(p, dir, kind, supp) { /* each shot leaves a wisp; holding the trigger thickens it */
+  if (game.time - _heatT > 0.6) _heat = 0; _heatT = game.time; _heat = Math.min(12, _heat + 1); const n = kind === 'shotgun' ? 3 : 1, op = (supp ? 0.06 : 0.1) + _heat * 0.012;
+  for (let i = 0; i < n; i++) spawnPuff(_tb.copy(p).addScaledVector(dir, 0.08 + Math.random() * 0.12), _ta.copy(dir).multiplyScalar(rand(0.4, 1.1)).add(new V3(rand(-0.1, 0.1), rand(0.05, 0.25), rand(-0.1, 0.1))), 0.12, 3.2, rand(0.9, 1.5), [0.82, 0.8, 0.78], op); }
+const PUFFCOL = { metal: [0.6, 0.58, 0.55], wood: [0.62, 0.52, 0.4], grass: [0.55, 0.5, 0.4], dirt: [0.62, 0.52, 0.4], sand: [0.82, 0.72, 0.55], concrete: [0.75, 0.73, 0.7], glass: [0.85, 0.88, 0.9] };
+function impactPuff(x, y, z, nx, ny, nz, k, near) { const c = PUFFCOL[k] || PUFFCOL.concrete, soft = k === 'grass' || k === 'dirt' || k === 'sand';
+  spawnPuff(new V3(x, y, z), new V3(nx * 0.9, ny * 0.9 + 0.15, nz * 0.9), soft ? 0.28 : 0.2, soft ? 3.5 : 2.6, soft ? 1.6 : 1.1, c, near ? 0.55 : 0.4);
+  if (soft) spawnPuff(new V3(x, y + 0.05, z), new V3(nx * 0.3, 1.2, nz * 0.3), 0.18, 2.2, 0.9, c, 0.35); /* a kicked-up plume */ }
