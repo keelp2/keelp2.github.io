@@ -157,9 +157,9 @@ function buildGun(id, att = {}, withHands = true) {
     geo.translate(0, 0, -x1 + bev); return add(new THREE.Mesh(geo, mat), par); }; /* cross-section [side, up] run along the bore */
   const oct = (hw, hh, ch, cy = 0) => [[-hw + ch, cy - hh], [hw - ch, cy - hh], [hw, cy - hh + ch], [hw, cy + hh - ch], [hw - ch, cy + hh], [-hw + ch, cy + hh], [-hw, cy + hh - ch], [-hw, cy - hh + ch]];
   const mark = (x, y, s = 0) => { const o = new THREE.Object3D(); o.position.set(s, y, -x); g.add(o); return o; };
-  const limb = (a, b, r, mat) => { const d = new V3().subVectors(b, a), len = d.length(); const geo = new THREE.CylinderGeometry(r * 1.05, r * 1.32, 1, 16, 14, true); { const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), x = P.getX(i), z = P.getZ(i), an = Math.atan2(z, x), t = y + 0.5, k = 1 + 0.075 * Math.max(0, Math.sin(t * len * 70 + Math.sin(an * 2) * 1.4)) * (t > 0.05 && t < 0.7 ? 1 : 0); P.setXYZ(i, x * k, y, z * k); } geo.computeVertexNormals(); } /* bunched fabric folds near the wrist */ /* open ends: caps smeared the camo into streaks */ { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2.2, uv.getY(i) * len * 6); } /* camo at true scale, not stretched */
-    { const cuff = new THREE.Mesh(new THREE.TorusGeometry(r * 1.1, r * 0.28, 8, 16), cuffMat); cuff.position.copy(a).addScaledVector(d, 0.06 / len); cuff.quaternion.setFromUnitVectors(new V3(0, 0, 1), d.clone().normalize()); add(cuff); } /* rolled sleeve cuff at the wrist */
-    const m = new THREE.Mesh(geo, mat); m.position.addVectors(a, b).multiplyScalar(0.5); m.scale.y = len; m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); g.add(m);
+  const limb = (a, b, r, mat, par = g) => { const d = new V3().subVectors(b, a), len = d.length(); const geo = new THREE.CylinderGeometry(r * 1.05, r * 1.32, 1, 16, 14, true); { const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), x = P.getX(i), z = P.getZ(i), an = Math.atan2(z, x), t = y + 0.5, k = 1 + 0.075 * Math.max(0, Math.sin(t * len * 70 + Math.sin(an * 2) * 1.4)) * (t > 0.05 && t < 0.7 ? 1 : 0); P.setXYZ(i, x * k, y, z * k); } geo.computeVertexNormals(); } /* bunched fabric folds near the wrist */ /* open ends: caps smeared the camo into streaks */ { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2.2, uv.getY(i) * len * 6); } /* camo at true scale, not stretched */
+    { const cuff = new THREE.Mesh(new THREE.TorusGeometry(r * 1.1, r * 0.28, 8, 16), cuffMat); cuff.position.copy(a).addScaledVector(d, 0.06 / len); cuff.quaternion.setFromUnitVectors(new V3(0, 0, 1), d.clone().normalize()); add(cuff, par); } /* rolled sleeve cuff at the wrist */
+    const m = new THREE.Mesh(geo, mat); m.position.addVectors(a, b).multiplyScalar(0.5); m.scale.y = len; m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); par.add(m);
     { const cap = new THREE.Mesh(new THREE.CircleGeometry(r * 1.06, 16), cuffMat); cap.position.copy(b); cap.quaternion.setFromUnitVectors(new V3(0, 0, 1), d); m.parent.add(cap); const c2 = cap.clone(); c2.scale.setScalar(1.25); c2.position.copy(a).addScaledVector(d, 0.002); c2.quaternion.setFromUnitVectors(new V3(0, 0, -1), d); m.parent.add(c2); } /* plain caps: looking into an open sleeve smeared the camo into streaks */
     return m; };
   const sleeveFolds = () => {}; /* folds are sculpted into the sleeve itself (limb) */
@@ -170,12 +170,12 @@ function buildGun(id, att = {}, withHands = true) {
     /* shooting hand: palm on the back-right of the pistol grip, fingers round the front, index on the trigger, thumb over the left side */
     for (const m of handMesh(R, new V3(0, -1, 0.32), new V3(0.55, 0, 1), 0.017, 1, { trigger: true })) add(m);
     const ra = limb(new V3(R.x + 0.012, R.y - 0.035, R.z + 0.045), new V3(R.x + 0.08, R.y - 0.22, R.z + 0.38), 0.036, sleeveMat); sleeveFolds(ra);
-    if (lf) { const L = new V3(lf[2] || 0, lf[1], -lf[0]), support = lf[0] < rg[0] + 0.06; /* pistols: the support hand wraps the shooting hand */
-      for (const m of support ? handMesh(L, new V3(0, -1, 0.3), new V3(-1, 0, 0.6), 0.03, -1, { thumbAl: -0.03 }) : handMesh(L, new V3(0, 0, -1), new V3(-0.25, -1, 0), 0.025, 1, { thumbCurl: 0.8 })) add(m);
-      const la = limb(new V3(L.x - 0.012, L.y - 0.03, L.z + 0.035), new V3(L.x - 0.17, L.y - 0.26, L.z + 0.44), 0.036, sleeveMat); sleeveFolds(la);
+    if (lf) { const L = new V3(lf[2] || 0, lf[1], -lf[0]), support = lf[0] < rg[0] + 0.06, LH = parts.lhand = sub(); /* pistols: the support hand wraps the shooting hand. Its own group: it leaves the gun to reload */
+      for (const m of support ? handMesh(L, new V3(0, -1, 0.3), new V3(-1, 0, 0.6), 0.03, -1, { thumbAl: -0.03 }) : handMesh(L, new V3(0, 0, -1), new V3(-0.25, -1, 0), 0.025, 1, { thumbCurl: 0.8 })) add(m, LH);
+      const la = limb(new V3(L.x - 0.012, L.y - 0.03, L.z + 0.035), new V3(L.x - 0.17, L.y - 0.26, L.z + 0.44), 0.036, sleeveMat, LH); sleeveFolds(la); parts.lrest = L.clone();
       { const d = new V3(L.x - 0.17, L.y - 0.26, L.z + 0.44).sub(new V3(L.x - 0.012, L.y - 0.03, L.z + 0.035)).normalize(), w = new V3(L.x - 0.012, L.y - 0.03, L.z + 0.035).addScaledVector(d, 0.045);
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.0045, 6, 18), M.poly); band.position.copy(w); band.quaternion.setFromUnitVectors(new V3(0, 0, 1), d); add(band);
-        const face = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 14), M.black); face.quaternion.setFromUnitVectors(_hY, new V3(-0.2, -1, 0.05).normalize()); face.position.copy(w).add(new V3(-0.006, -0.037, 0)); add(face); } } /* wristwatch */
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.0045, 6, 18), M.poly); band.position.copy(w); band.quaternion.setFromUnitVectors(new V3(0, 0, 1), d); add(band, LH);
+        const face = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 14), M.black); face.quaternion.setFromUnitVectors(_hY, new V3(-0.2, -1, 0.05).normalize()); face.position.copy(w).add(new V3(-0.006, -0.037, 0)); add(face, LH); } } /* wristwatch */
   };
   const rail = (x0, x1, y, w = 0.021) => { X(x0, x1, y - 0.006, y, w, M.black); for (let x = x0 + 0.003; x < x1 - 0.004; x += 0.011) X(x, x + 0.005, y, y + 0.0035, w, M.black); return y + 0.0035; };
   const optic = (kind, cx, ry) => { // returns sight line height
@@ -443,6 +443,10 @@ function buildGun(id, att = {}, withHands = true) {
   flash.position.set(0, my, -(mz + 0.04)); flash.visible = false; g.add(flash);
   if (W0.gscale) { g.scale.z = W0.gscale; mz *= W0.gscale; }
   if (W0.finish && gid !== 'rifle' && gid !== 'dmr') { const F = M[W0.finish], swap = new Set([M.park, M.blued, M.fde, M.od, M.wood, M.poly]); g.traverse(o => { if (o.isMesh && swap.has(o.material) && o.material !== F) o.material = F; }); }
+  /* reload choreography points (three.js space): where the support hand grabs the magazine, and where it racks the action on an empty reload */
+  if (parts.mag) { parts.mag.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(parts.mag); if (!bb.isEmpty()) { const c = bb.getCenter(new V3()); parts.magPt = new V3(c.x - 0.03, bb.min.y + 0.035, c.z); } }
+  { const R = { rifle: [-0.06, 0.062, 0.0], dmr: [-0.06, 0.062, 0.0], ak: [0.13, 0.035, 0.034], smg: [0.173, 0.06, -0.016], lmg: [0.106, 0.008, 0.04], sniper: [-0.09, 0.035, 0.035], pistol: [-0.02, 0.032, 0.0] }[gid];
+    parts.rackPt = R ? new V3(R[2], R[1], -R[0]) : null; parts.portPt = gid === 'shotgun' ? new V3(0.0, -0.02, -0.07) : null; }
   return Object.assign(parts, { g, flash, muzzle: -mz, sightY, eject: eject ? new V3(eject[2], eject[1], -eject[0]) : null, casing, slideT: 0, cylRot: 0 });
 }
 function makeGun(w) {

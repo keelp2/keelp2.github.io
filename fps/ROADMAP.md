@@ -30,7 +30,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] Gloved hands with fingers wrapping the grip and foregrip, knuckles, sleeves with folds, watch/strap detail — jointed fingers + thumb wrapped round each grip axis (index on the trigger, pistol support hand cups the shooting hand), rubber knuckle armour, sculpted sleeve folds, capped sleeves, wristwatch; one merged mesh per hand. Also fixed the camo texture (noise period bug blacked out its bottom rows)
 
 ### #40 Weapon animation
-- [ ] Per-class reloads (mag out / in, bolt or charging handle), tactical vs empty
+- [x] Per-class reloads (mag out / in, bolt or charging handle), tactical vs empty — the support hand now leaves the gun: grabs and pulls the mag (tactical) or lets the empty one drop free and reaches for the pouch, seats + slaps the fresh mag, racks the charging handle / slide on empty (per-gun rack points), thumbs shells into the shotgun's port; the forearm swings from the elbow. `fpshot.js RL=` freezes any reload moment
 - [ ] Sway, bob, sprint and ADS transitions with inertia
 - [ ] Inspect animation (key bind + Settings)
 

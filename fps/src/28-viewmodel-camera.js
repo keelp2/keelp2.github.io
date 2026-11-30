@@ -75,7 +75,10 @@ function updateCamera(dt) {
   if (m.warhead) m.warhead.visible = inv[wst.cur].mag > 0 || (wst.reloading && wst.reloadT < wst.reloadTotal * 0.45);
   if (m.slide) m.slide.position.z = (inv[wst.cur].mag === 0 ? 1 : m.slideT) * 0.028; // slide locks back on empty
   if (m.cyl) { m.cylRot = damp(m.cylRot || 0, m.cylTarget || 0, 18, dt); m.cyl.rotation.z = m.cylRot; }
-  if (m.mag) { let my = 0; if (wst.reloading && !w.shell) { const p = 1 - wst.reloadT / wst.reloadTotal; my = p < 0.14 ? 0 : p < 0.3 ? (p - 0.14) / 0.16 : p < 0.42 ? 1 : p < 0.62 ? 1 - (p - 0.42) / 0.2 : 0; } m.mag.position.y = -my * 0.22; m.mag.visible = my < 0.95; }
+  if (m.mag) { let my = 0; if (wst.reloading && !w.shell) { const p = 1 - wst.reloadT / wst.reloadTotal; my = p < 0.14 ? 0 : p < 0.3 ? (p - 0.14) / 0.16 : p < 0.42 ? 1 : p < 0.62 ? 1 - (p - 0.42) / 0.2 : 0;
+      if (wst.rlEmpty && p >= 0.14 && !m.dropped) { m.dropped = true; dropMag(m); } if (wst.rlEmpty && p > 0.14 && p < 0.42) my = 1; } /* an empty mag falls free; the hand comes back with a fresh one */
+    if (!wst.reloading) m.dropped = false; m.mag.position.y = -my * 0.22; m.mag.visible = my < 0.95; }
+  reloadHand(m, w, dt); tickDroppedMags(dt);
   updateCasings(dt);
   vm.flashT -= dt; if (vm.flashT <= 0) m.flash.visible = false;
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);
@@ -83,3 +86,24 @@ function updateCamera(dt) {
   vmCam.fov = 60; updateNadeVM(dt);
 }
 
+
+/* The support hand during a reload: off the handguard to the magazine, down with it (or down to the pouch when the empty one drops free),
+   back up with a fresh one, seat it and slap it home, then — on an empty mag — over the top to rack the charging handle / slide, and back.
+   Shotguns: the hand leaves the pump for each shell and thumbs it into the loading port. */
+const _rh = new V3(), _rh2 = new V3();
+function reloadHand(m, w, dt) { const LH = m.lhand; if (!LH) return; _rh.set(0, 0, 0);
+  if (wst.reloading && m.lrest) { const p = 1 - wst.reloadT / wst.reloadTotal, e = (a, b) => smooth(a, b, p);
+    if (w.shell && m.portPt) { const k = Math.sin(clamp((p - 0.08) / 0.8, 0, 1) * Math.PI); _rh.subVectors(m.portPt, m.lrest).multiplyScalar(k); _rh.y -= 0.05 * Math.sin(clamp(p / 0.45, 0, 1) * Math.PI) * (p < 0.45 ? 1 : 0); }
+    else if (m.magPt) { const toMag = _rh2.subVectors(m.magPt, m.lrest), grab = e(0.04, 0.15), back = e(0.64, 0.74), my = m.mag ? -m.mag.position.y : 0;
+      _rh.copy(toMag).multiplyScalar(grab * (1 - back)); _rh.y -= my * (1 - back) + (wst.rlEmpty ? e(0.15, 0.3) * (1 - e(0.42, 0.62)) * 0.2 : 0) * (1 - back); /* follow the mag down, or reach for the pouch */
+      _rh.z += 0.02 * e(0.3, 0.42) * (1 - e(0.42, 0.55)); _rh.y += 0.012 * Math.sin(clamp((p - 0.6) / 0.08, 0, 1) * Math.PI); /* palm slap */
+      if (wst.rlEmpty && m.rackPt) { const go = e(0.68, 0.76) * (1 - e(0.86, 0.95)), pull = e(0.77, 0.81) * (1 - e(0.83, 0.86)); _rh.addScaledVector(_rh2.subVectors(m.rackPt, m.lrest), go); _rh.z += pull * 0.045; _rh.y += go * 0.02; } } }
+  const o = m.lhOff || (m.lhOff = new V3()); o.x = damp(o.x, _rh.x, 30, dt); o.y = damp(o.y, _rh.y, 30, dt); o.z = damp(o.z, _rh.z, 30, dt);
+  if (!m.lrest) return; /* swing the forearm from the elbow so the hand lands on the target without the sleeve sweeping past the camera */
+  const S = _rhS.copy(m.lrest).add(_rhE), T = _rh2.copy(m.lrest).add(o); _rhQ.setFromUnitVectors(_rhA.subVectors(m.lrest, S).normalize(), _rhB.subVectors(T, S).normalize());
+  LH.quaternion.copy(_rhQ); LH.position.copy(T).sub(_rhA.copy(m.lrest).applyQuaternion(_rhQ)); }
+const _rhS = new V3(), _rhE = new V3(-0.16, -0.25, 0.42), _rhA = new V3(), _rhB = new V3(), _rhQ = new THREE.Quaternion();
+const dropped = [];
+function dropMag(m) { if (!m.mag) return; const c = m.mag.clone(); m.g.add(c); c.position.copy(m.mag.position); dropped.push({ o: c, vy: -0.4, vz: 0.15, t: 0, spin: 2 + Math.random() * 2 }); }
+function tickDroppedMags(dt) { for (let i = dropped.length - 1; i >= 0; i--) { const d = dropped[i]; d.t += dt; d.vy -= 9.8 * dt; d.o.position.y += d.vy * dt; d.o.position.z += d.vz * dt; d.o.rotation.x += d.spin * dt;
+  if (d.t > 0.9) { d.o.parent && d.o.parent.remove(d.o); dropped.splice(i, 1); } } }
