@@ -89,26 +89,32 @@ const wst = { swingT: 0, swingHit: true, quick: false, quickFrom: -1, boltT: 0, 
 // ---- viewmodels
 const vmRoot = new THREE.Group(); vmScene.add(vmRoot); vmScene.add(vmCam);
 const vmModels = [];
-const gloveMat = MAT({ color: 0x2a2a2a, roughness: 0.75 }), sleeveMat = MAT({ map: (() => { const t = getTex('camo').clone(); t.needsUpdate = true; t.repeat.set(1.5, 0.6); return t; })(), color: 0xa89a7c, roughness: 0.95 });
+/* Gun materials: physically based on every tier (the viewmodel is small, so it can afford it), each with a generated micro-surface:
+   a fine normal map (machining / stipple grain) and a roughness map (handling wear), so finishes catch the light like real parts */
+const GTEX = (() => { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), h = new Float32Array(N * N);
+  for (let o = 0; o < 4; o++) { const f = 4 << o, amp = 1 / (o + 1); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * f, v = y / N * f; h[y * N + x] += amp * (Math.sin(u * 6.283 + Math.sin(v * 3.1 + o) * 2) * Math.cos(v * 6.283 + Math.cos(u * 2.7 - o) * 2)); } }
+  for (let i = 0; i < N * N; i++) h[i] += (Math.random() - 0.5) * 0.9; /* stipple */
+  const nd = g.createImageData(N, N), rd = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, dx = h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N], dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x], l = Math.hypot(dx, dy, 2.2);
+    nd.data[i * 4] = (0.5 - dx / l * 0.5) * 255; nd.data[i * 4 + 1] = (0.5 - dy / l * 0.5) * 255; nd.data[i * 4 + 2] = (2.2 / l * 0.5 + 0.5) * 255; nd.data[i * 4 + 3] = 255;
+    const r = clamp(0.82 + h[i] * 0.09, 0.55, 1) * 255; rd.data[i * 4] = rd.data[i * 4 + 1] = rd.data[i * 4 + 2] = r; rd.data[i * 4 + 3] = 255; }
+  g.putImageData(nd, 0, 0); const nor = new THREE.CanvasTexture(c); const c2 = document.createElement('canvas'); c2.width = c2.height = N; c2.getContext('2d').putImageData(rd, 0, 0); const rough = new THREE.CanvasTexture(c2);
+  for (const t of [nor, rough]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(11, 11); t.anisotropy = 8; } /* fine grain: a few millimetres, like real finishes */ return { nor, rough }; })();
+const GM = (color, metalness, roughness, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, metalness, roughness, normalMap: GTEX.nor, normalScale: new THREE.Vector2(0.18, 0.18), roughnessMap: GTEX.rough, envMapIntensity: 1.35 }, o));
 const GMAT = {
-  steel: PHONG({ color: 0x2e3035, specular: 0x5a5a5a, shininess: 50 }),
-  black: PHONG({ color: 0x18191c, specular: 0x262626, shininess: 14 }),
-  park: PHONG({ color: 0x34362f, specular: 0x333333, shininess: 22 }),
-  poly: PHONG({ color: 0x1d1e20, specular: 0x1a1a1a, shininess: 8 }),
-  fde: PHONG({ color: 0x9c8a68, specular: 0x222222, shininess: 10 }),
-  od: PHONG({ color: 0x4a5038, specular: 0x111111, shininess: 6 }),
-  wood: PHONG({ color: 0x7a4a24, specular: 0x2a1608, shininess: 28 }),
-  bakelite: PHONG({ color: 0x5c2412, specular: 0x331a10, shininess: 30 }),
-  brass: PHONG({ color: 0xc9a245, specular: 0x886622, shininess: 70 }),
-  blued: PHONG({ color: 0x23272e, specular: 0x6a7280, shininess: 80 }),
-  blade: PHONG({ color: 0xb8bec6, specular: 0xffffff, shininess: 120 }),
-  leather: PHONG({ color: 0x4a2c18, specular: 0x111111, shininess: 6 }),
-  gold: PHONG({ color: 0xc9a227, specular: 0xffe08a, shininess: 80 }),
-  iron: PHONG({ color: 0x2a2a2c, specular: 0x777777, shininess: 60 }),
+  steel: GM(0x3c3f45, 0.9, 0.42), black: GM(0x1b1c1f, 0.55, 0.5), park: GM(0x363830, 0.6, 0.62), poly: GM(0x202124, 0.0, 0.62, { normalScale: new THREE.Vector2(0.32, 0.32) }),
+  fde: GM(0x9c8a68, 0.0, 0.7, { normalScale: new THREE.Vector2(0.32, 0.32) }), od: GM(0x4a5038, 0.0, 0.72, { normalScale: new THREE.Vector2(0.32, 0.32) }),
+  wood: GM(0x7a4a24, 0.0, 0.5), bakelite: GM(0x5c2412, 0.0, 0.38), brass: GM(0xc9a245, 1.0, 0.3), blued: GM(0x262a31, 0.95, 0.26),
+  blade: GM(0xc2c8d0, 1.0, 0.16, { normalScale: new THREE.Vector2(0.15, 0.15) }), leather: GM(0x4a2c18, 0.0, 0.72), gold: GM(0xc9a227, 1.0, 0.24), iron: GM(0x2c2c2f, 0.85, 0.4),
   lens: new THREE.MeshBasicMaterial({ color: 0x4f9adf, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
   dot: new THREE.MeshBasicMaterial({ color: 0xff2a2a }), trit: new THREE.MeshBasicMaterial({ color: 0x9cff6a }), red: new THREE.MeshBasicMaterial({ color: 0xff4020 }),
 };
-const _gBox = new THREE.BoxGeometry(1, 1, 1);
+/* unit box with softened normals: highlights roll over the edges like machined / moulded parts instead of hard facets */
+const _gBox = (() => { const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), p = g.attributes.position, n = g.attributes.normal, v = new V3(), f = new V3();
+  for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)); f.set(n.getX(i), n.getY(i), n.getZ(i)); const e = Math.min(1, (Math.abs(v.x) + Math.abs(v.y) + Math.abs(v.z) - 0.5) / 1.0); f.addScaledVector(v.normalize(), 0.55 * e).normalize(); n.setXYZ(i, f.x, f.y, f.z); }
+  return g; })();
+const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2a, roughness: 0.78, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(0.9, 0.9) }), sleeveMat = new THREE.MeshStandardMaterial({ map: (() => { const t = getTex('camo').clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); return t; })(), color: 0xa89a7c, roughness: 0.92, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(1.2, 1.2) }), cuffMat = new THREE.MeshStandardMaterial({ color: 0x6f6650, roughness: 0.95 });
+
 // Build a weapon. Coordinates: x = forward along the bore (metres), y = up. Converted to three.js (-z forward).
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
@@ -122,8 +128,14 @@ function buildGun(id, att = {}, withHands = true) {
   const X = (x0, x1, y0, y1, w, mat, s = 0, par = g) => { const m = new THREE.Mesh(_gBox, mat); m.scale.set(w, y1 - y0, x1 - x0); m.position.set(s, (y0 + y1) / 2, -(x0 + x1) / 2); return add(m, par); };
   const Cz = (r, x0, x1, y, mat, seg = 14, rFront, par = g, s = 0, open = false) => { const geo = new THREE.CylinderGeometry(rFront !== undefined ? rFront : r, r, 1, seg, 1, open); const m = new THREE.Mesh(geo, mat); m.scale.y = x1 - x0; m.rotation.x = -Math.PI / 2; m.position.set(s, y, -(x0 + x1) / 2); return add(m, par); };
   const sub = () => { const s = new THREE.Group(); g.add(s); return s; };
+  const prism = (sec, x0, x1, mat, par = g, y = 0) => { const sh = new THREE.Shape(); sh.moveTo(sec[0][0], sec[0][1] + y); for (let i = 1; i < sec.length; i++) sh.lineTo(sec[i][0], sec[i][1] + y); sh.closePath();
+    const bev = 0.0012, geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, x1 - x0 - bev * 2), bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 2, curveSegments: 6 });
+    geo.translate(0, 0, -x1 + bev); return add(new THREE.Mesh(geo, mat), par); }; /* cross-section [side, up] run along the bore */
+  const oct = (hw, hh, ch, cy = 0) => [[-hw + ch, cy - hh], [hw - ch, cy - hh], [hw, cy - hh + ch], [hw, cy + hh - ch], [hw - ch, cy + hh], [-hw + ch, cy + hh], [-hw, cy + hh - ch], [-hw, cy - hh + ch]];
   const mark = (x, y, s = 0) => { const o = new THREE.Object3D(); o.position.set(s, y, -x); g.add(o); return o; };
-  const limb = (a, b, r, mat) => { const d = new V3().subVectors(b, a), len = d.length(); const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.15, 1, 10), mat); m.position.addVectors(a, b).multiplyScalar(0.5); m.scale.y = len; m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); g.add(m); return m; };
+  const limb = (a, b, r, mat) => { const d = new V3().subVectors(b, a), len = d.length(); const geo = new THREE.CylinderGeometry(r * 1.05, r * 1.32, 1, 16, 1, true); /* open ends: caps smeared the camo into streaks */ { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2.2, uv.getY(i) * len * 6); } /* camo at true scale, not stretched */
+    { const cuff = new THREE.Mesh(new THREE.TorusGeometry(r * 1.1, r * 0.28, 8, 16), cuffMat); cuff.position.copy(a).addScaledVector(d, 0.06 / len); cuff.quaternion.setFromUnitVectors(new V3(0, 0, 1), d.clone().normalize()); add(cuff); } /* rolled sleeve cuff at the wrist */
+    const m = new THREE.Mesh(geo, mat); m.position.addVectors(a, b).multiplyScalar(0.5); m.scale.y = len; m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); g.add(m); return m; };
   const hands = (rg, lf) => { // [forward, up, side]
     parts.gripPt = mark(rg[0], rg[1], rg[2] || 0); parts.forePt = lf ? mark(lf[0], lf[1], lf[2] || 0) : null;
     if (!withHands) return;
@@ -192,18 +204,27 @@ function buildGun(id, att = {}, withHands = true) {
     }
     case 'rifle': case 'dmr': { // AR-15 carbine / SR-25 style marksman
       const dmr = gid === 'dmr', hgE = dmr ? 0.5 : 0.42, bE = dmr ? 0.7 : 0.56, rec = W0.finish ? M[W0.finish] : dmr ? M.fde : M.park;
-      X(-0.085, 0.175, 0.0, 0.048, 0.044, rec); X(0.0, 0.055, 0.01, 0.032, 0.0455, M.black);
-      Cz(0.007, -0.02, 0.01, 0.035, M.black, 10, undefined, g, 0.024);
+      prism([[-0.022, 0], [0.022, 0], [0.022, 0.036], [0.0165, 0.047], [-0.0165, 0.047], [-0.022, 0.036]], -0.085, 0.175, rec); /* flat-top upper */
+      X(0.012, 0.07, 0.009, 0.031, 0.0016, M.poly, 0.0236); X(0.012, 0.07, 0.029, 0.0315, 0.002, M.steel, 0.0242); /* ejection port + dust cover hinge */
+      { const fa = Cz(0.0075, -0.045, -0.012, 0.031, M.black, 12, 0.0068, g, 0.024); Cz(0.009, -0.05, -0.044, 0.031, M.black, 12, undefined, g, 0.0245); } /* forward assist */
+      P([[-0.012, 0.03], [0.006, 0.03], [0.002, 0.044], [-0.012, 0.044]], 0.006, rec, g, null, 0.024); /* brass deflector */
+      X(-0.1, -0.084, 0.04, 0.05, 0.05, M.black); X(-0.103, -0.097, 0.04, 0.05, 0.062, M.black); /* charging handle */
       const ry = rail(-0.085, 0.175, 0.054);
-      Cz(0.027, 0.175, hgE, 0.022, M.black, 8); rail(0.175, hgE, 0.054, 0.019);
-      for (let x = 0.2; x < hgE - 0.03; x += 0.045) for (const sd of [-1, 1]) X(x, x + 0.025, 0.012, 0.022, 0.002, M.poly, sd * 0.026);
-      Cz(0.0085, hgE, bE, 0.022, M.steel, 12);
+      prism(oct(0.0285, 0.027, 0.009), 0.175, hgE, M.black, g, 0.022); rail(0.175, hgE, 0.054, 0.019); /* free-float M-LOK handguard */
+      for (let x = 0.2; x < hgE - 0.03; x += 0.042) { for (const sd of [-1, 1]) X(x, x + 0.026, 0.016, 0.028, 0.0012, M.poly, sd * 0.0301); X(x, x + 0.026, -0.0072, -0.006, 0.009, M.poly); } /* M-LOK slot rows */
+      X(0.175, 0.18, -0.008, 0.05, 0.06, M.black); /* barrel nut collar */
+      Cz(0.0085, hgE, bE, 0.022, M.steel, 14);
       P([[-0.085, 0.0], [0.165, 0.0], [0.165, -0.012], [0.13, -0.018], [0.125, -0.034], [0.055, -0.034], [0.05, -0.022], [-0.03, -0.022], [-0.085, -0.008]], 0.042, rec);
       X(-0.005, 0.05, -0.045, -0.041, 0.012, rec); X(0.046, 0.05, -0.045, -0.022, 0.012, rec); X(0.02, 0.025, -0.037, -0.022, 0.006, M.steel);
+      X(-0.014, 0.003, -0.013, -0.004, 0.0024, M.black, 0.0242); Cz(0.0042, 0.0, 0.0065, -0.0085, M.steel, 10, undefined, g, 0.0244); /* selector lever + pivot */
+      Cz(0.0052, 0.052, 0.058, -0.018, M.black, 10, undefined, g, 0.0242); /* magazine release */
+      X(0.06, 0.07, 0.01, 0.026, 0.002, M.black, -0.0238); /* bolt catch (left) */
       P([[-0.012, -0.02], [0.01, -0.02], [-0.02, -0.11], [-0.024, -0.114], [-0.054, -0.114], [-0.052, -0.098], [-0.03, -0.03], [-0.03, -0.02]], 0.03, M.black);
       const MG = parts.mag = sub();
       if (dmr) P([[0.06, -0.034], [0.125, -0.034], [0.13, -0.12], [0.065, -0.12]], 0.03, M.black, MG);
-      else P([[0.058, -0.034], [0.12, -0.034], [0.13, -0.1], [0.145, -0.17], [0.152, -0.2], [0.092, -0.212], [0.083, -0.17], [0.072, -0.1]], 0.026, M.fde, MG);
+      else { P([[0.058, -0.034], [0.12, -0.034], [0.13, -0.1], [0.145, -0.17], [0.152, -0.2], [0.092, -0.212], [0.083, -0.17], [0.072, -0.1]], 0.026, M.fde, MG);
+        for (let k = 0; k < 4; k++) { const t = k / 3, y0 = -0.06 - t * 0.12, xa = 0.064 + t * 0.03; for (const sd of [-1, 1]) X(xa, xa + 0.05, y0 - 0.004, y0, 0.0016, M.fde, sd * 0.0146, MG); } /* grip ribs */
+        P([[0.09, -0.204], [0.154, -0.192], [0.156, -0.2], [0.093, -0.216]], 0.03, M.black, MG); } /* floorplate */
       extMag(MG, -0.034);
       X(-0.1, -0.085, 0.036, 0.046, 0.03, M.black);
       if (dmr) { P([[-0.085, 0.04], [-0.33, 0.05], [-0.34, 0.04], [-0.34, -0.085], [-0.32, -0.09], [-0.2, -0.035], [-0.085, -0.01]], 0.044, M.black); X(-0.3, -0.15, 0.05, 0.068, 0.03, M.black); }
@@ -212,34 +233,54 @@ function buildGun(id, att = {}, withHands = true) {
         X(hgE - 0.035, hgE - 0.015, ry, ry + 0.02, 0.016, M.black); X(hgE - 0.028, hgE - 0.024, ry + 0.02, ry + 0.031, 0.003, M.black); sightY = ry + 0.029; }
       else sightY = optic(dmr ? 'scope' : O, 0.03, ry);
       hands([-0.03, -0.062], [hgE - 0.13, -0.012]);
-      mz = muzzle(att.muzzle, bE, 0.022, 0.009, () => Cz(0.0115, bE, bE + 0.05, 0.022, M.black, 8)); my = 0.022; eject = [0.025, 0.022, 0.024]; break;
+      mz = muzzle(att.muzzle, bE, 0.022, 0.009, () => { Cz(0.0112, bE, bE + 0.052, 0.022, M.black, 12); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; X(bE + 0.016, bE + 0.044, 0.022 + Math.sin(a) * 0.0105 - 0.0015, 0.022 + Math.sin(a) * 0.0105 + 0.0015, 0.003, M.poly, Math.cos(a) * 0.0105); } }); my = 0.022; eject = [0.025, 0.022, 0.024]; break; /* A2 birdcage with ports */
     }
     case 'ak': {
       P([[-0.09, 0.0], [0.2, 0.0], [0.2, 0.038], [0.17, 0.042], [-0.06, 0.046], [-0.085, 0.04], [-0.09, 0.03]], 0.042, M.blued);
-      X(-0.06, 0.15, 0.044, 0.048, 0.034, M.blued);
+      prism([[-0.0175, 0], [0.0175, 0], [0.0175, 0.006], [0.012, 0.012], [-0.012, 0.012], [-0.0175, 0.006]], -0.075, 0.165, M.blued, g, 0.04); /* domed dust cover */
+      for (let x = -0.05; x < 0.15; x += 0.022) X(x, x + 0.008, 0.052, 0.0535, 0.018, M.steel); /* stiffening ribs */
+      X(0.165, 0.175, 0.04, 0.052, 0.03, M.blued); /* rear trunnion lip */
       P([[0.17, 0.038], [0.235, 0.038], [0.235, 0.05], [0.205, 0.057], [0.17, 0.052]], 0.03, M.blued);
+      P([[0.17, 0.05], [0.215, 0.055], [0.215, 0.06], [0.175, 0.06]], 0.012, M.blued); /* rear sight leaf */
+      /* right side: the long sheet-metal selector, bolt carrier + charging handle, ejection port, rivets */
+      P([[-0.07, 0.03], [0.08, 0.034], [0.085, 0.026], [0.02, 0.022], [-0.06, 0.018], [-0.075, 0.022]], 0.0018, M.steel, g, null, 0.0222);
+      X(-0.08, -0.06, 0.012, 0.034, 0.003, M.steel, 0.0226);
+      X(0.04, 0.12, 0.02, 0.04, 0.0015, M.poly, 0.0215); X(0.1, 0.13, 0.03, 0.04, 0.006, M.steel, 0.0224); Cz(0.0045, 0.125, 0.135, 0.035, M.steel, 10, undefined, g, 0.03); /* port, carrier, handle */
+      for (const [x, y] of [[-0.075, 0.008], [0.14, 0.008], [0.19, 0.012], [-0.03, -0.004], [0.06, -0.004]]) Cz(0.002, x, x + 0.002, y, M.steel, 8, undefined, g, 0.0222); /* rivets */
       P([[0.2, -0.008], [0.39, -0.004], [0.39, 0.03], [0.2, 0.036]], 0.046, M.wood); Cz(0.014, 0.235, 0.37, 0.05, M.wood, 12);
+      for (let x = 0.225; x < 0.37; x += 0.028) for (const sd of [-1, 1]) X(x, x + 0.01, 0.0, 0.004, 0.0016, M.leather, sd * 0.0236); /* finger grooves */
       P([[0.37, 0.02], [0.4, 0.02], [0.4, 0.064], [0.37, 0.064]], 0.022, M.blued); Cz(0.0085, 0.39, 0.62, 0.026, M.blued, 12);
       P([[0.57, 0.014], [0.6, 0.014], [0.6, 0.068], [0.585, 0.068], [0.57, 0.04]], 0.02, M.blued); X(0.583, 0.587, 0.05, 0.059, 0.003, M.black);
-      const MG = parts.mag = sub(); P([[0.06, 0.0], [0.125, 0.0], [0.15, -0.08], [0.19, -0.17], [0.205, -0.19], [0.15, -0.215], [0.125, -0.18], [0.09, -0.1], [0.065, -0.04]], 0.028, M.bakelite, MG); extMag(MG, 0.0);
+      const MG = parts.mag = sub(); P([[0.06, 0.0], [0.125, 0.0], [0.15, -0.08], [0.19, -0.17], [0.205, -0.19], [0.15, -0.215], [0.125, -0.18], [0.09, -0.1], [0.065, -0.04]], 0.028, M.bakelite, MG);
+      for (let k = 0; k < 4; k++) { const t = (k + 1) / 5, y0 = -t * 0.18, xa = 0.07 + t * 0.075; for (const sd of [-1, 1]) X(xa, xa + 0.045, y0 - 0.003, y0, 0.0015, M.bakelite, sd * 0.0152, MG); } P([[0.148, -0.212], [0.205, -0.188], [0.209, -0.196], [0.152, -0.221]], 0.032, M.blued, MG); extMag(MG, 0.0); /* ribs + floorplate */
       P([[-0.015, 0.0], [0.012, 0.0], [-0.012, -0.096], [-0.046, -0.1], [-0.04, -0.02]], 0.03, M.bakelite);
       X(-0.005, 0.06, -0.027, -0.023, 0.012, M.blued); X(0.056, 0.06, -0.027, 0.0, 0.012, M.blued); X(0.025, 0.03, -0.018, 0.0, 0.006, M.steel);
       X(0.08, 0.1, 0.02, 0.032, 0.012, M.blued, 0.027);
       P([[-0.09, 0.038], [-0.09, -0.012], [-0.15, -0.038], [-0.33, -0.1], [-0.345, -0.095], [-0.345, 0.008], [-0.33, 0.022], [-0.16, 0.034]], 0.042, M.wood); X(-0.352, -0.345, -0.1, 0.012, 0.044, M.blued);
       if (O === 'iron') sightY = 0.057; else { X(-0.03, 0.09, 0.046, 0.058, 0.03, M.black); sightY = optic(O, 0.03, 0.058); }
       hands([-0.03, -0.055], [0.29, 0.008]);
-      mz = muzzle(att.muzzle, 0.62, 0.026, 0.009, () => Cz(0.012, 0.62, 0.66, 0.026, M.blued, 6)); my = 0.026; eject = [0.03, 0.03, 0.022]; break;
+      mz = muzzle(att.muzzle, 0.62, 0.026, 0.009, () => { Cz(0.0118, 0.62, 0.665, 0.026, M.blued, 14); X(0.628, 0.648, 0.03, 0.04, 0.026, M.blued); for (const sd of [-1, 1]) X(0.632, 0.642, 0.02, 0.03, 0.002, M.poly, sd * 0.0118); }); my = 0.026; eject = [0.03, 0.03, 0.022]; break; /* slant brake with side ports */
     }
     case 'smg': {
       Cz(0.023, -0.06, 0.2, 0.024, M.black, 16); X(-0.04, 0.18, 0.044, 0.05, 0.016, M.black);
+      for (const sd of [-1, 1]) { X(-0.05, 0.1, 0.03, 0.034, 0.0014, M.steel, sd * 0.0226); X(-0.05, 0.1, 0.012, 0.0145, 0.0014, M.steel, sd * 0.0226); } /* pressed receiver flutes */
+      X(0.0, 0.06, 0.018, 0.034, 0.0012, M.poly, 0.0238); X(0.005, 0.055, 0.02, 0.032, 0.004, M.steel, 0.0232); /* ejection port + bolt face */
+      X(0.13, 0.19, 0.052, 0.058, 0.006, M.steel, -0.012); X(0.17, 0.176, 0.044, 0.068, 0.006, M.black, -0.016); /* cocking tube slot + folded handle */
+      for (const [x, y] of [[-0.045, 0.0], [0.08, 0.0], [-0.045, 0.045], [0.08, 0.046]]) Cz(0.0022, x, x + 0.002, y, M.steel, 8, undefined, g, 0.0232); /* weld spots */
       X(0.18, 0.2, 0.044, 0.05, 0.02, M.black); const hood = add(new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0025, 6, 16), M.black)); hood.position.set(0, 0.062, -0.19);
       X(0.188, 0.192, 0.047, 0.059, 0.003, M.black);
       Cz(0.012, -0.05, -0.03, 0.061, M.black, 14); X(-0.055, -0.025, 0.044, 0.05, 0.024, M.black);
       Cz(0.008, 0.1, 0.235, 0.048, M.steel); X(0.2, 0.215, 0.045, 0.06, 0.005, M.black, -0.02);
       P([[0.1, -0.01], [0.25, -0.005], [0.26, 0.012], [0.25, 0.04], [0.1, 0.04]], 0.05, M.black); Cz(0.008, 0.25, 0.29, 0.024, M.steel);
+      for (let x = 0.115; x < 0.245; x += 0.018) for (const sd of [-1, 1]) X(x, x + 0.009, -0.004, 0.034, 0.0014, M.poly, sd * 0.0256); /* grooved handguard */
+      Cz(0.0125, 0.258, 0.27, 0.024, M.black, 14); /* barrel collar with the tri-lug */
       P([[-0.07, 0.002], [0.06, 0.002], [0.06, -0.02], [0.04, -0.03], [0.0, -0.03], [-0.04, -0.022], [-0.07, -0.012]], 0.036, M.black);
+      Cz(0.007, -0.03, -0.026, -0.008, M.steel, 12, undefined, g, 0.019); X(-0.034, -0.012, -0.0105, -0.0055, 0.003, M.steel, 0.0215); /* ambi selector drum + lever */
+      for (const [x, y] of [[-0.06, -0.006], [0.045, -0.006]]) Cz(0.003, x, x + 0.003, y, M.steel, 8, undefined, g, 0.019); /* trigger-group pins */
       P([[-0.028, -0.022], [-0.005, -0.022], [-0.03, -0.105], [-0.062, -0.108], [-0.055, -0.03]], 0.032, M.black);
-      const MG = parts.mag = sub(); P([[0.06, 0.0], [0.09, 0.0], [0.105, -0.07], [0.135, -0.15], [0.11, -0.16], [0.082, -0.08], [0.062, -0.03]], 0.022, M.steel, MG); extMag(MG, 0.0);
+      const MG = parts.mag = sub(); P([[0.06, 0.0], [0.09, 0.0], [0.105, -0.07], [0.135, -0.15], [0.11, -0.16], [0.082, -0.08], [0.062, -0.03]], 0.022, M.steel, MG);
+      for (const sd of [-1, 1]) P([[0.07, -0.02], [0.08, -0.02], [0.112, -0.13], [0.102, -0.13]], 0.0014, M.black, MG, null, sd * 0.0115); /* stiffening rib */
+      P([[0.108, -0.152], [0.137, -0.146], [0.139, -0.153], [0.111, -0.165]], 0.026, M.black, MG); extMag(MG, 0.0); /* floorplate */
       for (const sd of [-1, 1]) Cz(0.004, -0.24, -0.06, 0.03, M.steel, 8, undefined, g, sd * 0.014); P([[-0.25, 0.045], [-0.235, 0.045], [-0.235, -0.04], [-0.25, -0.045]], 0.045, M.black);
       if (O === 'iron') sightY = 0.06; else sightY = optic(O, 0.05, 0.05);
       hands([-0.04, -0.062], [0.18, 0.0]);
