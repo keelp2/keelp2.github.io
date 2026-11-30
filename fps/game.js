@@ -4187,17 +4187,26 @@ function buildGun(id, att = {}, withHands = true) {
     case 'lmg': {
       P([[-0.12, -0.01], [0.2, -0.01], [0.2, 0.058], [-0.1, 0.062], [-0.12, 0.05]], 0.06, M.park);
       P([[-0.08, 0.058], [0.16, 0.058], [0.16, 0.078], [-0.06, 0.082], [-0.08, 0.075]], 0.058, M.park); const ry = rail(-0.06, 0.15, 0.084);
+      Cz(0.006, -0.085, -0.07, 0.07, M.steel, 10, undefined, g, 0); X(0.13, 0.16, 0.06, 0.066, 0.064, M.steel); /* feed-cover hinge pin + latch */
+      for (const sd of [-1, 1]) X(-0.07, 0.14, 0.056, 0.059, 0.0016, M.black, sd * 0.0302); /* cover seam */
+      X(0.02, 0.12, 0.018, 0.044, 0.0012, M.poly, 0.0306); X(0.025, 0.115, 0.022, 0.04, 0.004, M.steel, 0.0296); /* ejection port + bolt */
+      X(0.1, 0.18, 0.004, 0.012, 0.0014, M.black, 0.0306); X(0.1, 0.112, -0.002, 0.018, 0.012, M.steel, 0.034); /* charging-handle slot + handle */
+      for (const [x, y] of [[-0.1, 0.0], [-0.1, 0.045], [0.18, 0.0], [0.18, 0.045], [0.05, -0.002], [-0.03, 0.05]]) Cz(0.0024, x, x + 0.002, y, M.steel, 8, undefined, g, 0.0302); /* rivets */
+      for (let i = 0; i < 6; i++) { const t = i / 5, x = 0.005 + t * 0.04, y = 0.02 - t * 0.03; const rd = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.026, 8), M.brass)); rd.rotation.z = Math.PI / 2; rd.position.set(-0.04 - t * 0.012, y, -x); X(x - 0.002, x + 0.002, y - 0.005, y + 0.005, 0.03, M.black, -0.04 - t * 0.012); } /* the belt: linked rounds feeding in from the box */
       X(0.2, 0.36, 0.03, 0.05, 0.032, M.black); Cz(0.011, 0.2, 0.66, 0.03, M.steel, 12); Cz(0.009, 0.2, 0.48, 0.008, M.steel);
+      Cz(0.0145, 0.36, 0.5, 0.03, M.black, 16, undefined, g, 0, true); for (let x = 0.372; x < 0.49; x += 0.016) for (const sd of [-1, 1]) Cz(0.003, x, x + 0.002, 0.03, M.poly, 8, undefined, g, sd * 0.0146); /* perforated heat shield */
+      X(0.47, 0.5, 0.0, 0.03, 0.03, M.black); Cz(0.0035, 0.48, 0.49, 0.04, M.steel, 8, undefined, g, 0.016); /* gas block + regulator */
       P([[0.2, -0.01], [0.34, -0.006], [0.34, 0.028], [0.2, 0.03]], 0.06, M.black);
       for (const sd of [-1, 1]) Cz(0.005, 0.38, 0.62, 0.0, M.black, 8, undefined, g, sd * 0.012); X(0.48, 0.5, -0.008, 0.02, 0.04, M.black);
       for (const x of [0.25, 0.33]) X(x, x + 0.012, 0.05, 0.1, 0.01, M.black); X(0.25, 0.345, 0.095, 0.106, 0.014, M.black);
       const MG = parts.mag = sub(); P([[0.0, -0.01], [0.14, -0.01], [0.145, -0.14], [0.0, -0.14]], 0.1, M.od, MG, null, -0.02); X(0.02, 0.12, -0.06, -0.05, 0.102, M.black, -0.02, MG);
+      for (const y of [-0.035, -0.115]) X(0.0, 0.145, y - 0.003, y, 0.103, M.leather, -0.02, MG); X(0.03, 0.11, -0.14, -0.13, 0.06, M.leather, -0.02, MG); Cz(0.004, 0.06, 0.08, -0.025, M.steel, 8, undefined, MG, 0.032); /* pouch straps, sling, snap */
       P([[-0.025, -0.01], [0.0, -0.01], [-0.03, -0.1], [-0.064, -0.104], [-0.06, -0.03]], 0.032, M.black);
       P([[-0.12, 0.04], [-0.36, 0.04], [-0.37, 0.03], [-0.37, -0.09], [-0.35, -0.095], [-0.2, -0.03], [-0.12, -0.01]], 0.044, M.black, g, [[[-0.33, 0.015], [-0.22, 0.015], [-0.2, -0.008], [-0.335, -0.06]]]);
       if (O === 'iron') { X(-0.045, -0.025, ry, ry + 0.022, 0.02, M.black); X(0.6, 0.606, 0.041, ry + 0.02, 0.004, M.black); sightY = ry + 0.019; }
       else sightY = optic(O, 0.02, ry);
       hands([-0.045, -0.06], [0.27, 0.0]);
-      mz = muzzle(att.muzzle, 0.66, 0.03, 0.011, () => Cz(0.014, 0.66, 0.71, 0.03, M.black, 6)); my = 0.03; eject = [0.05, -0.01, 0.0]; break;
+      mz = muzzle(att.muzzle, 0.66, 0.03, 0.011, () => { Cz(0.0135, 0.66, 0.71, 0.03, M.black, 12); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785; X(0.675, 0.71, 0.03 + Math.sin(a) * 0.0115 - 0.0025, 0.03 + Math.sin(a) * 0.0115 + 0.0025, 0.004, M.poly, Math.cos(a) * 0.0115); } }); my = 0.03; eject = [0.05, -0.01, 0.0]; break; /* slotted flash hider */
     }
     case 'sniper': {
       P([[0.08, -0.035], [0.47, -0.03], [0.48, -0.01], [0.47, 0.02], [0.08, 0.022]], 0.052, M.fde);

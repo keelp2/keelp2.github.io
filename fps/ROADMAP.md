@@ -20,7 +20,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] AR / DMR — flat-top upper, port, forward assist, M-LOK handguard, PMAG, birdcage
 - [x] AK — ribbed dust cover, selector lever, carrier, rivets, grooved handguard, ribbed mag, slant brake
 - [x] SMG — fluted receiver, port, cocking handle, selector, grooved handguard, ribbed mag
-- [ ] LMG
+- [x] LMG — feed-cover hinge + latch, port, charging handle, rivets, linked belt, perforated heat shield, gas block, pouch straps, slotted flash hider
 - [ ] Shotgun
 - [ ] Sniper
 - [ ] Pistol / revolver
