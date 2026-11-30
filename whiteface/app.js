@@ -21,6 +21,7 @@
     ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((+deg % 360) / 45)) % 8];
   const sky = (c) => c == null || c === "" ? "" : c >= 80 ? "Overcast" : c >= 50 ? "Mostly cloudy" : c >= 25 ? "Partly cloudy" : "Sunny";
   const n0 = (v) => v === "" || v == null ? "–" : Math.round(+v);
+  const t12 = (hm) => { const [h, m] = hm.split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
   const timeOf = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
   const ICON_WARN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/></svg>';
@@ -244,6 +245,12 @@
     const lvl = c.level;
     const sun = c.sun && c.sun.sunrise[state.day] ? { rise: c.sun.sunrise[state.day], set: c.sun.sunset[state.day] } : null;
     let html = "";
+    const al = (c.alerts || []);
+    if (al.length) html += al.map((a) => `<div class="card alert-card ${a.severity === "Extreme" || a.severity === "Severe" ? "severe" : ""}">
+        <div class="alert-head">⚠ ${esc(a.event)}</div>
+        <div class="small">${esc(a.headline || "")}</div>
+        ${a.instruction ? `<details class="small"><summary>What to do</summary>${esc(a.instruction)}</details>` : ""}
+        <div class="tiny">National Weather Service${a.ends || a.expires ? " · until " + new Date(a.ends || a.expires).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</div></div>`).join("");
 
     if (!rec.rating) {
       html += iceCard(rec);
@@ -264,6 +271,8 @@
         <div class="stat tap" data-detail="wind"><div class="k">Wind (mph) ›</div><div class="v">${n0(day.wind_max_mph)} <span style="font-size:15px;color:var(--ink-2)">/ ${n0(day.gust_max_mph)}</span></div><div class="n">max / gusts, from ${compass(day.wind_dir_deg) || "–"}</div></div>
         <div class="stat tap" data-detail="sky"><div class="k">Sky ›</div><div class="v" style="font-size:16px;padding-top:4px">${sky(day.cloud_pct)}</div><div class="n">${n0(day.cloud_pct)}% cloud</div></div>
         <div class="stat tap" data-detail="sky"><div class="k">Precip ›</div><div class="v">${day.precip_in === "" || day.precip_in == null ? "–" : (+day.precip_in).toFixed(2)}</div><div class="n">inches</div></div>
+        <div class="stat tap" data-detail="pressure"><div class="k">Pressure ›</div><div class="v" style="font-size:18px;padding-top:3px">${day.pressure_hpa ? (+day.pressure_hpa * 0.02953).toFixed(2) : "–"}</div><div class="n">inHg${day.pressure_change_hpa !== "" && day.pressure_change_hpa != null ? `, ${+day.pressure_change_hpa > 1 ? "rising" : +day.pressure_change_hpa < -1 ? "falling" : "steady"} (${+day.pressure_change_hpa > 0 ? "+" : ""}${(+day.pressure_change_hpa * 0.02953).toFixed(2)})` : ""}</div></div>
+        <div class="stat"><div class="k">Moon</div><div class="v" style="font-size:15px;padding-top:4px">${esc(cap(day.moon_phase || "–"))}</div><div class="n">${day.moon_overhead ? "overhead " + t12(day.moon_overhead) : day.moon_underfoot ? "underfoot " + t12(day.moon_underfoot) : ""}</div></div>
         <div class="stat"><div class="k">Sun</div><div class="v" style="font-size:15px;padding-top:4px">${sun ? timeOf(sun.rise) : "–"}</div><div class="n">${sun ? "sets " + timeOf(sun.set) : ""}</div></div>
       </div>`;
 
@@ -373,6 +382,7 @@
           <tr><td>Depth map position</td><td>~${L.models.map_shift_m ?? "–"} m</td><td>vs ${L.models.map_scenes || "–"} Sentinel-2 scenes; shoreline within ~${L.models.map_shore_median_m || "–"} m (median)</td></tr>
           <tr><td>Depth map areas</td><td>≤1.8 pts</td><td>vs USGS, % of lake at each depth</td></tr>
           <tr><td>Depth at a spot</td><td>±3 ft</td><td>5-ft contours, adjusted for today's level</td></tr>
+          <tr><td>Weed beds</td><td>not validated</td><td>satellite, floating/emergent only; 94% in water under 8 ft (as expected)</td></tr>
         </table>
         <p>Typical error on data the models weren't fitted to. Water temperature also agrees with ${L.models.landsat_n || "–"} Landsat satellite passes within ±${L.models.landsat_rmse_c ? (L.models.landsat_rmse_c * 1.8).toFixed(1) : "–"}°F (a consistency check: the satellite has its own error).</p>
         <p><b>Scores</b> follow published fisheries research: water temperature, light and oxygen weigh most; recent fishing pressure a little. Not scored: wind and barometric pressure (no peer-reviewed effect found), moon (small effect in one study; will test against Dad's trips). <b>Not yet tested against catches.</b></p>
@@ -491,6 +501,11 @@
         `<table class="cal small" style="margin-top:8px">${hrs.filter((h) => h.t.getHours() % 3 === 0 && h.t.getHours() >= 6 && h.t.getHours() <= 21).map((h) => `<tr><td>${h.t.toLocaleTimeString("en-US", { hour: "numeric" })}</td><td>${Math.round(h.wind)}–${Math.round(h.gust)} mph</td><td>from ${compass(h.dir)}</td></tr>`).join("")}</table>`);
       if (kind === "sky") openSheet(`Clouds & rain · ${dayName}`, lineChart([{ pts: hrs.map((h) => [h.t, h.cloud]), color: "var(--ink-3)", label: "Cloud cover %" }, { pts: hrs.map((h) => [h.t, h.pop]), color: "var(--lake-2)", label: "Chance of rain %" }], { yMin: 0, yMax: 100, yUnit: "%" }) +
         `<p class="note">Overcast and dawn/dusk light favor walleye feeding (Ryder 1977; Shaw et al. 2021).</p>`);
+    } else if (kind === "pressure") {
+      const r = (ser.recent_days || []).filter((d) => d.pressure_hpa);
+      openSheet("Barometric pressure", lineChart([{ pts: r.map((d) => [D_(d.date), +d.pressure_hpa * 0.02953]), color: "var(--lake-2)", label: "Daily mean, inHg (sea level)" }]) +
+        `<div class="note"><p>Shown for reference, <b>not used in the score</b>: no peer-reviewed study found a reliable pressure effect on walleye catch (a 1978 Iowa tracking study found none). It's logged with every day so it can be tested against Dad's trip notes.</p>
+        <p>Moon phase and moon overhead/underfoot times are logged the same way. One Wisconsin study (Shaw et al. 2021) found a small positive effect on walleye catch; we'll test whether it holds on Whiteface.</p></div>`);
     } else if (kind === "level") {
       const lv = ser.level_hourly || [];
       openSheet("Reservoir level · last 14 days", lineChart([{ pts: lv.map((p) => [new Date(p[0]), p[1]]), color: "var(--lake-2)", label: "Pool elevation (ft above sea level)" }], { refs: [{ y: 1452.92, label: "summer target 1452.92" }] }) +
@@ -535,6 +550,16 @@
       style: (f) => ({ color: f.properties.d <= 0 ? "#ffffff" : "rgba(255,255,255,.55)", weight: f.properties.d <= 0 ? 1.6 : f.properties.d % 10 === 0 ? 1.1 : 0.6, opacity: 1, interactive: false }),
     });
     layers.contours = L.layerGroup([layers.contourLines].concat(layers.depthImg ? [layers.depthImg] : [])).addTo(map);
+    layers.weeds = null;
+    if (state.vegMeta) {
+      layers.weeds = L.layerGroup([L.imageOverlay("data/app/vegetation.png", state.vegMeta.bounds, { opacity: 0.95, interactive: false })]);
+      getJSON("vegetation_beds.geojson").then((g) => g.features.forEach((f) => {
+        const [lon, lat] = f.geometry.coordinates, p = f.properties;
+        L.circleMarker([lat, lon], { radius: 5 + Math.min(9, Math.sqrt(p.area_acres) * 2.2), color: "#fff", weight: 1.5, fillColor: "#2e8b57", fillOpacity: 0.85 })
+          .bindPopup(`<b>Weed bed</b> · ${p.area_acres} acres<br>Seen in ${Math.round(p.persistence * 100)}% of late-summer satellite scenes<br><span class="tiny">Floating/emergent plants. Fish the outside edge.</span>`)
+          .addTo(layers.weeds);
+      })).catch(() => {});
+    }
     if (layers.depthImg) layers.depthImg.bringToFront();
     addDepthLegend();
     map.on("click", (e) => {
@@ -622,6 +647,11 @@
   function bindMapTools() {
     $("#t-spots").onclick = (e) => toggle(e.currentTarget, () => { layers.spots.addTo(map); drawSpots(); }, () => { map.removeLayer(layers.spots); setMapNote(""); });
     $("#t-structure").onclick = (e) => toggle(e.currentTarget, () => layers.structure.addTo(map), () => map.removeLayer(layers.structure));
+    $("#t-weeds").onclick = (e) => {
+      if (!layers.weeds) return;
+      toggle(e.currentTarget, () => { layers.weeds.addTo(map); setMapNote("Green: lily pads, rice, bulrush (satellite). Submerged weeds not visible."); },
+        () => { map.removeLayer(layers.weeds); drawSpots(); });
+    };
     $("#t-contours").onclick = (e) => toggle(e.currentTarget, () => layers.contours.addTo(map), () => map.removeLayer(layers.contours));
     $("#t-photo").onclick = (e) => toggle(e.currentTarget,
       () => { map.removeLayer(layers.topo); layers.photo.addTo(map); layers.photo.bringToBack(); },
@@ -704,11 +734,12 @@
   // ---------------------------------------------------------------- boot
   async function boot() {
     try {
-      const [cond, lake, structure, ramps, regs, depthMeta] = await Promise.all([
+      const [cond, lake, structure, ramps, regs, depthMeta, vegMeta] = await Promise.all([
         getJSON("conditions.json"), getJSON("lake.json").catch(() => null),
         getJSON("structure.geojson").catch(() => null), getJSON("ramps.geojson").catch(() => null),
-        getJSON("regulations.json").catch(() => null), getJSON("depth_meta.json").catch(() => null)]);
-      Object.assign(state, { cond, lake, structure, ramps, regs, depthMeta });
+        getJSON("regulations.json").catch(() => null), getJSON("depth_meta.json").catch(() => null),
+        getJSON("vegetation_meta.json").catch(() => null)]);
+      Object.assign(state, { cond, lake, structure, ramps, regs, depthMeta, vegMeta });
       // depth grid powers tap-for-depth and boat distances (loaded in the background if no dock)
       if (!readDockPeek()) getJSON("depth_grid.json").then((g) => { state.grid = state.grid || decodeGrid(g); }).catch(() => {});
       await setupDock().catch(() => {});

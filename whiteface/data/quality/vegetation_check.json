@@ -1,0 +1,10 @@
+{
+ "n_scenes": 12,
+ "vegetated_acres": 39,
+ "lake_acres_analyzed": 3975,
+ "pct_of_lake": 1.0,
+ "n_beds_half_acre_plus": 16,
+ "bed_depth_ft_median": 0.6,
+ "pct_beds_shallower_than_8ft": 94.0,
+ "sanity": "Floating/emergent plants should be in shallow water; most beds deeper than ~8 ft would indicate false positives."
+}

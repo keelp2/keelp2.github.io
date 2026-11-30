@@ -1,0 +1,40 @@
+name: whiteface monthly source refresh
+on:
+  schedule:
+    - cron: '23 10 3 * *'   # 3rd of each month
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: whiteface-log
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy scipy matplotlib pillow pypdf
+      - name: Re-pull DNR surveys, Water Quality Portal, DNR ice records
+        run: python whiteface/scripts/refresh_sources.py
+        timeout-minutes: 20
+      - name: Rebuild derived lake files and checks
+        if: always()
+        run: |
+          python whiteface/scripts/fit_oxygen_rule.py
+          python whiteface/scripts/analyze.py > /dev/null
+          python whiteface/scripts/build_app_data.py
+          python whiteface/scripts/build_conditions.py
+          python whiteface/scripts/check_data.py || true
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "whiteface-logger"
+          git config user.email "actions@users.noreply.github.com"
+          git add whiteface/data
+          git diff --cached --quiet && exit 0
+          git commit -m "Whiteface monthly source refresh: $(date -u +%Y-%m-%d)"
+          for i in 1 2 3 4; do git pull --rebase -X theirs && git push && exit 0; sleep $((i * 10)); done
+          exit 1

@@ -1,13 +1,13 @@
 {
  "n_scenes": 175,
  "years": "2013-2026",
- "rmse_c": 1.81,
+ "rmse_c": 1.82,
  "bias_model_minus_sat_c": 0.06,
  "mae_c": 1.37,
  "r": 0.934,
  "pct_within_2c": 76.6,
  "bias_by_month_c": {
-  "5": 0.13,
+  "5": 0.14,
   "6": 0.05,
   "7": -0.18,
   "8": -0.09,

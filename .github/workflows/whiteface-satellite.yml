@@ -16,10 +16,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install numpy scipy rasterio
+      - run: pip install numpy scipy rasterio matplotlib pillow pypdf
       - name: New Landsat scenes vs water temperature model
         run: python whiteface/scripts/landsat_check.py "$(date +%Y)"
         timeout-minutes: 40
+      - name: Ice-out from Sentinel-2 (spring)
+        if: always()
+        run: |
+          m=$(date +%m); if [ "$m" -ge 3 ] && [ "$m" -le 6 ]; then python whiteface/scripts/satellite_ice_out.py "$(date +%Y)"; fi
+        timeout-minutes: 30
+      - name: Weed beds from Sentinel-2 (late summer / fall)
+        if: always()
+        run: |
+          m=$(date +%m); if [ "$m" -ge 8 ] && [ "$m" -le 10 ]; then python whiteface/scripts/satellite_weeds.py; fi
+        timeout-minutes: 30
       - name: Refresh accuracy numbers and app lake file
         if: always()
         run: |
@@ -30,5 +40,5 @@ jobs:
         run: |
           git config user.name "whiteface-logger"
           git config user.email "actions@users.noreply.github.com"
-          git add whiteface/data/processed/landsat_surface_temp.csv whiteface/data/quality whiteface/data/app/lake.json
+          git add whiteface/data/processed whiteface/data/quality whiteface/data/app whiteface/data/gis/vegetation_beds.geojson
           git diff --cached --quiet || (git commit -m "Whiteface satellite check: $(date -u +%Y-%m-%d)" && git pull --rebase -X theirs && git push)

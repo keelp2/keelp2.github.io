@@ -1,13 +1,14 @@
 # Data quality report
 
-Run 2026-11-30 20:46: 0 errors, 0 warnings, 40 passed.
+Run 2026-11-30 21:25: 0 errors, 0 warnings, 43 passed.
 
 | | Dataset | Check | Detail |
 |---|---|---|---|
 | ✅ | `app/conditions.json` | at least 7 days of recommendations | 16 |
 | ✅ | `app/conditions.json` | every recommendation has rating 0-5 and summary |  |
 | ✅ | `app/conditions.json` | no recommended depth deeper than the lake |  |
-| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T20:46 |
+| ✅ | `app/conditions.json` | NWS alerts checked this run | 0 active |
+| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T21:25 |
 | ✅ | `app/conditions.json` | depth adjustment for water level within -6..+2 ft | -0.09 ft vs map pool 1452.9 |
 | ✅ | `app/lake.json` | displayed lake/fish stats match raw sources | 4 facts, 58 survey values, creel rates |
 | ✅ | `derived/daily_conditions.csv` | no duplicate date |  |
@@ -32,15 +33,17 @@ Run 2026-11-30 20:46: 0 errors, 0 warnings, 40 passed.
 | ✅ | `log/weather_daily.csv` | pressure_msl_mean in [960, 1060] |  |
 | ✅ | `log/weather_daily.csv` | min temp <= max temp |  |
 | ✅ | `models/ice_params.json` | ice-out holdout error <= 5 days | 2.9 days |
-| ✅ | `models/water_temp_params.json` | water temp vs Landsat RMSE <= 3 C | 1.81 C over 175 scenes (2013-2026) |
+| ✅ | `models/water_temp_params.json` | water temp vs Landsat RMSE <= 3 C | 1.82 C over 175 scenes (2013-2026) |
 | ✅ | `models/water_temp_params.json` | out-of-sample RMSE <= 3.0 C | 2.98 C |
 | ✅ | `processed/dnr_catch_by_survey.csv` | cpue in [0, 500] |  |
 | ✅ | `processed/dnr_catch_by_survey.csv` | catch in [0, 100000] |  |
 | ✅ | `processed/dnr_catch_by_survey.csv` | no duplicate ['date', 'species', 'gear'] |  |
+| ✅ | `processed/ice_out_satellite.csv` | satellite ice-out window contains the DNR date (±2 d) | 4 of 4 years |
 | ✅ | `processed/temp_oxygen_profiles.csv` | temp_c in [0, 35] |  |
 | ✅ | `processed/temp_oxygen_profiles.csv` | do_mg_l in [0, 20] |  |
 | ✅ | `processed/temp_oxygen_profiles.csv` | depth_ft in [0, 40] |  |
 | ✅ | `processed/water_quality.csv` | value in [0.3, 20] |  |
 | ✅ | `processed/water_quality.csv` | value in [32, 90] |  |
+| ✅ | `quality/source_refresh.json` | monthly DNR / water-quality refresh ran | 0 days ago |
 | ✅ | `regulations.json` | regulations cover today | valid through 2027-02-28 |
 | ✅ | `regulations.json` | opener known for 2027 | 2027-05-15 |
