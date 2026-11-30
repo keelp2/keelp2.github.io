@@ -48,3 +48,4 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ### #44 Weapon audio
 - [ ] Recorded CC0 gunshots / reloads per class, with credits in `fps/audio/CREDITS.md`
+  - BLOCKED (2026-11-30): needs the owner's go-ahead to download from opengameart.org (host is allowed in the environment, but the download was refused by the session's permission check). Don't retry until the owner says so; synthesized per-gun audio stays meanwhile.
