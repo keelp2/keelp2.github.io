@@ -21,7 +21,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] AK — ribbed dust cover, selector lever, carrier, rivets, grooved handguard, ribbed mag, slant brake
 - [x] SMG — fluted receiver, port, cocking handle, selector, grooved handguard, ribbed mag
 - [x] LMG — feed-cover hinge + latch, port, charging handle, rivets, linked belt, perforated heat shield, gas block, pouch straps, slotted flash hider
-- [ ] Shotgun
+- [x] Shotgun — shell in the port, loading port + lifter, pins, tang safety, action bars, mag cap + swivel, barrel clamp, bead, ribbed pad
 - [ ] Sniper
 - [ ] Pistol / revolver
 - [ ] RPG

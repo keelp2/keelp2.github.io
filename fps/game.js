@@ -4175,10 +4175,19 @@ function buildGun(id, att = {}, withHands = true) {
     case 'shotgun': {
       P([[-0.05, -0.012], [0.17, -0.012], [0.17, 0.046], [0.0, 0.048], [-0.03, 0.042], [-0.05, 0.03]], 0.046, M.blued);
       X(0.02, 0.1, 0.005, 0.034, 0.002, M.black, 0.0235);
+      X(0.03, 0.09, 0.009, 0.03, 0.003, M.steel, 0.0222); { const sh = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.05, 12), M.red)); sh.rotation.x = Math.PI / 2; sh.position.set(0.0165, 0.02, -0.06); } /* bolt face + a shell in the port */
+      X(0.0, 0.12, -0.013, -0.011, 0.034, M.black); X(0.02, 0.11, -0.0115, -0.008, 0.028, M.steel); /* loading port + shell lifter */
+      for (const [x, y] of [[-0.03, 0.0], [0.14, 0.0], [0.14, 0.034]]) for (const sd of [-1, 1]) Cz(0.0028, x, x + 0.002, y, M.steel, 8, undefined, g, sd * 0.0232); /* trigger-group pins */
+      Cz(0.005, -0.04, -0.03, 0.05, M.red, 10, undefined, g, 0); /* tang safety */
+      for (const sd of [-1, 1]) X(0.17, 0.27, -0.018, -0.012, 0.0025, M.steel, sd * 0.0128); /* action bars from the pump */
       Cz(0.0135, 0.17, 0.66, 0.026, M.blued, 16); X(0.17, 0.66, 0.039, 0.044, 0.008, M.blued); X(0.645, 0.65, 0.044, 0.049, 0.004, M.brass);
       Cz(0.0125, 0.17, 0.56, -0.006, M.blued, 14); Cz(0.014, 0.56, 0.58, -0.006, M.blued, 14);
-      const PP = parts.pump = sub(); Cz(0.023, 0.25, 0.42, -0.006, M.wood, 16, undefined, PP); for (let x = 0.27; x < 0.41; x += 0.018) Cz(0.0235, x, x + 0.004, -0.006, M.black, 16, undefined, PP);
-      P([[-0.05, 0.032], [-0.08, 0.03], [-0.38, 0.01], [-0.39, 0.012], [-0.395, -0.12], [-0.375, -0.128], [-0.14, -0.06], [-0.1, -0.07], [-0.08, -0.05], [-0.05, -0.01]], 0.044, M.wood); X(-0.408, -0.394, -0.126, 0.012, 0.044, M.black);
+      Cz(0.009, 0.58, 0.592, -0.006, M.steel, 12); X(0.583, 0.59, -0.024, -0.017, 0.006, M.steel); /* cap + sling swivel */
+      X(0.5, 0.515, -0.012, 0.03, 0.03, M.black); /* barrel clamp */
+      { const bd = add(new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 6), M.brass)); bd.position.set(0, 0.0478, -0.648); } /* bead sight */
+      const PP = parts.pump = sub(); Cz(0.023, 0.25, 0.42, -0.006, M.wood, 16, undefined, PP); for (let x = 0.27; x < 0.41; x += 0.018) Cz(0.0235, x, x + 0.004, -0.006, M.black, 16, undefined, PP); Cz(0.0245, 0.25, 0.258, -0.006, M.wood, 16, undefined, PP); Cz(0.0245, 0.412, 0.42, -0.006, M.wood, 16, undefined, PP); /* flared ends */
+      P([[-0.05, 0.032], [-0.08, 0.03], [-0.38, 0.01], [-0.39, 0.012], [-0.395, -0.12], [-0.375, -0.128], [-0.14, -0.06], [-0.1, -0.07], [-0.08, -0.05], [-0.05, -0.01]], 0.044, M.wood); X(-0.408, -0.394, -0.126, 0.012, 0.044, M.black); for (let y = -0.115; y < 0.005; y += 0.016) X(-0.41, -0.407, y, y + 0.006, 0.046, M.poly); /* ribbed recoil pad */
+      Cz(0.004, -0.3, -0.29, -0.11, M.steel, 8, undefined, g, 0.0225); /* stock sling stud */
       X(-0.02, 0.05, -0.036, -0.032, 0.012, M.blued); X(0.046, 0.05, -0.036, -0.012, 0.012, M.blued); X(0.015, 0.02, -0.03, -0.012, 0.005, M.steel);
       if (O === 'iron') sightY = 0.047; else sightY = optic(O, 0.06, 0.048);
       hands([-0.07, -0.042], [0.33, -0.022]);
@@ -4214,15 +4223,24 @@ function buildGun(id, att = {}, withHands = true) {
       const B = parts.bolt = sub(); Cz(0.009, -0.13, -0.05, 0.03, M.steel, 12, undefined, B); X(-0.082, -0.072, 0.012, 0.032, 0.04, M.steel, 0.03, B);
       const kn = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), M.black); kn.position.set(0.052, 0.012, 0.077); B.add(kn);
       Cz(0.014, 0.13, 0.82, 0.03, M.steel, 14, 0.012);
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; X(0.25, 0.74, 0.03 + Math.sin(a) * 0.0128 - 0.0016, 0.03 + Math.sin(a) * 0.0128 + 0.0016, 0.0032, M.poly, Math.cos(a) * 0.0128); } /* fluted barrel */
+      for (const sd of [-1, 1]) X(-0.09, 0.12, 0.02, 0.022, 0.0014, M.black, sd * 0.019); X(0.1, 0.13, 0.008, 0.03, 0.04, M.steel); /* receiver seams, recoil lug */
+      X(-0.03, 0.05, 0.022, 0.04, 0.0014, M.poly, 0.0192); /* ejection port */
+      for (let x = 0.2; x < 0.46; x += 0.03) for (const sd of [-1, 1]) X(x, x + 0.016, -0.018, 0.008, 0.0016, M.poly, sd * 0.0262); /* forend vents */
+      X(0.32, 0.46, -0.04, -0.032, 0.022, M.black); for (let x = 0.325; x < 0.455; x += 0.012) X(x, x + 0.005, -0.043, -0.04, 0.022, M.black); /* bipod rail */
       P([[0.82, 0.014], [0.88, 0.014], [0.88, 0.046], [0.82, 0.046]], 0.03, M.black); for (const x of [0.835, 0.85, 0.865]) X(x, x + 0.005, 0.018, 0.042, 0.032, M.steel);
-      const MG = parts.mag = sub(); X(0.0, 0.09, -0.07, -0.015, 0.036, M.black, 0, MG);
+      const MG = parts.mag = sub(); X(0.0, 0.09, -0.07, -0.015, 0.036, M.black, 0, MG); for (const sd of [-1, 1]) X(0.01, 0.08, -0.05, -0.046, 0.0014, M.steel, sd * 0.0185, MG); X(-0.004, 0.094, -0.076, -0.068, 0.04, M.steel, 0, MG); /* rib + floorplate */
       X(-0.02, 0.05, -0.045, -0.041, 0.012, M.black); X(0.046, 0.05, -0.045, -0.02, 0.012, M.black); X(0.02, 0.025, -0.037, -0.02, 0.005, M.steel);
       P([[-0.04, -0.01], [-0.015, -0.01], [-0.04, -0.1], [-0.072, -0.104], [-0.066, -0.03]], 0.034, M.fde);
       P([[-0.1, 0.03], [-0.15, 0.035], [-0.42, 0.042], [-0.43, 0.03], [-0.43, -0.12], [-0.41, -0.13], [-0.3, -0.09], [-0.22, -0.05], [-0.12, -0.035], [-0.1, -0.02]], 0.05, M.fde, g, [[[-0.36, 0.0], [-0.26, 0.0], [-0.24, -0.03], [-0.34, -0.07]]]);
       X(-0.38, -0.2, 0.042, 0.07, 0.03, M.black); X(-0.442, -0.43, -0.13, 0.042, 0.05, M.black);
+      for (const x of [-0.34, -0.24]) X(x, x + 0.007, 0.036, 0.044, 0.007, M.steel); /* cheek-riser posts */
+      Cz(0.009, -0.29, -0.28, 0.056, M.steel, 14, undefined, g, 0.024); /* cheek-riser knob */
+      X(-0.32, -0.3, -0.14, -0.105, 0.02, M.black); /* rear monopod */
+      for (let y = -0.12; y < 0.035; y += 0.016) X(-0.446, -0.442, y, y + 0.007, 0.052, M.poly); /* butt pad ribs */
       sightY = optic('scope', 0.0, 0.06);
       hands([-0.055, -0.062], [0.3, -0.04]);
-      mz = muzzle(att.muzzle, 0.88, 0.03, 0.014); my = 0.03; eject = [-0.05, 0.035, 0.02]; break;
+      mz = muzzle(att.muzzle, 0.88, 0.03, 0.014, att.muzzle ? null : () => {}); my = 0.03; eject = [-0.05, 0.035, 0.02]; break;
     }
     case 'knife': {
       P([[0.0, 0.0], [0.15, 0.003], [0.185, 0.012], [0.16, 0.022], [0.0, 0.022]], 0.0045, M.blade); X(0.005, 0.14, 0.017, 0.019, 0.005, M.steel);
