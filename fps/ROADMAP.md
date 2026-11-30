@@ -11,7 +11,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ## Each run
 1. `node fps/tools/build.js` then `node fps/tools/check.js` — must print `[] true`.
-2. Render what changed (guns: `G=<case> OUT=<scratchpad>/g.jpg node fps/tools/gunstudio.js`) and look at it.
+2. Render what changed and look at it. Guns: `G=<case> [HANDS=1] OUT=<scratchpad>/g.jpg node fps/tools/gunstudio.js`. In-game first person: `W=<weapon id> Q=medium [CROP=1] [ADS=1] OUT=<scratchpad>/fp.jpg node fps/tools/fpshot.js` (headless runs ~1 FPS, so it waits 9 s).
 3. `node fps/tools/build.js --check`, bump `game.js?v=` in `fps/index.html`.
 4. Commit (usual attribution lines), push to `claude/loving-brahmagupta-eti379`, then `git fetch origin main && git merge --no-edit origin/main` and `git push origin HEAD:main`.
 
@@ -27,7 +27,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] RPG — flared venturi, tube bands, warhead fins, fuze tip, wooden heat guard, trigger + guard, sling swivels
 
 ### #39 First-person hands and arms
-- [ ] Gloved hands with fingers wrapping the grip and foregrip, knuckles, sleeves with folds, watch/strap detail
+- [x] Gloved hands with fingers wrapping the grip and foregrip, knuckles, sleeves with folds, watch/strap detail — jointed fingers + thumb wrapped round each grip axis (index on the trigger, pistol support hand cups the shooting hand), rubber knuckle armour, sculpted sleeve folds, capped sleeves, wristwatch; one merged mesh per hand. Also fixed the camo texture (noise period bug blacked out its bottom rows)
 
 ### #40 Weapon animation
 - [ ] Per-class reloads (mag out / in, bolt or charging handle), tactical vs empty

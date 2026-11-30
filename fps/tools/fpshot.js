@@ -1,0 +1,13 @@
+// First-person screenshot in a real match.  Usage: W=ar15 OUT=/tmp/fp.jpg [Q=high] [ADS=1] node fps/tools/fpshot.js
+// W is a weapon id from WEAPONS (omit for the class default).
+const { chromium } = require('playwright'); const fs = require('fs');
+(async () => { const close = await require('./serve')(8792); const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(q => { localStorage.setItem('breachpoint', JSON.stringify({ intro: false, fullscreen: false, quality: q, qv: 2, hv: 3 })); }, process.env.Q || 'high');
+  await p.goto('http://127.0.0.1:8792/index.html'); await p.waitForFunction(() => window.__bp, null, { timeout: 240000 });
+  await p.evaluate(() => { const B = __bp; Object.assign(B.settings, { cls: 'assault' }); B.startGame(); });
+  await p.waitForFunction(() => __bp.game.state === 'play' && !document.getElementById('loading').classList.contains('on'), null, { timeout: 240000 });
+  const ids = await p.evaluate(w => { const B = __bp; B.player.protT = 1e9; for (const e of B.enemies()) e.group && (e.group.visible = false); if (w) B.equip(w); return B.WEAPONS.map(x => x.id); }, process.env.W || '');
+  if (process.env.ADS) await p.evaluate(() => __bp.setMouse(false, true));
+  await p.waitForTimeout(+(process.env.WAIT || 9000)); await p.screenshot({ path: process.env.OUT || 'fp.jpg', quality: 88, type: 'jpeg', ...(process.env.CROP ? { clip: { x: 430, y: 260, width: 530, height: 280 } } : {}) });
+  console.log(errs.slice(0, 3), process.env.W ? '' : ids.join(' ')); await b.close(); close(); })();
