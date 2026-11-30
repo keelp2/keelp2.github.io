@@ -233,19 +233,32 @@ def recommend(day, hours=None, sunrise=None, sunset=None):
     return out
 
 
+def structure_strength(p):
+    """0..1: how pronounced a structure feature is, as a percentile within its kind (from build_spots.py)."""
+    if "strength" in p:
+        return p["strength"]
+    if p["kind"] == "drop-off":
+        return min(1.0, (p.get("slope_ft_per_100ft") or 0) / 12.0)
+    if p["kind"] == "hump":
+        return min(1.0, (p.get("rise_ft") or 0) / 10.0)
+    return min(1.0, (p.get("area_acres") or 0) / 60.0)
+
+
 def pick_spots(spec, structure, n=5, min_gap_mi=0.35, used=None):
-    """Pick n structure spots matching a species recommendation (kind + depth), nearest a ramp first,
-    spread out so they're not all on one edge. structure: GeoJSON features from build_spots.py."""
+    """Pick n structure spots for a species recommendation. Ranking uses only fishing value:
+    preferred structure type, how pronounced the structure is, and fit to the recommended depth.
+    Distance from a ramp or dock is NOT a factor (it is reported for information only).
+    Spots are spread out, and spots already given to another species that day are pushed back."""
     kinds = spec.get("structure") or ["drop-off", "hump", "flat"]
     lo, hi = spec["depth_ft"]
+    mid, half = (lo + hi) / 2, max(1.0, (hi - lo) / 2)
     cands = []
     for f in structure:
         p = f["properties"]
-        if p["kind"] not in kinds or not (lo - 1 <= p["depth_ft"] <= hi + 1) or p.get("nearest_ramp_miles") is None:
+        if p["kind"] not in kinds or not (lo - 1 <= p["depth_ft"] <= hi + 1):
             continue
-        # preferred structure type first, then closeness to a ramp; spots already given to
-        # another species on the same day are pushed back so each species gets its own list
-        score = kinds.index(p["kind"]) * 0.8 + p["nearest_ramp_miles"] + (1.5 if used and p["id"] in used else 0)
+        score = (kinds.index(p["kind"]) * 0.8 - structure_strength(p)
+                 + 0.5 * abs(p["depth_ft"] - mid) / half + (1.5 if used and p["id"] in used else 0))
         cands.append((score, f))
     cands.sort(key=lambda t: t[0])
     picked = []
@@ -256,17 +269,12 @@ def pick_spots(spec, structure, n=5, min_gap_mi=0.35, used=None):
             picked.append(f)
         if len(picked) >= n:
             break
-    picked.sort(key=lambda f: f["properties"]["nearest_ramp_miles"])
-    return [{"id": f["properties"]["id"], "kind": f["properties"]["kind"], "depth_ft": f["properties"]["depth_ft"],
-             "lat": f["geometry"]["coordinates"][1], "lon": f["geometry"]["coordinates"][0],
-             "ramp": f["properties"]["nearest_ramp"], "boat_miles": f["properties"]["nearest_ramp_miles"]}
-            for f in picked] if used is None else _mark([{"id": f["properties"]["id"], "kind": f["properties"]["kind"],
-                                                          "depth_ft": f["properties"]["depth_ft"],
-                                                          "lat": f["geometry"]["coordinates"][1], "lon": f["geometry"]["coordinates"][0],
-                                                          "ramp": f["properties"]["nearest_ramp"],
-                                                          "boat_miles": f["properties"]["nearest_ramp_miles"]} for f in picked], used)
+    out = [{"id": f["properties"]["id"], "kind": f["properties"]["kind"], "depth_ft": f["properties"]["depth_ft"],
+            "lat": f["geometry"]["coordinates"][1], "lon": f["geometry"]["coordinates"][0],
+            "ramp": f["properties"].get("nearest_ramp"), "boat_miles": f["properties"].get("nearest_ramp_miles"),
+            "strength": round(structure_strength(f["properties"]), 2)} for f in picked]
+    if used is not None:
+        used.update(o["id"] for o in out)
+    return out
 
 
-def _mark(spots, used):
-    used.update(s["id"] for s in spots)
-    return spots

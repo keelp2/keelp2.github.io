@@ -100,23 +100,29 @@
     const v = c ? state.dockDist[c[0] * g.w + c[1]] : Infinity;
     return isFinite(v) ? Math.round(v * 100) / 100 : null;
   }
-  function pickSpots(spec, used) {  // same scoring as scripts/wf_recommend.pick_spots, distance from the dock
+  function strength(p) {  // same as scripts/wf_recommend.structure_strength
+    if (p.strength != null) return p.strength;
+    if (p.kind === "drop-off") return Math.min(1, (p.slope_ft_per_100ft || 0) / 12);
+    if (p.kind === "hump") return Math.min(1, (p.rise_ft || 0) / 10);
+    return Math.min(1, (p.area_acres || 0) / 60);
+  }
+  function pickSpots(spec, used) {  // same ranking as scripts/wf_recommend.pick_spots: distance is NOT a factor
     const kinds = spec.structure || ["drop-off", "hump", "flat"], [lo, hi] = spec.depth_ft, out = [];
+    const mid = (lo + hi) / 2, half = Math.max(1, (hi - lo) / 2);
     const cands = state.structure.features.map((f) => {
       const p = f.properties;
       if (!kinds.includes(p.kind) || p.depth_ft < lo - 1 || p.depth_ft > hi + 1) return null;
-      const mi = milesFromDock(...f.geometry.coordinates);
-      if (mi == null) return null;
-      return [kinds.indexOf(p.kind) * 0.8 + mi + (used.has(p.id) ? 1.5 : 0), f, mi];
+      return [kinds.indexOf(p.kind) * 0.8 - strength(p) + 0.5 * Math.abs(p.depth_ft - mid) / half + (used.has(p.id) ? 1.5 : 0), f];
     }).filter(Boolean).sort((a, b) => a[0] - b[0]);
-    for (const [, f, mi] of cands) {
+    for (const [, f] of cands) {
       const [lon, lat] = f.geometry.coordinates;
       if (out.every((q) => Math.hypot((lon - q.lon) * 47, (lat - q.lat) * 69) >= 0.35))
-        out.push({ id: f.properties.id, kind: f.properties.kind, depth_ft: f.properties.depth_ft, lat, lon, boat_miles: mi, ramp: "your dock" });
+        out.push({ id: f.properties.id, kind: f.properties.kind, depth_ft: f.properties.depth_ft, lat, lon,
+                   boat_miles: milesFromDock(lon, lat), ramp: "your dock" });
       if (out.length >= 5) break;
     }
     out.forEach((q) => used.add(q.id));
-    return out.sort((a, b) => a.boat_miles - b.boat_miles);
+    return out;
   }
   const spotCache = {};
   function spotsFor(rec, name) {

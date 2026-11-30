@@ -1,13 +1,13 @@
 # Data quality report
 
-Run 2026-11-30 20:14: 0 errors, 0 warnings, 38 passed.
+Run 2026-11-30 20:25: 0 errors, 0 warnings, 38 passed.
 
 | | Dataset | Check | Detail |
 |---|---|---|---|
 | ✅ | `app/conditions.json` | at least 7 days of recommendations | 16 |
 | ✅ | `app/conditions.json` | every recommendation has rating 0-5 and summary |  |
 | ✅ | `app/conditions.json` | no recommended depth deeper than the lake |  |
-| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T20:14 |
+| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T20:25 |
 | ✅ | `app/lake.json` | displayed lake/fish stats match raw sources | 4 facts, 58 survey values, creel rates |
 | ✅ | `derived/daily_conditions.csv` | no duplicate date |  |
 | ✅ | `derived/daily_conditions.csv` | water_temp_f in [32, 90] |  |
