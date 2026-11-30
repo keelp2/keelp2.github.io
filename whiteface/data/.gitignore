@@ -1,0 +1,4 @@
+# Copyrighted DNR map scans and third-party page snapshots: kept locally, not published.
+# Re-download maps: https://files.dnr.state.mn.us/lakefind/data/lakemaps/b0431010.pdf (also b0431011, b0431021; .pdf and .tif)
+raw/dnr_lakemaps/
+raw/*.html

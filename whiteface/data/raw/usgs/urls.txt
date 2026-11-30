@@ -1,0 +1,5 @@
+lake_metadata.csv https://www.sciencebase.gov/catalog/file/get/6206d3c2d34ec05caca53071?f=__disk__61%2Fde%2Fe2%2F61dee2f78a157981a9b23587948e6ca9a1396f3b
+lake_id_crosswalk.csv https://www.sciencebase.gov/catalog/file/get/6206d3c2d34ec05caca53071?f=__disk__61%2F36%2Fbe%2F6136be3471c66388a7e3e7fe24010648d8198763
+lake_hypsography.csv https://www.sciencebase.gov/catalog/file/get/6206d3c2d34ec05caca53071?f=__disk__3e%2F99%2F95%2F3e9995fb7faf5b8859000cd7c578b1e72e8e6762
+lake_temperature_observations.zip https://www.sciencebase.gov/catalog/file/get/6206d3c2d34ec05caca53071?f=__disk__4e%2Fa2%2F2d%2F4ea22dc7510136aeb5e2257835e60bb2d91113c5
+lake_temp_model_evaluation_metrics.csv https://www.sciencebase.gov/catalog/file/get/6206d3c2d34ec05caca53071?f=__disk__a4%2F00%2F81%2Fa4008119eb83bb3fc5d71a872c9e9093080b2a2b

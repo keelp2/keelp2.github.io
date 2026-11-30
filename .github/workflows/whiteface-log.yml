@@ -1,0 +1,28 @@
+name: whiteface conditions log
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # every 6 hours
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: whiteface-log
+  cancel-in-progress: false
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch reservoir level and weather
+        run: python whiteface/scripts/log_conditions.py
+        timeout-minutes: 30
+      - name: Commit new data
+        if: always()
+        run: |
+          git config user.name "whiteface-logger"
+          git config user.email "actions@users.noreply.github.com"
+          git add whiteface/data/log
+          git diff --cached --quiet || (git commit -m "Whiteface log: $(date -u +%Y-%m-%dT%H:%MZ)" && git push)
