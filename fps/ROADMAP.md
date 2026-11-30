@@ -35,7 +35,8 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] Inspect animation (key bind + Settings) — I key (or H, or Off in Settings → Controls → Weapon inspect); reloading with a full mag also inspects, which gives controllers X. Roll to the left side, flip to the ejection side, settle; firing/aiming/sprint/switch/reload cancels it smoothly
 
 ### #41 Map architecture detail
-- [ ] Window frames and sills, door frames, roof trims and gutters, kerbs, pipes, signs, wall decals
+- [x] Street blocks (`solid()`): window surrounds, sills, lintels, glazing bars, open shutters / security bars, plinth, floor-line string courses, corner quoins, drainpipes — visual only, position-hashed so online clients match
+- [ ] Door frames + steps, roof gutters and eaves on houses (`house2`), kerbs along streets, hanging signs, wall decals (posters, stains, graffiti)
 
 ### #42 Combat VFX
 - [ ] Muzzle flash with light and smoke, shell ejection polish

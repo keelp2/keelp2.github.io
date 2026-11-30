@@ -459,9 +459,27 @@ function buildMillbrook(L) {
 function solid(L, x0, z0, x1, z1, h, m, o = {}) { // a building block that frames the lanes: walls, windows, parapet, awnings
   L.box(x0, 0, z0, x1, h, z1, m);
   L.box(x0 - 0.12, h, z0 - 0.12, x1 + 0.12, h + 0.35, z1 + 0.12, o.trim || 'sandstone', { col: false });
-  const win = (x, z, nx, nz) => { L.box(x - 0.55 * Math.abs(nz), 2.3, z - 0.55 * Math.abs(nx), x + 0.55 * Math.abs(nz), 3.6, z + 0.55 * Math.abs(nx), Math.random() < 0.25 ? 'glass' : 'dark', { col: false }); };
-  for (let x = x0 + 2.5; x < x1 - 1.5; x += rand(4, 7)) { if (h > 4) { win(x, z0 - 0.03, 0, -1); win(x, z1 + 0.03, 0, 1); } }
-  for (let z = z0 + 2.5; z < z1 - 1.5; z += rand(4, 7)) { if (h > 4) { win(x0 - 0.03, z, -1, 0); win(x1 + 0.03, z, 1, 0); } }
+  /* architectural dressing (visual only, never collides; placed from a hash of the position so every client builds the same street) */
+  const hs = (u, v) => { const t = Math.sin(u * 12.9898 + v * 78.233 + x0 * 3.17 + z0 * 1.31) * 43758.5453; return t - Math.floor(t); }, VF = { col: false };
+  const F = (face, u0, u1, y0, y1, o0, o1, mat) => face === 's' ? L.box(u0, y0, z0 - o1, u1, y1, z0 - o0, mat, VF) : face === 'n' ? L.box(u0, y0, z1 + o0, u1, y1, z1 + o1, mat, VF)
+    : face === 'w' ? L.box(x0 - o1, y0, u0, x0 - o0, y1, u1, mat, VF) : L.box(x1 + o0, y0, u0, x1 + o1, y1, u1, mat, VF);
+  const stoneM = o.trim || 'sandstone', floors = Math.max(1, Math.floor((h - 0.6) / 3.4));
+  const win = (face, c, yb) => { const hw = 0.55, top = yb + 1.3, r = hs(c, yb), pane = r < 0.25 ? 'glass' : 'dark';
+    F(face, c - hw, c + hw, yb, top, 0.0, 0.03, pane); /* the opening */
+    F(face, c - hw - 0.1, c - hw, yb - 0.02, top + 0.02, 0, 0.07, stoneM); F(face, c + hw, c + hw + 0.1, yb - 0.02, top + 0.02, 0, 0.07, stoneM); /* surround */
+    F(face, c - hw - 0.18, c + hw + 0.18, top, top + 0.16, 0, 0.1, stoneM); F(face, c - hw - 0.16, c + hw + 0.16, yb - 0.12, yb, 0, 0.16, stoneM); /* lintel + sill */
+    F(face, c - 0.02, c + 0.02, yb, top, 0.03, 0.045, 'wood'); F(face, c - hw, c + hw, yb + 0.62, yb + 0.66, 0.03, 0.045, 'wood'); /* glazing bars */
+    if (r > 0.55) for (const sd of [-1, 1]) F(face, sd < 0 ? c - hw - 0.66 : c + hw + 0.1, sd < 0 ? c - hw - 0.1 : c + hw + 0.66, yb + 0.02, top - 0.02, 0.02, 0.08, 'shutter'); /* shutters folded open */
+    else if (r > 0.42) for (let k = 0; k < 4; k++) F(face, c - hw + 0.12 + k * 0.29, c - hw + 0.15 + k * 0.29, yb, top, 0.04, 0.07, 'metal'); }; /* security bars */
+  const runWin = (face, a0, a1) => { for (let c = a0 + 2.5; c < a1 - 1.5; c += 4 + hs(c, a0) * 3) for (let f = 0; f < floors; f++) { const yb = 1.1 + f * 3.4 + (f === 0 ? 1.2 : 0); if (yb + 1.5 < h) win(face, c, yb); } };
+  if (h > 4) { runWin('s', x0, x1); runWin('n', x0, x1); runWin('w', z0, z1); runWin('e', z0, z1); }
+  /* plinth, floor-line string courses and corner quoins */
+  for (const [fc, a0, a1] of [['s', x0, x1], ['n', x0, x1], ['w', z0, z1], ['e', z0, z1]]) { F(fc, a0 - 0.06, a1 + 0.06, 0, 0.45, 0, 0.06, 'stone');
+    for (let f = 1; f < floors; f++) F(fc, a0, a1, f * 3.4 - 0.1, f * 3.4 + 0.08, 0, 0.07, stoneM); }
+  if (h > 4) for (const [qx, qz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) for (let y = 0.45, k = 0; y < h - 0.4; y += 0.42, k++) { const wq = k % 2 ? 0.28 : 0.46, sx = qx === x0 ? -1 : 1, sz = qz === z0 ? -1 : 1;
+    L.box(Math.min(qx, qx - sx * wq) - (sx < 0 ? 0.05 : 0), y, Math.min(qz, qz + sz * 0.05), Math.max(qx, qx - sx * wq) + (sx > 0 ? 0.05 : 0), y + 0.38, Math.max(qz, qz + sz * 0.05), stoneM, VF);
+    L.box(Math.min(qx, qx + sx * 0.05), y, Math.min(qz, qz - sz * (k % 2 ? 0.46 : 0.28)), Math.max(qx, qx + sx * 0.05), y + 0.38, Math.max(qz, qz - sz * (k % 2 ? 0.46 : 0.28)), stoneM, VF); }
+  if (h > 4 && hs(1, 2) < 0.6) { const qx = hs(3, 4) < 0.5 ? x0 + 0.5 : x1 - 0.5; L.box(qx - 0.06, 0.2, z0 - 0.16, qx + 0.06, h + 0.2, z0 - 0.06, 'metal', VF); L.box(qx - 0.12, h - 0.1, z0 - 0.3, qx + 0.12, h + 0.25, z0 - 0.06, 'metal', VF); } /* drainpipe + hopper head */
   if (o.roof) L.prop('gable', (x0 + x1) / 2, h + 0.35, (z0 + z1) / 2, 1, { w: x1 - x0, d: z1 - z0, h: Math.min(x1 - x0, z1 - z0) * 0.3, oh: 0.3, axis: x1 - x0 >= z1 - z0 ? 'x' : 'z', mat: 'tiles' });
 }
 function doorway(L, x0, x1, z, gap0, gap1, h = 5.5, m = 'plasterB', th = 0.7) { // wall across a lane with an opening + lintel
