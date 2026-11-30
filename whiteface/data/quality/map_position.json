@@ -1,0 +1,87 @@
+{
+ "scenes": [
+  {
+   "date": "2025-09-25",
+   "iou_as_is": 0.66,
+   "best_shift_east_m": 10,
+   "best_shift_north_m": 0,
+   "iou_shifted": 0.661,
+   "shoreline_offset_median_m": 60.8,
+   "shoreline_offset_p90_m": 224.7
+  },
+  {
+   "date": "2022-08-09",
+   "iou_as_is": 0.643,
+   "best_shift_east_m": 10,
+   "best_shift_north_m": 0,
+   "iou_shifted": 0.644,
+   "shoreline_offset_median_m": 56.6,
+   "shoreline_offset_p90_m": 184.4
+  },
+  {
+   "date": "2021-09-23",
+   "iou_as_is": 0.821,
+   "best_shift_east_m": 10,
+   "best_shift_north_m": 0,
+   "iou_shifted": 0.821,
+   "shoreline_offset_median_m": 20.0,
+   "shoreline_offset_p90_m": 40.0
+  },
+  {
+   "date": "2023-09-03",
+   "iou_as_is": 0.749,
+   "best_shift_east_m": 10,
+   "best_shift_north_m": 0,
+   "iou_shifted": 0.749,
+   "shoreline_offset_median_m": 28.3,
+   "shoreline_offset_p90_m": 70.7
+  },
+  {
+   "date": "2024-09-27",
+   "iou_as_is": 0.056,
+   "best_shift_east_m": 0,
+   "best_shift_north_m": 10,
+   "iou_shifted": 0.056,
+   "shoreline_offset_median_m": 273.1,
+   "shoreline_offset_p90_m": 430.0
+  },
+  {
+   "date": "2025-09-27",
+   "iou_as_is": 0.472,
+   "best_shift_east_m": 10,
+   "best_shift_north_m": -10,
+   "iou_shifted": 0.472,
+   "shoreline_offset_median_m": 104.4,
+   "shoreline_offset_p90_m": 262.5
+  },
+  {
+   "date": "2022-09-01",
+   "iou_as_is": 0.269,
+   "best_shift_east_m": 10,
+   "best_shift_north_m": 0,
+   "iou_shifted": 0.269,
+   "shoreline_offset_median_m": 94.9,
+   "shoreline_offset_p90_m": 192.1
+  },
+  {
+   "date": "2021-09-28",
+   "iou_as_is": 0.859,
+   "best_shift_east_m": 10,
+   "best_shift_north_m": 0,
+   "iou_shifted": 0.86,
+   "shoreline_offset_median_m": 14.1,
+   "shoreline_offset_p90_m": 36.1
+  }
+ ],
+ "n_scenes": 8,
+ "shift_east_m": {
+  "median": 10.0,
+  "spread": 0.0
+ },
+ "shift_north_m": {
+  "median": 0.0,
+  "spread": 0.0
+ },
+ "shoreline_offset_median_m": 58.7,
+ "method": "Sentinel-2 L2A NDWI > 0 water mask (10 m) vs DNR outline; shift search +-150 m, 10 m steps"
+}

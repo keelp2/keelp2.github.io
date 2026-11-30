@@ -242,6 +242,20 @@ def main(check_fresh=True):
         y = str(dt.date.today().year + 1)
         add("OK" if y in r["openers"] else "WARN", "regulations.json", f"opener known for {y}", r["openers"].get(y, "missing"))
 
+    mp = os.path.join(D, "quality", "map_position.json")
+    if os.path.exists(mp):
+        m = json.load(open(mp))
+        sh = (m["shift_east_m"]["median"] ** 2 + m["shift_north_m"]["median"] ** 2) ** 0.5
+        add("OK" if sh <= 20 else "WARN", "gis/whiteface_outline.geojson", "depth map position vs Sentinel-2 within 20 m",
+            f"best-fit shift {sh:.0f} m over {m['n_scenes']} scenes")
+
+    # Depth adjustment for water level must be sane (winter drawdown is up to ~4-5 ft)
+    if os.path.exists(path := os.path.join(D, "app", "conditions.json")):
+        lvl = json.load(open(path)).get("level") or {}
+        off = lvl.get("depth_offset_ft")
+        add("OK" if off is not None and -6 <= off <= 2 else "WARN", "app/conditions.json",
+            "depth adjustment for water level within -6..+2 ft", f"{off} ft vs map pool {lvl.get('map_pool_ft')}")
+
     # Depth grid vs USGS hypsography
     path = os.path.join(D, "quality", "depth_grid_check.json")
     if os.path.exists(path):

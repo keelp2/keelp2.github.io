@@ -76,6 +76,12 @@ def _accuracy():
         l = a["water_temp_vs_landsat"]
         out.update(landsat_rmse_c=l["rmse_c"], landsat_bias_c=l["bias_model_minus_sat_c"], landsat_n=l["n_scenes"],
                    landsat_years=l["years"], landsat_r=l["r"])
+    mp = os.path.join(D, "quality", "map_position.json")
+    if os.path.exists(mp):
+        m = json.load(open(mp))
+        best = sorted(m["scenes"], key=lambda r: -r["iou_as_is"])[:2]
+        out.update(map_shift_m=round((m["shift_east_m"]["median"] ** 2 + m["shift_north_m"]["median"] ** 2) ** 0.5),
+                   map_scenes=m["n_scenes"], map_shore_median_m=round(sum(r["shoreline_offset_median_m"] for r in best) / len(best)))
     if "freeze_up" in a:
         out.update(freeze_mae_days=a["freeze_up"]["mae_days"], freeze_n=a["freeze_up"]["n_years"])
     return out

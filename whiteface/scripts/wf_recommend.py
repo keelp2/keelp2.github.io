@@ -244,21 +244,23 @@ def structure_strength(p):
     return min(1.0, (p.get("area_acres") or 0) / 60.0)
 
 
-def pick_spots(spec, structure, n=5, min_gap_mi=0.35, used=None):
+def pick_spots(spec, structure, n=5, min_gap_mi=0.35, used=None, depth_offset=0.0):
     """Pick n structure spots for a species recommendation. Ranking uses only fishing value:
     preferred structure type, how pronounced the structure is, and fit to the recommended depth.
     Distance from a ramp or dock is NOT a factor (it is reported for information only).
-    Spots are spread out, and spots already given to another species that day are pushed back."""
+    Spots are spread out, and spots already given to another species that day are pushed back.
+    depth_offset: today's water level minus the depth map's reference pool (ft); actual depth = map + offset."""
     kinds = spec.get("structure") or ["drop-off", "hump", "flat"]
     lo, hi = spec["depth_ft"]
     mid, half = (lo + hi) / 2, max(1.0, (hi - lo) / 2)
     cands = []
     for f in structure:
         p = f["properties"]
-        if p["kind"] not in kinds or not (lo - 1 <= p["depth_ft"] <= hi + 1):
+        depth = p["depth_ft"] + depth_offset
+        if p["kind"] not in kinds or not (lo - 1 <= depth <= hi + 1):
             continue
         score = (kinds.index(p["kind"]) * 0.8 - structure_strength(p)
-                 + 0.5 * abs(p["depth_ft"] - mid) / half + (1.5 if used and p["id"] in used else 0))
+                 + 0.5 * abs(depth - mid) / half + (1.5 if used and p["id"] in used else 0))
         cands.append((score, f))
     cands.sort(key=lambda t: t[0])
     picked = []
@@ -269,7 +271,8 @@ def pick_spots(spec, structure, n=5, min_gap_mi=0.35, used=None):
             picked.append(f)
         if len(picked) >= n:
             break
-    out = [{"id": f["properties"]["id"], "kind": f["properties"]["kind"], "depth_ft": f["properties"]["depth_ft"],
+    out = [{"id": f["properties"]["id"], "kind": f["properties"]["kind"],
+            "depth_ft": round(f["properties"]["depth_ft"] + depth_offset, 1), "map_depth_ft": f["properties"]["depth_ft"],
             "lat": f["geometry"]["coordinates"][1], "lon": f["geometry"]["coordinates"][0],
             "ramp": f["properties"].get("nearest_ramp"), "boat_miles": f["properties"].get("nearest_ramp_miles"),
             "strength": round(structure_strength(f["properties"]), 2)} for f in picked]

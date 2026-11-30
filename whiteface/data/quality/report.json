@@ -1,9 +1,9 @@
 {
- "run": "2026-11-30T20:25",
+ "run": "2026-11-30T20:43",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
-  "OK": 38
+  "OK": 40
  },
  "results": [
   {
@@ -184,7 +184,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-11-30T20:25"
+   "detail": "2026-11-30T20:40"
   },
   {
    "level": "OK",
@@ -215,6 +215,18 @@
    "dataset": "regulations.json",
    "check": "opener known for 2027",
    "detail": "2027-05-15"
+  },
+  {
+   "level": "OK",
+   "dataset": "gis/whiteface_outline.geojson",
+   "check": "depth map position vs Sentinel-2 within 20 m",
+   "detail": "best-fit shift 10 m over 8 scenes"
+  },
+  {
+   "level": "OK",
+   "dataset": "app/conditions.json",
+   "check": "depth adjustment for water level within -6..+2 ft",
+   "detail": "-0.08 ft vs map pool 1452.9"
   },
   {
    "level": "OK",
