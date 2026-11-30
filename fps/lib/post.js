@@ -5,5 +5,6 @@ import { OutputPass } from './postprocessing/OutputPass.js';
 import { UnrealBloomPass } from './postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './postprocessing/GTAOPass.js';
 import { SMAAPass } from './postprocessing/SMAAPass.js';
-window.BP_POST = { EffectComposer, RenderPass, OutputPass, UnrealBloomPass, GTAOPass, SMAAPass };
+import { ShaderPass } from './postprocessing/ShaderPass.js';
+window.BP_POST = { EffectComposer, RenderPass, OutputPass, UnrealBloomPass, GTAOPass, SMAAPass, ShaderPass };
 window.dispatchEvent(new Event('bp-post'));

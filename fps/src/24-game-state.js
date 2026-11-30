@@ -175,7 +175,8 @@ function loadMap(i) {
   scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
   if (stars) { scene.remove(stars); stars = null; } if (th.stars) { stars = makeStars(); scene.add(stars); }
   world.group.add(new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemi * (HQ ? 0.55 : 1)));
-  if (HQ) makeEnvMap(th);
+  makeEnvMap(th); /* every tier: one cheap pre-filtered sky so metal, glass and the gun in your hands reflect the world */
+  vmTheme(th);
   const sun = new THREE.DirectionalLight(th.sunLight, th.sun * (HQ ? 1.12 : 1)); world.sun = sun; world.sunDir = new V3(...th.shadowSun).normalize();
   const sd = new V3(...th.shadowSun).normalize(); sun.position.copy(sd).multiplyScalar(60); sun.target.position.set(0, 0, 0);
   world.group.add(sun, sun.target);
@@ -223,13 +224,16 @@ function loadMap(i) {
 
 // sky reflections for physically based materials
 let envRT = null;
+function vmTheme(th) { /* light the gun in your hands with this map's sun and sky, so it sits in the scene instead of looking pasted on */
+  try { vmSun.color.setHex(th.sunLight).lerp(new THREE.Color(0xffffff), 0.35); vmSun.intensity = 1.5 + 0.35 * (th.sun || 1); const sd = new V3(...(th.shadowSun || th.sunDir)).normalize(); vmSun.position.set(sd.x * 0.6 + 0.3, Math.max(0.5, sd.y), sd.z * 0.6 + 0.5);
+    const hm = vmScene.children.find(o => o.isHemisphereLight); if (hm) { hm.color.setHex(th.hemiSky).lerp(new THREE.Color(0xdde6ff), 0.4); hm.groundColor.setHex(th.hemiGround); hm.intensity = 1.25; } } catch (e) {} }
 function makeEnvMap(th) {
   try {
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
     const skyC = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), skyMat); es.add(skyC);
     const gnd = new THREE.Mesh(new THREE.CircleGeometry(99, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(th.farGround || 0x5a5a4a).multiplyScalar(0.7) })); gnd.position.y = -2; es.add(gnd);
     if (envRT) envRT.dispose(); envRT = pm.fromScene(es, 0.02); pm.dispose(); skyC.geometry.dispose(); gnd.geometry.dispose(); gnd.material.dispose();
-    scene.environment = envRT.texture; vmScene.environment = envRT.texture;
+    scene.environment = HQ ? envRT.texture : null; vmScene.environment = envRT.texture; /* Medium keeps its tuned world lighting; the gun always gets reflections */
   } catch (e) { console.warn('env map failed', e); }
 }
 // keep the sun's shadow map centred on the camera so shadows stay sharp on big maps
