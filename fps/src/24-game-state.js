@@ -205,11 +205,12 @@ function loadMap(i) {
       world.boxes = L.boxes; world.nav = new Nav(L.boxes, L.bounds, L.links); L.rstairs = L.rstairs.filter(r => !dl.has(r.link)); } else break;
   }
   world.nav.markSafe(L.spawn.x, L.spawn.y, L.spawn.z);
-  buildLevelMeshes(L, th, world.group);
+  const dCrates = dpropClaim(L); /* detailed props: crates handed to the real models skip the merge */
+  buildLevelMeshes(L, th, world.group); if (dCrates) try { dpropBuild(L, dCrates, world.group); } catch (e) { console.warn('detailed props failed', e); }
   world.anim = {}; buildScenery(L, th, world.group); buildEnvironment(L, th, world.group, world.anim);
   for (const pk of L.pickups) if (!world.nav.freeAt(pk[1], pk[2], pk[3]) && !world.nav.freeAt(pk[1], TH(pk[1], pk[3]), pk[3])) { const k = world.nav.nearestFree(pk[1], pk[3], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); pk[1] = cx; pk[2] = TH(cx, cz); pk[3] = cz; } }
   for (const br of L.barrels) if (!world.nav.freeAt(br[0], 0, br[1])) { const k = world.nav.nearestFree(br[0], br[1], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); br[0] = cx; br[1] = cz; } }
-  for (const [x, z] of L.barrels) barrels.push(new Barrel(x, z));
+  for (const [x, z] of L.barrels) { const b = new Barrel(x, z); barrels.push(b); if (dCrates) try { dpropBarrel(b); } catch (e) {} }
   for (const [t, x, y, z] of L.pickups) { const p = new Pickup(t, x, y, z, false); p.idx = pickups.length; pickups.push(p); }
   scene.add(world.group);
   // radar
@@ -220,6 +221,7 @@ function loadMap(i) {
     g.fillStyle = b.pad ? '#39ff88' : `rgb(${v},${v},${v + 10})`; g.fillRect((b.x0 - x0 + 2) * RS, (b.z0 - z0 + 2) * RS, (b.x1 - b.x0) * RS, (b.z1 - b.z0) * RS);
   }
   radarImg = { c, x0: x0 - 2, z0: z0 - 2, RS };
+  { const w0 = world; setTimeout(() => { if (world === w0) cinBounce(); }, 1500); } /* after textures arrive, so the bounce picks up real wall colours */
 }
 
 // sky reflections for physically based materials

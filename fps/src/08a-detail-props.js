@@ -1,0 +1,38 @@
+// ============================================================ DETAILED PROPS (Settings → Detailed props) — photoscanned CC0 models from Poly Haven
+// Crates become real wooden / military crates (instanced, sized to the same collision box, so cover and gameplay don't change),
+// explosive barrels become red steel drums, and kerbside clutter (tyres, sacks, bin bags, gas bottles) is scattered along walls.
+// Models load only when the setting is on; until they arrive a map uses the procedural props, so nothing ever goes missing.
+const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank'];
+const DPROP = { models: {}, loading: false };
+function dpropLoad() { if (DPROP.loading || !cinOn('props') || !window.BP_GLTF) return; DPROP.loading = true;
+  const next = i => { if (i >= DPROP_IDS.length) return; const id = DPROP_IDS[i];
+    window.BP_GLTF.load('models/props/' + id + '/model.gltf', g => { const parts = []; g.scene.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g.scene), sz = bb.getSize(new V3()), c = bb.getCenter(new V3());
+      g.scene.traverse(m => { if (m.isMesh) { m.material.envMapIntensity = 0.9; parts.push({ geo: m.geometry, mat: m.material, mtx: m.matrixWorld.clone() }); } });
+      DPROP.models[id] = { parts, size: sz, base: new V3(c.x, bb.min.y, c.z) }; next(i + 1); }, undefined, () => next(i + 1)); };
+  next(0); }
+addEventListener('bp-gltf', dpropLoad);
+const dpropReady = () => cinOn('props') && DPROP.models.wooden_crate_02 && DPROP.models.barrel_03;
+/* called while a map is built, before its meshes are merged: crates handed over to the models are skipped by the merge */
+function dpropClaim(L) { if (!dpropReady()) return null; const crates = L.boxes.filter(b => b.m === 'crate' && !b.noRender && b.x1 - b.x0 < 3.2 && b.z1 - b.z0 < 3.2 && b.y1 - b.y0 < 2.6); for (const b of crates) b.noRender = true; return crates; }
+function dpropInstance(id, mats, group) { const M = DPROP.models[id]; if (!M || !mats.length) return; const nm = new THREE.Matrix4(), out = new THREE.Matrix4();
+  const norm = new THREE.Matrix4().makeScale(1 / M.size.x, 1 / M.size.y, 1 / M.size.z).multiply(new THREE.Matrix4().makeTranslation(-M.base.x, -M.base.y, -M.base.z)); /* model → unit box, standing on y = 0 */
+  for (const p of M.parts) { const im = new THREE.InstancedMesh(p.geo, p.mat, mats.length); im.castShadow = im.receiveShadow = true;
+    mats.forEach((m, i) => { out.copy(m).multiply(norm).multiply(p.mtx); im.setMatrixAt(i, out); }); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); group.add(im); } }
+function dpropBuild(L, crates, group) {
+  if (crates && crates.length) { const big = [], mil = []; const R = seeded(hashStr(world.def.name + 'crates'));
+    for (const b of crates) { const sx = b.x1 - b.x0, sy = b.y1 - b.y0, sz = b.z1 - b.z0, yaw = R() < 0.5 ? 0 : Math.PI / 2, m = new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), yaw ? new V3(sz, sy, sx) : new V3(sx, sy, sz));
+      (sy < sx * 0.7 && DPROP.models.wooden_military_crate ? mil : big).push(m); } /* long low crates read as military ammo crates */
+    dpropInstance('wooden_crate_02', big, group); dpropInstance('wooden_military_crate', mil, group); }
+  /* kerbside clutter along walls: purely visual, never in a doorway or a lane you walk */
+  const kinds = ['old_tyre', 'trashbag', 'cement_bag', 'propane_tank'].filter(k => DPROP.models[k]); if (!kinds.length || !world.nav) return;
+  const R = seeded(hashStr(world.def.name + 'clutter')), byKind = {}, nav = world.nav; let placed = 0;
+  for (let tries = 0; tries < 900 && placed < 46; tries++) { const n = nav.randomNode(); if (n < 0) continue; const [x, y, z] = nav.nodePos(n); if (y - TH(x, z) > 0.3) continue;
+    let wall = null; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (anyOverlap(x + dx * 1.1, y + 0.3, z + dz * 1.1, 0.15, 1.2)) { wall = [dx, dz]; break; } if (!wall) continue;
+    const px = x + wall[0] * 0.65, pz = z + wall[1] * 0.65; if (anyOverlap(px, y + 0.05, pz, 0.25, 0.6)) continue;
+    const k = kinds[Math.floor(R() * kinds.length)], M = DPROP.models[k], s = { old_tyre: 0.75, trashbag: 0.7, cement_bag: 0.65, propane_tank: 0.55 }[k] * (0.85 + R() * 0.3), yaw = R() * 6.28;
+    const dims = M.size.clone().multiplyScalar(s / Math.max(M.size.x, M.size.z)); (byKind[k] || (byKind[k] = [])).push(new THREE.Matrix4().compose(new V3(px, y, pz), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), dims)); placed++; }
+  for (const k in byKind) dpropInstance(k, byKind[k], group); }
+/* explosive barrels: a red steel drum in place of the wooden barrel (same collision, same explosion) */
+function dpropBarrel(b) { const M = DPROP.models.barrel_03; if (!M || !cinOn('props')) return; for (const c of b.mesh.children) c.visible = false;
+  const g = new THREE.Group(), s = new V3(0.8 / M.size.x, 1.1 / M.size.y, 0.8 / M.size.z); for (const p of M.parts) { const mat = p.mat.clone(); mat.color = new THREE.Color().setRGB(2.6, 0.62, 0.42); /* the scan is blue-grey steel: push it to a warning red */ const m = new THREE.Mesh(p.geo, mat); m.applyMatrix4(p.mtx); m.castShadow = true; g.add(m); }
+  g.scale.copy(s); g.position.set(-M.base.x * s.x, -M.base.y * s.y, -M.base.z * s.z); b.mesh.add(g); }

@@ -2,7 +2,7 @@
 import { GLTFLoader } from './GLTFLoader.js';
 import * as SkeletonUtils from './SkeletonUtils.js';
 window.BP_SkeletonUtils = SkeletonUtils;
-const loader = new GLTFLoader();
+const loader = new GLTFLoader(); window.BP_GLTF = loader; window.dispatchEvent(new Event('bp-gltf')); /* shared with the game (detailed props) */
 loader.load('models/soldier.glb', gltf => {
   window.BP_ASSETS = { soldier: gltf };
   window.dispatchEvent(new Event('bp-assets'));
