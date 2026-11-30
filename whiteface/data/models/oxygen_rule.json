@@ -1,0 +1,38 @@
+{
+  "evidence": {
+    "stratification_by_surface_temp": {
+      "68F+": "11/12 layered",
+      "63-68F": "6/7 layered",
+      "32-63F": "2/4 layered"
+    },
+    "oxygen_2019": "DO < 4 mg/L from 13 ft on 2019-07-15 (surface 75F); from 23 ft on 2019-06-24 (66F); mixed to ~25 ft on 2019-08-27 (67F, after windy days)",
+    "wind_skill": "best wind threshold 78% accuracy vs 74% base rate: not used",
+    "n_temperature_profiles": 23
+  },
+  "bands": [
+    {
+      "min_surface_f": 68,
+      "months": [
+        6,
+        7,
+        8
+      ],
+      "level": "high",
+      "max_depth_ft": 15,
+      "note": "Lake is almost surely layered; water deeper than ~13-15 ft likely low in oxygen. Fish shallower."
+    },
+    {
+      "min_surface_f": 63,
+      "months": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "level": "moderate",
+      "max_depth_ft": 20,
+      "note": "Lake probably layered; skip the deepest holes (over ~20 ft)."
+    }
+  ],
+  "confidence": "low-moderate: oxygen measured in only two summers (2005, 2019)"
+}

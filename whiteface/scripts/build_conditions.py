@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Build derived conditions for Whiteface Reservoir. Standard library only.
+
+Inputs : data/log/weather_daily.csv, data/log/reservoir_level.csv, data/models/*.json,
+         Open-Meteo forecast (fetched live; skipped if offline)
+Outputs: data/derived/daily_conditions.csv  one row per day, 1980 -> end of forecast
+         data/derived/forecast_hourly.json  next 16 days, hourly
+         data/app/conditions.json           everything the app needs, in one small file
+"""
+import csv
+import datetime as dt
+import json
+import os
+import sys
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from wf_models import c_to_f, f_to_c, load_params, oxygen_squeeze, simulate_with_ice  # noqa: E402
+
+D = os.path.join(HERE, "..", "data")
+LAT, LON = 47.325, -92.146
+UA = "whiteface-fishing-pipeline (github.com/keelp2/keelp2.github.io)"
+FORECAST = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+            "&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,"
+            "wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,cloud_cover_mean,"
+            "pressure_msl_mean,sunrise,sunset"
+            "&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,"
+            "precipitation_probability,precipitation,pressure_msl,shortwave_radiation"
+            "&forecast_days=16&timezone=America%2FChicago&temperature_unit=fahrenheit"
+            "&wind_speed_unit=mph&precipitation_unit=inch")
+
+# Spawning windows by water temperature (F). Sources: fish_ecology_evidence.md (round 1 research).
+SPAWN = {
+    "northern_pike": (40, 52), "walleye": (42, 50), "yellow_perch": (45, 54),
+    "black_crappie": (58, 68), "bluegill": (65, 75),
+}
+
+
+def fetch_json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)
+
+
+STAGES = ["ice", "ice-out / cold water", "spawn", "post-spawn", "early summer", "summer",
+          "late summer / early fall", "fall", "late fall"]
+
+
+def season_stage(d, wt_f, iced, peak_passed):
+    """Walleye-oriented season stage from estimated surface water temperature."""
+    if iced:
+        return "ice"
+    if not peak_passed:
+        if wt_f < 42:
+            return "ice-out / cold water"
+        if wt_f < 50:
+            return "spawn"
+        if wt_f < 60:
+            return "post-spawn"
+        if wt_f < 68:
+            return "early summer"
+        return "summer"
+    if wt_f >= 68:
+        return "summer"
+    if wt_f >= 60:
+        return "late summer / early fall"
+    if wt_f >= 45:
+        return "fall"
+    return "late fall"
+
+
+def main():
+    p = load_params()["params"]
+    ice = load_params("ice_params.json")
+    oxy_rule = load_params("oxygen_rule.json")
+
+    hist = [r for r in csv.DictReader(open(os.path.join(D, "log", "weather_daily.csv"))) if r["temperature_2m_mean"]]
+    days = [dict(r, source="observed") for r in hist]
+    last = dt.date.fromisoformat(days[-1]["date"])
+
+    fc_daily, fc_hourly = None, None
+    try:
+        fc = fetch_json(FORECAST.format(lat=LAT, lon=LON))
+        fc_daily, fc_hourly = fc["daily"], fc["hourly"]
+    except Exception as e:
+        print(f"forecast unavailable: {e}")
+
+    # Bridge recent days (archive lags ~2 days) and the forecast onto the observed record
+    if fc_daily:
+        for i, day in enumerate(fc_daily["time"]):
+            if dt.date.fromisoformat(day) > last and fc_daily["temperature_2m_mean"][i] is not None:
+                days.append({"date": day, "source": "forecast",
+                             **{k: fc_daily[k][i] for k in fc_daily if k != "time"}})
+
+    dates = [dt.date.fromisoformat(r["date"]) for r in days]
+    air_c = [f_to_c(float(r["temperature_2m_mean"])) for r in days]
+    tw_c, iced, iceout = simulate_with_ice(dates, air_c, p, ice)
+
+    # Seasonal peak flag (warming vs cooling half of the open-water season)
+    peak_day = {}
+    for d, t in zip(dates, tw_c):
+        if 5 <= d.month <= 9 and (d.year not in peak_day or t > peak_day[d.year][1]):
+            peak_day[d.year] = (d, t)
+
+    # 5-day trailing mean of water temp for staging (avoids day-to-day flicker at thresholds)
+    smooth = [sum(tw_c[max(0, i - 4):i + 1]) / len(tw_c[max(0, i - 4):i + 1]) for i in range(len(tw_c))]
+    out = []
+    stage_idx, stage_year = 0, None
+    for r, d, t, ts, frz in zip(days, dates, tw_c, smooth, iced):
+        wt_f = c_to_f(t)
+        peak_passed = d.year in peak_day and d > peak_day[d.year][0]
+        # During the current, not-yet-finished season the peak may be in the future
+        if d.year == dates[-1].year and dates[-1].month <= 8:
+            peak_passed = False
+        # Stages only move forward through the open-water season (reset each winter)
+        stage = season_stage(d, c_to_f(ts), frz, peak_passed)
+        if stage == "ice" or stage_year != d.year and d.month <= 6:
+            stage_idx, stage_year = 0, d.year
+        if stage != "ice":
+            stage_idx = max(stage_idx, STAGES.index(stage))
+            stage = STAGES[stage_idx]
+        oxy = oxygen_squeeze(wt_f, d.month, oxy_rule) if not frz else {"level": "none", "max_depth_ft": None}
+        spawning = [s for s, (lo, hi) in SPAWN.items() if not frz and lo <= wt_f <= hi
+                    and (not peak_passed) and d.month <= 7]
+        out.append({
+            "date": r["date"], "source": r["source"],
+            "air_mean_f": round(float(r["temperature_2m_mean"]), 1),
+            "wind_max_mph": r.get("wind_speed_10m_max"), "wind_dir_deg": r.get("wind_direction_10m_dominant"),
+            "cloud_pct": r.get("cloud_cover_mean"), "precip_in": r.get("precipitation_sum"),
+            "pressure_hpa": r.get("pressure_msl_mean"),
+            "water_temp_f": round(wt_f, 1), "ice": int(frz),
+            "season_stage": stage,
+            "spawning": "|".join(spawning),
+            "oxygen_squeeze": oxy["level"], "oxygen_max_depth_ft": oxy["max_depth_ft"] or "",
+        })
+
+    os.makedirs(os.path.join(D, "derived"), exist_ok=True)
+    with open(os.path.join(D, "derived", "daily_conditions.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(out[0].keys()))
+        w.writeheader()
+        w.writerows(out)
+    with open(os.path.join(D, "derived", "ice_out_predicted.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["year", "ice_out_predicted"])
+        for y in sorted(iceout):
+            w.writerow([y, iceout[y].isoformat()])
+    if fc_hourly:
+        json.dump(fc_hourly, open(os.path.join(D, "derived", "forecast_hourly.json"), "w"))
+
+    # Reservoir level: latest + 7-day change
+    lv = list(csv.DictReader(open(os.path.join(D, "log", "reservoir_level.csv"))))
+    level = None
+    if lv:
+        lv.sort(key=lambda r: r["retrieved_local"])
+        latest = lv[-1]
+        t_latest = dt.datetime.fromisoformat(latest["retrieved_local"])
+        week = [r for r in lv if dt.datetime.fromisoformat(r["retrieved_local"]) <= t_latest - dt.timedelta(days=7)]
+        level = {"time": latest["retrieved_local"], "elev_ft": float(latest["head_elev_ft"]),
+                 "outflow_cfs": latest["outflow_cfs"], "summer_target_ft": 1452.92,
+                 "change_7d_ft": round(float(latest["head_elev_ft"]) - float(week[-1]["head_elev_ft"]), 2) if week else None}
+
+    today = dt.date.today().isoformat()
+    by_date = {r["date"]: r for r in out}
+    now_row = by_date.get(today) or out[-1]
+    upcoming = [r for r in out if r["date"] >= today][:16]
+    app = {
+        "generated": dt.datetime.now().isoformat(timespec="minutes"),
+        "lake": {"name": "Whiteface Reservoir", "dnr_id": "69037500", "lat": LAT, "lon": LON},
+        "today": now_row,
+        "level": level,
+        "forecast_days": upcoming,
+        "sun": ({"sunrise": fc_daily["sunrise"][:16], "sunset": fc_daily["sunset"][:16]} if fc_daily else None),
+        "ice_out_predicted_this_year": iceout.get(dt.date.today().year, None) and iceout[dt.date.today().year].isoformat(),
+        "models": {"water_temp": load_params()["validation"], "ice": {k: ice[k] for k in ("mae_days", "holdout_test_mae_days")},
+                   "oxygen_confidence": oxy_rule["confidence"]},
+        "attribution": "Weather: Open-Meteo.com (CC BY 4.0). Water level: Minnesota Power via NWS Duluth. "
+                       "Fish and lake data: MN DNR. Water quality: Water Quality Portal (MPCA, USGS).",
+    }
+    os.makedirs(os.path.join(D, "app"), exist_ok=True)
+    json.dump(app, open(os.path.join(D, "app", "conditions.json"), "w"), indent=1)
+    print(f"conditions: {len(out)} days ({out[0]['date']}..{out[-1]['date']}); today {now_row['date']}: "
+          f"water {now_row['water_temp_f']}F, {now_row['season_stage']}, ice={now_row['ice']}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,34 @@
+# Data quality report
+
+Run 2026-11-30 18:57: 0 errors, 0 warnings, 28 passed.
+
+| | Dataset | Check | Detail |
+|---|---|---|---|
+| ✅ | `derived/daily_conditions.csv` | no duplicate date |  |
+| ✅ | `derived/daily_conditions.csv` | water_temp_f in [32, 90] |  |
+| ✅ | `log/reservoir_level.csv` | no duplicate retrieved_local |  |
+| ✅ | `log/reservoir_level.csv` | head_elev_ft in [1440, 1460] |  |
+| ✅ | `log/reservoir_level.csv` | outflow_cfs in [0, 5000] |  |
+| ✅ | `log/reservoir_level.csv` | fresh (latest within 1 day, 6:00:00) | latest 2026-11-30 12:15 |
+| ✅ | `log/reservoir_level.csv` | no level jump > 0.3 ft within 2 h |  |
+| ✅ | `log/reservoir_level.csv` | no gap > 8 h between readings |  |
+| ✅ | `log/weather_daily.csv` | no duplicate date |  |
+| ✅ | `log/weather_daily.csv` | continuous daily record | 1980-01-01 .. 2026-11-29 |
+| ✅ | `log/weather_daily.csv` | fresh (latest within 6 days, 0:00:00) | latest 2026-11-29 00:00 |
+| ✅ | `log/weather_daily.csv` | temperature_2m_mean in [-50, 95] |  |
+| ✅ | `log/weather_daily.csv` | temperature_2m_max in [-45, 110] |  |
+| ✅ | `log/weather_daily.csv` | temperature_2m_min in [-60, 90] |  |
+| ✅ | `log/weather_daily.csv` | precipitation_sum in [0, 10] |  |
+| ✅ | `log/weather_daily.csv` | wind_speed_10m_max in [0, 80] |  |
+| ✅ | `log/weather_daily.csv` | pressure_msl_mean in [960, 1060] |  |
+| ✅ | `log/weather_daily.csv` | min temp <= max temp |  |
+| ✅ | `models/ice_params.json` | ice-out holdout error <= 5 days | 2.9 days |
+| ✅ | `models/water_temp_params.json` | out-of-sample RMSE <= 3.0 C | 2.98 C |
+| ✅ | `processed/dnr_catch_by_survey.csv` | cpue in [0, 500] |  |
+| ✅ | `processed/dnr_catch_by_survey.csv` | catch in [0, 100000] |  |
+| ✅ | `processed/dnr_catch_by_survey.csv` | no duplicate ['date', 'species', 'gear'] |  |
+| ✅ | `processed/temp_oxygen_profiles.csv` | temp_c in [0, 35] |  |
+| ✅ | `processed/temp_oxygen_profiles.csv` | do_mg_l in [0, 20] |  |
+| ✅ | `processed/temp_oxygen_profiles.csv` | depth_ft in [0, 40] |  |
+| ✅ | `processed/water_quality.csv` | value in [0.3, 20] |  |
+| ✅ | `processed/water_quality.csv` | value in [32, 90] |  |

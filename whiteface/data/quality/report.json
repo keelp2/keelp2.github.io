@@ -1,0 +1,178 @@
+{
+ "run": "2026-11-30T18:57",
+ "summary": {
+  "ERROR": 0,
+  "WARN": 0,
+  "OK": 28
+ },
+ "results": [
+  {
+   "level": "OK",
+   "dataset": "log/reservoir_level.csv",
+   "check": "no duplicate retrieved_local",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/reservoir_level.csv",
+   "check": "head_elev_ft in [1440, 1460]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/reservoir_level.csv",
+   "check": "outflow_cfs in [0, 5000]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/reservoir_level.csv",
+   "check": "fresh (latest within 1 day, 6:00:00)",
+   "detail": "latest 2026-11-30 12:15"
+  },
+  {
+   "level": "OK",
+   "dataset": "log/reservoir_level.csv",
+   "check": "no level jump > 0.3 ft within 2 h",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/reservoir_level.csv",
+   "check": "no gap > 8 h between readings",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "no duplicate date",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "continuous daily record",
+   "detail": "1980-01-01 .. 2026-11-29"
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "fresh (latest within 6 days, 0:00:00)",
+   "detail": "latest 2026-11-29 00:00"
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "temperature_2m_mean in [-50, 95]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "temperature_2m_max in [-45, 110]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "temperature_2m_min in [-60, 90]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "precipitation_sum in [0, 10]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "wind_speed_10m_max in [0, 80]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "pressure_msl_mean in [960, 1060]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "log/weather_daily.csv",
+   "check": "min temp <= max temp",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "processed/dnr_catch_by_survey.csv",
+   "check": "cpue in [0, 500]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "processed/dnr_catch_by_survey.csv",
+   "check": "catch in [0, 100000]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "processed/dnr_catch_by_survey.csv",
+   "check": "no duplicate ['date', 'species', 'gear']",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "processed/water_quality.csv",
+   "check": "value in [0.3, 20]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "processed/water_quality.csv",
+   "check": "value in [32, 90]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "processed/temp_oxygen_profiles.csv",
+   "check": "temp_c in [0, 35]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "processed/temp_oxygen_profiles.csv",
+   "check": "do_mg_l in [0, 20]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "processed/temp_oxygen_profiles.csv",
+   "check": "depth_ft in [0, 40]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "derived/daily_conditions.csv",
+   "check": "no duplicate date",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "derived/daily_conditions.csv",
+   "check": "water_temp_f in [32, 90]",
+   "detail": ""
+  },
+  {
+   "level": "OK",
+   "dataset": "models/water_temp_params.json",
+   "check": "out-of-sample RMSE <= 3.0 C",
+   "detail": "2.98 C"
+  },
+  {
+   "level": "OK",
+   "dataset": "models/ice_params.json",
+   "check": "ice-out holdout error <= 5 days",
+   "detail": "2.9 days"
+  }
+ ]
+}

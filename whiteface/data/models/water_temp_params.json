@@ -1,0 +1,22 @@
+{
+  "params": {
+    "a1": 0.8051659108766906,
+    "a2": 0.14954315805913349,
+    "a3": 0.20661516298048663,
+    "a4": 31.60114942894048,
+    "a5": 1.1923930889580676,
+    "a6": 0.5616847106115477
+  },
+  "validation": {
+    "fit_pre2012_test_2012plus_rmse_c": 2.98,
+    "fit_2012plus_test_pre2012_rmse_c": 2.36,
+    "n_obs": 90,
+    "obs_years": "1986-2025",
+    "train_rmse_c": 1.91,
+    "train_bias_c": 0.0,
+    "mae_c": 1.52,
+    "pct_within_2c": 77.8
+  },
+  "fitted": "2026-11-30",
+  "notes": "air2water-style model with degree-day ice cover (ice_params.json); daily Open-Meteo mean air temp at 47.325N 92.146W; surface obs <=1 m from USGS (MN DNR/WQP) and Water Quality Portal"
+}
