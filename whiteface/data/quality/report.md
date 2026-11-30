@@ -1,15 +1,16 @@
 # Data quality report
 
-Run 2026-11-30 19:10: 0 errors, 0 warnings, 33 passed.
+Run 2026-11-30 19:27: 0 errors, 0 warnings, 35 passed.
 
 | | Dataset | Check | Detail |
 |---|---|---|---|
 | ✅ | `app/conditions.json` | at least 7 days of recommendations | 16 |
 | ✅ | `app/conditions.json` | every recommendation has rating 0-5 and summary |  |
 | ✅ | `app/conditions.json` | no recommended depth deeper than the lake |  |
-| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T19:10 |
+| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T19:27 |
 | ✅ | `derived/daily_conditions.csv` | no duplicate date |  |
 | ✅ | `derived/daily_conditions.csv` | water_temp_f in [32, 90] |  |
+| ✅ | `derived/daily_conditions.csv` | freeze-up date within 7 days (MAE) | 5.0 days over 35 years |
 | ✅ | `gis/depth_grid.npz` | area-by-depth within 5 points of USGS | max diff 1.8 points |
 | ✅ | `log/reservoir_level.csv` | no duplicate retrieved_local |  |
 | ✅ | `log/reservoir_level.csv` | head_elev_ft in [1440, 1460] |  |
@@ -28,6 +29,7 @@ Run 2026-11-30 19:10: 0 errors, 0 warnings, 33 passed.
 | ✅ | `log/weather_daily.csv` | pressure_msl_mean in [960, 1060] |  |
 | ✅ | `log/weather_daily.csv` | min temp <= max temp |  |
 | ✅ | `models/ice_params.json` | ice-out holdout error <= 5 days | 2.9 days |
+| ✅ | `models/water_temp_params.json` | water temp vs Landsat RMSE <= 3 C | 1.81 C over 175 scenes (2013-2026) |
 | ✅ | `models/water_temp_params.json` | out-of-sample RMSE <= 3.0 C | 2.98 C |
 | ✅ | `processed/dnr_catch_by_survey.csv` | cpue in [0, 500] |  |
 | ✅ | `processed/dnr_catch_by_survey.csv` | catch in [0, 100000] |  |

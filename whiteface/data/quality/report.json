@@ -1,9 +1,9 @@
 {
- "run": "2026-11-30T19:10",
+ "run": "2026-11-30T19:27",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
-  "OK": 33
+  "OK": 35
  },
  "results": [
   {
@@ -184,7 +184,19 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-11-30T19:10"
+   "detail": "2026-11-30T19:27"
+  },
+  {
+   "level": "OK",
+   "dataset": "derived/daily_conditions.csv",
+   "check": "freeze-up date within 7 days (MAE)",
+   "detail": "5.0 days over 35 years"
+  },
+  {
+   "level": "OK",
+   "dataset": "models/water_temp_params.json",
+   "check": "water temp vs Landsat RMSE <= 3 C",
+   "detail": "1.81 C over 175 scenes (2013-2026)"
   },
   {
    "level": "OK",

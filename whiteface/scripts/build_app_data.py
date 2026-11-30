@@ -63,6 +63,21 @@ def contours():
               open(os.path.join(D, "app", "contours.geojson"), "w"), separators=(",", ":"))
 
 
+def _accuracy():
+    p = os.path.join(D, "quality", "accuracy.json")
+    if not os.path.exists(p):
+        return {}
+    a = json.load(open(p))
+    out = {}
+    if "water_temp_vs_landsat" in a:
+        l = a["water_temp_vs_landsat"]
+        out.update(landsat_rmse_c=l["rmse_c"], landsat_bias_c=l["bias_model_minus_sat_c"], landsat_n=l["n_scenes"],
+                   landsat_years=l["years"], landsat_r=l["r"])
+    if "freeze_up" in a:
+        out.update(freeze_mae_days=a["freeze_up"]["mae_days"], freeze_n=a["freeze_up"]["n_years"])
+    return out
+
+
 def lake():
     lf = json.load(open(os.path.join(D, "raw", "lakefinder_survey_69037500.json")))["result"]
     catch = list(csv.DictReader(open(os.path.join(D, "processed", "dnr_catch_by_survey.csv"))))
@@ -95,7 +110,8 @@ def lake():
         "habitat": a["habitat_acres_by_depth"],
         "habitat_note": a["habitat_note"],
         "models": {"water_temp_rmse_c": max(wt["fit_pre2012_test_2012plus_rmse_c"], wt["fit_2012plus_test_pre2012_rmse_c"]),
-                   "water_temp_n_obs": wt["n_obs"], "ice_out_mae_days": ice["holdout_test_mae_days"]},
+                   "water_temp_n_obs": wt["n_obs"], "ice_out_mae_days": ice["holdout_test_mae_days"],
+                   **_accuracy()},
     }
     json.dump(out, open(os.path.join(D, "app", "lake.json"), "w"), indent=1)
 

@@ -151,9 +151,11 @@ def recommend(day, hours=None, sunrise=None, sunset=None):
     if precip >= 0.5:
         out["flags"].append(f"Rain likely ({precip:.1f} in). Watch for storms.")
     if day.get("oxygen_squeeze") in ("high", "moderate"):
-        out["flags"].append(f"Oxygen squeeze ({day['oxygen_squeeze']}): stay shallower than ~{day['oxygen_max_depth_ft']} ft.")
+        basis = "11 of 12" if day["oxygen_squeeze"] == "high" else "6 of 7"
+        out["flags"].append(f"Deep water likely low on oxygen ({basis} measured profiles at this water temp were layered). "
+                            f"Stay above ~{day['oxygen_max_depth_ft']} ft.")
     if wt >= 68:
-        out["flags"].append("Warm water: release fish quickly and keep them in the water (release deaths rise above 68°F).")
+        out["flags"].append("Water 68°F+: release fish fast and keep them wet. Walleye release deaths went from ~0% to 12% above 68°F (Mille Lacs study).")
 
     opener = mn_opener(d.year)
     # Walleye

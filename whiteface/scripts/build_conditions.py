@@ -143,6 +143,8 @@ def main():
         out.append({
             "date": r["date"], "source": r["source"],
             "air_mean_f": round(float(r["temperature_2m_mean"]), 1),
+            "air_max_f": r.get("temperature_2m_max"), "air_min_f": r.get("temperature_2m_min"),
+            "gust_max_mph": r.get("wind_gusts_10m_max"),
             "wind_max_mph": r.get("wind_speed_10m_max"), "wind_dir_deg": r.get("wind_direction_10m_dominant"),
             "cloud_pct": r.get("cloud_cover_mean"), "precip_in": r.get("precipitation_sum"),
             "pressure_hpa": r.get("pressure_msl_mean"),

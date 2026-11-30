@@ -159,6 +159,40 @@ def main(check_fresh=True):
     else:
         add("ERROR", "app/conditions.json", "exists", "missing")
 
+    # Model accuracy vs independent observations (refreshed every run)
+    accuracy = {}
+    dc = os.path.join(D, "derived", "daily_conditions.csv")
+    ii = os.path.join(D, "raw", "ice_out", "dnr_ice_in_within_60km.csv")
+    if os.path.exists(dc) and os.path.exists(ii):
+        obs = {}
+        for x in csv.DictReader(open(ii)):
+            if x["id"] in ("69037500", "69042600"):
+                d = dt.date.fromisoformat(x["ice_in"])
+                y = d.year if d.month >= 9 else d.year - 1
+                k = "wf" if x["id"] == "69037500" else "loon"
+                obs.setdefault(y, {})[k] = min(d, obs.get(y, {}).get(k, d))
+        pred = {}
+        for r in csv.DictReader(open(dc)):
+            d = dt.date.fromisoformat(r["date"])
+            if d.month >= 9 and r["ice"] == "1" and d.year not in pred:
+                pred[d.year] = d
+        e = [(pred[y] - (v.get("wf") or v["loon"])).days for y, v in obs.items() if y in pred]
+        if e:
+            mae = sum(abs(x) for x in e) / len(e)
+            accuracy["freeze_up"] = {"mae_days": round(mae, 1), "bias_days": round(sum(e) / len(e), 1), "n_years": len(e),
+                                     "source": "DNR ice-in: Whiteface where recorded, else Loon Lake (10.7 km)"}
+            add("OK" if mae <= 7 else "WARN", "derived/daily_conditions.csv", "freeze-up date within 7 days (MAE)",
+                f"{mae:.1f} days over {len(e)} years")
+    lv = os.path.join(D, "quality", "landsat_vs_model.json")
+    if os.path.exists(lv):
+        l = json.load(open(lv))
+        accuracy["water_temp_vs_landsat"] = l
+        add("OK" if l["rmse_c"] <= 3 else "WARN", "models/water_temp_params.json", "water temp vs Landsat RMSE <= 3 C",
+            f"{l['rmse_c']} C over {l['n_scenes']} scenes ({l['years']})")
+    if accuracy:
+        os.makedirs(os.path.join(D, "quality"), exist_ok=True)
+        json.dump(accuracy, open(os.path.join(D, "quality", "accuracy.json"), "w"), indent=1)
+
     # Depth grid vs USGS hypsography
     path = os.path.join(D, "quality", "depth_grid_check.json")
     if os.path.exists(path):

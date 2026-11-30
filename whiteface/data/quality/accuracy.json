@@ -1,0 +1,26 @@
+{
+ "freeze_up": {
+  "mae_days": 5.0,
+  "bias_days": -2.5,
+  "n_years": 35,
+  "source": "DNR ice-in: Whiteface where recorded, else Loon Lake (10.7 km)"
+ },
+ "water_temp_vs_landsat": {
+  "n_scenes": 175,
+  "years": "2013-2026",
+  "rmse_c": 1.81,
+  "bias_model_minus_sat_c": 0.06,
+  "mae_c": 1.37,
+  "r": 0.934,
+  "pct_within_2c": 76.6,
+  "bias_by_month_c": {
+   "5": 0.13,
+   "6": 0.05,
+   "7": -0.18,
+   "8": -0.09,
+   "9": 0.63,
+   "10": -0.16
+  },
+  "note": "Landsat measures the skin temperature (top ~mm) around 11:30 local; the model estimates a daily mean surface temperature, so ~0.5-1.5 C differences on calm sunny days are expected."
+ }
+}

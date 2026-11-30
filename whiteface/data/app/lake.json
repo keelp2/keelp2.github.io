@@ -383,6 +383,13 @@
  "models": {
   "water_temp_rmse_c": 2.98,
   "water_temp_n_obs": 90,
-  "ice_out_mae_days": 2.9
+  "ice_out_mae_days": 2.9,
+  "landsat_rmse_c": 1.81,
+  "landsat_bias_c": 0.06,
+  "landsat_n": 175,
+  "landsat_years": "2013-2026",
+  "landsat_r": 0.934,
+  "freeze_mae_days": 5.0,
+  "freeze_n": 35
  }
 }

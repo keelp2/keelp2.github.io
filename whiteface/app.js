@@ -36,7 +36,7 @@
     const gen = new Date(c.generated);
     const ageH = (Date.now() - gen) / 36e5;
     $("#updated").innerHTML = `Updated ${gen.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` +
-      (ageH > 30 ? `<br><b style="color:var(--warn)">Data is ${Math.round(ageH / 24)} days old</b>` : "");
+      (ageH > 8 ? `<br><b style="color:var(--warn)">Stale: ${ageH > 48 ? Math.round(ageH / 24) + " days" : Math.round(ageH) + " h"} old</b>` : "");
     $("#days").innerHTML = c.recommendations.map((r, i) =>
       `<button class="day-chip" data-i="${i}" aria-pressed="${i === state.day}">
          <span class="d">${i === 0 ? "Today" : fmtDay(r.date)}</span>
@@ -76,12 +76,12 @@
     const s = L ? L.season : null;
     return `<div class="card hero ice-card">
       <div class="top-row"><div class="score r0">❄<small>ICE</small></div>
-        <div><div class="headline">Ice season on Whiteface</div>
-        <div class="sub">Est. water ${rec.water_temp_f}°F under the ice. No open-water fishing.</div></div></div>
+        <div><div class="headline">Ice season</div>
+        <div class="sub">Modeled freeze-up dates run ±${L && L.models.freeze_mae_days ? Math.round(L.models.freeze_mae_days) : 5} days, so check the lake before going out.</div></div></div>
       ${s ? `<div class="timeline">
         <div><span>Typical ice-out</span><span>${s.ice_out.median}<br><span class="tiny">${s.ice_out.earliest} – ${s.ice_out.latest}</span></span></div>
         <div><span>Walleye &amp; pike opener ${y}</span><span>${opener.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></div>
-        <div><span>Best stretch (early summer)</span><span>late May – mid June</span></div>
+        <div><span>Best walleye stretch (60–68°F water)</span><span>late May – mid Jun</span></div>
       </div>` : ""}
     </div>`;
   }
@@ -103,8 +103,9 @@
     return `${esc(cap(name))}: ${esc(sp.where.split(";")[0].toLowerCase())}, <span style="white-space:nowrap">${sp.depth_ft[0]}–${sp.depth_ft[1]} ft</span>`;
   }
   const errText = () => {
-    const c = state.lake ? state.lake.models.water_temp_rmse_c : 3;
-    return `±${Math.round(c)}°C (±${Math.round(c * 1.8)}°F)`;
+    const m = state.lake ? state.lake.models : {};
+    const c = m.landsat_rmse_c || m.water_temp_rmse_c || 3;
+    return `±${(c * 1.8).toFixed(1)}°F`;
   };
 
   function renderToday() {
@@ -129,11 +130,11 @@
 
     html += `<div class="section-title">Conditions ${state.day ? "· " + fmtDay(rec.date, { weekday: "long", month: "short", day: "numeric" }) : ""}</div>
       <div class="stats">
-        <div class="stat"><div class="k">Water (est.)</div><div class="v">${n0(day.water_temp_f)}°</div><div class="n">${day.ice == 1 || day.ice === "1" ? "ice" : "surface"}</div></div>
-        <div class="stat"><div class="k">Air</div><div class="v">${n0(day.air_mean_f)}°</div><div class="n">daily mean</div></div>
-        <div class="stat"><div class="k">Wind</div><div class="v">${n0(day.wind_max_mph)}</div><div class="n">mph max ${compass(day.wind_dir_deg)}</div></div>
+        <div class="stat"><div class="k">Water (est.)</div><div class="v">${n0(day.water_temp_f)}°</div><div class="n">${day.ice == 1 || day.ice === "1" ? "under ice" : "surface, " + errText()}</div></div>
+        <div class="stat"><div class="k">Air high / low</div><div class="v">${n0(day.air_max_f)}° <span style="font-size:15px;color:var(--ink-2)">/ ${n0(day.air_min_f)}°</span></div><div class="n">°F</div></div>
+        <div class="stat"><div class="k">Wind (mph)</div><div class="v">${n0(day.wind_max_mph)} <span style="font-size:15px;color:var(--ink-2)">/ ${n0(day.gust_max_mph)}</span></div><div class="n">max / gusts, from ${compass(day.wind_dir_deg) || "–"}</div></div>
         <div class="stat"><div class="k">Sky</div><div class="v" style="font-size:16px;padding-top:4px">${sky(day.cloud_pct)}</div><div class="n">${n0(day.cloud_pct)}% cloud</div></div>
-        <div class="stat"><div class="k">Rain</div><div class="v">${day.precip_in === "" || day.precip_in == null ? "–" : (+day.precip_in).toFixed(2)}</div><div class="n">inches</div></div>
+        <div class="stat"><div class="k">Precip</div><div class="v">${day.precip_in === "" || day.precip_in == null ? "–" : (+day.precip_in).toFixed(2)}</div><div class="n">inches</div></div>
         <div class="stat"><div class="k">Sun</div><div class="v" style="font-size:15px;padding-top:4px">${sun ? timeOf(sun.rise) : "–"}</div><div class="n">${sun ? "sets " + timeOf(sun.set) : ""}</div></div>
       </div>`;
 
@@ -142,8 +143,8 @@
       html += `<div class="section-title">Reservoir level</div>
         <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">
           <div><div style="font-size:26px;font-weight:800">${lvl.elev_ft.toFixed(2)} ft</div>
-          <div class="small muted">${diff >= 0 ? "+" : ""}${diff.toFixed(2)} ft vs summer target · outflow ${esc(lvl.outflow_cfs)} cfs</div></div>
-          <div class="tiny">${new Date(lvl.time).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric" })}</div></div>
+          <div class="small muted">${diff >= 0 ? "+" : ""}${diff.toFixed(2)} ft vs 1452.92 summer target · dam outflow ${esc(lvl.outflow_cfs)} cfs</div></div>
+          <div class="tiny">Minnesota Power<br>${new Date(lvl.time).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric" })}</div></div>
           ${lvl.change_7d_ft != null ? `<div class="small" style="margin-top:6px">7-day change: ${lvl.change_7d_ft >= 0 ? "+" : ""}${lvl.change_7d_ft} ft</div>` : ""}
         </div>`;
     }
@@ -152,7 +153,7 @@
     if (sp.length && rec.rating) {
       html += `<div class="section-title">By species</div>` + sp.map(([k, v]) => speciesCard(k, v)).join("");
     }
-    html += `<p class="tiny" style="margin-top:18px">Estimates from weather and 50+ years of lake data. Not yet checked against real catches. Water temperature is modeled (typical error ${errText()}).</p>`;
+    html += `<p class="tiny" style="margin-top:18px">Scores are rule-based (fisheries research + this lake's data), not yet tested against catches.</p>`;
     $("#today-view").innerHTML = html;
   }
 
@@ -173,7 +174,7 @@
     }).join("");
     $("#forecast-view").innerHTML = `<div class="section-title" style="margin-top:4px">Next ${c.recommendations.length} days</div>
       <div class="card" style="padding:0">${rows}</div>
-      <p class="tiny">Ratings: 5 great, 4 good, 3 OK, 2 fair, 1 slow. Days further out use a less certain weather forecast.</p>`;
+      <p class="tiny">5 great · 4 good · 3 OK · 2 fair · 1 slow. Accuracy drops after ~7 days (weather forecast).</p>`;
   }
 
   // ---------------------------------------------------------------- render: lake
@@ -231,12 +232,18 @@
       <div class="card"><div class="bars">${hab.map(([k, v]) =>
         `<div class="bar"><span>${k}</span><span class="track"><span class="fill" style="width:${(v / maxHab * 100).toFixed(0)}%"></span></span><span class="num">${v.toLocaleString()} ac</span></div>`).join("")}</div></div>
 
-      <div class="section-title">How this works</div>
+      <div class="section-title">How accurate is this</div>
       <div class="card note">
-        <p><b>Water temperature</b> is estimated from air temperature with a model fitted to ${L.models.water_temp_n_obs} days of real measurements (typical error ${errText()}). <b>Ice-out</b> is predicted within about ${L.models.ice_out_mae_days} days.</p>
-        <p><b>Recommendations</b> follow fisheries research, weighted by how strong the evidence is: water temperature, light and oxygen count most; weekend crowds a little; wind direction, pressure and moon barely or not at all.</p>
-        <p><b>Not yet tested against real catches.</b> Dad's trip notes are what will make it smarter.</p>
-        <p class="tiny">Weather: Open-Meteo.com (CC BY 4.0). Water level: Minnesota Power via NWS Duluth. Fish, depth map and lake data: Minnesota DNR. Water quality: Water Quality Portal (MPCA, USGS). Depth map from the 1997 DNR lake survey: not for navigation.</p>
+        <table class="cal">
+          <tr><td>Water temp vs satellite</td><td>±${L.models.landsat_rmse_c ? (L.models.landsat_rmse_c * 1.8).toFixed(1) : "–"}°F</td><td>${L.models.landsat_n || "–"} Landsat passes, ${esc(L.models.landsat_years || "")}</td></tr>
+          <tr><td>Water temp vs measured</td><td>±${(L.models.water_temp_rmse_c * 1.8).toFixed(1)}°F</td><td>${L.models.water_temp_n_obs} days, held-out years</td></tr>
+          <tr><td>Ice-out date</td><td>±${L.models.ice_out_mae_days} d</td><td>held-out years</td></tr>
+          <tr><td>Freeze-up date</td><td>±${L.models.freeze_mae_days || "–"} d</td><td>${L.models.freeze_n || "–"} years</td></tr>
+          <tr><td>Depth map vs USGS</td><td>≤1.8 pts</td><td>% of lake deeper than each depth</td></tr>
+        </table>
+        <p>Errors are typical (RMSE or mean absolute) on data the models were not fitted to.</p>
+        <p><b>Scores</b> are rules from fisheries research, weighted by evidence strength: water temperature, light and oxygen most; weekend pressure a little; wind direction, barometric pressure and moon not used (no reliable effect found). <b>Not yet tested against catches.</b></p>
+        <p class="tiny">Updates every 2 h. Weather: Open-Meteo (CC BY 4.0). Level: Minnesota Power via NWS. Fish, depths, lake: MN DNR. Water quality: MPCA/USGS. Satellite: USGS Landsat. 1997 depth map: not for navigation.</p>
         <p class="tiny"><a href="data/quality/report.md">Data quality report</a> · <a href="reports/Round%203%20analysis.md">Analysis</a></p>
       </div>`;
   }
