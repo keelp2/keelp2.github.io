@@ -89,26 +89,32 @@ const wst = { swingT: 0, swingHit: true, quick: false, quickFrom: -1, boltT: 0, 
 // ---- viewmodels
 const vmRoot = new THREE.Group(); vmScene.add(vmRoot); vmScene.add(vmCam);
 const vmModels = [];
-const gloveMat = MAT({ color: 0x2a2a2a, roughness: 0.75 }), sleeveMat = MAT({ map: (() => { const t = getTex('camo').clone(); t.needsUpdate = true; t.repeat.set(1.5, 0.6); return t; })(), color: 0xa89a7c, roughness: 0.95 });
+/* Gun materials: physically based on every tier (the viewmodel is small, so it can afford it), each with a generated micro-surface:
+   a fine normal map (machining / stipple grain) and a roughness map (handling wear), so finishes catch the light like real parts */
+const GTEX = (() => { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), h = new Float32Array(N * N);
+  for (let o = 0; o < 4; o++) { const f = 4 << o, amp = 1 / (o + 1); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * f, v = y / N * f; h[y * N + x] += amp * (Math.sin(u * 6.283 + Math.sin(v * 3.1 + o) * 2) * Math.cos(v * 6.283 + Math.cos(u * 2.7 - o) * 2)); } }
+  for (let i = 0; i < N * N; i++) h[i] += (Math.random() - 0.5) * 0.9; /* stipple */
+  const nd = g.createImageData(N, N), rd = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, dx = h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N], dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x], l = Math.hypot(dx, dy, 2.2);
+    nd.data[i * 4] = (0.5 - dx / l * 0.5) * 255; nd.data[i * 4 + 1] = (0.5 - dy / l * 0.5) * 255; nd.data[i * 4 + 2] = (2.2 / l * 0.5 + 0.5) * 255; nd.data[i * 4 + 3] = 255;
+    const r = clamp(0.82 + h[i] * 0.09, 0.55, 1) * 255; rd.data[i * 4] = rd.data[i * 4 + 1] = rd.data[i * 4 + 2] = r; rd.data[i * 4 + 3] = 255; }
+  g.putImageData(nd, 0, 0); const nor = new THREE.CanvasTexture(c); const c2 = document.createElement('canvas'); c2.width = c2.height = N; c2.getContext('2d').putImageData(rd, 0, 0); const rough = new THREE.CanvasTexture(c2);
+  for (const t of [nor, rough]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(11, 11); t.anisotropy = 8; } /* fine grain: a few millimetres, like real finishes */ return { nor, rough }; })();
+const GM = (color, metalness, roughness, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, metalness, roughness, normalMap: GTEX.nor, normalScale: new THREE.Vector2(0.18, 0.18), roughnessMap: GTEX.rough, envMapIntensity: 1.35 }, o));
 const GMAT = {
-  steel: PHONG({ color: 0x2e3035, specular: 0x5a5a5a, shininess: 50 }),
-  black: PHONG({ color: 0x18191c, specular: 0x262626, shininess: 14 }),
-  park: PHONG({ color: 0x34362f, specular: 0x333333, shininess: 22 }),
-  poly: PHONG({ color: 0x1d1e20, specular: 0x1a1a1a, shininess: 8 }),
-  fde: PHONG({ color: 0x9c8a68, specular: 0x222222, shininess: 10 }),
-  od: PHONG({ color: 0x4a5038, specular: 0x111111, shininess: 6 }),
-  wood: PHONG({ color: 0x7a4a24, specular: 0x2a1608, shininess: 28 }),
-  bakelite: PHONG({ color: 0x5c2412, specular: 0x331a10, shininess: 30 }),
-  brass: PHONG({ color: 0xc9a245, specular: 0x886622, shininess: 70 }),
-  blued: PHONG({ color: 0x23272e, specular: 0x6a7280, shininess: 80 }),
-  blade: PHONG({ color: 0xb8bec6, specular: 0xffffff, shininess: 120 }),
-  leather: PHONG({ color: 0x4a2c18, specular: 0x111111, shininess: 6 }),
-  gold: PHONG({ color: 0xc9a227, specular: 0xffe08a, shininess: 80 }),
-  iron: PHONG({ color: 0x2a2a2c, specular: 0x777777, shininess: 60 }),
+  steel: GM(0x3c3f45, 0.9, 0.42), black: GM(0x1b1c1f, 0.55, 0.5), park: GM(0x363830, 0.6, 0.62), poly: GM(0x202124, 0.0, 0.62, { normalScale: new THREE.Vector2(0.32, 0.32) }),
+  fde: GM(0x9c8a68, 0.0, 0.7, { normalScale: new THREE.Vector2(0.32, 0.32) }), od: GM(0x4a5038, 0.0, 0.72, { normalScale: new THREE.Vector2(0.32, 0.32) }),
+  wood: GM(0x7a4a24, 0.0, 0.5), bakelite: GM(0x5c2412, 0.0, 0.38), brass: GM(0xc9a245, 1.0, 0.3), blued: GM(0x262a31, 0.95, 0.26),
+  blade: GM(0xc2c8d0, 1.0, 0.16, { normalScale: new THREE.Vector2(0.15, 0.15) }), leather: GM(0x4a2c18, 0.0, 0.72), gold: GM(0xc9a227, 1.0, 0.24), iron: GM(0x2c2c2f, 0.85, 0.4),
   lens: new THREE.MeshBasicMaterial({ color: 0x4f9adf, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
   dot: new THREE.MeshBasicMaterial({ color: 0xff2a2a }), trit: new THREE.MeshBasicMaterial({ color: 0x9cff6a }), red: new THREE.MeshBasicMaterial({ color: 0xff4020 }),
 };
-const _gBox = new THREE.BoxGeometry(1, 1, 1);
+/* unit box with softened normals: highlights roll over the edges like machined / moulded parts instead of hard facets */
+const _gBox = (() => { const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), p = g.attributes.position, n = g.attributes.normal, v = new V3(), f = new V3();
+  for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)); f.set(n.getX(i), n.getY(i), n.getZ(i)); const e = Math.min(1, (Math.abs(v.x) + Math.abs(v.y) + Math.abs(v.z) - 0.5) / 1.0); f.addScaledVector(v.normalize(), 0.55 * e).normalize(); n.setXYZ(i, f.x, f.y, f.z); }
+  return g; })();
+const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2a, roughness: 0.78, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(0.9, 0.9) }), sleeveMat = new THREE.MeshStandardMaterial({ map: (() => { const t = getTex('camo').clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); return t; })(), color: 0xa89a7c, roughness: 0.92, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(1.2, 1.2) }), cuffMat = new THREE.MeshStandardMaterial({ color: 0x6f6650, roughness: 0.95 });
+
 // Build a weapon. Coordinates: x = forward along the bore (metres), y = up. Converted to three.js (-z forward).
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
@@ -123,7 +129,9 @@ function buildGun(id, att = {}, withHands = true) {
   const Cz = (r, x0, x1, y, mat, seg = 14, rFront, par = g, s = 0, open = false) => { const geo = new THREE.CylinderGeometry(rFront !== undefined ? rFront : r, r, 1, seg, 1, open); const m = new THREE.Mesh(geo, mat); m.scale.y = x1 - x0; m.rotation.x = -Math.PI / 2; m.position.set(s, y, -(x0 + x1) / 2); return add(m, par); };
   const sub = () => { const s = new THREE.Group(); g.add(s); return s; };
   const mark = (x, y, s = 0) => { const o = new THREE.Object3D(); o.position.set(s, y, -x); g.add(o); return o; };
-  const limb = (a, b, r, mat) => { const d = new V3().subVectors(b, a), len = d.length(); const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.15, 1, 10), mat); m.position.addVectors(a, b).multiplyScalar(0.5); m.scale.y = len; m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); g.add(m); return m; };
+  const limb = (a, b, r, mat) => { const d = new V3().subVectors(b, a), len = d.length(); const geo = new THREE.CylinderGeometry(r * 1.05, r * 1.32, 1, 16, 1, true); /* open ends: caps smeared the camo into streaks */ { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2.2, uv.getY(i) * len * 6); } /* camo at true scale, not stretched */
+    { const cuff = new THREE.Mesh(new THREE.TorusGeometry(r * 1.1, r * 0.28, 8, 16), cuffMat); cuff.position.copy(a).addScaledVector(d, 0.06 / len); cuff.quaternion.setFromUnitVectors(new V3(0, 0, 1), d.clone().normalize()); add(cuff); } /* rolled sleeve cuff at the wrist */
+    const m = new THREE.Mesh(geo, mat); m.position.addVectors(a, b).multiplyScalar(0.5); m.scale.y = len; m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); g.add(m); return m; };
   const hands = (rg, lf) => { // [forward, up, side]
     parts.gripPt = mark(rg[0], rg[1], rg[2] || 0); parts.forePt = lf ? mark(lf[0], lf[1], lf[2] || 0) : null;
     if (!withHands) return;
