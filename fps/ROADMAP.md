@@ -47,5 +47,4 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] Hit reactions (flinch by hit zone), better death falls, aim offsets — additive spine snap + twist away from the shooter (headshots whip the head), decaying ~0.3 s, on bots and online players (visual only, hitboxes unchanged); deaths buckle at the knees then topple away from the shooter with a bounce, headshots drop straight; aim pitch offsets already drove the gun
 
 ### #44 Weapon audio
-- [ ] Recorded CC0 gunshots / reloads per class, with credits in `fps/audio/CREDITS.md`
-  - BLOCKED (2026-11-30): needs the owner's go-ahead to download from opengameart.org (host is allowed in the environment, but the download was refused by the session's permission check). Don't retry until the owner says so; synthesized per-gun audio stays meanwhile.
+- [x] Recorded CC0 gunshots / reloads per class, with credits in `fps/audio/CREDITS.md` — 12 real near-distance recordings from The Free Firearm Sound Library (AR-15, AK-47, M45, .300 BLK, Nova, Model 12, Tikka, Mosin, SKS, PPQ, 1911, S&W 642) + mag-in, shell and pump clips, trimmed/mono/normalised (~850 KB) via `audio/sfx/manifest.json`; suppressed shots, distance tails and anything unrecorded stay synthesised

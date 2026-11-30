@@ -1,0 +1,14 @@
+{
+  "gun_rifle": "gun_rifle.wav",
+  "gun_ak": "gun_ak.wav",
+  "gun_smg": "gun_smg.wav",
+  "gun_lmg": "gun_lmg.wav",
+  "gun_shotgun": ["gun_shotgun_a.wav", "gun_shotgun_b.wav"],
+  "gun_sniper": ["gun_sniper_a.wav", "gun_sniper_b.wav"],
+  "gun_dmr": "gun_dmr.wav",
+  "gun_pistol": ["gun_pistol_a.wav", "gun_pistol_b.wav"],
+  "gun_revolver": "gun_revolver.wav",
+  "magin": ["magin_a.wav", "magin_b.wav"],
+  "shell": "shell.wav",
+  "pump": ["pump_a.wav", "pump_b.wav"]
+}
