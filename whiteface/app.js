@@ -575,11 +575,24 @@
         .bindPopup(`<b>${esc(f.properties.name)}</b>`).addTo(layers.ramps);
     });
   }
+  let noteCtl = null;
+  function setMapNote(text) {
+    if (!map) return;
+    if (!noteCtl) {
+      noteCtl = L.control({ position: "topright" });
+      noteCtl.onAdd = () => L.DomUtil.create("div", "map-note");
+      noteCtl.addTo(map);
+    }
+    noteCtl.getContainer().textContent = text;
+    noteCtl.getContainer().style.display = text ? "" : "none";
+  }
   function drawSpots() {
     if (!map || !state.cond) return;
     layers.spots.clearLayers();
     const rec = state.cond.recommendations[state.day];
     const top = Object.entries(rec.species || {}).filter(([, v]) => v.rating > 0).sort((a, b) => b[1].rating - a[1].rating)[0];
+    setMapNote(top ? `Spots for ${top[0]}, ${fmtDay(rec.date, { weekday: "short", month: "short", day: "numeric" })}` :
+      rec.stage === "ice" ? "No spots: the lake is iced over (open-water fishing only)." : "No spots for this day.");
     if (!top) return;
     spotsFor(rec, top[0]).forEach((s, k) => {
       const f = state.structure && state.structure.features.find((x) => x.properties.id === s.id);
@@ -594,7 +607,7 @@
     (p ? on : off)();
   }
   function bindMapTools() {
-    $("#t-spots").onclick = (e) => toggle(e.currentTarget, () => layers.spots.addTo(map), () => map.removeLayer(layers.spots));
+    $("#t-spots").onclick = (e) => toggle(e.currentTarget, () => { layers.spots.addTo(map); drawSpots(); }, () => { map.removeLayer(layers.spots); setMapNote(""); });
     $("#t-structure").onclick = (e) => toggle(e.currentTarget, () => layers.structure.addTo(map), () => map.removeLayer(layers.structure));
     $("#t-contours").onclick = (e) => toggle(e.currentTarget, () => layers.contours.addTo(map), () => map.removeLayer(layers.contours));
     $("#t-photo").onclick = (e) => toggle(e.currentTarget,
