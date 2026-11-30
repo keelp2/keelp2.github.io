@@ -41,7 +41,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #42 Combat VFX
 - [x] Muzzle flash with light and smoke, shell ejection polish — crossed ragged forward-flame cone re-rolled every shot (sized by class, shorter with a compensator, none + dim light when suppressed), muzzle smoke wisps that thicken with sustained fire (casings were already ejected per gun)
 - [x] Surface-aware impacts (dust, sparks, splinters, decals) — added lingering surface-coloured dust/smoke clouds (kicked-up plume on soft ground) and a white-hot flash on steel to the existing sparks/chips/decals. `fpshot.js FIRE=1` holds a flash on screen
-- [ ] Explosions (fireball, debris, scorch) and blood
+- [x] Explosions (fireball, debris, scorch) and blood — additive fireball puffs that cool yellow→red, a buoyant black smoke column that hangs for seconds, a ground-hugging shockwave dust ring, chunks + embers, a scorch decal (12-deep pool); blood already had mist, spray, droplets and splatter decals
 
 ### #43 Character animation
 - [ ] Hit reactions (flinch by hit zone), better death falls, aim offsets

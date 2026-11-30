@@ -139,7 +139,21 @@ function spawnBoom(p, r) {
   const m = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   m.position.copy(p); fx.add(m); booms.push({ m, t: 0, r });
   boomLight.position.copy(p); boomLight.position.y += 1; boomLight.intensity = 260;
+  explosionFx(p, r);
 }
+/* the rest of a CoD-style blast: a rolling fireball that cools to black, a smoke column that hangs, a dust ring racing along the ground,
+   chunks thrown out, and a scorch mark left behind */
+const scorches = []; let scorchI = 0;
+function explosionFx(p, r) { const R = Math.max(1, r), g = (typeof TH === 'function' ? TH(p.x, p.z) : p.y - 0.5), low = p.y - g < 1.5;
+  for (let i = 0; i < 9; i++) { const d = new V3(rand(-1, 1), rand(0.1, 1), rand(-1, 1)).normalize(); spawnPuff(_tb.copy(p).addScaledVector(d, R * 0.15), d.multiplyScalar(R * rand(1.2, 2.6)), R * 0.32, 2.2, rand(0.45, 0.7), [1, rand(0.55, 0.75), 0.25], 0.95, true); } /* fireball */
+  for (let i = 0; i < 12; i++) { const d = new V3(rand(-0.6, 0.6), rand(0.6, 1.4), rand(-0.6, 0.6)); spawnPuff(_tb.copy(p).add(new V3(rand(-0.4, 0.4) * R, rand(0, 0.5) * R, rand(-0.4, 0.4) * R)), d.multiplyScalar(R * rand(0.5, 1.1)), R * 0.4, 3.2, rand(3.2, 5), [0.16, 0.15, 0.14].map(c => c + rand(0, 0.06)), 0.75, false, 1.4); } /* black smoke column: buoyant, it climbs and hangs */
+  if (low) for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + rand(-0.15, 0.15), d = new V3(Math.cos(a), 0.05, Math.sin(a)); spawnPuff(new V3(p.x + d.x * 0.4, g + 0.25, p.z + d.z * 0.4), d.multiplyScalar(R * rand(3.2, 4.6)), R * 0.28, 3, rand(1.2, 1.9), [0.62, 0.56, 0.47], 0.55); } /* shockwave dust */
+  debris.burst(p.x, p.y + 0.2, p.z, 22, 9 * Math.sqrt(R), 0.22, 0.2, 0.18, 1.6, 2.4, 0, 1.6, 0); debris.burst(p.x, p.y + 0.2, p.z, 14, 6, 1, 0.65, 0.25, 0.6, 1.2, 0, 1.2, 0); /* chunks + embers */
+  if (low) { if (!scorches.length) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+      for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, rr = Math.pow(Math.random(), 0.7) * 50, s = 6 + Math.random() * 16, gr = x.createRadialGradient(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, 0, 64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, s); gr.addColorStop(0, 'rgba(12,10,8,0.5)'); gr.addColorStop(1, 'rgba(12,10,8,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); }
+      const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), geo = new THREE.PlaneGeometry(1, 1);
+      for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.visible = false; fx.add(m); scorches.push(m); } }
+    const m = scorches[scorchI]; scorchI = (scorchI + 1) % scorches.length; m.position.set(p.x, g + 0.03, p.z); m.rotation.z = Math.random() * 6.28; m.scale.setScalar(R * rand(2.2, 3)); m.visible = true; } }
 function updateBooms(dt) {
   for (let i = booms.length - 1; i >= 0; i--) {
     const b = booms[i]; b.t += dt; const k = b.t / 0.35;
@@ -159,11 +173,12 @@ function flameTex() { if (_flameTex) return _flameTex; const c = document.create
   for (let i = 0; i < 9; i++) { const y = 16 + rand(-6, 6), L = rand(60, 124), gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(0.25, 'rgba(255,200,90,0.9)'); gr.addColorStop(1, 'rgba(255,110,20,0)');
     g.fillStyle = gr; g.beginPath(); g.moveTo(0, y - 4); g.quadraticCurveTo(L * 0.5, y - rand(1, 6), L, y + rand(-2, 2)); g.quadraticCurveTo(L * 0.5, y + rand(1, 6), 0, y + 4); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return _flameTex = t; }
-function spawnPuff(p, v, size, grow, life, col, op) {
-  let o = puffs.find(x => !x.on); if (!o) { if (puffs.length >= 90) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuffTex(), transparent: true, depthWrite: false })); sp.renderOrder = 3; scene.add(sp); o = { sp }; puffs.push(o); }
-  o.on = true; o.t = 0; o.life = life; o.s0 = size; o.grow = grow; o.op = op; o.v = v.clone(); o.sp.visible = true; o.sp.position.copy(p); o.sp.material.color.setRGB(col[0], col[1], col[2]); o.sp.material.rotation = Math.random() * 6.28; o.spin = rand(-0.6, 0.6); }
+function spawnPuff(p, v, size, grow, life, col, op, add, buoy = 0.25) {
+  let o = puffs.find(x => !x.on); if (!o) { if (puffs.length >= 180) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuffTex(), transparent: true, depthWrite: false })); sp.renderOrder = 3; scene.add(sp); o = { sp }; puffs.push(o); }
+  o.on = true; o.t = 0; o.life = life; o.s0 = size; o.grow = grow; o.op = op; o.v = v.clone(); o.sp.visible = true; o.sp.position.copy(p); o.sp.material.color.setRGB(col[0], col[1], col[2]); o.sp.material.rotation = Math.random() * 6.28; o.spin = rand(-0.6, 0.6); o.fire = !!add; o.buoy = buoy;
+  const bl = add ? THREE.AdditiveBlending : THREE.NormalBlending; if (o.sp.material.blending !== bl) { o.sp.material.blending = bl; o.sp.material.needsUpdate = true; } o.c0 = col; }
 function updatePuffs(dt) { for (const o of puffs) if (o.on) { o.t += dt; const k = o.t / o.life; if (k >= 1) { o.on = false; o.sp.visible = false; continue; }
-  o.v.multiplyScalar(Math.exp(-dt * 2.2)); o.v.y += dt * 0.25; o.sp.position.addScaledVector(o.v, dt); o.sp.scale.setScalar(o.s0 * (1 + o.grow * Math.sqrt(k))); o.sp.material.rotation += o.spin * dt; o.sp.material.opacity = o.op * Math.min(1, k * 8) * (1 - k) * (1 - k); } }
+  o.v.multiplyScalar(Math.exp(-dt * 2.2)); o.v.y += dt * o.buoy; o.sp.position.addScaledVector(o.v, dt); o.sp.scale.setScalar(o.s0 * (1 + o.grow * Math.sqrt(k))); o.sp.material.rotation += o.spin * dt; o.sp.material.opacity = o.op * Math.min(1, k * 8) * (o.buoy > 0.5 ? 1 - k * k : (1 - k) * (1 - k)); if (o.fire) o.sp.material.color.setRGB(o.c0[0] * (1 - k * 0.5), o.c0[1] * (1 - k * 0.8), o.c0[2] * (1 - k)); } } /* fire cools from yellow to deep red */
 let _heat = 0, _heatT = 0;
 function muzzleSmoke(p, dir, kind, supp) { /* each shot leaves a wisp; holding the trigger thickens it */
   if (game.time - _heatT > 0.6) _heat = 0; _heatT = game.time; _heat = Math.min(12, _heat + 1); const n = kind === 'shotgun' ? 3 : 1, op = (supp ? 0.06 : 0.1) + _heat * 0.012;
