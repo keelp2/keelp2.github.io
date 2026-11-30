@@ -4014,6 +4014,10 @@ function buildGun(id, att = {}, withHands = true) {
   const X = (x0, x1, y0, y1, w, mat, s = 0, par = g) => { const m = new THREE.Mesh(_gBox, mat); m.scale.set(w, y1 - y0, x1 - x0); m.position.set(s, (y0 + y1) / 2, -(x0 + x1) / 2); return add(m, par); };
   const Cz = (r, x0, x1, y, mat, seg = 14, rFront, par = g, s = 0, open = false) => { const geo = new THREE.CylinderGeometry(rFront !== undefined ? rFront : r, r, 1, seg, 1, open); const m = new THREE.Mesh(geo, mat); m.scale.y = x1 - x0; m.rotation.x = -Math.PI / 2; m.position.set(s, y, -(x0 + x1) / 2); return add(m, par); };
   const sub = () => { const s = new THREE.Group(); g.add(s); return s; };
+  const prism = (sec, x0, x1, mat, par = g, y = 0) => { const sh = new THREE.Shape(); sh.moveTo(sec[0][0], sec[0][1] + y); for (let i = 1; i < sec.length; i++) sh.lineTo(sec[i][0], sec[i][1] + y); sh.closePath();
+    const bev = 0.0012, geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, x1 - x0 - bev * 2), bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 2, curveSegments: 6 });
+    geo.translate(0, 0, -x1 + bev); return add(new THREE.Mesh(geo, mat), par); }; /* cross-section [side, up] run along the bore */
+  const oct = (hw, hh, ch, cy = 0) => [[-hw + ch, cy - hh], [hw - ch, cy - hh], [hw, cy - hh + ch], [hw, cy + hh - ch], [hw - ch, cy + hh], [-hw + ch, cy + hh], [-hw, cy + hh - ch], [-hw, cy - hh + ch]];
   const mark = (x, y, s = 0) => { const o = new THREE.Object3D(); o.position.set(s, y, -x); g.add(o); return o; };
   const limb = (a, b, r, mat) => { const d = new V3().subVectors(b, a), len = d.length(); const geo = new THREE.CylinderGeometry(r * 1.05, r * 1.32, 1, 16, 1, true); /* open ends: caps smeared the camo into streaks */ { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2.2, uv.getY(i) * len * 6); } /* camo at true scale, not stretched */
     { const cuff = new THREE.Mesh(new THREE.TorusGeometry(r * 1.1, r * 0.28, 8, 16), cuffMat); cuff.position.copy(a).addScaledVector(d, 0.06 / len); cuff.quaternion.setFromUnitVectors(new V3(0, 0, 1), d.clone().normalize()); add(cuff); } /* rolled sleeve cuff at the wrist */
@@ -4086,18 +4090,27 @@ function buildGun(id, att = {}, withHands = true) {
     }
     case 'rifle': case 'dmr': { // AR-15 carbine / SR-25 style marksman
       const dmr = gid === 'dmr', hgE = dmr ? 0.5 : 0.42, bE = dmr ? 0.7 : 0.56, rec = W0.finish ? M[W0.finish] : dmr ? M.fde : M.park;
-      X(-0.085, 0.175, 0.0, 0.048, 0.044, rec); X(0.0, 0.055, 0.01, 0.032, 0.0455, M.black);
-      Cz(0.007, -0.02, 0.01, 0.035, M.black, 10, undefined, g, 0.024);
+      prism([[-0.022, 0], [0.022, 0], [0.022, 0.036], [0.0165, 0.047], [-0.0165, 0.047], [-0.022, 0.036]], -0.085, 0.175, rec); /* flat-top upper */
+      X(0.012, 0.07, 0.009, 0.031, 0.0016, M.poly, 0.0236); X(0.012, 0.07, 0.029, 0.0315, 0.002, M.steel, 0.0242); /* ejection port + dust cover hinge */
+      { const fa = Cz(0.0075, -0.045, -0.012, 0.031, M.black, 12, 0.0068, g, 0.024); Cz(0.009, -0.05, -0.044, 0.031, M.black, 12, undefined, g, 0.0245); } /* forward assist */
+      P([[-0.012, 0.03], [0.006, 0.03], [0.002, 0.044], [-0.012, 0.044]], 0.006, rec, g, null, 0.024); /* brass deflector */
+      X(-0.1, -0.084, 0.04, 0.05, 0.05, M.black); X(-0.103, -0.097, 0.04, 0.05, 0.062, M.black); /* charging handle */
       const ry = rail(-0.085, 0.175, 0.054);
-      Cz(0.027, 0.175, hgE, 0.022, M.black, 8); rail(0.175, hgE, 0.054, 0.019);
-      for (let x = 0.2; x < hgE - 0.03; x += 0.045) for (const sd of [-1, 1]) X(x, x + 0.025, 0.012, 0.022, 0.002, M.poly, sd * 0.026);
-      Cz(0.0085, hgE, bE, 0.022, M.steel, 12);
+      prism(oct(0.0285, 0.027, 0.009), 0.175, hgE, M.black, g, 0.022); rail(0.175, hgE, 0.054, 0.019); /* free-float M-LOK handguard */
+      for (let x = 0.2; x < hgE - 0.03; x += 0.042) { for (const sd of [-1, 1]) X(x, x + 0.026, 0.016, 0.028, 0.0012, M.poly, sd * 0.0301); X(x, x + 0.026, -0.0072, -0.006, 0.009, M.poly); } /* M-LOK slot rows */
+      X(0.175, 0.18, -0.008, 0.05, 0.06, M.black); /* barrel nut collar */
+      Cz(0.0085, hgE, bE, 0.022, M.steel, 14);
       P([[-0.085, 0.0], [0.165, 0.0], [0.165, -0.012], [0.13, -0.018], [0.125, -0.034], [0.055, -0.034], [0.05, -0.022], [-0.03, -0.022], [-0.085, -0.008]], 0.042, rec);
       X(-0.005, 0.05, -0.045, -0.041, 0.012, rec); X(0.046, 0.05, -0.045, -0.022, 0.012, rec); X(0.02, 0.025, -0.037, -0.022, 0.006, M.steel);
+      X(-0.014, 0.003, -0.013, -0.004, 0.0024, M.black, 0.0242); Cz(0.0042, 0.0, 0.0065, -0.0085, M.steel, 10, undefined, g, 0.0244); /* selector lever + pivot */
+      Cz(0.0052, 0.052, 0.058, -0.018, M.black, 10, undefined, g, 0.0242); /* magazine release */
+      X(0.06, 0.07, 0.01, 0.026, 0.002, M.black, -0.0238); /* bolt catch (left) */
       P([[-0.012, -0.02], [0.01, -0.02], [-0.02, -0.11], [-0.024, -0.114], [-0.054, -0.114], [-0.052, -0.098], [-0.03, -0.03], [-0.03, -0.02]], 0.03, M.black);
       const MG = parts.mag = sub();
       if (dmr) P([[0.06, -0.034], [0.125, -0.034], [0.13, -0.12], [0.065, -0.12]], 0.03, M.black, MG);
-      else P([[0.058, -0.034], [0.12, -0.034], [0.13, -0.1], [0.145, -0.17], [0.152, -0.2], [0.092, -0.212], [0.083, -0.17], [0.072, -0.1]], 0.026, M.fde, MG);
+      else { P([[0.058, -0.034], [0.12, -0.034], [0.13, -0.1], [0.145, -0.17], [0.152, -0.2], [0.092, -0.212], [0.083, -0.17], [0.072, -0.1]], 0.026, M.fde, MG);
+        for (let k = 0; k < 4; k++) { const t = k / 3, y0 = -0.06 - t * 0.12, xa = 0.064 + t * 0.03; for (const sd of [-1, 1]) X(xa, xa + 0.05, y0 - 0.004, y0, 0.0016, M.fde, sd * 0.0146, MG); } /* grip ribs */
+        P([[0.09, -0.204], [0.154, -0.192], [0.156, -0.2], [0.093, -0.216]], 0.03, M.black, MG); } /* floorplate */
       extMag(MG, -0.034);
       X(-0.1, -0.085, 0.036, 0.046, 0.03, M.black);
       if (dmr) { P([[-0.085, 0.04], [-0.33, 0.05], [-0.34, 0.04], [-0.34, -0.085], [-0.32, -0.09], [-0.2, -0.035], [-0.085, -0.01]], 0.044, M.black); X(-0.3, -0.15, 0.05, 0.068, 0.03, M.black); }
@@ -4106,7 +4119,7 @@ function buildGun(id, att = {}, withHands = true) {
         X(hgE - 0.035, hgE - 0.015, ry, ry + 0.02, 0.016, M.black); X(hgE - 0.028, hgE - 0.024, ry + 0.02, ry + 0.031, 0.003, M.black); sightY = ry + 0.029; }
       else sightY = optic(dmr ? 'scope' : O, 0.03, ry);
       hands([-0.03, -0.062], [hgE - 0.13, -0.012]);
-      mz = muzzle(att.muzzle, bE, 0.022, 0.009, () => Cz(0.0115, bE, bE + 0.05, 0.022, M.black, 8)); my = 0.022; eject = [0.025, 0.022, 0.024]; break;
+      mz = muzzle(att.muzzle, bE, 0.022, 0.009, () => { Cz(0.0112, bE, bE + 0.052, 0.022, M.black, 12); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; X(bE + 0.016, bE + 0.044, 0.022 + Math.sin(a) * 0.0105 - 0.0015, 0.022 + Math.sin(a) * 0.0105 + 0.0015, 0.003, M.poly, Math.cos(a) * 0.0105); } }); my = 0.022; eject = [0.025, 0.022, 0.024]; break; /* A2 birdcage with ports */
     }
     case 'ak': {
       P([[-0.09, 0.0], [0.2, 0.0], [0.2, 0.038], [0.17, 0.042], [-0.06, 0.046], [-0.085, 0.04], [-0.09, 0.03]], 0.042, M.blued);
