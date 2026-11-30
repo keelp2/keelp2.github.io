@@ -11,6 +11,9 @@ drop it.
 - **Doesn't photograph his catches.**
 - **Open water only, no ice fishing.**
 - **One place for everything:** a single UI that works on his phone *and* a laptop.
+- **iPhone.**
+- **Targets walleye first, but fishes for everything.**
+- **Mostly catch-and-release.** Success means catching fish, not keeping them.
 
 Status key: 💡 idea · 🔍 needs verifying (does the data exist / cover Whiteface?) · ✅ verified · 🛠️ built
 
@@ -25,6 +28,8 @@ fed by public data, and useful with **zero input from Dad**. Anything he adds is
 | Status | Piece | Notes |
 |---|---|---|
 | 💡 | **Responsive web app (PWA) on this GitHub Pages site** | Same URL on phone and laptop. Installs to his home screen like an app. Phone layout: big text, quick glance. Laptop layout: big map plus panels for digging in. |
+| 💡 | **iPhone install** | Safari → Share → "Add to Home Screen". Runs full-screen like an app. |
+| 💡 | **"Good day to go" alerts** | iOS allows push notifications for home-screen web apps (iOS 16.4+). He gets a heads-up when the next few days look great, with zero input. |
 | 💡 | **Offline mode** | Cache the map and today's plan before he leaves, so it works with no signal on the lake. |
 | 💡 | **Data pipeline** | Live data like weather is fetched in the browser. Heavy data (satellite, USGS models, DNR files) is processed on a schedule (GitHub Actions) into static files the app loads. No server to maintain. |
 
@@ -39,6 +44,10 @@ fed by public data, and useful with **zero input from Dad**. Anything he adds is
 ### Recommendations
 | Status | Piece | Notes |
 |---|---|---|
+| 💡 | **Multi-species** | Walleye is the headline, plus a card for each other species in the lake (from DNR surveys: likely pike, smallmouth, crappie, perch, panfish). Includes "what's biting best today" across species. |
+| 💡 | **Optimize for action, not keepers** | He releases most fish, so rank by expected catch rate, not size or harvest |
+| 💡 | **Release-care tips** | Real science: release mortality rises with warm water and when fish come up from deep water (barotrauma, ~25–30 ft+). Flag it on hot days or deep bites. |
+| 💡 | **Regulations** | Show limits and slots for reference; less central since he rarely keeps fish |
 | 💡 | **Recommendation engine** | Rules based on solid fish biology plus public data. Output: area type + depth range + presentation + best hours + reasons. Works with no personal data. |
 | 💡 | **Personal tuning (optional)** | If we get any of his data (see section 5), it adjusts the rules: biology is the starting point, his results shift it. |
 | 💡 | **Scorekeeping** | Harder without his input. Options: one optional 👍/👎 after a trip, or someone asks him "how'd you do?" and enters it. Even a few results per season help. |
@@ -159,12 +168,12 @@ Personal data is optional. It has to come from things he already does, or from s
 ---
 
 ## Open questions
-- [ ] Dad's fish finder brand and model
-- [ ] Main target species (walleye? pike? crappie? smallmouth?)
+- [ ] Dad's fish finder brand and model → **unknown.** Next time someone is at the boat, snap a photo of the unit (brand is usually on the bezel). The app works without it.
+- [x] Main target species → **walleye first, but everything; mostly catch-and-release**
 - [x] Open water only, or ice fishing too? → **Open water only**
 - [x] Does he have years of fish photos on his phone? → **No**
 - [ ] Does he mark waypoints on his fish finder?
-- [ ] iPhone or Android? (affects home-screen install and offline behavior)
+- [x] iPhone or Android? → **iPhone**
 
 ## Next research steps
 1. Pre-reservoir maps: dam date, available historical topos and aerial photos.
