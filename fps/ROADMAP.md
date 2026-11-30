@@ -48,3 +48,19 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ### #44 Weapon audio
 - [x] Recorded CC0 gunshots / reloads per class, with credits in `fps/audio/CREDITS.md` — 12 real near-distance recordings from The Free Firearm Sound Library (AR-15, AK-47, M45, .300 BLK, Nova, Model 12, Tikka, Mosin, SKS, PPQ, 1911, S&W 642) + mag-in, shell and pump clips, trimmed/mono/normalised (~850 KB) via `audio/sfx/manifest.json`; suppressed shots, distance tails and anything unrecorded stay synthesised
+
+## Batch 2 — next gaps vs real CoD (added 2026-11-30)
+### #45 Distant gunfire
+- [ ] Mid-distance recordings (same CC0 library) for shots beyond ~25 m, crossfaded with the near clip by distance
+### #46 Scopes
+- [ ] Picture-in-picture magnified view in sniper/ACOG lenses (Settings switch, off on Low), plus a scope glint visible to enemies
+### #47 Grenade viewmodel
+- [ ] Throwing arm: pin pull, cook, overhand throw / underhand lob
+### #48 Furnished interiors
+- [ ] Tables, chairs, shelves, beds, rugs in enterable buildings (visual, position-hashed, never blocks doorways or changes cover)
+### #49 Bullet penetration
+- [ ] Thin wood / sheet metal / doors let rounds through with reduced damage; concrete and stone stop them (same rule for bots and online)
+### #50 Lighting
+- [ ] Warm interior light pools, window light, floating dust motes in sun shafts (Settings switch)
+### #51 Performance
+- [ ] Draw-call and LOD pass so the new detail holds frame rate on weak laptops; measure before/after
