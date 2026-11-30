@@ -23,7 +23,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] LMG — feed-cover hinge + latch, port, charging handle, rivets, linked belt, perforated heat shield, gas block, pouch straps, slotted flash hider
 - [x] Shotgun — shell in the port, loading port + lifter, pins, tang safety, action bars, mag cap + swivel, barrel clamp, bead, ribbed pad
 - [x] Sniper — fluted barrel, receiver seams, recoil lug, port, forend vents, bipod rail, ribbed mag, cheek riser, monopod, ribbed pad
-- [ ] Pistol / revolver
+- [x] Pistol / revolver — pistol port + chamber, extractor, front serrations, rail slots, trigger blade, slide stop, takedown, mag release, grip stippling; revolver chambers + rims, stop notches, vent rib, ejector rod, release, screws, checkered hammer
 - [ ] RPG
 
 ### #39 First-person hands and arms

@@ -179,9 +179,19 @@ function buildGun(id, att = {}, withHands = true) {
       for (const sd of [-1, 1]) { X(-0.026, -0.014, 0.045, 0.053, 0.007, M.black, sd * 0.0075, S); X(-0.0145, -0.0135, 0.0495, 0.0515, 0.002, M.trit, sd * 0.0075, S); }
       X(0.136, 0.145, 0.045, 0.0535, 0.0042, M.black, 0, S); X(0.1355, 0.1365, 0.0505, 0.0525, 0.0024, M.trit, 0, S);
       Cz(0.0066, 0.152, 0.1585, 0.029, M.black, 12, undefined, S);
+      X(0.04, 0.09, 0.03, 0.045, 0.0012, M.black, 0.0134, S); X(0.045, 0.085, 0.032, 0.044, 0.003, M.brass, 0.0118, S); /* ejection port + chamber */
+      X(0.02, 0.04, 0.033, 0.038, 0.0014, M.steel, 0.0137, S); /* extractor */
+      for (let i = 0; i < 5; i++) X(0.12 + i * 0.006, 0.123 + i * 0.006, 0.02, 0.042, 0.0266, M.black, 0, S); /* front serrations */
       P([[-0.035, 0.015], [0.15, 0.015], [0.15, 0.003], [0.07, 0.0], [0.068, -0.026], [0.06, -0.031], [0.02, -0.032], [0.006, -0.015], [0.0, -0.011], [-0.022, -0.108], [-0.056, -0.112], [-0.052, -0.09], [-0.044, -0.03], [-0.038, 0.004]], 0.024, M.poly, g,
         [[[0.058, -0.004], [0.058, -0.025], [0.024, -0.027], [0.012, -0.009]]]);
       X(0.09, 0.145, -0.005, 0.003, 0.02, M.poly); X(0.03, 0.036, -0.021, -0.006, 0.0045, M.black);
+      for (const x of [0.1, 0.115, 0.13]) X(x, x + 0.007, -0.006, -0.004, 0.021, M.black); /* accessory-rail slots */
+      X(0.0325, 0.0335, -0.018, -0.008, 0.0012, M.steel); /* trigger safety blade */
+      X(0.05, 0.068, 0.008, 0.013, 0.0018, M.steel, 0.0128); X(0.07, 0.08, 0.004, 0.012, 0.002, M.black, 0.0128); /* slide stop + takedown lever */
+      X(-0.002, 0.008, -0.016, -0.006, 0.002, M.black, 0.0128); /* mag release */
+      { const st = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0011, 4, 3), M.poly, 80); let n = 0; const mt = new THREE.Matrix4();
+        for (let i = 0; i < 40; i++) { const t = (i % 8) / 7, u = Math.floor(i / 8) / 4, y = -0.025 - u * 0.07, xf = (y + 0.011) / 0.097 * 0.022, xb = -0.038 + (y - 0.004) / 0.116 * 0.018, x = xb + 0.006 + t * (xf - xb - 0.012); /* inside the grip's slanted outline */ for (const sd of [-1, 1]) mt.setPosition(sd * 0.0124, y, -x), st.setMatrixAt(n++, mt); }
+        st.count = n; add(st); } /* grip stippling */
       const MG = parts.mag = sub(); X(-0.06, -0.021, -0.121, -0.111, 0.026, M.poly, 0, MG); extMag(MG, -0.0);
       if (att.mag === 'ext') { MG.scale.y = 1; X(-0.062, -0.022, -0.16, -0.111, 0.022, M.poly, 0, MG); }
       hands([-0.03, -0.06], [-0.035, -0.072, -0.02]);
@@ -191,11 +201,18 @@ function buildGun(id, att = {}, withHands = true) {
       P([[-0.028, 0.002], [0.075, 0.002], [0.075, 0.05], [0.05, 0.054], [-0.005, 0.054], [-0.02, 0.048], [-0.028, 0.03]], 0.028, M.blued);
       const C = parts.cyl = sub(); C.position.set(0, 0.027, -0.035);
       const cm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.046, 18), M.blued); cm.rotation.x = Math.PI / 2; C.add(cm);
-      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, f = new THREE.Mesh(_gBox, M.black); f.scale.set(0.006, 0.006, 0.04); f.position.set(Math.cos(a) * 0.024, Math.sin(a) * 0.024, 0); f.rotation.z = a; C.add(f); }
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, f = new THREE.Mesh(_gBox, M.black); f.scale.set(0.006, 0.006, 0.04); f.position.set(Math.cos(a) * 0.024, Math.sin(a) * 0.024, 0); f.rotation.z = a; C.add(f);
+        const b = a + Math.PI / 6, ch = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 10), M.poly); ch.position.set(Math.cos(b) * 0.0145, Math.sin(b) * 0.0145, -0.0232); ch.rotation.y = Math.PI; C.add(ch); /* chamber mouths */
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.0058, 0.002, 10), M.brass); rim.rotation.x = Math.PI / 2; rim.position.set(Math.cos(b) * 0.0145, Math.sin(b) * 0.0145, 0.0232); C.add(rim); /* cartridge rims */
+        const nt = new THREE.Mesh(_gBox, M.poly); nt.scale.set(0.003, 0.002, 0.006); nt.position.set(Math.cos(b) * 0.025, Math.sin(b) * 0.025, 0.006); nt.rotation.z = b + Math.PI / 2; C.add(nt); } /* cylinder-stop notches */
       Cz(0.0105, 0.075, 0.205, 0.034, M.blued, 16); P([[0.075, 0.006], [0.205, 0.009], [0.205, 0.026], [0.075, 0.028]], 0.019, M.blued);
-      X(0.075, 0.205, 0.042, 0.048, 0.012, M.blued); P([[0.183, 0.048], [0.2, 0.048], [0.2, 0.061], [0.193, 0.061]], 0.004, M.blued); Cz(0.0048, 0.2052, 0.2058, 0.034, M.black, 10);
+      X(0.075, 0.205, 0.042, 0.048, 0.012, M.blued); for (let x = 0.09; x < 0.19; x += 0.02) X(x, x + 0.012, 0.0465, 0.0485, 0.0125, M.poly); /* ventilated rib */
+      Cz(0.0042, 0.06, 0.16, 0.0105, M.steel, 10); Cz(0.0055, 0.16, 0.17, 0.0105, M.steel, 10); /* ejector rod + lug */
+      X(-0.012, 0.002, 0.028, 0.036, 0.0025, M.steel, 0.0145); /* cylinder release */
+      for (const [x, y] of [[-0.016, 0.012], [0.03, 0.04], [0.062, 0.012]]) Cz(0.0024, x, x + 0.0015, y, M.steel, 8, undefined, g, 0.0142); /* side-plate screws */
+      P([[0.183, 0.048], [0.2, 0.048], [0.2, 0.061], [0.193, 0.061]], 0.004, M.blued); Cz(0.0048, 0.2052, 0.2058, 0.034, M.black, 10);
       for (const sd of [-1, 1]) X(-0.008, 0.0, 0.054, 0.0615, 0.004, M.blued, sd * 0.0045);
-      P([[-0.025, 0.04], [-0.012, 0.05], [-0.016, 0.066], [-0.03, 0.062]], 0.008, M.steel);
+      P([[-0.025, 0.04], [-0.012, 0.05], [-0.016, 0.066], [-0.03, 0.062]], 0.008, M.steel); for (let k = 0; k < 4; k++) X(-0.029 + k * 0.003, -0.0275 + k * 0.003, 0.0615 + k * 0.0012, 0.0645 + k * 0.0012, 0.0085, M.black); /* checkered hammer spur */
       P([[0.032, 0.002], [0.036, -0.012], [0.02, -0.03], [-0.005, -0.028], [-0.012, -0.012], [-0.008, 0.002]], 0.008, M.blued, g, [[[0.028, 0.0], [0.03, -0.01], [0.018, -0.025], [0.0, -0.023], [-0.005, -0.011], [-0.003, -0.001]]]);
       X(0.012, 0.017, -0.019, 0.0, 0.004, M.steel);
       P([[-0.028, 0.004], [0.002, 0.0], [-0.004, -0.03], [-0.012, -0.092], [-0.03, -0.104], [-0.052, -0.098], [-0.05, -0.06], [-0.04, -0.01]], 0.032, M.wood);
@@ -371,6 +388,13 @@ function buildGun(id, att = {}, withHands = true) {
     case 'rpg': { // shoulder-fired launcher: tube, warhead, grips, iron sight
       Cz(0.036, -0.48, 0.5, 0.03, M.od, 16); Cz(0.042, -0.5, -0.42, 0.03, M.black, 16); Cz(0.041, 0.44, 0.52, 0.03, M.black, 16);
       const WH = parts.warhead = sub(); Cz(0.034, 0.52, 0.6, 0.03, M.od, 14, 0.044, WH); Cz(0.044, 0.6, 0.72, 0.03, M.od, 14, 0.044, WH); Cz(0.044, 0.72, 0.84, 0.03, M.od, 14, 0.008, WH);
+      Cz(0.052, -0.56, -0.5, 0.03, M.black, 18, 0.042, g, 0, true); /* flared venturi */
+      for (const x of [-0.25, 0.25]) Cz(0.038, x, x + 0.014, 0.03, M.steel, 16); /* tube bands */
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785; X(0.53, 0.59, 0.03 + Math.sin(a) * 0.04 - 0.002, 0.03 + Math.sin(a) * 0.04 + 0.002, 0.004, M.od, Math.cos(a) * 0.04, WH); } /* warhead fins */
+      Cz(0.009, 0.84, 0.88, 0.03, M.steel, 10, 0.004, WH); /* fuze tip */
+      X(0.0, 0.24, -0.004, 0.006, 0.075, M.wood); /* wooden heat guard */
+      X(0.03, 0.036, -0.03, -0.012, 0.005, M.steel); P([[0.01, -0.012], [0.06, -0.012], [0.06, -0.016], [0.045, -0.035], [0.012, -0.035]], 0.008, M.black, g, [[[0.02, -0.016], [0.054, -0.016], [0.042, -0.031], [0.018, -0.031]]]); /* trigger + guard */
+      for (const x of [-0.3, 0.3]) X(x, x + 0.008, -0.012, -0.004, 0.012, M.steel); /* sling swivels */
       X(0.02, 0.2, -0.06, 0.0, 0.03, M.wood); P([[0.0, -0.005], [0.03, -0.005], [0.0, -0.12], [-0.03, -0.12]], 0.03, M.black); P([[0.22, -0.005], [0.25, -0.005], [0.24, -0.1], [0.21, -0.1]], 0.03, M.black);
       X(0.1, 0.13, 0.066, 0.1, 0.012, M.black, -0.022); X(0.1, 0.104, 0.1, 0.112, 0.004, M.black, -0.022); sightY = 0.106;
       hands([0.0, -0.06], [0.22, -0.055]); mz = 0.85; my = 0.03; eject = null; break;
