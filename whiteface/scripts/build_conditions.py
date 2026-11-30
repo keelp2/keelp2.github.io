@@ -181,6 +181,25 @@ def main():
                  "change_7d_ft": round(float(latest["head_elev_ft"]) - float(week[-1]["head_elev_ft"]), 2) if week else None}
 
     today = dt.date.today().isoformat()
+    # ---- series for the app's drill-down charts
+    t0 = (dt.date.today() - dt.timedelta(days=60)).isoformat()
+    recent = [{k: r[k] for k in ("date", "source", "water_temp_f", "air_max_f", "air_min_f", "wind_max_mph",
+                                 "gust_max_mph", "precip_in", "ice")} for r in out if r["date"] >= t0]
+    level_series = []
+    if lv:
+        cut = (dt.datetime.fromisoformat(lv[-1]["retrieved_local"]) - dt.timedelta(days=14)).isoformat()
+        level_series = [[r["retrieved_local"][:16], float(r["head_elev_ft"]), r["outflow_cfs"]] for r in lv
+                        if r["retrieved_local"] >= cut and r["head_elev_ft"]]
+    hourly = None
+    if fc_hourly:
+        hourly = {k: fc_hourly[k] for k in ("time", "temperature_2m", "wind_speed_10m", "wind_gusts_10m",
+                                            "wind_direction_10m", "cloud_cover", "precipitation_probability")}
+    landsat = []
+    lp = os.path.join(D, "processed", "landsat_surface_temp.csv")
+    if os.path.exists(lp):
+        for r in csv.DictReader(open(lp)):
+            if r["median_c"] and int(r["n_pixels"]) >= 60 and r["date"] >= (dt.date.today() - dt.timedelta(days=400)).isoformat():
+                landsat.append([r["date"], round(float(r["median_c"]) * 1.8 + 32, 1)])
     by_date = {r["date"]: r for r in out}
     now_row = by_date.get(today) or out[-1]
     upcoming = [r for r in out if r["date"] >= today][:16]
@@ -214,6 +233,7 @@ def main():
         "level": level,
         "forecast_days": upcoming,
         "recommendations": recs,
+        "series": {"recent_days": recent, "level_hourly": level_series, "hourly_forecast": hourly, "landsat_f": landsat},
         "sun": ({"sunrise": fc_daily["sunrise"][:16], "sunset": fc_daily["sunset"][:16]} if fc_daily else None),
         "ice_out_predicted_this_year": iceout.get(dt.date.today().year, None) and iceout[dt.date.today().year].isoformat(),
         "models": {"water_temp": load_params()["validation"], "ice": {k: ice[k] for k in ("mae_days", "holdout_test_mae_days")},
@@ -223,6 +243,8 @@ def main():
     }
     os.makedirs(os.path.join(D, "app"), exist_ok=True)
     json.dump(app, open(os.path.join(D, "app", "conditions.json"), "w"), indent=1)
+    regs = json.load(open(os.path.join(D, "regulations.json")))
+    json.dump(regs, open(os.path.join(D, "app", "regulations.json"), "w"), indent=1)
     for name in ("structure.geojson", "ramps.geojson"):
         src = os.path.join(D, "gis", name)
         if os.path.exists(src):

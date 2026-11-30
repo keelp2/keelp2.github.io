@@ -83,11 +83,29 @@ PIKE = {
 }
 
 
+import json as _json
+import os as _os
+
+_REGS = _json.load(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "data", "regulations.json")))
+
+
 def mn_opener(year):
-    """Minnesota walleye/pike opener: the Saturday before Mother's Day (2nd Sunday of May)."""
-    d = dt.date(year, 5, 1)
-    first_sun = d + dt.timedelta(days=(6 - d.weekday()) % 7)
-    return first_sun + dt.timedelta(days=7) - dt.timedelta(days=1)
+    """Minnesota walleye/pike opener: DNR table, else the Saturday 16 days before Memorial Day."""
+    if str(year) in _REGS["openers"]:
+        return dt.date.fromisoformat(_REGS["openers"][str(year)])
+    memorial = dt.date(year, 5, 31)
+    memorial -= dt.timedelta(days=memorial.weekday())  # last Monday of May
+    return memorial - dt.timedelta(days=16)
+
+
+def season_closed(species, d):
+    """Walleye/pike: closed from March 1 until the opener. Others: open all year."""
+    r = _REGS["species"].get(species, {})
+    return bool(r.get("closed_season")) and d < mn_opener(d.year) and d.month >= 3
+
+
+def regs_for(species):
+    return _REGS["species"].get(species, {}).get("limit")
 
 
 def is_holiday_weekend(d):
@@ -180,7 +198,7 @@ def recommend(day, hours=None, sunrise=None, sunset=None):
         if wt < 40 and stage == "late fall":
             score = 1
             reasons.append("Water near freezing: very slow fishing and cold-water danger. Wear a life jacket.")
-        closed = d < opener
+        closed = season_closed("walleye", d)
         dmax = w["depth"][1]
         if day.get("oxygen_max_depth_ft"):
             dmax = min(dmax, int(float(day["oxygen_max_depth_ft"])))
@@ -188,15 +206,17 @@ def recommend(day, hours=None, sunrise=None, sunset=None):
             "rating": 0 if closed else max(1, min(5, round(score))),
             "where": w["where"], "structure": w["structure"], "depth_ft": [w["depth"][0], dmax],
             "what": w["what"], "reasons": reasons,
+            "limit": regs_for("walleye"),
             **({"closed": f"Walleye season opens {opener:%b %-d}."} if closed else {}),
         }
     for name, table in (("crappie & bluegill", PANFISH), ("northern pike", PIKE)):
         p = table.get(stage)
         if p:
-            closed = name == "northern pike" and d < opener
+            closed = season_closed(name, d)
             out["species"][name] = {"rating": 0 if closed else p["score"], "where": p["where"],
                                     "structure": ["flat", "hump", "drop-off"] if name.startswith("crappie") else ["drop-off", "flat", "hump"],
                                     "depth_ft": list(p["depth"]), "what": p["what"], "reasons": [p["why"]],
+                                    "limit": regs_for(name),
                                     **({"closed": f"Pike season opens {opener:%b %-d}."} if closed else {})}
 
     if hours and sunrise and sunset:

@@ -193,6 +193,16 @@ def main(check_fresh=True):
         os.makedirs(os.path.join(D, "quality"), exist_ok=True)
         json.dump(accuracy, open(os.path.join(D, "quality", "accuracy.json"), "w"), indent=1)
 
+    # Fishing regulations must cover today (new booklet each March)
+    rp = os.path.join(D, "regulations.json")
+    if os.path.exists(rp):
+        r = json.load(open(rp))
+        ok = dt.date.today() <= dt.date.fromisoformat(r["valid_through"])
+        add("OK" if ok else "ERROR", "regulations.json", "regulations cover today",
+            f"valid through {r['valid_through']}" + ("" if ok else ": update from the new DNR booklet"))
+        y = str(dt.date.today().year + 1)
+        add("OK" if y in r["openers"] else "WARN", "regulations.json", f"opener known for {y}", r["openers"].get(y, "missing"))
+
     # Depth grid vs USGS hypsography
     path = os.path.join(D, "quality", "depth_grid_check.json")
     if os.path.exists(path):

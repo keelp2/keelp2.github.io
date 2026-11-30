@@ -15,7 +15,9 @@ Every claim the app uses, its source, and whether it was checked against a prima
 | Depth map | 1997 DNR survey | [MN Geospatial Commons bathymetry](https://gis.data.mn.gov) | ✅ (checked vs USGS, ≤1.8 pts) |
 | Ice-out / freeze-up dates | Whiteface + Loon Lake records | [DNR ice-out](https://www.dnr.state.mn.us/ice_out/index.html) | ✅ |
 | Water level | hourly | Minnesota Power via NWS Duluth RR1 | ✅ |
-| Panfish limits | 5 sunfish, 5 crappie daily (since 2021) | DNR 2022 survey narrative | ✅ |
+| Fish abundance, older years | 1955, 1978, 1985 (2 nets only), 1986, 1989 | [DNR 2019 management update](https://files.dnr.state.mn.us/areas/fisheries/duluth/whiteface_management_update-2019.pdf) | ✅ |
+| Seasons and limits | walleye & pike May 9, 2026 – Feb 28, 2027; walleye 6 (1 over 20"); pike NE zone 2 (release 30–40", 1 over 40"); Whiteface crappie 5 and sunfish 5 daily, open all year | [2026 MN Fishing Regulations](https://files.dnr.state.mn.us/rlp/regulations/fishing/fishing_regs.pdf) pp. 29–31, 60; Minn. R. 6264.0400 subp. 148 | ✅ |
+| Openers 2026–2030 | May 9, 2026 · May 15, 2027 · May 13, 2028 · May 12, 2029 · May 11, 2030 | [DNR fishing seasons](https://www.dnr.state.mn.us/fishing/seasons.html) | ✅ |
 
 ## Models (tested on data they weren't fitted to)
 | Model | Method | Accuracy | Status |

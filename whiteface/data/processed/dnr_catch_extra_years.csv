@@ -1,0 +1,24 @@
+year,species,gear,cpue,net_sets,source
+1955,Walleye,gill net,8.9,22,DNR Whiteface management update 2019 (slide: standard survey gillnetting)
+1978,Walleye,gill net,7.6,8,same
+1985,Walleye,gill net,11.5,2,same (only 2 net sets)
+1986,Walleye,gill net,3.5,6,same
+1989,Walleye,gill net,10.1,19,same
+1955,Yellow perch,gill net,2.2,22,same
+1978,Yellow perch,gill net,4.8,8,same
+1985,Yellow perch,gill net,4.5,2,same (only 2 net sets)
+1986,Yellow perch,gill net,2.7,6,same
+1989,Yellow perch,gill net,1.4,19,same
+1955,Northern pike,gill net,3.7,22,same
+1978,Northern pike,gill net,2.1,8,same
+1985,Northern pike,gill net,2.5,2,same (only 2 net sets)
+1986,Northern pike,gill net,1.3,6,same
+1989,Northern pike,gill net,3.3,19,same
+1955,Black crappie,trap net,0.0,18,DNR Whiteface management update 2019 (slide: standard survey trapnetting)
+1978,Black crappie,trap net,0.1,11,same
+1986,Black crappie,trap net,0.0,6,same
+1989,Black crappie,trap net,0.9,23,same
+1955,Bluegill,trap net,0.0,18,same
+1978,Bluegill,trap net,0.8,11,same
+1986,Bluegill,trap net,0.2,6,same
+1989,Bluegill,trap net,0.5,23,same
