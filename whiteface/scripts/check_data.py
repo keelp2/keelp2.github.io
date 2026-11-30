@@ -153,6 +153,8 @@ def main(check_fresh=True):
         deep = [r["date"] for r in recs for sp in r["species"].values()
                 if r.get("stage") and sp.get("depth_ft") and sp["depth_ft"][1] > 37]
         add("ERROR" if deep else "OK", "app/conditions.json", "no recommended depth deeper than the lake", f"{deep[:3]}" if deep else "")
+        add("OK" if app.get("alerts_checked") else "WARN", "app/conditions.json", "NWS alerts checked this run",
+            f"{len(app.get('alerts') or [])} active" if app.get("alerts_checked") else "alerts API unreachable")
         if check_fresh:
             gen = dt.datetime.fromisoformat(app["generated"])
             add("OK" if now - gen <= dt.timedelta(hours=30) else "ERROR", "app/conditions.json", "generated within 30 h", app["generated"])
@@ -248,6 +250,24 @@ def main(check_fresh=True):
         sh = (m["shift_east_m"]["median"] ** 2 + m["shift_north_m"]["median"] ** 2) ** 0.5
         add("OK" if sh <= 20 else "WARN", "gis/whiteface_outline.geojson", "depth map position vs Sentinel-2 within 20 m",
             f"best-fit shift {sh:.0f} m over {m['n_scenes']} scenes")
+
+    sr = os.path.join(D, "quality", "source_refresh.json")
+    if os.path.exists(sr):
+        r = json.load(open(sr))
+        age = (now - dt.datetime.fromisoformat(r["run"])).days
+        add("OK" if age <= 40 and not r["errors"] else "WARN", "quality/source_refresh.json", "monthly DNR / water-quality refresh ran",
+            f"{age} days ago" + (f"; errors: {r['errors']}" if r["errors"] else ""))
+        if r.get("dnr_new_surveys"):
+            add("WARN", "processed/dnr_catch_by_survey.csv", "new DNR survey(s) loaded: review", ", ".join(r["dnr_new_surveys"]))
+    si = os.path.join(D, "quality", "ice_out_satellite_check.json")
+    if os.path.exists(si):
+        r = json.load(open(si))
+        inside = sum(1 for c in r.get("vs_dnr", []) for y in r["years"] if y["year"] == c["year"]
+                     and dt.date.fromisoformat(y["last_ice"]) - dt.timedelta(days=2) <= dt.date.fromisoformat(c["dnr"])
+                     <= dt.date.fromisoformat(y["first_open"]) + dt.timedelta(days=2))
+        n = len(r.get("vs_dnr", []))
+        add("OK" if n == 0 or inside / n >= 0.75 else "WARN", "processed/ice_out_satellite.csv",
+            "satellite ice-out window contains the DNR date (±2 d)", f"{inside} of {n} years")
 
     # Depth adjustment for water level must be sane (winter drawdown is up to ~4-5 ft)
     if os.path.exists(path := os.path.join(D, "app", "conditions.json")):

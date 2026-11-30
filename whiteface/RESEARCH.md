@@ -20,6 +20,11 @@ Every claim the app uses, its source, and whether it was checked against a prima
 | Seasons and limits | walleye & pike May 9, 2026 – Feb 28, 2027; walleye 6 (1 over 20"); pike NE zone 2 (release 30–40", 1 over 40"); Whiteface crappie 5 and sunfish 5 daily, open all year | [2026 MN Fishing Regulations](https://files.dnr.state.mn.us/rlp/regulations/fishing/fishing_regs.pdf) pp. 29–31, 60; Minn. R. 6264.0400 subp. 148 | ✅ |
 | Openers 2026–2030 | May 9, 2026 · May 15, 2027 · May 13, 2028 · May 12, 2029 · May 11, 2030 | [DNR fishing seasons](https://www.dnr.state.mn.us/fishing/seasons.html) | ✅ |
 
+| Weather alerts | live | [NWS API](https://api.weather.gov) active alerts for the lake point, every 2 h | ✅ |
+| Floating/emergent weed beds | 16 beds ≥0.5 acre, 39 acres; 94% in water <8 ft | Sentinel-2 NDVI > 0.2 in ≥60% of 12 late-summer scenes (2021–2026) | 🟡 plausible (shallow), no field survey to validate; submerged weeds not visible |
+| Ice-out window (2017–) | last icy → first open scene | Sentinel-2 scene classification over open water | ✅ window contains the DNR date (±1 d) in 4 of 4 years; used to clamp the model (2019–21 corrected 3–5 d earlier) |
+| Pressure, moon phase/transits | logged daily | Open-Meteo; Schlyter low-precision lunar ephemeris (checked vs known 2025–26 full/new moons) | ✅ logged, not scored |
+
 ## Models (tested on data they weren't fitted to)
 | Model | Method | Accuracy | Status |
 |---|---|---|---|

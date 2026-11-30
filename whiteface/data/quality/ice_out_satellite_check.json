@@ -1,0 +1,96 @@
+{
+ "years": [
+  {
+   "year": 2017,
+   "ice_out": "2017-04-17",
+   "last_ice": "2017-03-28",
+   "first_open": "2017-05-07",
+   "uncertainty_days": 20.0
+  },
+  {
+   "year": 2018,
+   "ice_out": "2018-04-28",
+   "last_ice": "2018-04-20",
+   "first_open": "2018-05-07",
+   "uncertainty_days": 8.5
+  },
+  {
+   "year": 2019,
+   "ice_out": "2019-04-07",
+   "last_ice": "2019-03-26",
+   "first_open": "2019-04-20",
+   "uncertainty_days": 12.5
+  },
+  {
+   "year": 2020,
+   "ice_out": "2020-04-18",
+   "last_ice": "2020-04-16",
+   "first_open": "2020-04-21",
+   "uncertainty_days": 2.5
+  },
+  {
+   "year": 2021,
+   "ice_out": "2021-03-28",
+   "last_ice": "2021-03-25",
+   "first_open": "2021-04-01",
+   "uncertainty_days": 3.5
+  },
+  {
+   "year": 2022,
+   "ice_out": "2022-04-27",
+   "last_ice": "2022-04-19",
+   "first_open": "2022-05-06",
+   "uncertainty_days": 8.5
+  },
+  {
+   "year": 2023,
+   "ice_out": "2023-04-30",
+   "last_ice": "2023-04-26",
+   "first_open": "2023-05-04",
+   "uncertainty_days": 4.0
+  },
+  {
+   "year": 2025,
+   "ice_out": "2025-04-15",
+   "last_ice": "2025-04-07",
+   "first_open": "2025-04-23",
+   "uncertainty_days": 8.0
+  }
+ ],
+ "vs_dnr": [
+  {
+   "year": 2017,
+   "satellite": "2017-04-17",
+   "dnr": "2017-04-10",
+   "diff_days": 7,
+   "satellite_uncertainty_days": 20.0,
+   "dnr_lake": "Loon"
+  },
+  {
+   "year": 2022,
+   "satellite": "2022-04-27",
+   "dnr": "2022-05-07",
+   "diff_days": -10,
+   "satellite_uncertainty_days": 8.5,
+   "dnr_lake": "Loon"
+  },
+  {
+   "year": 2023,
+   "satellite": "2023-04-30",
+   "dnr": "2023-05-05",
+   "diff_days": -5,
+   "satellite_uncertainty_days": 4.0,
+   "dnr_lake": "Loon"
+  },
+  {
+   "year": 2025,
+   "satellite": "2025-04-15",
+   "dnr": "2025-04-23",
+   "diff_days": -8,
+   "satellite_uncertainty_days": 8.0,
+   "dnr_lake": "Loon"
+  }
+ ],
+ "mae_days": 7.5,
+ "bias_days": -4.0
+}

@@ -1,8 +1,8 @@
 /* Offline support: app shell cached, data network-first with cached fallback, map tiles cached as viewed. */
-const VERSION = "wf-v11";
+const VERSION = "wf-v13";
 const SHELL = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-180.png",
   "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js"];
-const DATA = ["data/app/conditions.json", "data/app/lake.json", "data/app/structure.geojson", "data/app/ramps.geojson", "data/app/contours.geojson", "data/app/depth_grid.json", "data/app/depth_meta.json", "data/app/depth.png", "data/app/regulations.json"];
+const DATA = ["data/app/conditions.json", "data/app/lake.json", "data/app/structure.geojson", "data/app/ramps.geojson", "data/app/contours.geojson", "data/app/depth_grid.json", "data/app/depth_meta.json", "data/app/depth.png", "data/app/regulations.json", "data/app/vegetation.png", "data/app/vegetation_meta.json", "data/app/vegetation_beds.geojson"];
 const TILE_CACHE = "wf-tiles-2";  // v1 cached failed (opaque 404) tiles
 const MAX_TILES = 1500;
 

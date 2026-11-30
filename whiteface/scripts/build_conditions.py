@@ -16,7 +16,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from wf_models import c_to_f, f_to_c, load_params, oxygen_squeeze, simulate_with_ice  # noqa: E402
+from wf_models import c_to_f, f_to_c, load_params, moon_day, oxygen_squeeze, simulate_with_ice  # noqa: E402
 from wf_recommend import pick_spots, recommend  # noqa: E402
 
 D = os.path.join(HERE, "..", "data")
@@ -57,6 +57,24 @@ def fetch_json(url, tries=5):
 
 STAGES = ["ice", "ice-out / cold water", "spawn", "post-spawn", "early summer", "summer",
           "late summer / early fall", "fall", "late fall"]
+
+
+def fetch_alerts():
+    """Active NWS alerts for the lake (severe storms, wind, heat, etc). Returns (alerts, ok)."""
+    url = f"https://api.weather.gov/alerts/active?point={LAT},{LON}"
+    try:
+        d = fetch_json(url, tries=3)
+    except Exception as e:
+        print(f"alerts unavailable: {e}")
+        return [], False
+    out = []
+    for f in d.get("features", []):
+        p = f["properties"]
+        out.append({k: p.get(k) for k in ("event", "severity", "urgency", "headline", "onset", "ends", "expires", "instruction")}
+                   | {"description": (p.get("description") or "")[:600]})
+    order = {"Extreme": 0, "Severe": 1, "Moderate": 2, "Minor": 3}
+    out.sort(key=lambda a: order.get(a["severity"], 9))
+    return out, True
 
 
 def season_stage(d, wt_f, iced, peak_passed):
@@ -115,7 +133,12 @@ def main():
 
     dates = [dt.date.fromisoformat(r["date"]) for r in days]
     air_c = [f_to_c(float(r["temperature_2m_mean"])) for r in days]
-    tw_c, iced, iceout = simulate_with_ice(dates, air_c, p, ice)
+    brackets = {}
+    sp = os.path.join(D, "processed", "ice_out_satellite.csv")
+    if os.path.exists(sp):
+        for r in csv.DictReader(open(sp)):
+            brackets[int(r["year"])] = (dt.date.fromisoformat(r["last_ice"]), dt.date.fromisoformat(r["first_open"]))
+    tw_c, iced, iceout = simulate_with_ice(dates, air_c, p, ice, observed_brackets=brackets)
 
     # Seasonal peak flag (warming vs cooling half of the open-water season)
     peak_day = {}
@@ -157,6 +180,24 @@ def main():
             "oxygen_squeeze": oxy["level"], "oxygen_max_depth_ft": oxy["max_depth_ft"] or "",
         })
 
+    # Barometric pressure change and moon (logged for later testing against trip results; not scored)
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("America/Chicago")
+    prev_p = None
+    for r in out:
+        pr = r.get("pressure_hpa")
+        pr = float(pr) if pr not in (None, "") else None
+        r["pressure_change_hpa"] = round(pr - prev_p, 1) if pr is not None and prev_p is not None else ""
+        prev_p = pr
+        d = dt.date.fromisoformat(r["date"])
+        if d.year >= 2020:
+            off = tz.utcoffset(dt.datetime(d.year, d.month, d.day, 12)).total_seconds() / 3600
+            m = moon_day(d, LON, off)
+            r.update(moon_phase=m["phase_name"], moon_illum_pct=m["illum_pct"],
+                     moon_overhead=m["overhead"] or "", moon_underfoot=m["underfoot"] or "")
+        else:
+            r.update(moon_phase="", moon_illum_pct="", moon_overhead="", moon_underfoot="")
+
     os.makedirs(os.path.join(D, "derived"), exist_ok=True)
     with open(os.path.join(D, "derived", "daily_conditions.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(out[0].keys()))
@@ -191,7 +232,7 @@ def main():
     # ---- series for the app's drill-down charts
     t0 = (dt.date.today() - dt.timedelta(days=60)).isoformat()
     recent = [{k: r[k] for k in ("date", "source", "water_temp_f", "air_max_f", "air_min_f", "wind_max_mph",
-                                 "gust_max_mph", "precip_in", "ice")} for r in out if r["date"] >= t0]
+                                 "gust_max_mph", "precip_in", "ice", "pressure_hpa", "moon_phase")} for r in out if r["date"] >= t0]
     level_series = []
     if lv:
         cut = (dt.datetime.fromisoformat(lv[-1]["retrieved_local"]) - dt.timedelta(days=14)).isoformat()
@@ -233,6 +274,8 @@ def main():
                 spec["spots"] = pick_spots(spec, structure, used=used, depth_offset=depth_offset)
         recs.append(rec)
 
+    alerts, alerts_ok = fetch_alerts()
+
     app = {
         "generated": dt.datetime.now().isoformat(timespec="minutes"),
         "lake": {"name": "Whiteface Reservoir", "dnr_id": "69037500", "lat": LAT, "lon": LON},
@@ -240,6 +283,7 @@ def main():
         "level": level,
         "forecast_days": upcoming,
         "recommendations": recs,
+        "alerts": alerts, "alerts_checked": dt.datetime.now().isoformat(timespec="minutes") if alerts_ok else None,
         "series": {"recent_days": recent, "level_hourly": level_series, "hourly_forecast": hourly, "landsat_f": landsat},
         "sun": ({"sunrise": fc_daily["sunrise"][:16], "sunset": fc_daily["sunset"][:16]} if fc_daily else None),
         "ice_out_predicted_this_year": iceout.get(dt.date.today().year, None) and iceout[dt.date.today().year].isoformat(),
@@ -252,7 +296,7 @@ def main():
     json.dump(app, open(os.path.join(D, "app", "conditions.json"), "w"), indent=1)
     regs = json.load(open(os.path.join(D, "regulations.json")))
     json.dump(regs, open(os.path.join(D, "app", "regulations.json"), "w"), indent=1)
-    for name in ("structure.geojson", "ramps.geojson"):
+    for name in ("structure.geojson", "ramps.geojson", "vegetation_beds.geojson"):
         src = os.path.join(D, "gis", name)
         if os.path.exists(src):
             with open(src) as fi, open(os.path.join(D, "app", name), "w") as fo:
