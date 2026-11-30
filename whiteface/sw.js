@@ -1,9 +1,9 @@
 /* Offline support: app shell cached, data network-first with cached fallback, map tiles cached as viewed. */
-const VERSION = "wf-v4";
+const VERSION = "wf-v10";
 const SHELL = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-180.png",
   "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js"];
-const DATA = ["data/app/conditions.json", "data/app/lake.json", "data/app/structure.geojson", "data/app/ramps.geojson", "data/app/contours.geojson", "data/app/water_grid.json"];
-const TILE_CACHE = "wf-tiles";
+const DATA = ["data/app/conditions.json", "data/app/lake.json", "data/app/structure.geojson", "data/app/ramps.geojson", "data/app/contours.geojson", "data/app/depth_grid.json", "data/app/depth_meta.json", "data/app/depth.png", "data/app/regulations.json"];
+const TILE_CACHE = "wf-tiles-2";  // v1 cached failed (opaque 404) tiles
 const MAX_TILES = 1500;
 
 self.addEventListener("install", (e) => {
@@ -31,7 +31,7 @@ async function cacheFirst(req, name) {
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok || res.type === "opaque") {
+  if (res.ok) {
     cache.put(req, res.clone());
     if (name === TILE_CACHE) trim(cache);
   }

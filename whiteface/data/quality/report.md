@@ -1,13 +1,14 @@
 # Data quality report
 
-Run 2026-11-30 19:37: 0 errors, 0 warnings, 35 passed.
+Run 2026-11-30 20:25: 0 errors, 0 warnings, 38 passed.
 
 | | Dataset | Check | Detail |
 |---|---|---|---|
 | ✅ | `app/conditions.json` | at least 7 days of recommendations | 16 |
 | ✅ | `app/conditions.json` | every recommendation has rating 0-5 and summary |  |
 | ✅ | `app/conditions.json` | no recommended depth deeper than the lake |  |
-| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T19:37 |
+| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T20:25 |
+| ✅ | `app/lake.json` | displayed lake/fish stats match raw sources | 4 facts, 58 survey values, creel rates |
 | ✅ | `derived/daily_conditions.csv` | no duplicate date |  |
 | ✅ | `derived/daily_conditions.csv` | water_temp_f in [32, 90] |  |
 | ✅ | `derived/daily_conditions.csv` | freeze-up date within 7 days (MAE) | 5.0 days over 35 years |
@@ -39,3 +40,5 @@ Run 2026-11-30 19:37: 0 errors, 0 warnings, 35 passed.
 | ✅ | `processed/temp_oxygen_profiles.csv` | depth_ft in [0, 40] |  |
 | ✅ | `processed/water_quality.csv` | value in [0.3, 20] |  |
 | ✅ | `processed/water_quality.csv` | value in [32, 90] |  |
+| ✅ | `regulations.json` | regulations cover today | valid through 2027-02-28 |
+| ✅ | `regulations.json` | opener known for 2027 | 2027-05-15 |

@@ -6,9 +6,12 @@ Outputs: data/app/contours.geojson  simplified DNR depth contours (small enough 
 Standard library only.
 """
 import csv
+import datetime as dtx
 import json
 import math
 import os
+import statistics as stx
+from collections import defaultdict
 
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 LAT0 = 47.3
@@ -89,18 +92,59 @@ def lake():
         series[names[sp]] = {"gear": "gill net" if "gill" in gear else "trap net",
                              "points": [[int(r["date"][:4]), float(r["cpue"])] for r in catch
                                         if r["species"] == sp and r["gear"] == gear]}
+    # older survey years that LakeFinder lacks (from the DNR 2019 management update slides)
+    for r in csv.DictReader(open(os.path.join(D, "processed", "dnr_catch_extra_years.csv"))):
+        if r["species"] in series:
+            series[r["species"]]["points"].append([int(r["year"]), float(r["cpue"])])
+    for v in series.values():
+        v["points"].sort()
+    lens = list(csv.DictReader(open(os.path.join(D, "processed", "dnr_length_frequency.csv"))))
+    for name, code in [("Walleye", "WAE"), ("Northern pike", "NOP"), ("Yellow perch", "YEP"), ("Bluegill", "BLG"), ("Black crappie", "BLC")]:
+        yrs = sorted({r["date"] for r in lens if r["species"] == code and r["date"][:4] != "2021"})
+        if yrs and name in series:
+            last = yrs[-1]
+            series[name]["lengths"] = {"date": last, "counts": sorted([int(r["length_in"]), int(r["count"])] for r in lens
+                                                                      if r["species"] == code and r["date"] == last)}
+    for v in series.values():
+        if "lengths" in v:
+            c = v["lengths"]["counts"]
+            n = sum(k for _, k in c)
+            flat = sorted(l for l, k in c for _ in range(k))
+            v["lengths"]["n"] = n
+            v["lengths"]["median_in"] = stx.median(flat)
+            v["lengths"]["pct_by_band"] = {f"{a}-{b}": round(100 * sum(k for l, k in c if a <= l <= b) / n) for a, b in
+                                            [(0, 9), (10, 15), (16, 19), (20, 99)]}
     a = json.load(open(os.path.join(D, "analysis", "analysis_summary.json")))
     wt = json.load(open(os.path.join(D, "models", "water_temp_params.json")))["validation"]
     ice = json.load(open(os.path.join(D, "models", "ice_params.json")))
     wq = list(csv.DictReader(open(os.path.join(D, "processed", "water_quality.csv"))))
     secchi = sorted(float(r["value"]) for r in wq if r["measure"] == "secchi_ft")
+    sec_recent = sorted(float(r["value"]) for r in wq if r["measure"] == "secchi_ft" and r["date"] >= "2016")
+    color = [(r["date"][:4], float(r["value"])) for r in wq if r["measure"] == "color_pcu"]
+
+    def observed_ice(kind):  # DNR records: Whiteface where recorded, else Loon Lake (10.7 km)
+        path = os.path.join(D, "raw", "ice_out", f"dnr_ice_{kind}_within_60km.csv")
+        byyear = defaultdict(dict)
+        for x in csv.DictReader(open(path)):
+            if x["id"] in ("69037500", "69042600"):
+                d = dtx.date.fromisoformat(x[f"ice_{kind}"])
+                y = d.year if (kind == "out" or d.month >= 9) else d.year - 1
+                k = "wf" if x["id"] == "69037500" else "loon"
+                byyear[y][k] = min(d, byyear[y].get(k, d))
+        dates = [v.get("wf") or v["loon"] for v in byyear.values()]
+        n = [(d - dtx.date(d.year if (kind == "out" or d.month >= 9) else d.year - 1, 1, 1)).days for d in dates]
+        md = lambda v: (dtx.date(2001, 1, 1) + dtx.timedelta(days=int(round(v)))).strftime("%b %d")
+        return {"median": md(stx.median(n)), "earliest": md(min(n)), "latest": md(max(n)), "n_years": len(n),
+                "years": f"{min(d.year for d in dates)}-{max(d.year for d in dates)}", "source": "DNR records (Whiteface, else Loon Lake 10.7 km)"}
     out = {
         "facts": {"acres": round(lf["areaAcres"]), "max_depth_ft": lf["maxDepthFeet"], "littoral_acres": round(lf["littoralAcres"]),
+                  "littoral_pct": round(100 * lf["littoralAcres"] / lf["areaAcres"]),
+                  "secchi_recent_median_ft": round(stx.median(sec_recent), 1), "secchi_recent_n": len(sec_recent),
+                  "secchi_years": "1976-2025", "color_range_pcu": [min(c for _, c in color), max(c for _, c in color)],
+                  "color_years": "-".join(sorted({y for y, _ in color})[::max(1, len({y for y, _ in color}) - 1)]),
                   "shoreline_miles": lf["shoreLengthMiles"], "built": 1923, "dnr_id": lf["DOWNumber"],
-                  "secchi_median_ft": round(secchi[len(secchi) // 2], 1), "secchi_n": len(secchi),
-                  "color": "Heavily tea-stained (70-160 PCU)",
-                  "regs": "Sunfish 5 daily / 20 possession; black crappie 5 daily / 10 possession (since 2021). "
-                          "Walleye and pike: statewide rules; opener the Saturday before Mother's Day.",
+                  "secchi_median_ft": round(stx.median(secchi), 1), "secchi_n": len(secchi),
+                  "color": "Heavily tea-stained",
                   "species": "Walleye, northern pike, black crappie, bluegill, pumpkinseed, rock bass, yellow perch, "
                              "burbot, channel catfish, black bullhead. No smallmouth bass in any DNR survey."},
         "surveys": series,
@@ -115,8 +159,9 @@ def lake():
         },
         "walleye_size": a["walleye_size_by_survey"],
         "season": a["season_summary_1981_2026"],
+        "ice_observed": {"ice_out": observed_ice("out"), "ice_in": observed_ice("in")},
         "by_month": a["by_month"],
-        "habitat": a["habitat_acres_by_depth"],
+        "habitat": {("25+ ft" if k == "25-40 ft" else k): v for k, v in a["habitat_acres_by_depth"].items()},
         "habitat_note": a["habitat_note"],
         "models": {"water_temp_rmse_c": max(wt["fit_pre2012_test_2012plus_rmse_c"], wt["fit_2012plus_test_pre2012_rmse_c"]),
                    "water_temp_n_obs": wt["n_obs"], "ice_out_mae_days": ice["holdout_test_mae_days"],
@@ -125,25 +170,44 @@ def lake():
     json.dump(out, open(os.path.join(D, "app", "lake.json"), "w"), indent=1)
 
 
-def water_grid():
-    """Water mask (cells >= 2 ft deep) so the app can compute boat distance from a private dock
-    location on the phone itself. Needs numpy."""
+def depth_grid():
+    """Depth per 20 m cell (whole feet, 255 = land) for tap-to-read depth and on-phone boat distance,
+    plus a color depth image for the map. Needs numpy + Pillow."""
     import base64
     import numpy as np
+    from PIL import Image
     g = np.load(os.path.join(D, "gis", "depth_grid.npz"))
     dep = g["depth_ft"]
-    water = (~np.isnan(dep)) & (np.nan_to_num(dep) >= 2)
-    bits = np.packbits(water.astype(np.uint8).ravel())
-    json.dump({"h": int(dep.shape[0]), "w": int(dep.shape[1]), "x0": float(g["x0"]), "y0": float(g["y0"]),
-               "cell": float(g["cell_m"]), "lat0": float(g["lat0"]), "lon0": float(g["lon0"]),
-               "kx": float(g["kx"]), "ky": float(g["ky"]), "mask": base64.b64encode(bits.tobytes()).decode()},
-              open(os.path.join(D, "app", "water_grid.json"), "w"), separators=(",", ":"))
+    q = np.where(np.isnan(dep), 255, np.clip(np.round(dep), 0, 254)).astype(np.uint8)
+    meta = {"h": int(dep.shape[0]), "w": int(dep.shape[1]), "x0": float(g["x0"]), "y0": float(g["y0"]),
+            "cell": float(g["cell_m"]), "lat0": float(g["lat0"]), "lon0": float(g["lon0"]),
+            "kx": float(g["kx"]), "ky": float(g["ky"])}
+    json.dump({**meta, "depth": base64.b64encode(q.tobytes()).decode()},
+              open(os.path.join(D, "app", "depth_grid.json"), "w"), separators=(",", ":"))
+    # Color image: 5-ft bands, light (shallow) to dark (deep); land transparent. Row 0 = north.
+    bands = [(0, (214, 236, 246)), (5, (168, 212, 235)), (10, (116, 181, 220)), (15, (66, 145, 198)),
+             (20, (33, 106, 168)), (25, (19, 74, 132)), (30, (10, 46, 92))]
+    rgba = np.zeros(dep.shape + (4,), np.uint8)
+    for lo, col in bands:
+        m = ~np.isnan(dep) & (dep >= lo)
+        rgba[m, :3] = col
+        rgba[m, 3] = 215
+    img = Image.fromarray(rgba[::-1]).resize((dep.shape[1] * 3, dep.shape[0] * 3), Image.NEAREST)
+    img.save(os.path.join(D, "app", "depth.png"), optimize=True)
+    x1 = meta["x0"] + (meta["w"] - 0.5) * meta["cell"]
+    y1 = meta["y0"] + (meta["h"] - 0.5) * meta["cell"]
+    xa, ya = meta["x0"] - 0.5 * meta["cell"], meta["y0"] - 0.5 * meta["cell"]
+    bounds = [[ya / meta["ky"] + meta["lat0"], xa / meta["kx"] + meta["lon0"]],
+              [y1 / meta["ky"] + meta["lat0"], x1 / meta["kx"] + meta["lon0"]]]
+    json.dump({"bounds": bounds, "bands_ft": [b[0] for b in bands],
+               "colors": ["rgb(%d,%d,%d)" % b[1] for b in bands]},
+              open(os.path.join(D, "app", "depth_meta.json"), "w"))
 
 
 if __name__ == "__main__":
     os.makedirs(os.path.join(D, "app"), exist_ok=True)
     contours()
     lake()
-    water_grid()
-    for f in ("contours.geojson", "lake.json", "water_grid.json"):
+    depth_grid()
+    for f in ("contours.geojson", "lake.json", "depth_grid.json", "depth.png"):
         print(f, os.path.getsize(os.path.join(D, "app", f)) // 1024, "KB")

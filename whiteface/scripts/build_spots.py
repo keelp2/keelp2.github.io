@@ -80,6 +80,14 @@ def main():
         short = {"drop-off": "D", "hump": "H", "deep channel / hole": "C", "flat": "F"}[p["kind"]]
         counters[short] = counters.get(short, 0) + 1
         p["id"] = f"{short}{counters[short]}"
+    # strength: percentile rank within each kind (steepness / rise / area), 0..1
+    metric = {"drop-off": "slope_ft_per_100ft", "hump": "rise_ft", "flat": "area_acres", "deep channel / hole": "area_acres"}
+    for kind, key in metric.items():
+        fs = [f for f in st["features"] if f["properties"]["kind"] == kind]
+        vals = sorted(f["properties"].get(key) or 0 for f in fs)
+        for f in fs:
+            v = f["properties"].get(key) or 0
+            f["properties"]["strength"] = round(sum(x <= v for x in vals) / len(vals), 2) if len(vals) > 1 else 1.0
     json.dump(st, open(os.path.join(G, "structure.geojson"), "w"))
     for r in ramps:
         reach = [f["properties"]["boat_miles"][r["name"]] for f in st["features"]]

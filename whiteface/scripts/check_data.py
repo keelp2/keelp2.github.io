@@ -193,6 +193,55 @@ def main(check_fresh=True):
         os.makedirs(os.path.join(D, "quality"), exist_ok=True)
         json.dump(accuracy, open(os.path.join(D, "quality", "accuracy.json"), "w"), indent=1)
 
+    # Displayed statistics re-derived from raw sources (catches hand-typed or stale numbers)
+    lk = os.path.join(D, "app", "lake.json")
+    if os.path.exists(lk):
+        L = json.load(open(lk))
+        raw = json.load(open(os.path.join(D, "raw", "lakefinder_survey_69037500.json")))["result"]
+        exp = {"acres": round(raw["areaAcres"]), "max_depth_ft": raw["maxDepthFeet"],
+               "littoral_pct": round(100 * raw["littoralAcres"] / raw["areaAcres"])}
+        bad = [f"{k}: app {L['facts'].get(k)} vs DNR {v}" for k, v in exp.items() if L["facts"].get(k) != v]
+        sec = sorted(float(r["value"]) for r in csv.DictReader(open(os.path.join(D, "processed", "water_quality.csv")))
+                     if r["measure"] == "secchi_ft")
+        import statistics
+        if round(statistics.median(sec), 1) != L["facts"]["secchi_median_ft"]:
+            bad.append(f"secchi median app {L['facts']['secchi_median_ft']} vs data {round(statistics.median(sec), 1)}")
+        catch = {(r["species"], r["gear"], r["date"][:4]): float(r["cpue"]) for r in
+                 csv.DictReader(open(os.path.join(D, "processed", "dnr_catch_by_survey.csv")))}
+        code = {"Walleye": "WAE", "Northern pike": "NOP", "Yellow perch": "YEP", "Bluegill": "BLG", "Black crappie": "BLC"}
+        for name, v in L["surveys"].items():
+            gear = "Standard gill nets" if v["gear"] == "gill net" else "Standard trap nets"
+            for y, c in v["points"]:
+                k = (code[name], gear, str(y))
+                if k in catch and abs(catch[k] - c) > 0.01:
+                    bad.append(f"{name} {y}: app {c} vs DNR {catch[k]}")
+        pdf = os.path.join(D, "raw", "dnr_docs", "whiteface_management_update-2019.pdf")
+        if os.path.exists(pdf):
+            try:
+                import re
+                import pypdf
+                t = "\n".join(pg.extract_text() or "" for pg in pypdf.PdfReader(pdf).pages)
+                cr = L["creel"]["catch_per_hour_targeted"]
+                for sp, val in [("Walleye", cr["walleye"]), ("Northern Pike", cr["northern pike"]),
+                                ("Black Crappie", cr["crappie & bluegill"]["black crappie"]), ("Bluegill", cr["crappie & bluegill"]["bluegill"])]:
+                    m = re.search(sp + r" (\d\.\d\d) (\d\.\d\d)", t)
+                    if not m or float(m.group(2)) != val:
+                        bad.append(f"creel {sp}: app {val} vs PDF {m.group(2) if m else 'not found'}")
+            except ImportError:
+                add("WARN", "app/lake.json", "creel numbers checked against DNR PDF", "pypdf not installed")
+        add("ERROR" if bad else "OK", "app/lake.json", "displayed lake/fish stats match raw sources",
+            "; ".join(bad[:5]) if bad else f"{len(exp) + 1} facts, {sum(len(v['points']) for v in L['surveys'].values())} survey values, creel rates")
+
+    # Fishing regulations must cover today (new booklet each March)
+    rp = os.path.join(D, "regulations.json")
+    if os.path.exists(rp):
+        r = json.load(open(rp))
+        ok = dt.date.today() <= dt.date.fromisoformat(r["valid_through"])
+        add("OK" if ok else "ERROR", "regulations.json", "regulations cover today",
+            f"valid through {r['valid_through']}" + ("" if ok else ": update from the new DNR booklet"))
+        y = str(dt.date.today().year + 1)
+        add("OK" if y in r["openers"] else "WARN", "regulations.json", f"opener known for {y}", r["openers"].get(y, "missing"))
+
     # Depth grid vs USGS hypsography
     path = os.path.join(D, "quality", "depth_grid_check.json")
     if os.path.exists(path):
