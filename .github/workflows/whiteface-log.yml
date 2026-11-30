@@ -32,4 +32,10 @@ jobs:
           git config user.name "whiteface-logger"
           git config user.email "actions@users.noreply.github.com"
           git add whiteface/data/log whiteface/data/derived whiteface/data/app whiteface/data/quality
-          git diff --cached --quiet || (git commit -m "Whiteface log: $(date -u +%Y-%m-%dT%H:%MZ)" && git push)
+          git diff --cached --quiet && exit 0
+          git commit -m "Whiteface log: $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3 4; do
+            git pull --rebase -X theirs && git push && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
