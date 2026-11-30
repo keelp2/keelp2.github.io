@@ -149,7 +149,8 @@ class Enemy {
   }
   update(dt) {
     if (this.dead) {
-      this.deadT += dt; const k = Math.min(this.deadT / 0.5, 1); this.group.rotation.x = -this.fallDir * k * k * 1.45;
+      this.deadT += dt; const t = this.deadT, buck = this.fallHead ? 0.05 : 0.18, k = smooth(buck, buck + 0.5, t), drop = smooth(0, buck + 0.2, t), bounce = t > buck + 0.5 && t < buck + 0.75 ? Math.sin((t - buck - 0.5) / 0.25 * Math.PI) * 0.06 : 0;
+      this.group.rotation.x = -this.fallDir * (k * 1.45 - bounce); this.group.rotation.z = (this.fallSide || 0) * k; if (this.inner) this.inner.position.y = -drop * (this.fallHead ? 0.25 : 0.4) * (1 - k * 0.6); /* knees buckle, then the body topples; a headshot drops straight */
       if (this.deadT > 2.5) this.group.position.y -= dt * 0.7;
       if (this.deadT > 4) { world.group.remove(this.group); if (this.laser) world.group.remove(this.laser); return false; }
       return true;
@@ -347,12 +348,15 @@ class Enemy {
     if (impulse) { this.vel.x += impulse.x; this.vel.z += impulse.z; }
     if (this.aimT > 0 && head) this.aimT += 0.35;
     this.errX += rand(-1, 1) * 0.05; this.errY += rand(-0.5, 1) * 0.04; // flinch
+    { const from = src && src.pos ? src.pos : camera.position; charHit(this, from, head, d); this.lastHitFrom = from.clone ? from.clone() : null; this.lastHitHead = !!head; }
     if (this.hp <= 0) { this.die(head, false, src); return true; }
     if (!this.vT || game.time - this.vT > 0.45) { this.vT = game.time; const sp = spatial(this.pos); sfx.voice(d > 30 ? 'hurt' : 'pain', { pos: sp.pos, vol: sp.vol * 1.6, pitch: this.vpitch || (this.vpitch = rand(95, 155)), occl: true }); if (this.hp < this.maxHp * 0.5 && Math.random() < 0.3) callout('hurt', this.pos, this.vpitch); }
     return false;
   }
   die(head, silent, killer) {
     this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false;
+    { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
+      this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
     if (this.laser) this.laser.visible = false;
     this.bodyMat.emissive.setRGB(0, 0, 0); this.bodyMat.color.multiplyScalar(0.5);
     if (silent) return;

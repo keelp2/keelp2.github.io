@@ -254,6 +254,16 @@ function setCharWeapon(o, id) {
 const _cv = new V3(), _cf = new V3(), _cr = new V3(), _aq = new THREE.Quaternion(), _bq = new THREE.Quaternion();
 const CROUCH = { u: -1.25, l: 2.1, f: -0.75, s: 0.28 };
 const SLIDE = { lu: -1.32, ll: 0.1, lf: -0.35, tu: -0.4, tl: 2.0, tf: 0.5, s: -0.42, s1: -0.2, h: 0.5, drop: 0.6, gun: -0.1 }, _sq = new THREE.Quaternion();
+/* hit reactions: a hit snaps the spine back and twists it away from the shooter (a headshot whips the head), decaying in ~0.3 s.
+   Purely visual — layered on the running animation; hitboxes don't move */
+function charHit(o, from, head, dmg) { if (!o || !o.group) return; const gp = o.group.position, yaw = o.group.rotation.y, dx = from ? from.x - gp.x : 0, dz = from ? from.z - gp.z : 1;
+  const fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz, L = Math.hypot(fw, rt) || 1;
+  o.hitK = Math.min(1.2, (o.hitK || 0) * 0.5 + 0.45 + Math.min(dmg || 30, 100) / 160); o.hitFw = fw / L; o.hitRt = rt / L; o.hitHead = !!head; }
+function applyHitPose(o, dt) { if (!o.hitK || o.hitK < 0.01 || !o.bones) { if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } return; }
+  const k = o.hitK, B = o.bones, back = -o.hitFw, side = o.hitRt; o.hitK = Math.max(0, k - dt * 3.6);
+  for (const [n, rx, ry, rz] of [['Spine', -0.22 * back, 0.18 * side, 0.1 * side], ['Spine1', -0.18 * back, 0.14 * side, 0.08 * side], ['Spine2', -0.1 * back, 0.1 * side, 0], ['Head', o.hitHead ? -0.75 * back - 0.2 : -0.12 * back, o.hitHead ? 0.4 * side : 0, o.hitHead ? 0.3 * side : 0]]) { const bn = B[n]; if (!bn) continue;
+    (o._hrSave || (o._hrSave = [])).push([bn, bn.quaternion.clone()]); _hrE.set(rx * k, ry * k, rz * k); bn.quaternion.multiply(_hrQ.setFromEuler(_hrE)); } }
+const _hrE = new THREE.Euler(), _hrQ = new THREE.Quaternion();
 function animChar(o, dt, speed, pitch = 0) {
   if (o.gunHolder) o.gunHolder.rotation.x = (o.gun && !o.gun.forePt ? -0.6 : 0) - pitch;
   if (o.mixer) {
@@ -265,7 +275,8 @@ function animChar(o, dt, speed, pitch = 0) {
     if (st !== o.animState && o.act[st]) { const from = o.act[o.animState], to = o.act[st]; to.reset(); to.play(); if (from) from.crossFadeTo(to, 0.22, false); o.animState = st; }
     for (const [k, base, lo, hi] of [['Walk', 1.6, 0.6, 1.7], ['Back', 1.4, 0.6, 1.6], ['StrafeL', 1.5, 0.6, 1.7], ['StrafeR', 1.5, 0.6, 1.7], ['CrouchWalk', 1.3, 0.6, 1.6], ['Run', 5, 0.7, 1.4], ['Sprint', 6.5, 0.8, 1.3]]) if (o.act[k]) o.act[k].timeScale = clamp(speed / base, lo, hi);
     if (o._slSave) { for (const [bn, q] of o._slSave) bn.quaternion.copy(q); o._slSave = null; } /* undo last frame's slide pose (the mixer doesn't rewrite every bone every frame) */
-    o.mixer.update(dt);
+    if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } /* undo last frame's flinch */
+    o.mixer.update(dt); applyHitPose(o, dt);
     if (dir && o.act.CrouchIdle) { o.inner.position.y = 0; o._ck = damp(o._ck || 0, (o.crouchK || 0) > 0.45 ? 1 : 0, 9, dt); if (o.gunHolder) { o.gunHolder.position.y = 1.24 - 0.5 * o._ck; o.gunHolder.position.z = 0.24 + 0.06 * o._ck; } } else { /* the crouch clip lowers the body, so the gun comes down with it */ const c = o.crouchK || 0, B = o.bones; o.inner.position.y = -0.5 * c;
       if (c > 0.01) { for (const sd of ['Left', 'Right']) { if (B[sd + 'UpLeg']) B[sd + 'UpLeg'].rotation.x += CROUCH.u * c; if (B[sd + 'Leg']) B[sd + 'Leg'].rotation.x += CROUCH.l * c; if (B[sd + 'Foot']) B[sd + 'Foot'].rotation.x += CROUCH.f * c; } if (B.Spine) B.Spine.rotation.x += CROUCH.s * c; } }
     if (o.slideK > 0.01 && dir) { const k = o.slideK, B = o.bones; /* slide: lead leg out straight, back leg tucked under, torso leaned back, hips near the floor */

@@ -44,7 +44,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] Explosions (fireball, debris, scorch) and blood — additive fireball puffs that cool yellow→red, a buoyant black smoke column that hangs for seconds, a ground-hugging shockwave dust ring, chunks + embers, a scorch decal (12-deep pool); blood already had mist, spray, droplets and splatter decals
 
 ### #43 Character animation
-- [ ] Hit reactions (flinch by hit zone), better death falls, aim offsets
+- [x] Hit reactions (flinch by hit zone), better death falls, aim offsets — additive spine snap + twist away from the shooter (headshots whip the head), decaying ~0.3 s, on bots and online players (visual only, hitboxes unchanged); deaths buckle at the knees then topple away from the shooter with a bounce, headshots drop straight; aim pitch offsets already drove the gun
 
 ### #44 Weapon audio
 - [ ] Recorded CC0 gunshots / reloads per class, with credits in `fps/audio/CREDITS.md`
