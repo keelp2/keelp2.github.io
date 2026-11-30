@@ -1,9 +1,9 @@
 {
- "run": "2026-11-30T20:00",
+ "run": "2026-11-30T20:14",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
-  "OK": 37
+  "OK": 38
  },
  "results": [
   {
@@ -184,7 +184,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-11-30T20:00"
+   "detail": "2026-11-30T20:14"
   },
   {
    "level": "OK",
@@ -197,6 +197,12 @@
    "dataset": "models/water_temp_params.json",
    "check": "water temp vs Landsat RMSE <= 3 C",
    "detail": "1.81 C over 175 scenes (2013-2026)"
+  },
+  {
+   "level": "OK",
+   "dataset": "app/lake.json",
+   "check": "displayed lake/fish stats match raw sources",
+   "detail": "4 facts, 58 survey values, creel rates"
   },
   {
    "level": "OK",

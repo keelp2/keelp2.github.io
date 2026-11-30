@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: pip install pypdf
       - name: Fetch reservoir level and weather
         run: python whiteface/scripts/log_conditions.py
         timeout-minutes: 30

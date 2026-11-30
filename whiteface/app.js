@@ -192,15 +192,15 @@
     const L = state.lake;
     const y = new Date().getFullYear() + (new Date().getMonth() >= 6 ? 1 : 0);
     const opener = minnesotaOpener(y);
-    const s = L ? L.season : null;
+    const s = L ? L.season : null, io = L && L.ice_observed;
     return `<div class="card hero ice-card">
       <div class="top-row"><div class="score r0">❄<small>ICE</small></div>
         <div><div class="headline">Ice season</div>
         <div class="sub">Modeled freeze-up dates run ±${L && L.models.freeze_mae_days ? Math.round(L.models.freeze_mae_days) : 5} days, so check the lake before going out.</div></div></div>
       ${s ? `<div class="timeline">
-        <div><span>Typical ice-out</span><span>${s.ice_out.median}<br><span class="tiny">${s.ice_out.earliest} – ${s.ice_out.latest}</span></span></div>
+        <div><span>Ice-out (DNR records, ${io.ice_out.n_years} yrs)</span><span>${io.ice_out.median}<br><span class="tiny">${io.ice_out.earliest} – ${io.ice_out.latest}</span></span></div>
         <div><span>Walleye &amp; pike opener ${y}</span><span>${opener.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></div>
-        <div><span>Best walleye stretch (60–68°F water)</span><span>late May – mid Jun</span></div>
+        <div><span>Summer water 68°F+ (modeled)</span><span>${s.summer_start.median}</span></div>
       </div>` : ""}
     </div>`;
   }
@@ -322,31 +322,34 @@
         ${spark(p, "var(--lake-2)")}</div>`;
     }).join("");
     const months = Object.entries(L.by_month).filter(([m]) => !["Apr", "Nov"].includes(m)).map(([m, v]) =>
-      `<tr><td>${m}</td><td>${Math.round(v.avg_water_f)}°F</td><td>${esc(v.main_stages[0].replace(/ \d+%$/, ""))}${v.pct_oxygen_high >= 40 ? " · oxygen squeeze" : ""}</td></tr>`).join("");
+      `<tr><td>${m}</td><td>${Math.round(v.avg_water_f)}°F</td><td>${esc(v.main_stages[0].replace(/ \d+%$/, ""))}${v.pct_oxygen_high >= 80 ? " · oxygen squeeze" : v.pct_oxygen_high >= 30 ? ` · oxygen squeeze ~${v.pct_oxygen_high}% of days` : ""}</td></tr>`).join("");
     $("#lake-view").innerHTML = `
       <div class="section-title" style="margin-top:4px">Whiteface Reservoir</div>
       <div class="facts">
         <div class="stat"><div class="k">Size</div><div class="v">${f.acres.toLocaleString()}</div><div class="n">acres</div></div>
-        <div class="stat"><div class="k">Max depth</div><div class="v">${f.max_depth_ft} ft</div><div class="n">98% shallow enough for weeds</div></div>
-        <div class="stat"><div class="k">Clarity</div><div class="v">${f.secchi_median_ft} ft</div><div class="n">${esc(f.color.split(" (")[0])}</div></div>
+        <div class="stat"><div class="k">Max depth</div><div class="v">${f.max_depth_ft} ft</div><div class="n">${f.littoral_pct}% is 15 ft or less</div></div>
+        <div class="stat"><div class="k">Clarity (Secchi)</div><div class="v">${f.secchi_median_ft} ft</div><div class="n">median of ${f.secchi_n}, ${f.secchi_years}; ${f.secchi_recent_median_ft} ft since 2016</div></div>
         <div class="stat"><div class="k">Built</div><div class="v">${f.built}</div><div class="n">flooded forest, ${Math.round(f.shoreline_miles)} mi shore</div></div>
       </div>
 
       <div class="section-title">The year on Whiteface</div>
       <div class="card"><table class="cal">
-        <tr><td>Ice-out</td><td>${s.ice_out.median}</td><td>${s.ice_out.earliest} – ${s.ice_out.latest}</td></tr>
-        <tr><td>Walleye spawn</td><td>${s.walleye_spawn_start.median}</td><td>before the opener</td></tr>
-        <tr><td>Summer water (68°F+)</td><td>${s.summer_start.median}</td><td>${s.summer_start.earliest} – ${s.summer_start.latest}</td></tr>
-        <tr><td>Fall cooling (&lt;60°F)</td><td>${s.fall_start.median}</td><td>${s.fall_start.earliest} – ${s.fall_start.latest}</td></tr>
-        <tr><td>Freeze-up (rough)</td><td>${s.ice_in.median}</td><td>${s.ice_in.earliest} – ${s.ice_in.latest}</td></tr>
+        <tr><td>Ice-out <span class="tiny">observed</span></td><td>${L.ice_observed.ice_out.median}</td><td>${L.ice_observed.ice_out.earliest} – ${L.ice_observed.ice_out.latest} (${L.ice_observed.ice_out.n_years} yrs)</td></tr>
+        <tr><td>Walleye spawn <span class="tiny">modeled</span></td><td>${s.walleye_spawn_start.median}</td><td>before the opener</td></tr>
+        <tr><td>Summer water 68°F+ <span class="tiny">modeled</span></td><td>${s.summer_start.median}</td><td>${s.summer_start.earliest} – ${s.summer_start.latest}</td></tr>
+        <tr><td>Fall cooling &lt;60°F <span class="tiny">modeled</span></td><td>${s.fall_start.median}</td><td>${s.fall_start.earliest} – ${s.fall_start.latest}</td></tr>
+        <tr><td>Freeze-up <span class="tiny">observed</span></td><td>${L.ice_observed.ice_in.median}</td><td>${L.ice_observed.ice_in.earliest} – ${L.ice_observed.ice_in.latest} (${L.ice_observed.ice_in.n_years} yrs)</td></tr>
       </table>
+      <p class="tiny">Observed: DNR ice records (Whiteface when recorded, otherwise Loon Lake, 11 km away). Modeled: from 46 years of weather. Dates are medians; ranges are earliest–latest.</p>
       <table class="cal" style="margin-top:12px">${months}</table>
-      <p class="note">Modeled from 46 years of weather (1981–2026). In July and August the deep water usually runs low on oxygen, so fish stay in the top ~15 ft (about ${L.habitat_note.pct_lake_usable_during_high_oxygen_squeeze}% of the lake).</p></div>
+      <p class="note">Monthly water temperatures are modeled (1981–2025 averages). In July and August the deep water usually runs low on oxygen, so fish stay in the top ~15 ft (about ${L.habitat_note.pct_lake_usable_during_high_oxygen_squeeze}% of the lake).</p></div>
 
-      <div class="section-title">Fish: DNR surveys since 1968</div>
+      <div class="section-title">Fish: DNR surveys since 1955</div>
       <div class="card">${trends}
-        <p class="note">Catch per net in DNR surveys. Walleye reproduce naturally (no stocking since 1970); most are 10–15 in.
-        Bluegill and crappie run large. Limits: ${esc(f.regs)}</p>
+        <p class="note">Catch per net in DNR surveys. Walleye reproduce naturally (no stocking since 1970). ${(() => { const l = L.surveys.Walleye.lengths; return l ? `In the ${l.date.slice(0, 4)} survey, ${l.pct_by_band["10-15"]}% of walleye were 10–15 in and ${l.pct_by_band["20-99"]}% were 20 in or more (median ${l.median_in} in).` : ""; })()}
+        Bluegill and crappie run large.</p>
+        ${state.regs ? `<table class="cal small">${Object.entries(state.regs.species).map(([k, r]) => `<tr><td>${esc(cap(k))}</td><td></td><td>${esc(r.season)}; ${esc(r.limit)}</td></tr>`).join("")}</table>
+        <p class="tiny">Opener ${esc(new Date(minnesotaOpener(new Date().getFullYear() + (new Date().getMonth() >= 5 ? 1 : 0))).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))}. Source: ${esc(state.regs.source.split(";")[0])}. Rules checked ${esc(state.regs.checked)}.</p>` : ""}
         <p class="tiny">${esc(f.species)}</p></div>
 
       <div class="section-title">How much water at each depth</div>
@@ -499,7 +502,7 @@
           ${rate != null ? `<tr><td>Catch rate (anglers targeting it)</td><td>${rate}/hour</td><td>DNR creel 2017–18</td></tr>` : ""}
           ${size ? `<tr><td>Average size</td><td>${size.kept}" kept</td><td>${size.released}" released</td></tr>` : ""}
         </table>
-        <p class="tiny">Survey catch rates are an index of abundance (same nets, same season each survey), not a population count.</p>`);
+        <p class="tiny">Catch per net is an index of abundance, not a population count. Older surveys (1955–1989, from a 2019 DNR report) used different numbers of nets; 1985 used only 2, so treat it as rough.</p>`);
     }
   }
 
@@ -515,7 +518,7 @@
       { maxZoom: 17, maxNativeZoom: 16, crossOrigin: true, attribution: "USGS The National Map" });
     layers.topo = L.tileLayer("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}",
       { maxZoom: 17, maxNativeZoom: 16, crossOrigin: true, attribution: "USGS The National Map" });
-    layers.photo.addTo(map);
+    // satellite starts off (cleaner); toggle adds USGS imagery
     layers.depthImg = state.depthMeta ? L.imageOverlay("data/app/depth.png", state.depthMeta.bounds, { opacity: 0.92, interactive: false }) : null;
     layers.contourLines = L.geoJSON(null, {
       style: (f) => ({ color: f.properties.d <= 0 ? "#ffffff" : "rgba(255,255,255,.55)", weight: f.properties.d <= 0 ? 1.6 : f.properties.d % 10 === 0 ? 1.1 : 0.6, opacity: 1, interactive: false }),
@@ -595,8 +598,8 @@
     $("#t-structure").onclick = (e) => toggle(e.currentTarget, () => layers.structure.addTo(map), () => map.removeLayer(layers.structure));
     $("#t-contours").onclick = (e) => toggle(e.currentTarget, () => layers.contours.addTo(map), () => map.removeLayer(layers.contours));
     $("#t-photo").onclick = (e) => toggle(e.currentTarget,
-      () => { map.removeLayer(layers.topo); layers.photo.addTo(map); layers.photo.bringToBack(); },
-      () => { map.removeLayer(layers.photo); layers.topo.addTo(map); layers.topo.bringToBack(); });
+      () => { layers.photo.addTo(map); layers.photo.bringToBack(); },
+      () => { map.removeLayer(layers.photo); });
     $("#t-me").onclick = (e) => toggle(e.currentTarget, startLocate, stopLocate);
     $("#t-dock").onclick = () => {
       if (!navigator.geolocation) return;

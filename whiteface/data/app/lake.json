@@ -3,13 +3,21 @@
   "acres": 4567,
   "max_depth_ft": 35,
   "littoral_acres": 2934,
+  "littoral_pct": 64,
+  "secchi_recent_median_ft": 3.5,
+  "secchi_recent_n": 240,
+  "secchi_years": "1976-2025",
+  "color_range_pcu": [
+   70.0,
+   160.0
+  ],
+  "color_years": "2009-2010",
   "shoreline_miles": 92.95,
   "built": 1923,
   "dnr_id": "69037500",
   "secchi_median_ft": 4.0,
   "secchi_n": 825,
-  "color": "Heavily tea-stained (70-160 PCU)",
-  "regs": "Sunfish 5 daily / 20 possession; black crappie 5 daily / 10 possession (since 2021). Walleye and pike: statewide rules; opener the Saturday before Mother's Day.",
+  "color": "Heavily tea-stained",
   "species": "Walleye, northern pike, black crappie, bluegill, pumpkinseed, rock bass, yellow perch, burbot, channel catfish, black bullhead. No smallmouth bass in any DNR survey."
  },
  "surveys": {
@@ -140,7 +148,15 @@
       22,
       1
      ]
-    ]
+    ],
+    "n": 196,
+    "median_in": 12.0,
+    "pct_by_band": {
+     "0-9": 26,
+     "10-15": 62,
+     "16-19": 10,
+     "20-99": 2
+    }
    }
   },
   "Northern pike": {
@@ -254,7 +270,15 @@
       28,
       2
      ]
-    ]
+    ],
+    "n": 57,
+    "median_in": 18,
+    "pct_by_band": {
+     "0-9": 0,
+     "10-15": 11,
+     "16-19": 51,
+     "20-99": 39
+    }
    }
   },
   "Yellow perch": {
@@ -348,7 +372,15 @@
       13,
       1
      ]
-    ]
+    ],
+    "n": 32,
+    "median_in": 8.5,
+    "pct_by_band": {
+     "0-9": 56,
+     "10-15": 44,
+     "16-19": 0,
+     "20-99": 0
+    }
    }
   },
   "Bluegill": {
@@ -434,7 +466,15 @@
       10,
       1
      ]
-    ]
+    ],
+    "n": 67,
+    "median_in": 8,
+    "pct_by_band": {
+     "0-9": 99,
+     "10-15": 1,
+     "16-19": 0,
+     "20-99": 0
+    }
    }
   },
   "Black crappie": {
@@ -524,7 +564,15 @@
       12,
       1
      ]
-    ]
+    ],
+    "n": 35,
+    "median_in": 9,
+    "pct_by_band": {
+     "0-9": 54,
+     "10-15": 46,
+     "16-19": 0,
+     "20-99": 0
+    }
    }
   }
  },
@@ -662,6 +710,24 @@
    "r": 0.27
   }
  },
+ "ice_observed": {
+  "ice_out": {
+   "median": "Apr 23",
+   "earliest": "Mar 25",
+   "latest": "May 11",
+   "n_years": 42,
+   "years": "1980-2026",
+   "source": "DNR records (Whiteface, else Loon Lake 10.7 km)"
+  },
+  "ice_in": {
+   "median": "Nov 20",
+   "earliest": "Nov 04",
+   "latest": "Dec 26",
+   "n_years": 35,
+   "years": "1980-2019",
+   "source": "DNR records (Whiteface, else Loon Lake 10.7 km)"
+  }
+ },
  "by_month": {
   "Apr": {
    "avg_water_f": 36.6,
@@ -758,7 +824,7 @@
   "8-13 ft": 968,
   "13-20 ft": 1049,
   "20-25 ft": 585,
-  "25-40 ft": 214
+  "25+ ft": 214
  },
  "habitat_note": {
   "lake_acres_grid": 4534,
