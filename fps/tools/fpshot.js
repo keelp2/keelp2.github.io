@@ -8,6 +8,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.evaluate(() => { const B = __bp; Object.assign(B.settings, { cls: 'assault' }); B.startGame(); });
   await p.waitForFunction(() => __bp.game.state === 'play' && !document.getElementById('loading').classList.contains('on'), null, { timeout: 240000 });
   const ids = await p.evaluate(w => { const B = __bp; B.player.protT = 1e9; for (const e of B.enemies()) e.group && (e.group.visible = false); if (w) B.equip(w); return B.WEAPONS.map(x => x.id); }, process.env.W || '');
+  if (process.env.YAW || process.env.POS) await p.evaluate(([yw, ps]) => { const P = __bp.player; if (yw) P.yaw += +yw; if (ps) { const [x, z] = ps.split(',').map(Number); P.pos.x = x; P.pos.z = z; P.pos.y = __bp.TH(x, z); } }, [process.env.YAW || '', process.env.POS || '']); /* YAW=radians to turn, POS=x,z */
   if (process.env.ADS) await p.evaluate(() => __bp.setMouse(false, true));
   await p.waitForTimeout(+(process.env.WAIT || 9000));
   if (process.env.RL) { await p.evaluate(([rl, em]) => { const W = __bp.wst; W.reloading = true; W.reloadTotal = 1e4; W.reloadT = 1e4 * (1 - rl); W.rlEmpty = !!em; W.rlEv = 9; }, [+process.env.RL, process.env.EMPTY || '']); await p.waitForTimeout(5000); } /* frozen at that point of the reload */

@@ -36,7 +36,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ### #41 Map architecture detail
 - [x] Street blocks (`solid()`): window surrounds, sills, lintels, glazing bars, open shutters / security bars, plinth, floor-line string courses, corner quoins, drainpipes — visual only, position-hashed so online clients match
-- [ ] Door frames + steps, roof gutters and eaves on houses (`house2`), kerbs along streets, hanging signs, wall decals (posters, stains, graffiti)
+- [x] Door frames + steps, roof gutters and eaves on houses (`house2`), kerbs along streets, hanging signs, wall decals (posters, stains, graffiti) — timber door casings + stone thresholds on every ground opening, fascia + gutters + downpipes on houses, pavement + kerb round street blocks, projecting shop signs on brackets, posters and rising-damp stains. `fpshot.js` takes YAW= / POS= to frame a shot
 
 ### #42 Combat VFX
 - [ ] Muzzle flash with light and smoke, shell ejection polish

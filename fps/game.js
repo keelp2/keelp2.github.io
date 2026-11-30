@@ -1390,6 +1390,7 @@ function wallX2(L, x0, x1, z, th, y0, h, ops, m) {
     if (o.y0 > 0) L.box(a, y0, z - th / 2, b, y0 + o.y0, z + th / 2, m);
     if (o.y1 < h) L.box(a, y0 + o.y1, z - th / 2, b, y0 + h, z + th / 2, m);
     if (o.y0 > 0.5) { L.box(a - 0.05, y0 + o.y0 - 0.08, z - th / 2 - 0.08, b + 0.05, y0 + o.y0, z + th / 2 + 0.08, 'stone', { col: false }); winOpening(L, 'x', a, b, z, th, y0 + o.y0, y0 + Math.min(o.y1, h), o); }
+    else doorFrame(L, 'x', a, b, z, th, y0, y0 + Math.min(o.y1, h));
     cur = b;
   }
   if (cur < x1) L.box(cur, y0, z - th / 2, x1, y0 + h, z + th / 2, m);
@@ -1402,11 +1403,17 @@ function wallZ2(L, z0, z1, x, th, y0, h, ops, m) {
     if (o.y0 > 0) L.box(x - th / 2, y0, a, x + th / 2, y0 + o.y0, b, m);
     if (o.y1 < h) L.box(x - th / 2, y0 + o.y1, a, x + th / 2, y0 + h, b, m);
     if (o.y0 > 0.5) { L.box(x - th / 2 - 0.08, y0 + o.y0 - 0.08, a - 0.05, x + th / 2 + 0.08, y0 + o.y0, b + 0.05, 'stone', { col: false }); winOpening(L, 'z', a, b, x, th, y0 + o.y0, y0 + Math.min(o.y1, h), o); }
+    else doorFrame(L, 'z', a, b, x, th, y0, y0 + Math.min(o.y1, h));
     cur = b;
   }
   if (cur < z1) L.box(x - th / 2, y0, cur, x + th / 2, y0 + h, z1, m);
 }
 const D2 = c => ({ c, w: 1.8, y0: 0, y1: 2.5 }), W2 = c => ({ c, w: 1.8, y0: 0.75, y1: 2.8 }); // windows: 1.95 m tall, sill at hip height: vault straight through standing
+/* a door opening: timber casing with a head trim on both faces and a worn stone threshold (visual only: nothing to trip on) */
+function doorFrame(L, ax, a, b, c, th, y0, y1) { if (b - a > 2.6 || y1 - y0 < 1.8) return; const d = th / 2 + 0.05, VF = { col: false };
+  const bx = (u0, yy0, u1, yy1, e0, e1, m) => ax === 'x' ? L.box(u0, yy0, c + e0, u1, yy1, c + e1, m, VF) : L.box(c + e0, yy0, u0, c + e1, yy1, u1, m, VF);
+  for (const sd of [-1, 1]) { const e0 = sd < 0 ? -d : th / 2, e1 = sd < 0 ? -th / 2 : d; bx(a - 0.11, y0, a, y1 + 0.11, e0, e1, 'wood'); bx(b, y0, b + 0.11, y1 + 0.11, e0, e1, 'wood'); bx(a - 0.16, y1 + 0.11, b + 0.16, y1 + 0.2, sd < 0 ? -d - 0.03 : th / 2, sd < 0 ? -th / 2 : d + 0.03, 'wood'); }
+  bx(a - 0.05, y0, b + 0.05, y0 + 0.04, -d - 0.12, d + 0.12, 'stone'); }
 // a real window in a wall opening: wooden frame + a fill chosen from the position (same on every client)
 function winOpening(L, ax, a, b, c, th, y0, y1, o) {
   if (o.open || y1 - y0 < 0.5) return;
@@ -1438,6 +1445,11 @@ function house2(L, x0, z0, w, d, o = {}) {
   L.box(x0 - 0.3, fh * 2, z0 - 0.3, x1 + 0.3, fh * 2 + 0.2, z1 + 0.3, o.roofM === 'thatch' ? 'thatch' : 'roof');
   L.prop('gable', (x0 + x1) / 2, fh * 2 + 0.2, (z0 + z1) / 2, 1, { w: w + 0.6, d: d + 0.6, h: Math.min(w, d) * 0.45, oh: 0.35, axis: w >= d ? 'x' : 'z', mat: o.roofM || 'tiles' });
   L.prop('chimney', x1 - 1.4, fh * 2 + 0.2, z0 + 1.4, 1, { h: Math.min(w, d) * 0.45 + 0.6 });
+  { const VF = { col: false }, ey = fh * 2 + 0.02, alongX = w >= d; /* eaves: fascia board, half-round gutter along the low edges, downpipes to the ground */
+    if (alongX) for (const zz of [z0 - 0.3, z1 + 0.3]) { const o = zz < z0 ? -1 : 1; L.box(x0 - 0.3, ey, Math.min(zz, zz + o * 0.04), x1 + 0.3, ey + 0.2, Math.max(zz, zz + o * 0.04), 'wood', VF); L.box(x0 - 0.3, ey - 0.06, Math.min(zz + o * 0.04, zz + o * 0.16), x1 + 0.3, ey + 0.06, Math.max(zz + o * 0.04, zz + o * 0.16), 'metal', VF);
+      for (const px of [x0 + 0.15, x1 - 0.15]) L.box(px - 0.05, 0.1, Math.min(zz + o * 0.06, zz + o * 0.15), px + 0.05, ey, Math.max(zz + o * 0.06, zz + o * 0.15), 'metal', VF); }
+    else for (const xx of [x0 - 0.3, x1 + 0.3]) { const o = xx < x0 ? -1 : 1; L.box(Math.min(xx, xx + o * 0.04), ey, z0 - 0.3, Math.max(xx, xx + o * 0.04), ey + 0.2, z1 + 0.3, 'wood', VF); L.box(Math.min(xx + o * 0.04, xx + o * 0.16), ey - 0.06, z0 - 0.3, Math.max(xx + o * 0.04, xx + o * 0.16), ey + 0.06, z1 + 0.3, 'metal', VF);
+      for (const pz of [z0 + 0.15, z1 - 0.15]) L.box(Math.min(xx + o * 0.06, xx + o * 0.15), 0.1, pz - 0.05, Math.max(xx + o * 0.06, xx + o * 0.15), ey, pz + 0.05, 'metal', VF); } }
   if (!L.noLamps) for (let c = x0 + 1.6; c < x1 - 1.2; c += 2.6) L.glow(c, y2 + 1.6, z0 - 0.3, 0xffc070, 0.9);
 }
 // stair tower with belfry (three levels)
@@ -1564,6 +1576,11 @@ function solid(L, x0, z0, x1, z1, h, m, o = {}) { // a building block that frame
   if (h > 4) for (const [qx, qz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) for (let y = 0.45, k = 0; y < h - 0.4; y += 0.42, k++) { const wq = k % 2 ? 0.28 : 0.46, sx = qx === x0 ? -1 : 1, sz = qz === z0 ? -1 : 1;
     L.box(Math.min(qx, qx - sx * wq) - (sx < 0 ? 0.05 : 0), y, Math.min(qz, qz + sz * 0.05), Math.max(qx, qx - sx * wq) + (sx > 0 ? 0.05 : 0), y + 0.38, Math.max(qz, qz + sz * 0.05), stoneM, VF);
     L.box(Math.min(qx, qx + sx * 0.05), y, Math.min(qz, qz - sz * (k % 2 ? 0.46 : 0.28)), Math.max(qx, qx + sx * 0.05), y + 0.38, Math.max(qz, qz - sz * (k % 2 ? 0.46 : 0.28)), stoneM, VF); }
+  /* pavement + kerb round the block, a projecting shop sign, posters and rising damp */
+  for (const [fc, a0, a1] of [['s', x0, x1], ['n', x0, x1], ['w', z0, z1], ['e', z0, z1]]) { F(fc, a0 - 0.9, a1 + 0.9, 0, 0.06, 0, 0.9, 'pavement'); F(fc, a0 - 0.9, a1 + 0.9, 0, 0.13, 0.9, 1.05, 'concrete');
+    if (h > 4 && hs(a0, 7) < 0.45) { const c = lerp(a0 + 1.2, a1 - 1.2, hs(a1, 3)); F(fc, c - 0.04, c + 0.04, 3.05, 3.12, 0, 0.95, 'metal'); F(fc, c - 0.03, c + 0.03, 2.25, 3.0, 0.2, 0.9, 'sign'); F(fc, c - 0.01, c + 0.01, 3.0, 3.05, 0.3, 0.32, 'metal'); F(fc, c - 0.01, c + 0.01, 3.0, 3.05, 0.78, 0.8, 'metal'); } /* bracket, board, chains */
+    for (let k = 0, n = Math.floor(hs(a0, a1) * 3); k < n; k++) { const c = lerp(a0 + 0.8, a1 - 0.8, hs(k, a0 + 5)), pw = 0.4 + hs(k, 2) * 0.3; F(fc, c - pw / 2, c + pw / 2, 1.1 + hs(k, 9) * 0.3, 1.75 + hs(k, 9) * 0.3, 0, 0.012, 'poster'); }
+    for (let k = 0; k < 2; k++) if (hs(k + 11, a0) < 0.55) { const c = lerp(a0 + 0.6, a1 - 0.6, hs(k + 3, a1)), sw = 0.8 + hs(k, 5) * 1.6; F(fc, c - sw / 2, c + sw / 2, 0.45, 0.75 + hs(k, 8) * 0.5, 0, 0.008, 'burnt'); } }
   if (h > 4 && hs(1, 2) < 0.6) { const qx = hs(3, 4) < 0.5 ? x0 + 0.5 : x1 - 0.5; L.box(qx - 0.06, 0.2, z0 - 0.16, qx + 0.06, h + 0.2, z0 - 0.06, 'metal', VF); L.box(qx - 0.12, h - 0.1, z0 - 0.3, qx + 0.12, h + 0.25, z0 - 0.06, 'metal', VF); } /* drainpipe + hopper head */
   if (o.roof) L.prop('gable', (x0 + x1) / 2, h + 0.35, (z0 + z1) / 2, 1, { w: x1 - x0, d: z1 - z0, h: Math.min(x1 - x0, z1 - z0) * 0.3, oh: 0.3, axis: x1 - x0 >= z1 - z0 ? 'x' : 'z', mat: 'tiles' });
 }
