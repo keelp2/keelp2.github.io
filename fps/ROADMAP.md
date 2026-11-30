@@ -24,7 +24,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] Shotgun — shell in the port, loading port + lifter, pins, tang safety, action bars, mag cap + swivel, barrel clamp, bead, ribbed pad
 - [x] Sniper — fluted barrel, receiver seams, recoil lug, port, forend vents, bipod rail, ribbed mag, cheek riser, monopod, ribbed pad
 - [x] Pistol / revolver — pistol port + chamber, extractor, front serrations, rail slots, trigger blade, slide stop, takedown, mag release, grip stippling; revolver chambers + rims, stop notches, vent rib, ejector rod, release, screws, checkered hammer
-- [ ] RPG
+- [x] RPG — flared venturi, tube bands, warhead fins, fuze tip, wooden heat guard, trigger + guard, sling swivels
 
 ### #39 First-person hands and arms
 - [ ] Gloved hands with fingers wrapping the grip and foregrip, knuckles, sleeves with folds, watch/strap detail
