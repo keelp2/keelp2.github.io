@@ -518,7 +518,7 @@
       { maxZoom: 17, maxNativeZoom: 16, crossOrigin: true, attribution: "USGS The National Map" });
     layers.topo = L.tileLayer("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}",
       { maxZoom: 17, maxNativeZoom: 16, crossOrigin: true, attribution: "USGS The National Map" });
-    // satellite starts off (cleaner); toggle adds USGS imagery
+    layers.topo.addTo(map);  // USGS topo by default; Satellite toggle swaps in imagery
     layers.depthImg = state.depthMeta ? L.imageOverlay("data/app/depth.png", state.depthMeta.bounds, { opacity: 0.92, interactive: false }) : null;
     layers.contourLines = L.geoJSON(null, {
       style: (f) => ({ color: f.properties.d <= 0 ? "#ffffff" : "rgba(255,255,255,.55)", weight: f.properties.d <= 0 ? 1.6 : f.properties.d % 10 === 0 ? 1.1 : 0.6, opacity: 1, interactive: false }),
@@ -598,8 +598,8 @@
     $("#t-structure").onclick = (e) => toggle(e.currentTarget, () => layers.structure.addTo(map), () => map.removeLayer(layers.structure));
     $("#t-contours").onclick = (e) => toggle(e.currentTarget, () => layers.contours.addTo(map), () => map.removeLayer(layers.contours));
     $("#t-photo").onclick = (e) => toggle(e.currentTarget,
-      () => { layers.photo.addTo(map); layers.photo.bringToBack(); },
-      () => { map.removeLayer(layers.photo); });
+      () => { map.removeLayer(layers.topo); layers.photo.addTo(map); layers.photo.bringToBack(); },
+      () => { map.removeLayer(layers.photo); layers.topo.addTo(map); layers.topo.bringToBack(); });
     $("#t-me").onclick = (e) => toggle(e.currentTarget, startLocate, stopLocate);
     $("#t-dock").onclick = () => {
       if (!navigator.geolocation) return;
