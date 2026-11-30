@@ -38,10 +38,18 @@ SPAWN = {
 }
 
 
-def fetch_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)
+def fetch_json(url, tries=5):
+    import time
+    for attempt in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)
+        except Exception as e:
+            if attempt == tries - 1:
+                raise
+            print(f"  forecast retry in {15 * (attempt + 1)}s ({e})")
+            time.sleep(15 * (attempt + 1))
 
 
 STAGES = ["ice", "ice-out / cold water", "spawn", "post-spawn", "early summer", "summer",
@@ -81,11 +89,19 @@ def main():
     last = dt.date.fromisoformat(days[-1]["date"])
 
     fc_daily, fc_hourly = None, None
+    saved = os.path.join(D, "derived", "forecast_latest.json")
     try:
         fc = fetch_json(FORECAST.format(lat=LAT, lon=LON))
         fc_daily, fc_hourly = fc["daily"], fc["hourly"]
+        os.makedirs(os.path.dirname(saved), exist_ok=True)
+        json.dump({"fetched": dt.datetime.now().isoformat(timespec="minutes"), "daily": fc_daily, "hourly": fc_hourly},
+                  open(saved, "w"))
     except Exception as e:
         print(f"forecast unavailable: {e}")
+        if os.path.exists(saved):  # fall back to the last good forecast
+            fc = json.load(open(saved))
+            fc_daily, fc_hourly = fc["daily"], fc["hourly"]
+            print(f"  using saved forecast from {fc['fetched']}")
 
     # Bridge recent days (archive lags ~2 days) and the forecast onto the observed record
     if fc_daily:
@@ -146,8 +162,6 @@ def main():
         w.writerow(["year", "ice_out_predicted"])
         for y in sorted(iceout):
             w.writerow([y, iceout[y].isoformat()])
-    if fc_hourly:
-        json.dump(fc_hourly, open(os.path.join(D, "derived", "forecast_hourly.json"), "w"))
 
     # Reservoir level: latest + 7-day change
     lv = list(csv.DictReader(open(os.path.join(D, "log", "reservoir_level.csv"))))

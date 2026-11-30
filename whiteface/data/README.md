@@ -34,7 +34,7 @@ It can also be run by hand from the Actions tab (`workflow_dispatch`) after merg
 |---|---|
 | `derived/daily_conditions.csv` | 1980 → +16 days: weather, est. water temp, ice, season stage, spawning species, oxygen squeeze |
 | `derived/ice_out_predicted.csv` | Predicted ice-out each year |
-| `derived/forecast_hourly.json` | Open-Meteo hourly forecast |
+| `derived/forecast_latest.json` | Last good Open-Meteo daily + hourly forecast (fallback if the API is down) |
 | `app/conditions.json` | Everything the app needs: today, level, 16-day forecast, recommendations |
 | `app/structure.geojson` | Drop-offs, humps, deep channel, flats |
 | `quality/report.md` | Data quality checks (also `report.json`, `depth_grid_check.json`) |
