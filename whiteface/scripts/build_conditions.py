@@ -17,7 +17,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from wf_models import c_to_f, f_to_c, load_params, oxygen_squeeze, simulate_with_ice  # noqa: E402
-from wf_recommend import recommend  # noqa: E402
+from wf_recommend import pick_spots, recommend  # noqa: E402
 
 D = os.path.join(HERE, "..", "data")
 LAT, LON = 47.325, -92.146
@@ -181,6 +181,8 @@ def main():
     upcoming = [r for r in out if r["date"] >= today][:16]
     # Recommendations for today + forecast days, using hourly forecast for best hours
     recs = []
+    sp = os.path.join(D, "gis", "structure.geojson")
+    structure = json.load(open(sp))["features"] if os.path.exists(sp) else []
     hourly_by_day = {}
     if fc_hourly:
         for i, t in enumerate(fc_hourly["time"]):
@@ -193,7 +195,11 @@ def main():
             sun[day] = (dt.datetime.fromisoformat(fc_daily["sunrise"][i]), dt.datetime.fromisoformat(fc_daily["sunset"][i]))
     for r in upcoming:
         sr, ss = sun.get(r["date"], (None, None))
-        recs.append(recommend({k: str(v) for k, v in r.items()}, hourly_by_day.get(r["date"]), sr, ss))
+        rec = recommend({k: str(v) for k, v in r.items()}, hourly_by_day.get(r["date"]), sr, ss)
+        for spec in rec["species"].values():
+            if spec.get("rating", 0) > 0:
+                spec["spots"] = pick_spots(spec, structure)
+        recs.append(rec)
 
     app = {
         "generated": dt.datetime.now().isoformat(timespec="minutes"),
@@ -211,10 +217,11 @@ def main():
     }
     os.makedirs(os.path.join(D, "app"), exist_ok=True)
     json.dump(app, open(os.path.join(D, "app", "conditions.json"), "w"), indent=1)
-    src = os.path.join(D, "gis", "structure.geojson")
-    if os.path.exists(src):
-        with open(src) as fi, open(os.path.join(D, "app", "structure.geojson"), "w") as fo:
-            fo.write(fi.read())
+    for name in ("structure.geojson", "ramps.geojson"):
+        src = os.path.join(D, "gis", name)
+        if os.path.exists(src):
+            with open(src) as fi, open(os.path.join(D, "app", name), "w") as fo:
+                fo.write(fi.read())
     print(f"conditions: {len(out)} days ({out[0]['date']}..{out[-1]['date']}); today {now_row['date']}: "
           f"water {now_row['water_temp_f']}F, {now_row['season_stage']}, ice={now_row['ice']}")
 

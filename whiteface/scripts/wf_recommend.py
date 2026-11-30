@@ -10,6 +10,7 @@ Evidence weights used for the daily rating (walleye):
   weak     wind, pressure trend (shown, tiny weight)
 """
 import datetime as dt
+import math
 
 # Whiteface specifics (verified): dark water (Secchi ~4 ft, color 70-160 PCU), 98% littoral,
 # max 35 ft, midsummer oxygen squeeze below ~13-15 ft, old river channel = deepest water.
@@ -204,3 +205,30 @@ def recommend(day, hours=None, sunrise=None, sunset=None):
         out["rating"] = 1
         out["summary"] = "Slow time of year."
     return out
+
+
+def pick_spots(spec, structure, n=5, min_gap_mi=0.35):
+    """Pick n structure spots matching a species recommendation (kind + depth), nearest a ramp first,
+    spread out so they're not all on one edge. structure: GeoJSON features from build_spots.py."""
+    kinds = spec.get("structure") or ["drop-off", "hump", "flat"]
+    lo, hi = spec["depth_ft"]
+    cands = []
+    for f in structure:
+        p = f["properties"]
+        if p["kind"] not in kinds or not (lo - 1 <= p["depth_ft"] <= hi + 1) or p.get("nearest_ramp_miles") is None:
+            continue
+        score = kinds.index(p["kind"]) * 0.4 + p["nearest_ramp_miles"]
+        cands.append((score, f))
+    cands.sort(key=lambda t: t[0])
+    picked = []
+    for _, f in cands:
+        lon, lat = f["geometry"]["coordinates"]
+        if all(math.hypot((lon - q[0]) * 47.0, (lat - q[1]) * 69.0) >= min_gap_mi for q in
+               (g["geometry"]["coordinates"] for g in picked)):
+            picked.append(f)
+        if len(picked) >= n:
+            break
+    return [{"id": f["properties"]["id"], "kind": f["properties"]["kind"], "depth_ft": f["properties"]["depth_ft"],
+             "lat": f["geometry"]["coordinates"][1], "lon": f["geometry"]["coordinates"][0],
+             "ramp": f["properties"]["nearest_ramp"], "boat_miles": f["properties"]["nearest_ramp_miles"]}
+            for f in picked]
