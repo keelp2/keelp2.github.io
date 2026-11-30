@@ -5312,7 +5312,7 @@ function updatePlayer(dt) {
 }
 
 // ============================================================ VIEWMODEL & CAMERA
-const vm = { kick: 0, swayX: 0, swayY: 0, bob: 0, flashT: 0, sprint: 0 };
+const vm = { kick: 0, swayX: 0, swayY: 0, bob: 0, flashT: 0, sprint: 0, lx: 0, ly: 0, lvx: 0, lvy: 0, mx: 0, mz: 0, vy: 0, adsPrev: 0, adsArc: 0 };
 function deathCam(t) { // knees buckle, then the body tips over sideways and hits the ground
   const P = player; if (P.fallSide === undefined || t < 0.05) P.fallSide = Math.random() < 0.5 ? 1 : -1;
   const k1 = smooth(0, 0.35, t), k2 = smooth(0.25, 0.95, t), bounce = t > 0.95 && t < 1.25 ? Math.sin((t - 0.95) / 0.3 * Math.PI) * 0.05 : 0;
@@ -5346,16 +5346,26 @@ function updateCamera(dt) {
   sky.position.copy(camera.position); if (stars) stars.position.copy(camera.position);
   // viewmodel
   const hip = w.hip, ap = w.adsPos, a = wst.ads;
-  vm.swayX = damp(vm.swayX, clamp(-mdx * 0.0004, -0.05, 0.05), 10, dt); vm.swayY = damp(vm.swayY, clamp(mdy * 0.0004, -0.05, 0.05), 10, dt); mdx = mdy = 0;
+  /* inertia: the gun is a mass on a spring — it lags a turn, overshoots a little and settles (heavier guns lag more) */
+  { const heavy = w.cat === 'LMG' ? 1.35 : w.cat === 'SNIPER' ? 1.2 : w.cat === 'PISTOL' ? 0.7 : 1, inv = 1 / Math.max(dt, 1e-3);
+    const tx = clamp(-mdx * 0.00045 * heavy, -0.06, 0.06), ty = clamp(mdy * 0.00045 * heavy, -0.06, 0.06), K = 190 / heavy, Dm = 2 * Math.sqrt(K) * 0.62;
+    const n = Math.min(24, Math.ceil(dt * 120)), h = dt / n; /* fixed sub-steps: stable through frame hitches */
+    for (let i = 0; i < n; i++) { vm.lvx += ((tx - vm.lx) * K - vm.lvx * Dm) * h; vm.lx += vm.lvx * h; vm.lvy += ((ty - vm.ly) * K - vm.lvy * Dm) * h; vm.ly += vm.lvy * h; } vm.swayX = vm.lx; vm.swayY = vm.ly; mdx = mdy = 0;
+    /* movement: the gun trails your velocity (in view space) and settles when you stop */
+    const cy = Math.cos(P.yaw), sy = Math.sin(P.yaw), right = P.vel.x * cy - P.vel.z * sy, fwd = -P.vel.x * sy - P.vel.z * cy;
+    vm.mx = damp(vm.mx, clamp(-right * 0.0035, -0.025, 0.025), 6, dt); vm.mz = damp(vm.mz, clamp(fwd * 0.0022, -0.02, 0.02), 5, dt);
+    vm.vy = damp(vm.vy, P.onGround ? 0 : clamp(-P.vel.y * 0.006, -0.03, 0.03), 8, dt); /* lifts as you fall, dips as you jump */
+    const da = (wst.ads - vm.adsPrev) * inv; vm.adsPrev = wst.ads; vm.adsArc = damp(vm.adsArc, clamp(da * 0.04, -0.12, 0.12), 14, dt); } /* the gun rolls in an arc up to the eye */
   vm.kick = damp(vm.kick, 0, 14, dt);
   for (let i = 0; i < 4; i++) { const ac = -260 * spring.x[i] - 20 * spring.v[i]; spring.v[i] += ac * dt; spring.x[i] += spring.v[i] * dt; }
   { const ac = -160 * camPunch.x - 14 * camPunch.v; camPunch.v += ac * dt; camPunch.x += camPunch.v * dt; }
   vm.sprint = damp(vm.sprint, P.sprinting ? 1 : 0, 10, dt);
   const sw = (1 - a * 0.9);
-  let x = lerp(hip[0], ap[0], a) + vm.swayX * sw + Math.sin(P.bob) * 0.012 * bobAmt * sw;
-  let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05;
-  let z = lerp(hip[2], ap[2], a) + vm.kick * 0.06;
-  let rx = vm.kick * 0.12 * (1 - a * 0.6) - vm.sprint * 0.25, ry = vm.sprint * 0.55 + vm.swayX * 2 * sw, rz = vm.sprint * 0.25 + P.tilt * 2;
+  const idle = (1 - Math.min(1, bobAmt)) * (1 - a), it = game.time; /* standing still: a slow breathing drift */
+  let x = lerp(hip[0], ap[0], a) + vm.swayX * sw + Math.sin(P.bob) * 0.012 * bobAmt * sw + vm.mx * sw + Math.sin(it * 0.9) * 0.0016 * idle;
+  let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05 + vm.vy * sw + Math.sin(it * 1.4) * 0.0012 * idle - Math.abs(vm.adsArc) * 0.06;
+  let z = lerp(hip[2], ap[2], a) + vm.kick * 0.06 + vm.mz * sw;
+  let rx = vm.kick * 0.12 * (1 - a * 0.6) - vm.sprint * 0.25 - vm.swayY * 1.2 * sw + vm.vy * 1.5 * sw, ry = vm.sprint * 0.55 + vm.swayX * 2 * sw, rz = vm.sprint * 0.25 + P.tilt * 2 + vm.swayX * 1.4 * sw + vm.mx * 2.2 * sw + Math.sin(P.bob * 0.5) * 0.018 * bobAmt * sw + vm.adsArc; /* roll into turns and strafes; a figure-8 walk */
   if (P.slK > 0.01) { const k = P.slK * (1 - a * 0.85); rz += 0.42 * k; ry -= 0.1 * k; rx += 0.06 * k; x -= 0.035 * k; y -= 0.025 * k; z += 0.03 * k; } /* slide: gun canted over, tucked in to the body */
   if (wst.reloading) {
     const p = 1 - wst.reloadT / wst.reloadTotal, k = Math.sin(Math.PI * clamp(p, 0, 1));

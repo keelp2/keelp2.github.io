@@ -31,7 +31,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ### #40 Weapon animation
 - [x] Per-class reloads (mag out / in, bolt or charging handle), tactical vs empty — the support hand now leaves the gun: grabs and pulls the mag (tactical) or lets the empty one drop free and reaches for the pouch, seats + slaps the fresh mag, racks the charging handle / slide on empty (per-gun rack points), thumbs shells into the shotgun's port; the forearm swings from the elbow. `fpshot.js RL=` freezes any reload moment
-- [ ] Sway, bob, sprint and ADS transitions with inertia
+- [x] Sway, bob, sprint and ADS transitions with inertia — spring-mass turn lag with overshoot (heavier guns lag more, sub-stepped so frame hitches can't blow it up), gun trails your velocity and rolls into strafes, figure-8 walk roll, lifts/dips through jumps, ADS arc, idle breathing drift
 - [ ] Inspect animation (key bind + Settings)
 
 ### #41 Map architecture detail
