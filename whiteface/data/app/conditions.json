@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T21:23",
+ "generated": "2026-11-30T21:25",
  "lake": {
   "name": "Whiteface Reservoir",
   "dnr_id": "69037500",
@@ -589,7 +589,7 @@
   }
  ],
  "alerts": [],
- "alerts_checked": "2026-11-30T21:23",
+ "alerts_checked": "2026-11-30T21:25",
  "series": {
   "recent_days": [
    {

@@ -655,13 +655,13 @@
    "median": "Apr 22",
    "earliest": "Mar 24",
    "latest": "May 09",
-   "trend_days_per_decade": -0.45
+   "trend_days_per_decade": -0.69
   },
   "walleye_spawn_start": {
-   "median": "Apr 26",
-   "earliest": "Apr 02",
-   "latest": "May 11",
-   "trend_days_per_decade": -0.55
+   "median": "Apr 28",
+   "earliest": "Apr 14",
+   "latest": "May 13",
+   "trend_days_per_decade": -0.08
   },
   "summer_start": {
    "median": "Jun 16",
@@ -682,11 +682,11 @@
    "trend_days_per_decade": 1.2
   },
   "open_water_days": {
-   "median": 211.0,
+   "median": 212.5,
    "min": 189,
    "max": 248,
-   "trend_per_decade": 1.84,
-   "r": 0.19
+   "trend_per_decade": 2.09,
+   "r": 0.21
   },
   "max_water_f": {
    "median": 78.65,
@@ -730,13 +730,13 @@
  },
  "by_month": {
   "Apr": {
-   "avg_water_f": 36.6,
+   "avg_water_f": 36.7,
    "pct_oxygen_high": 0,
    "pct_oxygen_moderate": 0,
    "pct_days_wind_under_20mph": 98,
    "pct_days_wind_under_12mph": 54,
    "main_stages": [
-    "ice 65%",
+    "ice 64%",
     "ice-out / cold water 17%"
    ]
   },
