@@ -14,3 +14,4 @@ Converted to GLB (textures 512 px JPEG); geometry unchanged.
 - `acunit.glb` — "Air conditioner external unit | Game-ready model" by GhInko, CC-BY-4.0, https://sketchfab.com/3d-models/b7a9a04e62144bdc85d5580e594b0b22
 - `hesco.glb` — "Hesco Barrier PBR" by polbrainstorm, CC-BY-4.0, https://sketchfab.com/3d-models/ab21217481094e9a84f989e71fd56a59
 - `sandbags.glb` — "Sandbags / Sandbag Wall - Low Poly" by wallstreetgoat, CC-BY-4.0, https://sketchfab.com/3d-models/38f07ac2de9b484c952e72353c606b5d
+- `generator.glb` — "Diesel Generator (low-poly game asset)" by Eugene Flerko, CC-BY-4.0, https://sketchfab.com/3d-models/03db834f3fd94212a6a07d3127630b3b

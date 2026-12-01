@@ -2,7 +2,7 @@
 // Crates become real wooden / military crates (instanced, sized to the same collision box, so cover and gameplay don't change),
 // explosive barrels become red steel drums, and kerbside clutter (tyres, sacks, bin bags, gas bottles) is scattered along walls.
 // Models load only when the setting is on; until they arrive a map uses the procedural props, so nothing ever goes missing.
-const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank', 'sf_jersey', 'sf_barrier', 'sf_pallet', 'sf_drum', 'sf_drum2', 'sf_door', 'sf_door2', 'sf_metaldoor', 'sf_acunit', 'sf_hesco', 'sf_sandbags']; /* sf_*: CC-BY Sketchfab models, see models/props/sf/CREDITS.md */
+const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank', 'sf_jersey', 'sf_barrier', 'sf_pallet', 'sf_drum', 'sf_drum2', 'sf_door', 'sf_door2', 'sf_metaldoor', 'sf_acunit', 'sf_hesco', 'sf_sandbags', 'sf_generator']; /* sf_*: CC-BY Sketchfab models, see models/props/sf/CREDITS.md */
 const DPROP = { models: {}, loading: false };
 function dpropLoad() { const full = cinOn('props'); if ((!full && settings.quality === 'low') || !window.BP_GLTF) return; /* light Sketchfab props on every tier but Low; heavy photoscans only with Detailed props */
   const req = DPROP.req || (DPROP.req = {}), ids = (full ? DPROP_IDS : DPROP_IDS.filter(k => k.startsWith('sf_'))).filter(k => !req[k]); ids.forEach(k => { req[k] = 1; }); if (!ids.length) return;
@@ -23,6 +23,7 @@ function dpropClaim(L) { const crates = !dpropReady() ? [] : L.boxes.filter(b =>
   L._sfAC = M.sf_acunit ? all.filter(b => b.m === 'acunit' && !b.noRender) : []; for (const b of L._sfAC) b.noRender = true;
   L._sfHesco = M.sf_hesco ? L.boxes.filter(b => b.m === 'hesco' && !b.noRender && Math.min(b.x1 - b.x0, b.z1 - b.z0) >= 0.8) : []; for (const b of L._sfHesco) b.noRender = true;
   L._sfBags = M.sf_sandbags ? L.boxes.filter(b => b.m === 'sandbag' && b.noRender && b.y0 < 0.05 && Math.abs(b.y1 - b.y0 - 1.0) < 0.02) : []; if (L._sfBags.length) L.props = L.props.filter(p => p.k !== 'sandbags');
+  L._sfGen = M.sf_generator ? L.boxes.filter(b => b.generator && !b.noRender) : []; for (const b of L._sfGen) b.noRender = true;
   L._sfDrum = M.sf_drum ? L.props.filter(p => p.k === 'drum') : []; if (L._sfDrum.length) L.props = L.props.filter(p => p.k !== 'drum');
   return crates; }
 function dpropInstance(id, mats, group) { const M = DPROP.models[id]; if (!M || !mats.length) return; const nm = new THREE.Matrix4(), out = new THREE.Matrix4();
@@ -52,6 +53,7 @@ function dpropBuild(L, crates, group) {
       for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) { const c = (along ? b.x0 : b.z0) + seg * (i + 0.5); out.push(new THREE.Matrix4().compose(along ? new V3(c, b.y0 + r * rh, (b.z0 + b.z1) / 2) : new V3((b.x0 + b.x1) / 2, b.y0 + r * rh, c), new THREE.Quaternion().setFromAxisAngle(Y, (R() < 0.5 ? 0 : Math.PI) + (R() - 0.5) * jit), along ? new V3(seg * 1.01, rh, t) : new V3(t, rh, seg * 1.01))); } };
     for (const b of L._sfHesco || []) tile(b, Math.min(b.x1 - b.x0, b.z1 - b.z0), HS, Math.max(1.0, Math.min(b.x1 - b.x0, b.z1 - b.z0)), 0.02);
     for (const b of L._sfBags || []) tile(b, 1.0, SB, 0, 0.12);
+    { const GN = []; for (const b of L._sfGen || []) { const lx = b.x1 - b.x0, lz = b.z1 - b.z0, Mg = DPROP.models.sf_generator, mLongZ = Mg.size.z >= Mg.size.x, bLongX = lx >= lz, yaw = (mLongZ === bLongX ? Math.PI / 2 : 0) + (R() < 0.5 ? 0 : Math.PI); GN.push(new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2), new THREE.Quaternion().setFromAxisAngle(Y, yaw), mLongZ ? new V3(Math.min(lx, lz), b.y1 - b.y0, Math.max(lx, lz)) : new V3(Math.max(lx, lz), b.y1 - b.y0, Math.min(lx, lz)))); } dpropInstance('sf_generator', GN, group); }
     dpropInstance('sf_hesco', HS, group); dpropInstance('sf_sandbags', SB, group);
     for (const k in DR) dpropInstance(k, DR[k], group); dpropInstance('sf_acunit', AC, group);
     for (const k in J) dpropInstance(k, J[k], group); dpropInstance('sf_pallet', P, group); for (const k in D) dpropInstance(k, D[k], group); }

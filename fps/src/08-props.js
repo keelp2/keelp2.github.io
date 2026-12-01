@@ -1043,7 +1043,7 @@ function buildRefinery(L) {
     // SOUTH lane: two warehouses in a chain, racking inside, doors lined up
     BK(6, -36, 14, 12, { n: [10, 16], e: [-30], w: [-30] }, 'metalwall'); BK(24, -36, 14, 12, { n: [31], e: [-30], w: [-30] }, 'metalwall');
     for (const [x, z] of [[13, -32], [13, -28], [31, -33]]) L.B(mx(x), z, 4, 0.9, 2.4, 0, 'metal'); crates(L, mx(9), -27.5, 1); crates(L, mx(35), -27, 2);
-    container(L, mx(16), -19.5, 6.1, 'x', 1, cc()); sandbags(L, mx(42), -26, 3, 'z');
+    container(L, mx(16), -19.5, 6.1, 'x', 1, cc()); sandbags(L, mx(42), -26, 3, 'z'); L.B(mx(38), -7.5, 1.15, 0.65, 0.9, 0, 'metal').generator = true; L.B(mx(19), 15.5, 0.65, 1.15, 0.9, 0, 'metal').generator = true;
   }
   // the south lane crosses the centre through a gate in a low wall
   L.box(-6, 0, -36, -2, 2.2, -24.5, 'concrete'); L.box(2, 0, -36, 6, 2.2, -24.5, 'concrete');
