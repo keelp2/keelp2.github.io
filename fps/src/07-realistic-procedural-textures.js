@@ -156,9 +156,11 @@ const TEXF = {
     for (let i = 0; i < 14; i++) { const x = Math.random() * 128, y = Math.random() * 70, r = 4 + Math.random() * 7; for (const dx of [-128, 0, 128]) { g.beginPath(); g.ellipse(x + dx, y, r, r * 0.8, 0, 0, 7); g.fill(); } }
     return c; },
   stripes: () => pixCanvas(128, (x, y, o) => { const s = Math.floor(x / 16) % 2, n = fbm(NZ, x, y, 128, 8, 3), v = (s ? 235 : 160) * (0.9 + n * 0.15); o[0] = v; o[1] = v; o[2] = v; }),
-  grassBlade: () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-    for (let i = 0; i < 26; i++) { const x = 8 + Math.random() * 112, h = 50 + Math.random() * 75, lean = (Math.random() - 0.5) * 30, w = 2.5 + Math.random() * 3, t = Math.random();
-      g.fillStyle = `rgb(${70 + t * 50 | 0},${105 + t * 60 | 0},${35 + t * 25 | 0})`; g.beginPath(); g.moveTo(x - w, 128); g.quadraticCurveTo(x + lean * 0.4, 128 - h * 0.6, x + lean, 128 - h); g.quadraticCurveTo(x + lean * 0.4 + w * 0.5, 128 - h * 0.6, x + w, 128); g.fill(); }
+  grassBlade: () => { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(1234); /* thin natural blades: dark olive base, mid green, sun-bleached tips; some dry straw */
+    for (let i = 0; i < 95; i++) { const x = 10 + R() * (N - 20), h = N * (0.35 + R() * 0.6), lean = (R() - 0.5) * 70, w = 1 + R() * 2.2, dry = R() < 0.22, gr = g.createLinearGradient(0, N, 0, N - h);
+      if (dry) { gr.addColorStop(0, 'rgb(92,84,52)'); gr.addColorStop(0.6, 'rgb(170,152,98)'); gr.addColorStop(1, 'rgb(205,190,140)'); }
+      else { const v = 0.8 + R() * 0.35; gr.addColorStop(0, `rgb(${38 * v | 0},${52 * v | 0},${22 * v | 0})`); gr.addColorStop(0.45, `rgb(${92 * v | 0},${118 * v | 0},${50 * v | 0})`); gr.addColorStop(1, `rgb(${158 * v | 0},${168 * v | 0},${96 * v | 0})`); }
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x - w, N); g.quadraticCurveTo(x + lean * 0.35, N - h * 0.55, x + lean, N - h); g.quadraticCurveTo(x + lean * 0.35 + w * 0.4, N - h * 0.55, x + w, N); g.fill(); }
     return c; },
   puff: () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
     for (let i = 0; i < 7; i++) { const x = 20 + Math.random() * 24, y = 20 + Math.random() * 24, r = 12 + Math.random() * 14, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }

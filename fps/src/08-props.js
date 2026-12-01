@@ -154,8 +154,8 @@ function buildScenery(L, th, group) {
       const x = rand(x0 + 0.6, x1 - 0.6), z = rand(z0 + 0.6, z1 - 0.6);
       if (!world.nav.free(x, z) && Math.random() < 0.85) continue; if (inWater(x, z)) continue; if (indoors(x, z)) continue; /* no grass through house floors */
       const s = rand(0.45, 0.9), a = rand(0, 3.14), c = tint(L.grassTint || 0xffffff, 0.12);
-      const gy = TH(x, z); push('grassBlade', PG.plane, M4(x, gy + s * 0.42, z, 0, a, 0, s * 1.1, s * 0.85, 1), c);
-      push('grassBlade', PG.plane, M4(x, gy + s * 0.42, z, 0, a + 1.57, 0, s * 1.1, s * 0.85, 1), c);
+      const gy = TH(x, z); c.multiplyScalar(rand(0.72, 1)); if (Math.random() < 0.3) c.lerp(new THREE.Color(0xc8b884), 0.35); /* patchy: some clumps darker, some sun-dried */
+      for (let k = 0; k < 3; k++) push('grassBlade', PG.plane, M4(x, gy + s * 0.42, z, rand(-0.12, 0.12), a + k * 1.047, 0, s * 1.1, s * 0.85, 1), c); /* three cards round the clump: full from every angle */
       if (Math.random() < 0.06 * (L.flowers || 1)) push('flower', PG.blob0, M4(x + 0.1, gy + s * 0.7, z, 0, 0, 0, 0.05, 0.04, 0.05), new THREE.Color(pick([0xffe14d, 0xffffff, 0xd85ad8, 0xff6a5a, 0x7ab8ff])));
     }
   }
