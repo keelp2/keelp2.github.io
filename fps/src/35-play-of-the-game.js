@@ -172,14 +172,28 @@ function updateIntro(dt0) {
   const n = Math.ceil(I.dur - I.t - 0.35); if (I.t > I.glide && n !== I.last && n >= 0 && n <= 3) { I.last = n; const el = $('introCount'); el.textContent = n > 0 ? n : 'GO'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx.play(n > 0 ? 'cd' : 'go'); if (n === 0) rumble(0.4, 0.4, 200); }
   if (I.t >= I.dur) { game.introT = 0; game.intro = null; $('introov').className = ''; $('hud').classList.remove('cine'); $('ifade').style.opacity = 0; }
 }
+const MAPLOC = { 'OLD QUARTER': 'North Africa · old town', BAZAAR: 'Middle East · market district', CROSSROADS: 'Eastern Europe · city centre', 'FREIGHT YARD': 'Black Sea coast · container port', FIREBASE: 'Central Asia · forward operating base', MERIDIAN: 'Mediterranean coast · harbour town', OASIS: 'Arabian Peninsula · caravan route', MILLBROOK: 'Northern Europe · river valley', 'SALVAGE YARD': 'Industrial outskirts · scrapyard' };
+function ldObjective(label) { const l = label.toUpperCase();
+  return /SURVIVAL/.test(l) ? 'Hold the area against endless waves. Earn cash for every kill, buy at the armories and revive your squad.' : /TEAM/.test(l) ? 'Eliminate the enemy team. The first team to reach the score limit wins.' : /FREE/.test(l) ? 'Every soldier for themselves. Finish in the top three to win.' : 'Win the firefight. Kills earn score, kill streaks earn support.'; }
+function ldAssets() { // real progress: weapon models, Sketchfab guns and vehicles that are still streaming in
+  let n = 0, d = 0; const c = (have, want) => { n += want; d += Math.min(have, want); };
+  try { c(Object.keys(GUNMDL).length, Object.keys(GUNMDL_FILES).length); } catch (e) {}
+  try { c(SFGUN_IDS.filter(k => SFGUN[k]).length, SFGUN_IDS.length); } catch (e) {}
+  try { if (settings.quality !== 'low') c(VEH.ids.filter(k => VEH.models[k]).length, VEH.ids.length); } catch (e) {}
+  return n ? d / n : 1; }
 function deploy(label, fn, mi) {
   if (mi === undefined) mi = settings.map; sfx.init(); if (game.state === 'menu') requestLock(); // pointer lock / fullscreen must start inside the click
   const m = MAPS[mi], L = $('loading'), th = MAPIMG(mi);
   $('ldbg').style.backgroundImage = th ? `url(${MAPHD(mi)}), url(${th})` : 'radial-gradient(ellipse at 30% 40%,#3a4456,#0a0c10)'; $('ldmap').textContent = m.name; $('lddesc').textContent = m.desc; $('ldmode').textContent = label;
-  $('ldtip').textContent = pick(TIPS); const fill = $('ldfill'); fill.style.transition = 'none'; fill.style.width = '0%'; L.classList.add('on');
-  requestAnimationFrame(() => { fill.style.transition = ''; fill.style.width = '72%'; requestAnimationFrame(() => setTimeout(() => {
-    const t0 = performance.now(); try { fn(); } catch (e) { console.error(e); }
-    try { renderer.compile(scene, camera); renderer.compile(vmScene, vmCam); } catch (e) {}
-    fill.style.width = '100%'; setTimeout(() => L.classList.remove('on'), Math.max(350, 1100 - (performance.now() - t0)));
-  }, 60)); });
+  $('ldloc').textContent = MAPLOC[m.name] || m.tag || ''; $('ldobj').textContent = ldObjective(label);
+  $('ldtip').textContent = pick(TIPS); const fill = $('ldfill'), pct = $('ldpct'); fill.style.transition = 'none'; fill.style.width = '0%'; pct.textContent = ''; L.classList.remove('fade'); L.classList.add('on');
+  const show = f => { fill.style.width = (f * 100).toFixed(1) + '%'; pct.textContent = Math.round(f * 100) + '%'; };
+  const t0 = performance.now(), cap = /MULTIPLAYER/.test(label) ? 2500 : 8000; // never hold a match hostage to a slow download
+  requestAnimationFrame(() => { fill.style.transition = ''; const wait = () => { const a = ldAssets(); show(0.08 + 0.62 * a);
+    if (a < 1 && performance.now() - t0 < cap) return setTimeout(wait, 120);
+    requestAnimationFrame(() => setTimeout(() => {
+      const t1 = performance.now(); try { fn(); } catch (e) { console.error(e); } show(0.85);
+      try { renderer.compile(scene, camera); renderer.compile(vmScene, vmCam); } catch (e) {}
+      show(1); setTimeout(() => { L.classList.add('fade'); setTimeout(() => L.classList.remove('on', 'fade'), 460); }, Math.max(300, 1100 - (performance.now() - t1)));
+    }, 60)); }; wait(); });
 }

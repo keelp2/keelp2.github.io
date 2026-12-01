@@ -343,7 +343,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 .pvhint{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.12em;color:var(--mut);pointer-events:none}
 /* ---------- loading screen ---------- */
 #loading{position:fixed;inset:0;z-index:50;display:none;background:#05070a}
-#loading.on{display:block}
+#loading.on{display:block}#loading.fade{opacity:0;transition:opacity .45s ease-in}.ldloc{display:block;font-style:normal;font-size:13px;letter-spacing:.22em;color:#9fb0c2;margin:-2px 0 12px;text-transform:uppercase}.ldloc:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff5a3c;margin-right:9px;box-shadow:0 0 8px #ff5a3c;animation:ldblink 1.2s infinite}@keyframes ldblink{50%{opacity:.25}}.ldobj{margin-top:14px;padding:10px 14px;border-left:3px solid var(--acc);background:rgba(0,0,0,.35);font-size:14px;color:#e6ebf1;max-width:620px}.ldobj b{display:block;font-size:11px;letter-spacing:.3em;color:var(--acc);margin-bottom:3px}.ldpct{position:absolute;right:48px;bottom:48px;font:700 11px/1 monospace;letter-spacing:.2em;color:#9fb0c2}
 .ldbg{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:saturate(1.1);transform:scale(1.04);animation:ldpan 6s ease-out forwards}
 @keyframes ldpan{to{transform:scale(1.12)}}
 .ldshade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.35) 45%,rgba(0,0,0,.6) 100%)}
@@ -487,9 +487,9 @@ img.thumb.tall{height:110px;object-fit:cover}
 <div id="introov"><div id="ifade"></div><i class="lb t"></i><i class="lb b"></i><div class="icard"><small id="introMode"></small><h2 id="introMap"></h2><p id="introObj"></p></div><div id="introCount"></div></div>
 <div id="loading"><div class="ldbg" id="ldbg"></div><div class="ldshade"></div>
   <div class="ldtop"><span class="logo">CALL OF <span>DOODIE</span></span></div>
-  <div class="ldinfo"><small id="ldmode">SURVIVAL</small><h2 id="ldmap">MAP</h2><p id="lddesc"></p></div>
+  <div class="ldinfo"><small id="ldmode">SURVIVAL</small><h2 id="ldmap">MAP</h2><em class="ldloc" id="ldloc"></em><p id="lddesc"></p><div class="ldobj"><b>OBJECTIVE</b><span id="ldobj"></span></div></div>
   <div class="ldtip"><b>TIP</b> <span id="ldtip"></span></div>
-  <div class="ldbar"><i id="ldfill"></i></div>
+  <div class="ldbar"><i id="ldfill"></i></div><div class="ldpct" id="ldpct"></div>
 </div>
 
 <div id="armory" class="screen">
@@ -576,7 +576,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=20261201163403"></script>
+<script src="game.js?v=20261201163843"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>

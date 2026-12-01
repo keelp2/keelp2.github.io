@@ -168,7 +168,7 @@ Map rules to design and audit against (from the user's level-design notes): thre
 ### #90 Per-weapon animations
 - [ ] Each weapon class (and distinct weapons within it) gets its own reload choreography (AK rock-in mag, AR mag + bolt release, bullpup behind-the-grip mag, belt-fed LMG lid + belt, pump/tube shell loading one by one, bolt-action stripper/rounds, revolver speedloader, RPG rocket load), its own sprint pose, inspect, and fire kick feel (bolt carrier movement, ejection, slide lock on empty)
 ### #91 Loading screens
-- [ ] CoD-style loading screen per map: full-bleed map art (a real in-engine render of the map), map name + location + mode, a gameplay tip, objective/intel line, a progress bar that reflects real loading, smooth fade into the match intro
+- [x] CoD-style loading screen per map: full-bleed map art (a real in-engine render of the map), map name + location + mode, a gameplay tip, objective/intel line, a progress bar that reflects real loading, smooth fade into the match intro — done: baked HD map art (now also SALVAGE YARD), mode line, map name, blinking location line (`MAPLOC`), description, OBJECTIVE panel per mode, tip, progress bar + % driven by real asset streaming (weapon GLBs, Sketchfab guns, vehicles; capped 8 s, 2.5 s online) then the build, and a 0.45 s fade into the intro.
 ### #92 Killcam
 - [ ] Killcam from the killer's eyes: first-person view with their weapon model and aim, slow-motion on the final shot, red "KILLCAM" frame, killer name/weapon card, skippable; final killcam at match end like CoD; works for bots and online
 

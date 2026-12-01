@@ -934,7 +934,7 @@ function buildMeridian(L) {
 }
 // ---------------------------------------------------------------- MAP: SALVAGE YARD (small walled yard; layout converted from a CC-BY Sketchfab FPS map, see 08c-salvage-data.js)
 function buildSalvage(L) {
-  L.coverKit = 'yard'; L.backdrop = 'urban'; L.postcard = { hk: 0.3, dk: 1.1 };
+  L.coverKit = 'yard'; L.backdrop = 'urban'; L.postcard = { sx: -1, hk: 0.62, dk: 1.25 };
   L.hills = 0; L.bounds = [-12, -23, 12, 23]; L.ground = 'asphalt'; L.groundScale = 4; L.groundTint = 0xb8b4ac; L.grass = 0; L.noLamps = true; L.smoke = [];
   L.box(-40, -1, -50, 40, 0, 50, 'floor').noRender = true;
   const MM = { concrete: 'concrete', bldg: 'brickW', pillar: 'concrete', orange: 'wallP2', steel: 'metal', grey: 'metal', wood: 'planks', barrier: 'concrete', outer: 'metalwall' };
@@ -942,7 +942,7 @@ function buildSalvage(L) {
   // the source's two stair blocks become real stairs up to the depot roof; the leaning plank to the south dock becomes a plank stair
   L.stairs(10.4, 8.25, 'nz', 1.5, 0, 3.0, 5.5, 'metal'); L.stairs(10.4, -8.25, 'pz', 1.5, 0, 3.0, 5.5, 'metal');
   for (const [x0, y0, z0, x1, y1, z1] of SALVAGE.crates) L.box(x0, y0, z0, x1, y1, z1, 'crate');
-  for (const [x0, y0, z0, x1, y1, z1, c] of SALVAGE.pallets) L.box(x0, y0, z0, x1, y1, z1, 'planks', c === 0x777777 ? {} : { tint: c });
+  for (const [x0, y0, z0, x1, y1, z1] of SALVAGE.pallets) L.box(x0, y0, z0, x1, y1, z1, 'planks');
   for (const [x, y, z, c] of SALVAGE.drums) { L.B(x, z, 0.6, 0.6, 0.92, y, 'metal').noRender = true; L.prop('drum', x, y, z, 1, { c }); }
   SALVAGE.cars.forEach(([x, z, a, c], i) => { const ry = Math.PI / 2 - a, dx = Math.sin(ry), dz = Math.cos(ry);
     for (const t of [-1.3, 0, 1.3]) L.B(x + dx * t, z + dz * t, 1.9, 1.9, 1.45, 0, 'carpaint').noRender = true;
