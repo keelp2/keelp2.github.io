@@ -384,23 +384,31 @@ const sfx = {
     const tame = c.createBiquadFilter(); tame.type = 'highshelf'; tame.frequency.value = 7500; tame.gain.value = -5; // less hiss and fizz, easier on the ears
     this.sfxBus.connect(tame); tame.connect(comp); comp.connect(c.destination); { const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 14; lim.attack.value = 0.003; lim.release.value = 0.18; this.musicBus.connect(lim); lim.connect(c.destination); } /* the music gets its own limiter: stacked synth voices used to clip (the grainy sound) */
     this.verb = c.createConvolver(); this.verb.buffer = this.impulse(2.4, 2.8); this.verbIn = c.createGain(); this.verbIn.gain.value = 0.55;
-    this.verbIn.connect(this.verb); this.verb.connect(this.sfxBus);
+    /* two spaces: the long open-air tail outside, a short dense room under a roof; listen() crossfades them as you walk in and out */
+    this.room = c.createConvolver(); this.room.buffer = this.impulse(0.75, 2.2, 14); this.gOut = c.createGain(); this.gRoom = c.createGain(); this.gRoom.gain.value = 0;
+    this.verbIn.connect(this.gOut); this.gOut.connect(this.verb); this.verbIn.connect(this.gRoom); this.gRoom.connect(this.room); this.verb.connect(this.sfxBus); this.room.connect(this.sfxBus);
+    /* slap-back: four delay lines tuned every few frames to the real distance of the walls left, right, ahead and behind you */
+    this.slapIn = c.createGain(); this.slaps = [0.85, -0.85, 0, 0].map(pan => { const dl = c.createDelay(0.4), lp = c.createBiquadFilter(), sp = c.createStereoPanner ? c.createStereoPanner() : null, g = c.createGain(); dl.delayTime.value = 0.1; lp.type = 'lowpass'; lp.frequency.value = 2600; g.gain.value = 0;
+      this.slapIn.connect(dl); dl.connect(lp); if (sp) { sp.pan.value = pan; lp.connect(sp); sp.connect(g); } else lp.connect(g); g.connect(this.sfxBus); return { dl, g }; });
     const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.nb = buf; loadSamples(c);
   },
-  impulse(sec, decay) { // synthetic outdoor/room reverb: early reflections + diffuse tail
-    const c = this.ctx, n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate);
+  impulse(sec, decay, early = 6) { // synthetic outdoor/room reverb: early reflections + diffuse tail
+    const c = this.ctx, n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate), span = early > 6 ? 0.035 : 0.09;
     for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch);
       for (let i = 0; i < n; i++) { const t = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (t < 0.02 ? 0.4 : 1); }
-      for (let k = 0; k < 6; k++) { const at = Math.floor(c.sampleRate * (0.01 + Math.random() * 0.09)); d[at] += (Math.random() < 0.5 ? -1 : 1) * 0.6; } }
+      for (let k = 0; k < early; k++) { const at = Math.floor(c.sampleRate * (0.005 + Math.random() * span)); d[at] += (Math.random() < 0.5 ? -1 : 1) * 0.6; } }
     return b;
   },
   listen(cam) { // the listener is your head: position + facing, so 3D sounds are front/back/up/down correct
     if (!this.ok()) return; const L = this.ctx.listener, e = cam.matrixWorld.elements, f = [-e[8], -e[9], -e[10]], u = [e[4], e[5], e[6]], p = cam.position;
     if (L.positionX) { const t = this.ctx.currentTime; L.positionX.setTargetAtTime(p.x, t, 0.01); L.positionY.setTargetAtTime(p.y, t, 0.01); L.positionZ.setTargetAtTime(p.z, t, 0.01); L.forwardX.setTargetAtTime(f[0], t, 0.01); L.forwardY.setTargetAtTime(f[1], t, 0.01); L.forwardZ.setTargetAtTime(f[2], t, 0.01); L.upX.setTargetAtTime(u[0], t, 0.01); L.upY.setTargetAtTime(u[1], t, 0.01); L.upZ.setTargetAtTime(u[2], t, 0.01); }
     else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f[0], f[1], f[2], u[0], u[1], u[2]); }
-    this.indoorT = (this.indoorT || 0) - 1; if (this.indoorT <= 0 && world) { this.indoorT = 20; const h = raycast(p, new V3(0, 1, 0), 9, false); this.indoor = h.t < 9; }
+    this.indoorT = (this.indoorT || 0) - 1; if (this.indoorT <= 0 && world) { this.indoorT = 20; const h = raycast(p, new V3(0, 1, 0), 9, false); this.indoor = h.t < 9;
+      const t = this.ctx.currentTime; if (this.gRoom) { this.gRoom.gain.setTargetAtTime(this.indoor ? 1.1 : 0.08, t, 0.25); this.gOut.gain.setTargetAtTime(this.indoor ? 0.3 : 1, t, 0.25); }
+      if (this.slaps) { const r = new V3(e[0], 0, e[2]).normalize(), fw = new V3(f[0], 0, f[2]).normalize(); [r, r.clone().negate(), fw, fw.clone().negate()].forEach((dir, i) => { const w = raycast(p, dir, 60, false), S = this.slaps[i];
+        if (w.t < 60 && w.t > 1.5) { S.dl.delayTime.setTargetAtTime(Math.min(0.35, 2 * w.t / 343), t, 0.05); S.g.gain.setTargetAtTime((this.indoor ? 0.1 : 0.3) / (1 + w.t * 0.06) * (i === 3 ? 0.7 : 1), t, 0.1); } else S.g.gain.setTargetAtTime(0, t, 0.1); }); } }
   },
   setVol(v) { if (this.sfxBus) this.sfxBus.gain.value = v; },
   setMusic(v) { if (this.musicBus) this.musicBus.gain.value = v; },
@@ -452,6 +460,7 @@ const sfx = {
     const lpF = (far > 0.02 ? 12000 - far * 10200 : 0) || (occ ? 14000 : 0), lp = occ ? Math.min(lpF || 14000, 1400) : lpF;
     const dest = this.chain(o.pan || 0, sup ? 0.12 : (this.indoor ? 0.55 : 0.2) + far * 0.55, lp, (o.vol === undefined ? 1 : o.vol) * (o.comp ? 1.12 : 1) * (occ ? 0.62 : 1) / (1 + d * 0.025), o.pos);
     const t = this.ctx.currentTime + (d > 12 ? Math.min(0.9, d / 343) : 0); // sound arrives after the flash
+    if (!sup && d < 25 && this.slapIn) { const ss = this.ctx.createGain(); ss.gain.value = 0.9 * (1 - d / 25); dest.connect(ss); ss.connect(this.slapIn); } /* close shots ring off the nearby walls */
     if (!sup) { /* recorded shots: the close clip up to ~18 m, the mid-distance recording (long rolling tail) past ~45 m, blended in between */
       const key = SAMPLES['gun_' + id] ? id : GUNALIAS[id] && SAMPLES['gun_' + GUNALIAS[id]] ? GUNALIAS[id] : null;
       if (key) { const wf = SAMPLES['gun_' + key + '_far'] ? smooth(18, 45, d) : 0; if (wf < 0.97) this.sample('gun_' + key, dest, t, 1 - wf); if (wf > 0.03) this.sample('gun_' + key + '_far', dest, t, wf * 1.15); return; } }
