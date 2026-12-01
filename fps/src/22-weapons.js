@@ -140,10 +140,11 @@ function handMesh(C, A, P, r, sgn, opt = {}) { // C grip centre, A grip axis, P 
   const m = new THREE.Mesh(mergeParts(L), gloveMat), pm = new THREE.Mesh(mergeParts(pad), _padMat); m.castShadow = pm.castShadow = false; return [m, pm]; }
 
 /* real gun models (CC0, models/guns/): loaded in the background; until one arrives that gun is built procedurally, then the viewmodels are rebuilt */
-const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb', deagle: 'models/guns/deagle.glb', lee: 'models/guns/lee.glb', akm: 'models/guns/akm.glb' };
+const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb', deagle: 'models/guns/deagle.glb', lee: 'models/guns/lee.glb', akm: 'models/guns/akm.glb', pistol: 'models/guns/pistol.glb', revolver: 'models/guns/revolver.glb' };
 function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunModelsLoad.on = true;
-  for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=2', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); if (k === 'lee') { gl.scene.updateMatrixWorld(true); const v = new THREE.Vector3(); gl.scene.traverse(o => { if (!o.isMesh) return; const G = o.geometry, P = G.attributes.position, I = G.index ? G.index.array : Array.from({ length: P.count }, (_, i) => i), keep = []; /* drop the stray cartridge floating under the fore-end (measured in model space) */
+  for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=3', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); if (k === 'lee') { gl.scene.updateMatrixWorld(true); const v = new THREE.Vector3(); gl.scene.traverse(o => { if (!o.isMesh) return; const G = o.geometry, P = G.attributes.position, I = G.index ? G.index.array : Array.from({ length: P.count }, (_, i) => i), keep = []; /* drop the stray cartridge floating under the fore-end (measured in model space) */
       for (let t = 0; t < I.length; t += 3) { let cx = 0, cy = 0; for (let j = 0; j < 3; j++) { v.fromBufferAttribute(P, I[t + j]).applyMatrix4(o.matrixWorld); cx += v.x; cy += v.y; } cx /= 3; cy /= 3; if (!(cx > -60 && cx < 20 && cy < 2 && cy > -16)) keep.push(I[t], I[t + 1], I[t + 2]); } G.setIndex(keep); }); }
+    if (k === 'pistol') { gl.scene.updateMatrixWorld(true); const drop = []; gl.scene.traverse(o => { if (o.isMesh && /Magazine/.test(o.name)) { const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); if (Math.abs(c.z) > 0.05) drop.push(o); } }); for (const o of drop) o.parent.remove(o); } /* the spare magazine lying beside the gun */
     if (k === 'akm') { gl.scene.updateMatrixWorld(true); const meshes = []; gl.scene.traverse(o => { if (o.isMesh) meshes.push(o); }); const v = new THREE.Vector3(); /* split the magazine (the only geometry below the receiver ahead of the trigger guard) into its own mesh */
       for (const o of meshes) { const G = o.geometry, P = G.attributes.position, I = G.index ? G.index.array : Array.from({ length: P.count }, (_, i) => i), body = [], mag = [];
         for (let t = 0; t < I.length; t += 3) { let cy = 0, cz = 0; for (let j = 0; j < 3; j++) { v.fromBufferAttribute(P, I[t + j]).applyMatrix4(o.matrixWorld); cy += v.y; cz += v.z; } cy /= 3; cz /= 3; (cy < -0.035 && cz < 0.04 && cz > -0.16 ? mag : body).push(I[t], I[t + 1], I[t + 2]); }
@@ -218,6 +219,11 @@ function buildGun(id, att = {}, withHands = true) {
   const O = att.optic || 'iron';
   switch (gid) {
     case 'pistol': { // polymer-frame 9mm service pistol
+      if (id === 'pistol' && GUNMDL.pistol) { /* the real 9mm service pistol model (CC0): metres, muzzle toward +x → quarter turn; slide recoils, mag drops */
+        const mg = GUNMDL.pistol.clone(true); mg.rotation.y = Math.PI / 2; mg.position.set(0, -0.108, -0.04); g.add(mg); mg.updateMatrixWorld(true);
+        const S = parts.slide = sub(), MG = parts.mag = sub(), mv = []; mg.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (/Slide/.test(o.name)) mv.push([o, S]); else if (/Magazine/.test(o.name)) mv.push([o, MG]); });
+        for (const [o, grp] of mv) grp.attach(o); extMag(MG, 0.0);
+        hands([-0.03, -0.058], [-0.035, -0.072, -0.02]); mz = muzzle(att.muzzle, 0.189, 0.029, 0.007, null); my = 0.029; sightY = 0.055; eject = [0.05, 0.04, 0.016]; parts.model = 'pistol'; break; }
       if (id === 'deagle' && GUNMDL.deagle) { /* the real Desert Eagle model (CC0): long axis z, muzzle toward +z → turned round, scaled to 27 cm, fitted to bore, grip and sights */
         const k = 0.000587, mg = GUNMDL.deagle.clone(true); mg.scale.setScalar(k); mg.rotation.y = Math.PI; mg.position.set(0, -0.0297, -0.052); g.add(mg); mg.updateMatrixWorld(true);
         const S = parts.slide = sub(), MG = parts.mag = sub(), mv = []; mg.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (/^(Slide|Ironsights_Back|Safety|Safety_Screw|Hammer)$/.test(o.name)) mv.push([o, S]); else if (/^(Magazine|Bullets)$/.test(o.name)) mv.push([o, MG]); });
@@ -249,6 +255,11 @@ function buildGun(id, att = {}, withHands = true) {
       mz = muzzle(att.muzzle, 0.159, 0.029, 0.007); my = 0.029; sightY = 0.0515; eject = [0.05, 0.04, 0.016]; break;
     }
     case 'revolver': {
+      if (id === 'revolver' && GUNMDL.revolver) { /* the real .357 revolver model (CC0): muzzle toward +x → quarter turn; the cylinder turns a chamber per shot */
+        const mg = GUNMDL.revolver.clone(true); mg.rotation.y = Math.PI / 2; mg.position.set(0, -0.06, -0.01); g.add(mg); mg.updateMatrixWorld(true); let cyl = null;
+        mg.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.name === 'REV_Cylinder') cyl = o; });
+        if (cyl) { const c = new THREE.Box3().setFromObject(cyl).getCenter(new V3()), C = parts.cyl = sub(); C.position.copy(c); C.updateMatrixWorld(true); C.attach(cyl); }
+        hands([-0.025, -0.075], [-0.03, -0.062, -0.022]); mz = 0.312; my = 0.034; sightY = 0.053; eject = null; parts.model = 'revolver'; break; }
       P([[-0.028, 0.002], [0.075, 0.002], [0.075, 0.05], [0.05, 0.054], [-0.005, 0.054], [-0.02, 0.048], [-0.028, 0.03]], 0.028, M.blued);
       const C = parts.cyl = sub(); C.position.set(0, 0.027, -0.035);
       const cm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.046, 18), M.blued); cm.rotation.x = Math.PI / 2; C.add(cm);
