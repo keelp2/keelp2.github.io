@@ -68,3 +68,18 @@ function groundDetail(L, group) {
     const im = new THREE.InstancedMesh(geo, mat, lists[k].length); lists[k].forEach((M, j) => im.setMatrixAt(j, M)); im.receiveShadow = true; im.renderOrder = 1; im.frustumCulled = false; im.userData.gd = k; group.add(im); }
   GD.last = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
 }
+// Contact shadows: a soft dark footprint under every free-standing object on the ground (crates, barrels, sandbags, walls' bases),
+// so nothing floats on Medium (no GTAO there) and props sit heavier on High too. One instanced draw call, built at map load.
+let _csTex = null;
+function contactShadowTex() { if (_csTex) return _csTex; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), id = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = Math.abs(x / (N - 1) * 2 - 1), v = Math.abs(y / (N - 1) * 2 - 1), d = Math.pow(Math.pow(u, 6) + Math.pow(v, 6), 1 / 6); /* rounded square */
+    const a = Math.pow(clamp((1 - d) / 0.42, 0, 1), 1.6); const i = (y * N + x) * 4; id.data[i] = id.data[i + 1] = id.data[i + 2] = 0; id.data[i + 3] = a * 255; }
+  g.putImageData(id, 0, 0); return (_csTex = new THREE.CanvasTexture(c)); }
+function contactShadows(L, group) {
+  if (GFX === 'low' || settings.cin_ground === 'off') return; const mats = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), p = new V3(), sc = new V3();
+  for (const b of L.boxes.concat(L.decor || [])) { if (b.noRender || b.dead || b.glass || b.board || b.m === 'floor' || b.terrain) continue; const w = b.x1 - b.x0, d = b.z1 - b.z0, h = b.y1 - b.y0;
+    if (h < 0.25 || w > 7 || d > 7 || w < 0.12 || d < 0.12) continue; const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, gy = TH(cx, cz); if (Math.abs(b.y0 - gy) > 0.15) continue; /* only things standing on the ground */
+    const pad = Math.min(0.55, 0.18 + h * 0.12); p.set(cx, gy + 0.02, cz); sc.set((w + pad * 2) / 1, (d + pad * 2) / 1, 1); m4.compose(p, q, sc); mats.push(m4.clone()); if (mats.length > 1500) break; }
+  if (!mats.length) return; const mat = new THREE.MeshBasicMaterial({ map: contactShadowTex(), color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, mats.length); mats.forEach((M, j) => im.setMatrixAt(j, M)); im.frustumCulled = false; im.renderOrder = 1; im.userData.cs = 1; group.add(im); GD.cs = mats.length;
+}
