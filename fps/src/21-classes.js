@@ -37,8 +37,8 @@ function updateClouds(dt) {
   }
 }
 if (!CLASSES[settings.cls]) settings.cls = 'assault';
-const HEALTH = { hardcore: 40, classic: 100, core: 150 }; if (settings.hv !== 3) { if (settings.health !== 'hardcore') settings.health = 'core'; settings.hv = 3; } if (!HEALTH[settings.health]) settings.health = 'core'; // 150 HP is the default: the guns are balanced for it (~0.45-0.55 s TTK)
-const hpMul = () => (MP.active ? (HEALTH[MP.health] || 150) : HEALTH[settings.health]) / 100; // everyone shares one value; online the host decides
+const HEALTH = { hardcore: 30, core: 100, tough: 150, classic: 100 }; if (settings.hv !== 4) { if (settings.health !== 'hardcore') settings.health = 'core'; settings.hv = 4; } if (!HEALTH[settings.health]) settings.health = 'core'; // 100 HP is the default, like MW3 Core (≈0.2–0.35 s close-range kills); Hardcore 30 like MW3; Tough 150 for longer fights
+const hpMul = () => (MP.active ? (HEALTH[MP.health] || 100) : HEALTH[settings.health]) / 100; // everyone shares one value; online the host decides
 const cls = () => CLASSES[settings.cls];
 function useAbility() {
   const C = cls(), P = player;
