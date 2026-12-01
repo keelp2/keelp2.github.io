@@ -192,7 +192,7 @@ function makeTroopChar(kind, opt, gl, tid, faction) {
   const iq = inner.getWorldQuaternion(new THREE.Quaternion()).invert(), bq = b => b ? iq.clone().multiply(b.getWorldQuaternion(new THREE.Quaternion())).invert() : null;
   out.headBind = bq(bones.Head); out.chestBind = bq(bones.Spine2);
   if (tid === 'cr' || tid === 'gr') try { ghillieSuit(out, inner, bones, faction); } catch (e) { console.warn('ghillie failed', e); }
-  else try { troopKit(out, tid, faction); } catch (e) { console.warn('kit failed', e); }
+  else if (!gl.kitless) try { troopKit(out, tid, faction); } catch (e) { console.warn('kit failed', e); } /* the new soldiers already wear their own goggles, radios and pouches */
   return out;
 }
 // Small period kit on top of the model's helmet/vest: goggles strapped round the Coalition helmet band, a PVS-7 night-vision

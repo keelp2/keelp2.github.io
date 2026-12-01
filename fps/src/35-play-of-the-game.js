@@ -199,6 +199,7 @@ function ldObjective(label) { const l = label.toUpperCase();
 function ldAssets() { // real progress: weapon models, Sketchfab guns and vehicles that are still streaming in
   let n = 0, d = 0; const c = (have, want) => { n += want; d += Math.min(have, want); };
   try { c(Object.keys(GUNMDL).length, Object.keys(GUNMDL_FILES).length); } catch (e) {}
+  c(window.BP_TROOPS ? Object.keys(window.BP_TROOPS).length : 0, 12); /* the soldiers: bots built before they arrive would fall back to stand-ins */
   try { c(SFGUN_IDS.filter(k => SFGUN[k]).length, SFGUN_IDS.length); } catch (e) {}
   try { if (settings.quality !== 'low') c(VEH.ids.filter(k => VEH.models[k]).length, VEH.ids.length); } catch (e) {}
   return n ? d / n : 1; }
