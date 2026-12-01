@@ -1,15 +1,15 @@
 # Data quality report
 
-Run 2026-11-30 21:25: 0 errors, 0 warnings, 43 passed.
+Run 2026-12-01 09:24: 0 errors, 0 warnings, 43 passed.
 
 | | Dataset | Check | Detail |
 |---|---|---|---|
-| ✅ | `app/conditions.json` | at least 7 days of recommendations | 16 |
+| ✅ | `app/conditions.json` | at least 7 days of recommendations | 15 |
 | ✅ | `app/conditions.json` | every recommendation has rating 0-5 and summary |  |
 | ✅ | `app/conditions.json` | no recommended depth deeper than the lake |  |
 | ✅ | `app/conditions.json` | NWS alerts checked this run | 0 active |
-| ✅ | `app/conditions.json` | generated within 30 h | 2026-11-30T21:25 |
-| ✅ | `app/conditions.json` | depth adjustment for water level within -6..+2 ft | -0.09 ft vs map pool 1452.9 |
+| ✅ | `app/conditions.json` | generated within 30 h | 2026-12-01T09:24 |
+| ✅ | `app/conditions.json` | depth adjustment for water level within -6..+2 ft | -0.1 ft vs map pool 1452.9 |
 | ✅ | `app/lake.json` | displayed lake/fish stats match raw sources | 4 facts, 58 survey values, creel rates |
 | ✅ | `derived/daily_conditions.csv` | no duplicate date |  |
 | ✅ | `derived/daily_conditions.csv` | water_temp_f in [32, 90] |  |
@@ -19,12 +19,12 @@ Run 2026-11-30 21:25: 0 errors, 0 warnings, 43 passed.
 | ✅ | `log/reservoir_level.csv` | no duplicate retrieved_local |  |
 | ✅ | `log/reservoir_level.csv` | head_elev_ft in [1440, 1460] |  |
 | ✅ | `log/reservoir_level.csv` | outflow_cfs in [0, 5000] |  |
-| ✅ | `log/reservoir_level.csv` | fresh (latest within 1 day, 6:00:00) | latest 2026-11-30 14:15 |
+| ✅ | `log/reservoir_level.csv` | fresh (latest within 1 day, 6:00:00) | latest 2026-12-01 03:15 |
 | ✅ | `log/reservoir_level.csv` | no level jump > 0.3 ft within 2 h |  |
 | ✅ | `log/reservoir_level.csv` | no gap > 8 h between readings |  |
 | ✅ | `log/weather_daily.csv` | no duplicate date |  |
-| ✅ | `log/weather_daily.csv` | continuous daily record | 1980-01-01 .. 2026-11-29 |
-| ✅ | `log/weather_daily.csv` | fresh (latest within 6 days, 0:00:00) | latest 2026-11-29 00:00 |
+| ✅ | `log/weather_daily.csv` | continuous daily record | 1980-01-01 .. 2026-11-30 |
+| ✅ | `log/weather_daily.csv` | fresh (latest within 6 days, 0:00:00) | latest 2026-11-30 00:00 |
 | ✅ | `log/weather_daily.csv` | temperature_2m_mean in [-50, 95] |  |
 | ✅ | `log/weather_daily.csv` | temperature_2m_max in [-45, 110] |  |
 | ✅ | `log/weather_daily.csv` | temperature_2m_min in [-60, 90] |  |
