@@ -15,21 +15,23 @@ function navPosts() { const nav = world.nav; if (nav._posts) return nav._posts; 
 function pickSpawn(foes, friends, list, _fb) {
   // Anti spawn-camp: never spawn in an enemy's sight or within ~18 m of one; if every listed spawn
   // (e.g. a TDM home base being camped) is compromised, the spawn "flips" to the safest spot on the map.
-  const L = world.L, nav = world.nav, cands = (list || L.enemySpawns.concat([[L.spawn.x, L.spawn.z]], L.teamSpawns ? L.teamSpawns[0].concat(L.teamSpawns[1]) : [])).map(([x, z]) => [x, 0.05, z]);
+  const L = world.L, nav = world.nav, cands = (list || L.enemySpawns.concat([[L.spawn.x, L.spawn.z]], L.teamSpawns ? L.teamSpawns[0].concat(L.teamSpawns[1]) : [])).map(([x, z]) => [x, TH(x, z) + 0.05, z]);
   const [bx0, bz0, bx1, bz1] = L.bounds, inside = (x, z, m) => x > bx0 + m && x < bx1 - m && z > bz0 + m && z < bz1 - m; // never at the very edge of the map
-  for (let i = 0; i < (list ? 0 : 56); i++) { const n = nav.randomNode(); if (n < 0) continue; const [x, y, z] = nav.nodePos(n); if (y - TH(x, z) < 0.3 && inside(x, z, 9) && nav.nodeAt(x, y, z, 1) >= 0 && nav.freeAt(x, y, z)) cands.push([x, y + 0.05, z]); }
-  if (friends && friends.length) for (const f of friends) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = rand(7, 14), k = nav.nodeAt(f.x + Math.cos(a) * r, f.y, f.z + Math.sin(a) * r, 2); if (k >= 0 && (!nav.safeMask || nav.safeMask[k])) { const [x, y, z] = nav.nodePos(k); if (inside(x, z, 6)) cands.push([x, y + 0.05, z]); } }
+  const MS = Math.min(bx1 - bx0, bz1 - bz0), SAFE = clamp(MS * 0.4, 9, 18), EDGE = Math.min(9, MS * 0.15), FR = clamp(MS * 0.3, 4, 14); /* small maps (Salvage Yard) scale the rules down like CoD's Shipment */
+  for (let i = 0; i < (list ? 0 : _fb === 2 ? 240 : 56); i++) { const n = nav.randomNode(); if (n < 0) continue; const [x, y, z] = nav.nodePos(n); if (y - TH(x, z) < 0.3 && inside(x, z, EDGE) && nav.nodeAt(x, y, z, 1) >= 0 && nav.freeAt(x, y, z)) cands.push([x, y + 0.05, z]); }
+  if (friends && friends.length) for (const f of friends) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = rand(FR * 0.5, FR), k = nav.nodeAt(f.x + Math.cos(a) * r, f.y, f.z + Math.sin(a) * r, 2); if (k >= 0 && (!nav.safeMask || nav.safeMask[k])) { const [x, y, z] = nav.nodePos(k); if (inside(x, z, Math.min(6, EDGE))) cands.push([x, y + 0.05, z]); } }
   let best = cands[0], bs = -1e9, bestSafe = false;
   for (const c of cands) {
     if (!nav.freeAt(c[0], c[1], c[2])) continue;
     let md = 1e9, seen = 0; for (const p of foes) { const d = Math.hypot(p.x - c[0], p.z - c[2]); md = Math.min(md, d); if (d < 90 && seen < 3 && los(p.x, p.y + 1.6, p.z, c[0], c[1] + 1.5, c[2])) seen++; }
-    const safe = md > 18 && !seen;
-    let sc = (md < 18 ? md * 4 - 140 : Math.min(md, 50)) - seen * 90 + rand(0, 8) + (safe ? 200 : 0);
+    const safe = md > SAFE && !seen;
+    let sc = (md < SAFE ? md * 4 - 140 : Math.min(md, 50)) - seen * 90 + rand(0, 8) + (safe ? 200 : 0);
     if (friends && friends.length) { let fd = 1e9; for (const f of friends) fd = Math.min(fd, Math.hypot(f.x - c[0], f.z - c[2])); sc += 30 - Math.min(fd, 60) * 0.6; }
     else if (md > 95) sc -= (md - 95) * 0.4; // FFA: near the action, not the far corner
     if (sc > bs) { bs = sc; best = c; bestSafe = safe; }
   }
   if (!bestSafe && list && !_fb && foes.length) return pickSpawn(foes, friends, null, true); // home spawn camped → flip
+  if (!bestSafe && !list && _fb !== 2 && foes.length) return pickSpawn(foes, friends, null, 2); // nothing safe among the first picks: search the whole map harder
   return best;
 }
 function dmSpawnPoint(avoid, near, list) { return pickSpawn(avoid, near, list); }

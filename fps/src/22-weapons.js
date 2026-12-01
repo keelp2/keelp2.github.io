@@ -227,6 +227,34 @@ addEventListener('bp-gltf', gunModelsLoad); setTimeout(gunModelsLoad, 0); addEve
 /* every AR-family rifle built to its own pattern, so no two look alike: handguard, stock, magazine, barrel length, sights */
 const RIFLEV = { semi: { hgE: 0.5, bE: 0.76, hg: 'round', stock: 'a2', mag: 'straight', finish: 'wood' }, scar: { hgE: 0.47, bE: 0.62, hg: 'quad', stock: 'fold', mag: 'straight' }, grau: { hgE: 0.53, bE: 0.68 }, burst: { hgE: 0.36, bE: 0.6, hg: 'round', carry: 1, stock: 'a2' },
   blackout: { hgE: 0.3, bE: 0.36, can: 1, stock: 'pdw' }, bullpup: { hgE: 0.34, bE: 0.46, hg: 'quad', stock: 'pdw', mag: 'drum' } };
+/* Sketchfab guns are one solid mesh: cut the magazine out (the triangles below the receiver in the procedural magazine's zone)
+   so reloads really drop and seat it. Cached per gun + magazine attachment; tube/top/belt-fed guns keep their mesh. */
+const SF_NOMAG = { p90: 1, shotgun: 1, slug: 1, rpg: 1, mg: 1, lmg: 1 }, SFSPLIT = {};
+function sfSplitMag(id, att, parts, g, m, my) {
+  if (SF_NOMAG[id] || !parts.mag) return; const mb = new THREE.Box3().setFromObject(parts.mag); if (mb.isEmpty()) return;
+  const key = id + '|' + (att && att.mag || '') + '|' + m.scale.x.toFixed(4) + '|' + m.position.z.toFixed(4); g.updateMatrixWorld(true); m.updateMatrixWorld(true);
+  let C = SFSPLIT[key];
+  if (!C) { C = SFSPLIT[key] = []; const gi = new THREE.Matrix4().copy(g.matrixWorld).invert(), hz = (mb.min.z + mb.max.z) / 2, L = m.scale.x, v = new V3();
+    /* 1. every triangle in gun space, welded into islands (a magazine is its own piece of geometry even inside one mesh) */
+    const T = [], par = [], find = a => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; }, weld = new Map(); let idx = 0;
+    m.traverse(o => { const k = idx++; if (!o.isMesh || !o.geometry.attributes.position || Object.values(o.geometry.attributes).some(A => A.isInterleavedBufferAttribute)) return;
+      const rel = new THREE.Matrix4().multiplyMatrices(gi, o.matrixWorld), geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = geo.attributes.position;
+      for (let t = 0; t < P.count / 3; t++) { const ti = T.length, vs = []; par.push(ti);
+        for (let q = 0; q < 3; q++) { v.fromBufferAttribute(P, 3 * t + q).applyMatrix4(rel); vs.push(v.x, v.y, v.z); const wk = Math.round(v.x * 4000) + ',' + Math.round(v.y * 4000) + ',' + Math.round(v.z * 4000), w = weld.get(wk); if (w === undefined) weld.set(wk, ti); else { const a = find(w), b = find(ti); if (a !== b) par[a] = b; } }
+        T.push({ k, t, geo, rel, vs }); } });
+    /* 2. islands: bounding boxes */
+    const isl = new Map(); T.forEach((tr, ti) => { const r = find(ti); let I = isl.get(r); if (!I) isl.set(r, I = { b: new THREE.Box3(), n: 0, tris: [] }); for (let q = 0; q < 9; q += 3) I.b.expandByPoint(v.set(tr.vs[q], tr.vs[q + 1], tr.vs[q + 2])); I.n++; I.tris.push(ti); });
+    /* 3. the magazine: a tall island hanging below the bore, nearest to where the procedural magazine sits */
+    let best = null, bs = 1e9; for (const I of isl.values()) { const b = I.b, h = b.max.y - b.min.y, zc = (b.min.z + b.max.z) / 2, xc = (b.min.x + b.max.x) / 2, dz = b.max.z - b.min.z;
+      if (b.max.y > my - 0.004 || h < 0.045 || Math.abs(xc) > 0.03 || dz > 0.22 * L / 0.75 || b.min.y > my - 0.06 || I.n < 8) continue; const sc = Math.abs(zc - hz); if (sc < bs && sc < 0.2) { bs = sc; best = I; } }
+    if (best) { const box = best.b.clone().expandByScalar(0.006), pick = new Set(); for (const I of isl.values()) if (I === best || (box.containsBox(I.b))) I.tris.forEach(t => pick.add(t));
+      const per = new Map(); T.forEach((tr, ti) => { let e = per.get(tr.k); if (!e) per.set(tr.k, e = { k: tr.k, geo: tr.geo, rel: tr.rel, keepT: [], magT: [] }); (pick.has(ti) ? e.magT : e.keepT).push(tr.t); });
+      const sub = (geo, ts) => { const G2 = new THREE.BufferGeometry(); for (const n in geo.attributes) { const A = geo.attributes[n], sz = A.itemSize, arr = new A.array.constructor(ts.length * 3 * sz); ts.forEach((t, i) => arr.set(A.array.subarray(t * 3 * sz, t * 3 * sz + 3 * sz), i * 3 * sz)); G2.setAttribute(n, new THREE.BufferAttribute(arr, sz, A.normalized)); } G2.computeBoundingSphere(); return G2; };
+      for (const e of per.values()) if (e.magT.length) C.push({ k: e.k, keep: sub(e.geo, e.keepT), mag: sub(e.geo, e.magT), rel: e.rel }); } }
+  if (!C.length) return; const MG = new THREE.Group(), byK = {}; for (const e of C) byK[e.k] = e; let idx = 0;
+  m.traverse(o => { const e = byK[idx++]; if (!e) return; o.geometry = e.keep; const mm = new THREE.Mesh(e.mag, o.material); e.rel.decompose(mm.position, mm.quaternion, mm.scale); mm.castShadow = o.castShadow; mm.receiveShadow = o.receiveShadow; MG.add(mm); });
+  g.add(MG); parts.mag = MG; parts.sfMag = true;
+}
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
   let keepD = 0, optD = 0; const add = (m, par = g) => { if (keepD) m.userData.keep = 1; if (optD) m.userData.optic = 1; par.add(m); return m; }; /* hands / optics / attachments survive when a real model replaces the body */
@@ -617,7 +645,7 @@ function buildGun(id, att = {}, withHands = true) {
   const flame = new THREE.Group(), fm = new THREE.MeshBasicMaterial({ map: flameTex(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, color: 0xffd9a0 });
   if (SFGUN[id] && !parts.model) { /* real model over the procedural layout: hide the procedural body, fit the model to its length, front and bore */
     g.updateMatrixWorld(true); const pb = new THREE.Box3(), hide = [], arm = new Set([sleeveMat, gloveMat, cuffMat]); g.traverse(o => { if (o.isMesh && !o.userData.keep && !arm.has(o.material) && !(o.parent && o.parent.userData.hand)) { hide.push(o); pb.expandByObject(o); } });
-    if (!pb.isEmpty()) { const L = pb.max.z - pb.min.z, m = SFGUN[id].clone(true), sc = L * (W0.sfScale || 1); m.scale.setScalar(sc); m.position.set(0, my, pb.min.z + sc / 2); g.add(m); hide.forEach(o => { o.visible = false; });
+    if (!pb.isEmpty()) { const L = pb.max.z - pb.min.z, m = SFGUN[id].clone(true), sc = L * (W0.sfScale || 1); m.scale.setScalar(sc); m.position.set(0, my, pb.min.z + sc / 2); g.add(m); sfSplitMag(id, att, parts, g, m, my); hide.forEach(o => { o.visible = false; });
       const U = SFGUN[id].userData, rail = my + U.rail * sc; let om = null; g.traverse(o => { if (o.isMesh && o.userData.optic && o.visible) { const b = new THREE.Box3().setFromObject(o); om = om ? om.union(b) : b; } });
       if (om) { const d = rail - om.min.y; g.traverse(o => { if (o.userData.optic) o.position.y += d; }); sightY += d; } /* seat the attachment optic on the model's real rail */
       else if (U.hasOptic && gid !== 'pistol' && gid !== 'launcher' && id !== 'rpg') sightY = optic('reddot', 0.04, rail); /* the model came with a dot sight: give it our see-through one */

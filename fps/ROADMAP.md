@@ -198,3 +198,9 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] Pond reeds/cattails are thick box stalks: replace with thin alpha-cut reed cards (or a Sketchfab plant), clumped at the water's edge — each reed clump is now 5 tufts of crossed alpha-cut blade cards (straw-green, swaying with the grass wind) plus 4 slim cattails on 5 mm stems.
 ### #98 Killstreak and world vehicles
 - [ ] Replace the code-built jet, bomber, attack helicopter, UAV and missile with Sketchfab aircraft
+
+### #103 Spawn audit (user: "make sure the spawns are still working like they should, similar to how CoD works")
+- [x] Audited all 9 maps × TDM/FFA (12 players, bots scattered over the map, 40 respawns each): TDM 0 spawns in enemy sight on every map, nearest enemy ≥ 18 m (Salvage Yard ≥ 10 m). Fixes: the fixed 18 m safety radius / 9 m edge margin / 7–14 m buddy radius now scale with map size (tiny maps could never be "safe" before); list spawns sit on the terrain height; when the first 56 random picks hold no safe spot (FFA), a 240-sample search runs (Millbrook FFA 6/40 seen → 0). Rules as in CoD: home base at match start, never in an enemy's sight, away from enemies, near teammates in TDM, flip when the home base is camped.
+### #93 progress
+- [x] Sketchfab guns: the magazine is cut out of the single mesh by island detection (welded triangle islands, the tall one under the bore nearest the procedural magazine; small pieces inside it come along) — real magazine drops/seats on reload for smg, mp5, vector, mini, rpk, sniper, fifty, dmr, semi, scar, burst, blackout, krig, mpistol. UMP / auto shotgun / tactical / bullpup have the mag fused into the receiver (static). Tube/top/belt guns excluded.
+- [ ] Reload pose: the gun swings bottom-right and the support hand leaves the frame — keep the gun centred-low and tilted so the mag change is visible (CoD framing)
