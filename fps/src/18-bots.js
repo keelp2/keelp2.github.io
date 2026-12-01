@@ -371,6 +371,7 @@ class Enemy {
   }
   die(head, silent, killer) {
     this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false; if (this.glint) this.glint.visible = false;
+    if (this.bot && pvpOn() && !silent) pickups.push(new Pickup('ammo', this.pos.x, this.pos.y, this.pos.z, true)); /* Scavenger bag where they fell */
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
       this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
     if (this.laser) this.laser.visible = false;

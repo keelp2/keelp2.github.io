@@ -3027,13 +3027,14 @@ class Pickup {
     g.position.copy(this.pos); world.group.add(g);
   }
   update(dt, t) {
+    if (this.type === 'health' || (!this.temp && pvpOn())) { this.mesh.visible = false; return true; } /* like CoD: health only regenerates; multiplayer has no map pickups (Scavenger bags from kills only) */
     if (!this.active) { this.timer -= dt; if (this.timer <= 0) { this.active = true; this.mesh.visible = true; } return true; }
     if (this.temp) { this.life -= dt; if (this.life <= 0) { world.group.remove(this.mesh); return false; } this.mesh.visible = this.life > 4 || Math.floor(t * 8) % 2 === 0; }
     this.inner.rotation.y += dt * 1.6; this.inner.position.y = 0.45 + Math.sin(t * 3 + this.pos.x) * 0.08;
     if (!player.alive) return true;
     const dx = player.pos.x - this.pos.x, dz = player.pos.z - this.pos.z, dy = player.pos.y - this.pos.y;
     if (dx * dx + dz * dz < 1.3 * 1.3 && dy > -1 && dy < 1.6) {
-      if (MP.active) { // multiplayer: the host decides who gets it
+      if (MP.active && !this.temp) { // multiplayer: the host decides who gets the map's pickups (a Scavenger bag is yours alone)
         if (MP.pickPending < 0 && this.wants()) { const k = this.idx; MP.pickPending = k; netSend({ t: 'pickreq', k }); setTimeout(() => { if (MP.pickPending === k) MP.pickPending = -1; }, 1000); }
         return true;
       }
@@ -3053,8 +3054,8 @@ class Pickup {
       if (this.type === 'ammo') {
         let any = false;
         carry.forEach(i => { const w = WEAPONS[i]; if (isFinite(w.res) && inv[i].res < w.maxRes) { inv[i].res = Math.min(w.maxRes, inv[i].res + w.pickup); any = true; } });
-        if (player.grenades < cls().nadeMax) { player.grenades++; any = true; }
-        if (any || force) { took = true; showHint('+AMMO  +GRENADE', '#ffc933'); }
+        const scav = this.temp && pvpOn(); if (!scav && player.grenades < cls().nadeMax) { player.grenades++; any = true; }
+        if (any || force) { took = true; showHint(scav ? 'SCAVENGER  +AMMO' : '+AMMO  +GRENADE', '#ffc933'); }
       }
       return took;
   }
@@ -3823,6 +3824,7 @@ class Enemy {
   }
   die(head, silent, killer) {
     this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false; if (this.glint) this.glint.visible = false;
+    if (this.bot && pvpOn() && !silent) pickups.push(new Pickup('ammo', this.pos.x, this.pos.y, this.pos.z, true)); /* Scavenger bag where they fell */
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
       this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
     if (this.laser) this.laser.visible = false;
@@ -4958,8 +4960,7 @@ function onKill(e, head) {
   killFeed(settings.name || 'You', '#ffd27a', killLabel(), head, e.T.name + '  +' + pts, null, true);
   hitMarker(true, head); if (head) { sfx.play('head'); showHint('HEADSHOT', '#ff6b5a'); }
   const r = Math.random();
-  if (r < 0.22) pickups.push(new Pickup('ammo', e.pos.x, e.pos.y, e.pos.z, true));
-  else if (r < 0.34) pickups.push(new Pickup('health', e.pos.x, e.pos.y, e.pos.z, true));
+  if (r < 0.22) pickups.push(new Pickup('ammo', e.pos.x, e.pos.y, e.pos.z, true)); /* no health drops: like MW3 Survival, health regenerates and armor is bought */
 }
 
 // ============================================================ PLAYER COMBAT
@@ -6570,7 +6571,8 @@ function handleGame(d) {
     case 'pane': { const pn = panes[num(d.i, -1)]; if (pn) breakPane(pn, false, true); break; }
     case 'hm': if (d.to === MP.myId && game.state === 'play') hitMarker(!!d.kill, false, d.k === 'stun' ? 'stun' : 'nade'); break;
     case 'die': {
-      const victim = d.id, killer = typeof d.by === 'string' ? d.by : victim; if (r && victim !== MP.myId) { const sp = spatial(r.pos); sfx.voice('death', { pos: sp.pos, vol: sp.vol * 1.8, pitch: 95 + (hashStr(String(victim)) % 60) }); }
+      const victim = d.id, killer = typeof d.by === 'string' ? d.by : victim; if (r && victim !== MP.myId && pvpOn()) pickups.push(new Pickup('ammo', r.pos.x, r.pos.y, r.pos.z, true)); /* Scavenger bag where they fell (each player grabs their own) */
+      if (r && victim !== MP.myId) { const sp = spatial(r.pos); sfx.voice('death', { pos: sp.pos, vol: sp.vol * 1.8, pitch: 95 + (hashStr(String(victim)) % 60) }); }
       killFeed(killer === victim ? null : pname(killer), null, wShort(d.w), !!d.head && killer !== victim, pname(victim), null, killer === MP.myId || victim === MP.myId);
       { const KP = MP.players[killer], VP = MP.players[victim]; if (killer !== victim && KP && killer !== MP.myId) { KP.lifeK = (KP.lifeK || 0) + 1; feedStreak(KP.name, KP.lifeK, false); } if (VP && (VP.lifeK || 0) >= 5 && killer !== victim) feedEnded(killer === MP.myId ? 'You' : pname(killer), victim === MP.myId ? 'Your' : VP.name, VP.lifeK, killer === MP.myId || victim === MP.myId); if (victim === MP.myId && killer !== victim) game.nemesis = killer; if (killer !== victim) game.firstBlood = game.firstBlood || killer !== MP.myId; }
       if (killer === MP.myId && victim !== MP.myId) mpKillConfirm(victim, !!d.head);

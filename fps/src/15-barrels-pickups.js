@@ -99,13 +99,14 @@ class Pickup {
     g.position.copy(this.pos); world.group.add(g);
   }
   update(dt, t) {
+    if (this.type === 'health' || (!this.temp && pvpOn())) { this.mesh.visible = false; return true; } /* like CoD: health only regenerates; multiplayer has no map pickups (Scavenger bags from kills only) */
     if (!this.active) { this.timer -= dt; if (this.timer <= 0) { this.active = true; this.mesh.visible = true; } return true; }
     if (this.temp) { this.life -= dt; if (this.life <= 0) { world.group.remove(this.mesh); return false; } this.mesh.visible = this.life > 4 || Math.floor(t * 8) % 2 === 0; }
     this.inner.rotation.y += dt * 1.6; this.inner.position.y = 0.45 + Math.sin(t * 3 + this.pos.x) * 0.08;
     if (!player.alive) return true;
     const dx = player.pos.x - this.pos.x, dz = player.pos.z - this.pos.z, dy = player.pos.y - this.pos.y;
     if (dx * dx + dz * dz < 1.3 * 1.3 && dy > -1 && dy < 1.6) {
-      if (MP.active) { // multiplayer: the host decides who gets it
+      if (MP.active && !this.temp) { // multiplayer: the host decides who gets the map's pickups (a Scavenger bag is yours alone)
         if (MP.pickPending < 0 && this.wants()) { const k = this.idx; MP.pickPending = k; netSend({ t: 'pickreq', k }); setTimeout(() => { if (MP.pickPending === k) MP.pickPending = -1; }, 1000); }
         return true;
       }
@@ -125,8 +126,8 @@ class Pickup {
       if (this.type === 'ammo') {
         let any = false;
         carry.forEach(i => { const w = WEAPONS[i]; if (isFinite(w.res) && inv[i].res < w.maxRes) { inv[i].res = Math.min(w.maxRes, inv[i].res + w.pickup); any = true; } });
-        if (player.grenades < cls().nadeMax) { player.grenades++; any = true; }
-        if (any || force) { took = true; showHint('+AMMO  +GRENADE', '#ffc933'); }
+        const scav = this.temp && pvpOn(); if (!scav && player.grenades < cls().nadeMax) { player.grenades++; any = true; }
+        if (any || force) { took = true; showHint(scav ? 'SCAVENGER  +AMMO' : '+AMMO  +GRENADE', '#ffc933'); }
       }
       return took;
   }
