@@ -4348,6 +4348,7 @@ function botPlayerDie() {
   if (k && k.stat) k.stat.kills++; if (BD.teams && k) BD.teamKills[k.team]++;
   { const tc = t => (BD.teams && t >= 0 ? (t ? '#ff7a7a' : '#7ac4ff') : null); killFeed(k ? k.name : null, k ? tc(k.team) : null, k && k.W ? k.W.short : '', !!BD.lastHead, BD.stats[0].name, tc(0), true); }
   player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
+  if (k && k._pid) potgKillcam(k._pid);
   if (k) { killedByCard({ name: k.name, color: BD.teams ? (k.team ? '#ff7a7a' : '#7ac4ff') : '#ff7a7a', weapon: k.W ? k.W.name : '', dist: k.pos.distanceTo(player.pos), head: !!BD.lastHead, hp: k.hp, maxHp: k.maxHp, nemesis: game.nemesis === k && (k.lifeK || 0) >= 2 }); showMsg('', '', 0.01); } else showMsg('ELIMINATED', '', 3); checkBotEnd(); if (k && k._pid) potgKillcam(k._pid);
 }
 function checkBotEnd() { if (BD.teams) { for (const t of [0, 1]) if (BD.teamKills[t] >= BD.limit) endBotMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + BD.limit + ' kills'); return; } const top = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); if (top.kills >= BD.limit) endBotMatch(top.name + ' reached the kill limit'); }
@@ -7784,7 +7785,7 @@ function potgPick() { // CoD-style scoring: kills, headshots, kill chains, long 
   return best && POTG.frames.length > 10 ? best : null;
 }
 // Killcam: when you die, replay the last few seconds through your killer's eyes while you wait to respawn
-function potgKillcam(id) { if (!MP.active || !POTG.on || !id || !POTG.actors[id]) return; game.killcamQ = { id, t: POTG.t, at: game.time + 0.8 }; MP.respawnT = Math.max(MP.respawnT, 4.4); } // online only
+function potgKillcam(id) { if (!(MP.active || game.mode === 'botdm') || !POTG.on || !id || !POTG.actors[id]) return; game.killcamQ = { id, t: POTG.t, at: game.time + 0.8 }; MP.respawnT = Math.max(MP.respawnT, 4.4); } // online and Bot Deathmatch
 function killcamTick(dt) {
   const Q = game.killcamQ; if (Q && !game.potg && !player.alive && game.time >= Q.at) { game.killcamQ = null; const t1 = Math.min(Q.t + 0.9, POTG.t), ev = POTG.ev.filter(e => e.type === 'kill' && e.t >= Q.t - 0.5 && e.t <= Q.t + 0.5);
     startPotg(() => {}, { id: Q.id, sc: 0, n: 1, t0: Math.max(0, t1 - 3.4), t1, kills: ev }, true); }
@@ -7798,7 +7799,7 @@ function startPotg(done, Bk, killcam) {
   const ids = new Set(); for (const f of fr) for (const a of f.a) ids.add(a[0]);
   for (const id of ids) { const I = POTG.actors[id]; if (!I) continue; const ch = makeCharacter(I.kind || 'knight', { weapon: (fr[0].a.find(a => a[0] === id) || [])[7] || 'rifle', faction: I.faction, seed: I.seed, byClass: I.human, troop: I.troop }); ch.group.visible = false; world.group.add(ch.group); ghosts[id] = ch; }
   const ov = $('potgov') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'potgov' }));
-  ov.innerHTML = killcam ? `<div class="ptitle"><small>KILLCAM</small><b>${esc(A.name.toUpperCase())}</b><i>HOW YOU WENT DOWN</i></div><div class="pcall" id="potgCall"></div><div class="pscope" id="potgScope"></div><div class="pskip">${gp.on ? 'A' : 'SPACE / CLICK'} — SKIP</div>` : `<div class="ptitle"><small>PLAY OF THE GAME</small><b>${esc(A.name.toUpperCase())}</b><i>${B.n > 1 ? ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'RAMPAGE'][Math.min(5, B.n)] : 'CLUTCH ELIMINATION'}</i></div><div class="pcall" id="potgCall"></div><div class="pscope" id="potgScope"></div><div class="pskip">${gp.on ? 'A' : 'SPACE / CLICK'} — SKIP</div>`;
+  ov.innerHTML = killcam ? `<div class="ptitle"><small>KILLCAM</small><b>${esc(A.name.toUpperCase())}</b><i>${(() => { const k = B.kills[B.kills.length - 1]; const ha = (fr[fr.length - 1].a.find(x => x[0] === B.id) || [])[7], W = k && (WEAPONS.find(x => x.id === k.w) || (k.w !== 'nade' && !KS_FEED[k.w] && WEAPONS.find(x => x.id === ha)) || WEAPONS.find(x => x.short === k.w)); return k && k.w ? esc(String(W ? W.name : KS_FEED[k.w] || k.w).toUpperCase()) + (k.h ? ' · HEADSHOT' : '') : 'HOW YOU WENT DOWN'; })()}</i></div><div class="pcall" id="potgCall"></div><div class="pscope" id="potgScope"></div><div class="pskip">${gp.on ? 'A' : 'SPACE / CLICK'} — SKIP</div>` : `<div class="ptitle"><small>PLAY OF THE GAME</small><b>${esc(A.name.toUpperCase())}</b><i>${B.n > 1 ? ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'RAMPAGE'][Math.min(5, B.n)] : 'CLUTCH ELIMINATION'}</i></div><div class="pcall" id="potgCall"></div><div class="pscope" id="potgScope"></div><div class="pskip">${gp.on ? 'A' : 'SPACE / CLICK'} — SKIP</div>`;
   ov.className = 'on' + (killcam ? ' kc' : ''); if (killcam) $('hud').classList.add('kcmode'); else { $('hud').classList.add('potgmode'); $('feed').innerHTML = ''; } $('hint').textContent = ''; hud.hintT = 0; // killcam keeps the score bar up
   game.potg = { t: B.t0, B, fr, ghosts, hidden, done, ei: POTG.ev.findIndex(e => e.t >= B.t0), cam: null, kc: 0, skip: false, real: 0, killcam: !!killcam };
   if (!killcam) { game.state = 'potg'; sfx.play('levelup'); }

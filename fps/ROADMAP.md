@@ -170,7 +170,7 @@ Map rules to design and audit against (from the user's level-design notes): thre
 ### #91 Loading screens
 - [x] CoD-style loading screen per map: full-bleed map art (a real in-engine render of the map), map name + location + mode, a gameplay tip, objective/intel line, a progress bar that reflects real loading, smooth fade into the match intro — done: baked HD map art (now also SALVAGE YARD), mode line, map name, blinking location line (`MAPLOC`), description, OBJECTIVE panel per mode, tip, progress bar + % driven by real asset streaming (weapon GLBs, Sketchfab guns, vehicles; capped 8 s, 2.5 s online) then the build, and a 0.45 s fade into the intro.
 ### #92 Killcam
-- [ ] Killcam from the killer's eyes: first-person view with their weapon model and aim, slow-motion on the final shot, red "KILLCAM" frame, killer name/weapon card, skippable; final killcam at match end like CoD; works for bots and online
+- [x] Killcam from the killer's eyes: first-person view with their weapon model and aim, slow-motion on the final shot, red "KILLCAM" frame, killer name/weapon card, skippable; final killcam at match end like CoD; works for bots and online — done: the recorded replay already ran through the killer's eyes online (their aim, stance, ADS zoom, weapon viewmodel, tracers, slow-mo on the final shot, skippable); now also in Bot Deathmatch, with a red KILLCAM frame, the killer's weapon (+ HEADSHOT) under their name, and the end-of-match Play of the Game as the final killcam.
 
 ## Batch 8b — user reports (2026-12-01)
 ### #99 Stray object in view
