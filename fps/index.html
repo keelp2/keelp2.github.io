@@ -342,7 +342,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 @media (max-height:900px){.milay{height:118px}}
 .pvhint{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.12em;color:var(--mut);pointer-events:none}
 /* ---------- loading screen ---------- */
-#loading{position:fixed;inset:0;z-index:50;display:none;background:#05070a}
+#creditsPanel{position:fixed;inset:0;z-index:60;display:none;background:rgba(0,0,0,.7);align-items:center;justify-content:center}#creditsPanel.on{display:flex}#creditsPanel .cpbox{width:min(760px,92vw);max-height:80vh;overflow:auto;background:#0d1117;border:1px solid rgba(255,255,255,.12);padding:22px 26px;font-size:13px;line-height:1.6;color:#c8d0da}#creditsPanel h3{margin:0 0 10px;letter-spacing:.2em;color:#fff}#creditsPanel a{color:var(--acc)}#creditBtn{}#loading{position:fixed;inset:0;z-index:50;display:none;background:#05070a}
 #loading.on{display:block}#loading.fade{opacity:0;transition:opacity .45s ease-in}.ldloc{display:block;font-style:normal;font-size:13px;letter-spacing:.22em;color:#9fb0c2;margin:-2px 0 12px;text-transform:uppercase}.ldloc:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff5a3c;margin-right:9px;box-shadow:0 0 8px #ff5a3c;animation:ldblink 1.2s infinite}@keyframes ldblink{50%{opacity:.25}}.ldobj{margin-top:14px;padding:10px 14px;border-left:3px solid var(--acc);background:rgba(0,0,0,.35);font-size:14px;color:#e6ebf1;max-width:620px}.ldobj b{display:block;font-size:11px;letter-spacing:.3em;color:var(--acc);margin-bottom:3px}.ldpct{position:absolute;right:48px;bottom:48px;font:700 11px/1 monospace;letter-spacing:.2em;color:#9fb0c2}
 .ldbg{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:saturate(1.1);transform:scale(1.04);animation:ldpan 6s ease-out forwards}
 @keyframes ldpan{to{transform:scale(1.12)}}
@@ -479,12 +479,13 @@ img.thumb.tall{height:110px;object-fit:cover}
 <tr><td>D-pad <kbd>▲</kbd></td><td>Class ability</td></tr><tr><td>D-pad <kbd>▼</kbd></td><td>Armory (survival) · 1st/3rd person</td></tr><tr><td>hold <kbd>View</kbd></td><td>Scoreboard</td></tr><tr><td><kbd>Menu</kbd></td><td>Pause</td></tr>
 <tr><th colspan="2">In menus</th></tr><tr><td>D-pad / stick</td><td>Move highlight</td></tr><tr><td><kbd>A</kbd> / <kbd>B</kbd></td><td>Select / back</td></tr><tr><td><kbd>LB</kbd> / <kbd>RB</kbd></td><td>Switch tab</td></tr><tr><td><kbd>Menu</kbd></td><td>Deploy</td></tr></table></div></section>
     </main>
-    <footer class="mfoot"><span class="hints"><kbd>LB</kbd><kbd>RB</kbd> tabs · <kbd>A</kbd> select · <kbd>B</kbd> back · <kbd>Menu</kbd> deploy</span><span class="credit">Soldiers: MakeHuman (CC0) via ara3d · Mixamo-style rig · Surface photos: Poly Haven (CC0) · Weapon, vehicle &amp; map-layout models via Sketchfab (CC-BY 4.0: TastyTony, tedpermana, Renafox, 42manako, Mark Peters, Space_One, A Certain Duck, iedalton, SIpriv, bilgehan.korkmaz, Victor Ogbuka, plank_de, Wikiti, Sousinho, ebuchij animeshnik, A.I.R, GhInko, polbrainstorm, wallstreetgoat, Eugene Flerko, BAMEN — see models/*/CREDITS.md) · Everything else generated in code.</span></footer>
+    <footer class="mfoot"><span class="hints"><kbd>LB</kbd><kbd>RB</kbd> tabs · <kbd>A</kbd> select · <kbd>B</kbd> back · <kbd>Menu</kbd> deploy</span><span class="credit"><a href="#" id="creditsBtn" onclick="document.getElementById('creditsPanel').classList.add('on');return false">Credits &amp; licences</a> · Soldiers, textures, weapons, vehicles, props, arms and map layouts by CC0 / CC-BY 4.0 artists · Everything else generated in code.</span></footer>
   </div>
 </div>
 
 <div id="outroov"><div class="obanner"><h2 id="outroTitle">VICTORY</h2><p id="outroWhy"></p></div></div>
 <div id="introov"><div id="ifade"></div><i class="lb t"></i><i class="lb b"></i><div class="icard"><small id="introMode"></small><h2 id="introMap"></h2><p id="introObj"></p></div><div id="introCount"></div></div>
+<div id="creditsPanel" onclick="if(event.target===this)this.classList.remove('on')"><div class="cpbox"><h3>CREDITS &amp; LICENCES</h3><p>Soldiers: MakeHuman (CC0) via ara3d · Mixamo-style rig · Surface photos: Poly Haven (CC0) · Weapon, vehicle &amp; map-layout models via Sketchfab (CC-BY 4.0: TastyTony, tedpermana, Renafox, 42manako, Mark Peters, Space_One, A Certain Duck, iedalton, SIpriv, bilgehan.korkmaz, Victor Ogbuka, plank_de, Wikiti, Sousinho, ebuchij animeshnik, A.I.R, GhInko, polbrainstorm, wallstreetgoat, Eugene Flerko, BAMEN — see models/*/CREDITS.md) · Everything else generated in code.</p><p>Full per-file credits (author, source link, licence, changes): <a href="models/guns/CREDITS.md" target="_blank">weapons</a> · <a href="models/vehicles/CREDITS.md" target="_blank">vehicles</a> · <a href="models/aircraft/CREDITS.md" target="_blank">aircraft</a> · <a href="models/props/CREDITS.md" target="_blank">props (CC0)</a> · <a href="models/props/sf/CREDITS.md" target="_blank">props (CC-BY)</a> · <a href="models/arms/CREDITS.md" target="_blank">arms</a> · <a href="models/maps/CREDITS.md" target="_blank">map layouts</a></p><button class="big" onclick="document.getElementById('creditsPanel').classList.remove('on')">CLOSE</button></div></div>
 <div id="loading"><div class="ldbg" id="ldbg"></div><div class="ldshade"></div>
   <div class="ldtop"><span class="logo">CALL OF <span>DOODIE</span></span></div>
   <div class="ldinfo"><small id="ldmode">SURVIVAL</small><h2 id="ldmap">MAP</h2><em class="ldloc" id="ldloc"></em><p id="lddesc"></p><div class="ldobj"><b>OBJECTIVE</b><span id="ldobj"></span></div></div>
@@ -576,7 +577,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=20261201205308"></script>
+<script src="game.js?v=20261201205522"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>
