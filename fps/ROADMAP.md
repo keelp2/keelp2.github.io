@@ -164,6 +164,12 @@ Map rules to design and audit against (from the user's level-design notes): thre
 ### #92 Killcam
 - [ ] Killcam from the killer's eyes: first-person view with their weapon model and aim, slow-motion on the final shot, red "KILLCAM" frame, killer name/weapon card, skippable; final killcam at match end like CoD; works for bots and online
 
+## Batch 8b — user reports (2026-12-01)
+### #99 Stray object in view
+- [ ] A grey slab floats in the viewmodel (seen with the .300 short carbine + RPG loadout, right of centre at mid height): find which viewmodel part it is and remove/fix it; check every Sketchfab gun for leftover procedural parts during idle, reload, sprint and inspect
+### #100 Footstep volume by movement
+- [ ] Verify footstep loudness follows CoD rules for you, bots and online players: sprint loudest, normal walk, slow walk (Alt) and crouch much quieter (near-silent at distance), ADS walk quiet; same for what bots can hear; fix anything that doesn't
+
 ## Batch 9 — replace boxes and code with Sketchfab assets (user request 2026-12-01)
 The Sketchfab API token is saved on the environment (proxy-injected for api.sketchfab.com; downloads come from sketchfab-prod-media.s3.amazonaws.com, already allowed). Only take downloadable models licensed CC0 / CC-BY / CC-BY-SA (never NonCommercial / NoDerivatives / "Standard"), credit each in a CREDITS.md next to the files and the menu footer, keep each GLB small (≤ ~1.5 MB, textures ≤ 1024 px, `conv/bl_any.py`-style Blender conversion with --disable-autoexec), keep collision boxes as they are so gameplay and nav never change, and keep the procedural version as the fallback while a model loads. Search: `curl https://api.sketchfab.com/v3/search?type=models&downloadable=true&q=...` (licence in `license.label`); download: `/v3/models/{uid}/download` → `gltf.url`; convert KHR spec-gloss materials to metal-rough before Blender.
 ### #93 Magazines and moving parts on the Sketchfab guns
