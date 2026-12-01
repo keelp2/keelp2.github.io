@@ -396,6 +396,8 @@ function buildGun(id, att = {}, withHands = true) {
         const mg = GUNMDL.m4.clone(true); mg.scale.setScalar(0.01); mg.position.set(0, -0.044, -0.16); g.add(mg); mg.updateMatrixWorld(true); let magM = null; const hideRear = O !== 'iron';
         mg.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.name === 'Magazine') magM = o; if (hideRear && /^(Sight|Sight_2|Switch1|Switch2)$/.test(o.name)) o.visible = false; });
         if (magM) { const MG = parts.mag = sub(); MG.attach(magM); extMag(MG, 0.0); }
+        { const P = {}; mg.traverse(o => { if (/^(Charging_Handle|Ejector|Ejector_Lid|Trigger)$/.test(o.name) && !P[o.name]) P[o.name] = o; }); /* moving parts: the bolt face cycles in the port, the dust cover flips open, the trigger moves, the charging handle racks */
+          const rec = o => o && { o, p: o.position.clone(), r: o.rotation.clone() }; parts.act = { ch: rec(P.Charging_Handle), bolt: rec(P.Ejector), dust: rec(P.Ejector_Lid), trig: rec(P.Trigger), open: false }; }
         sightY = O === 'iron' ? 0.0725 : optic(O, 0.03, 0.052);
         hands([-0.03, -0.084], [0.3, 0.0215]);
         mz = muzzle(att.muzzle, 0.589, 0.022, 0.009, null); my = 0.022; eject = [0.1, 0.01, 0.03]; parts.model = 'm4a1'; break; }

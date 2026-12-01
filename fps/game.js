@@ -5064,6 +5064,8 @@ function buildGun(id, att = {}, withHands = true) {
         const mg = GUNMDL.m4.clone(true); mg.scale.setScalar(0.01); mg.position.set(0, -0.044, -0.16); g.add(mg); mg.updateMatrixWorld(true); let magM = null; const hideRear = O !== 'iron';
         mg.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.name === 'Magazine') magM = o; if (hideRear && /^(Sight|Sight_2|Switch1|Switch2)$/.test(o.name)) o.visible = false; });
         if (magM) { const MG = parts.mag = sub(); MG.attach(magM); extMag(MG, 0.0); }
+        { const P = {}; mg.traverse(o => { if (/^(Charging_Handle|Ejector|Ejector_Lid|Trigger)$/.test(o.name) && !P[o.name]) P[o.name] = o; }); /* moving parts: the bolt face cycles in the port, the dust cover flips open, the trigger moves, the charging handle racks */
+          const rec = o => o && { o, p: o.position.clone(), r: o.rotation.clone() }; parts.act = { ch: rec(P.Charging_Handle), bolt: rec(P.Ejector), dust: rec(P.Ejector_Lid), trig: rec(P.Trigger), open: false }; }
         sightY = O === 'iron' ? 0.0725 : optic(O, 0.03, 0.052);
         hands([-0.03, -0.084], [0.3, 0.0215]);
         mz = muzzle(att.muzzle, 0.589, 0.022, 0.009, null); my = 0.022; eject = [0.1, 0.01, 0.03]; parts.model = 'm4a1'; break; }
@@ -6549,6 +6551,11 @@ function updateCamera(dt) {
   if (m.warhead) m.warhead.visible = inv[wst.cur].mag > 0 || (wst.reloading && wst.reloadT < wst.reloadTotal * 0.45);
   if (m.slide) m.slide.position.z = (inv[wst.cur].mag === 0 ? 1 : Math.max(m.slideT, (vm.inspChk || 0) * 0.55)) * 0.028; // slide locks back on empty; press check on inspect
   if (m.cyl) { m.cylRot = damp(m.cylRot || 0, m.cylTarget || 0, 18, dt); m.cyl.rotation.z = m.cylRot; }
+  if (m.act) { const A = m.act, empty = inv[wst.cur].mag === 0 && !wst.reloading; if (m.slideT > 0.5) A.open = true; /* model units are cm, muzzle toward -z: back = +z */
+    if (A.bolt) A.bolt.o.position.z = A.bolt.p.z + (empty ? 1 : m.slideT) * 3.2; /* bolt locks back on empty */
+    if (A.dust) A.dust.o.rotation.z = A.dust.r.z + (A.open ? 1.5 : 0);
+    if (A.trig) A.trig.o.rotation.x = A.trig.r.x - m.slideT * 0.35;
+    if (A.ch) { let pull = 0; if (wst.reloading && wst.rlEmpty) { const p = 1 - wst.reloadT / wst.reloadTotal; pull = smooth(0.77, 0.81, p) * (1 - smooth(0.83, 0.86, p)); } A.ch.o.position.z = A.ch.p.z + pull * 7; } }
   if (m.mag) { let my = 0; if (wst.reloading && !w.shell) { const p = 1 - wst.reloadT / wst.reloadTotal; my = p < 0.14 ? 0 : p < 0.3 ? (p - 0.14) / 0.16 : p < 0.42 ? 1 : p < 0.62 ? 1 - (p - 0.42) / 0.2 : 0;
       if (wst.rlEmpty && p >= 0.14 && !m.dropped) { m.dropped = true; dropMag(m); } if (wst.rlEmpty && p > 0.14 && p < 0.42) my = 1; } /* an empty mag falls free; the hand comes back with a fresh one */
     if (!wst.reloading) m.dropped = false; m.mag.position.y = -my * 0.22 - (!wst.reloading && /^(ar|ak|bullpup)$/.test(rlStyle(w)) ? (vm.inspChk || 0) * 0.05 : 0); m.mag.visible = my < 0.95;
