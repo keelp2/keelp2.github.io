@@ -6279,7 +6279,15 @@ function updateCamera(dt) {
     if (vm.insp > 0.001) { const T = 3.2, p = clamp(1 - Math.max(0, wst.inspT) / T, 0, 1), e = (a, b) => smooth(a, b, p), k = vm.insp, side = e(0.05, 0.3) * (1 - e(0.42, 0.62)), flip = e(0.48, 0.66) * (1 - e(0.82, 0.98));
       const heavy = w.cat === 'LMG' || w.cat === 'SNIPER' ? 0.7 : 1, pist = w.cat === 'PISTOL';
       rz += k * (side * 0.95 - flip * 0.5) * heavy; ry += k * (side * 0.55 - flip * 0.18) * heavy; rx += k * (side * 0.12 - flip * 0.12 + Math.sin(p * 9) * 0.01);
-      x -= k * (side * 0.07 - flip * 0.02) * (pist ? 0.6 : 1); y += k * (side * 0.035 + flip * 0.015); z -= k * (side * 0.03 - flip * 0.03) * (pist ? 0.5 : 1); } } /* the flip shows the ejection side and top without swinging the stock into your face */
+      x -= k * (side * 0.07 - flip * 0.02) * (pist ? 0.6 : 1); y += k * (side * 0.035 + flip * 0.015); z -= k * (side * 0.03 - flip * 0.03) * (pist ? 0.5 : 1);
+      /* a family-specific check between the two looks: mag check, press check, bolt check, lid peek, port check, tube check */
+      const chk = k * e(0.28, 0.34) * (1 - e(0.44, 0.5)), st = rlStyle(w); vm.inspChk = chk;
+      if (st === 'pistol') { rx += chk * 0.35; rz -= chk * 0.25; y += chk * 0.02; }
+      else if (st === 'bolt') { rz += chk * 0.45; x += chk * 0.02; }
+      else if (st === 'belt') { rx += chk * 0.3; rz -= chk * 0.3; }
+      else if (st === 'launcher') { rx += chk * 0.25; ry -= chk * 0.2; }
+      else if (w.cat === 'SHOTGUN') { rz += chk * 0.6; ry += chk * 0.1; }
+      else { rz -= chk * 0.35; rx -= chk * 0.08; y -= chk * 0.01; } } else vm.inspChk = 0; } /* the flip shows the ejection side and top without swinging the stock into your face */
   if (wst.switchT > 0) { const k = wst.switchT / w.swap; y -= k * 0.35; rx -= k * 0.6; }
   if (P.revK) { y -= P.revK * 0.32; rx -= P.revK * 0.7; rz += P.revK * 0.5; x += P.revK * 0.08; } // gun lowered aside while you work on a teammate
   if (!P.alive) y -= 0.5;
@@ -6301,11 +6309,11 @@ function updateCamera(dt) {
   if (m.pump) { wst.pumpT = Math.max(0, wst.pumpT - dt); const k = wst.pumpT > 0 ? Math.sin((1 - wst.pumpT / 0.45) * Math.PI) : 0; m.pump.position.z = k * 0.07; }
   m.slideT = Math.max(0, (m.slideT || 0) - dt * 14);
   if (m.warhead) m.warhead.visible = inv[wst.cur].mag > 0 || (wst.reloading && wst.reloadT < wst.reloadTotal * 0.45);
-  if (m.slide) m.slide.position.z = (inv[wst.cur].mag === 0 ? 1 : m.slideT) * 0.028; // slide locks back on empty
+  if (m.slide) m.slide.position.z = (inv[wst.cur].mag === 0 ? 1 : Math.max(m.slideT, (vm.inspChk || 0) * 0.55)) * 0.028; // slide locks back on empty; press check on inspect
   if (m.cyl) { m.cylRot = damp(m.cylRot || 0, m.cylTarget || 0, 18, dt); m.cyl.rotation.z = m.cylRot; }
   if (m.mag) { let my = 0; if (wst.reloading && !w.shell) { const p = 1 - wst.reloadT / wst.reloadTotal; my = p < 0.14 ? 0 : p < 0.3 ? (p - 0.14) / 0.16 : p < 0.42 ? 1 : p < 0.62 ? 1 - (p - 0.42) / 0.2 : 0;
       if (wst.rlEmpty && p >= 0.14 && !m.dropped) { m.dropped = true; dropMag(m); } if (wst.rlEmpty && p > 0.14 && p < 0.42) my = 1; } /* an empty mag falls free; the hand comes back with a fresh one */
-    if (!wst.reloading) m.dropped = false; m.mag.position.y = -my * 0.22; m.mag.visible = my < 0.95;
+    if (!wst.reloading) m.dropped = false; m.mag.position.y = -my * 0.22 - (!wst.reloading && /^(ar|ak|bullpup)$/.test(rlStyle(w)) ? (vm.inspChk || 0) * 0.05 : 0); m.mag.visible = my < 0.95;
     { const st = rlStyle(w), rk = (st === 'ak' ? 0.32 : st === 'bullpup' ? 0.12 : st === 'pistol' ? 0 : 0.06) * (wst.reloading ? Math.min(1, my * 1.6) : 0); /* the new mag goes in at an angle and rocks home about its front lip */
       if (!m.magTop) m.magTop = new V3();
       m.mag.rotation.x = rk; const T = m.magTop, c = Math.cos(rk), s = Math.sin(rk); m.mag.position.y += T.y - (T.y * c - T.z * s); m.mag.position.z = T.z - (T.y * s + T.z * c); } }
