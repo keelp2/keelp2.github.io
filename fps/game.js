@@ -5352,7 +5352,7 @@ function armsAttach(parts, g, R, L) {
   A.gripR = R.clone(); A.restL = L ? L.clone() : null;
   /* the hands' wrap: right palm on the back of the pistol grip, fingers round to the left; left hand under the handguard, fingers up the far side */
   A.wantR = armsBasis(new V3(-1, -0.3, -0.35), new V3(-0.25, 0.75, -0.6)); A.wantL = armsBasis(new V3(0.9, 0.45, -0.15), new V3(0.1, 0.25, -1));
-  A.rollR = -1.57; A.rollL = 0; A.curlAxis = 'x'; A.curlR = 0.95; A.curlL = 0.85;
+  A.rollR = -1.57; A.rollL = 0; A.curlAxis = 'x'; A.curlR = 0.95; A.curlL = 0.7;
   A.fingers = { R: [], L: [] }; root.traverse(o => { if (!o.isBone) return; const n = o.name.replace(/_\d+$/, ''), mm = /^Finger_(\d)_(\d)(R|L)$/.exec(n); if (mm && +mm[2] >= 1) A.fingers[mm[3]].push({ b: o, f: +mm[1], j: +mm[2], q0: o.quaternion.clone() }); });
   parts.arms = A; armsPose(parts); return A; }
 function armsCurl(A) { const ax = A.curlAxis === 'z' ? new V3(0, 0, 1) : A.curlAxis === 'y' ? new V3(0, 1, 0) : new V3(1, 0, 0), q = new THREE.Quaternion();
@@ -5375,7 +5375,7 @@ function armsPose(m) { const A = m.arms; if (!A) return; const g = A.root.parent
   const R = A.gripR, wR = R.clone().add(new V3(0.055, -0.005, 0.035)), SR = R.clone().add(new V3(0.12, -0.27, 0.46)); /* wrist sits back from the palm point along the fingers */
   const qR = new THREE.Quaternion().setFromAxisAngle(new V3().setFromMatrixColumn(A.wantR, 0), A.rollR).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(A.wantR, A.R.basis0.clone().transpose())));
   armsSolve(SR, A.R, wR, new V3(0.5, -1, 0.1), qR);
-  if (A.restL && m.lhand) { const LH = m.lhand; LH.updateMatrix(); const Lnow = A.restL.clone().applyMatrix4(LH.matrix), wL = Lnow.clone().add(new V3(-0.06, -0.055, 0.03).applyQuaternion(LH.quaternion)), SL = A.restL.clone().add(new V3(-0.17, -0.27, 0.46));
+  if (A.restL && m.lhand) { const LH = m.lhand; LH.updateMatrix(); const Lnow = A.restL.clone().applyMatrix4(LH.matrix), wL = Lnow.clone().add(new V3(-0.06, -0.072, 0.03).applyQuaternion(LH.quaternion)), SL = A.restL.clone().add(new V3(-0.17, -0.27, 0.46));
     const qL = LH.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new V3().setFromMatrixColumn(A.wantL, 0), A.rollL)).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(A.wantL, A.L.basis0.clone().transpose())));
     armsSolve(SL, A.L, wL, new V3(-0.6, -1, 0.15), qL); }
   else { const SL = R.clone().add(new V3(-0.2, -0.28, 0.42)); armsSolve(SL, A.L, R.clone().add(new V3(-0.06, -0.03, 0.02)), new V3(-0.6, -1, 0.1), null); }
