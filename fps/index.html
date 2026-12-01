@@ -97,7 +97,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #potgov .pskip{position:absolute;right:4%;bottom:6%;font-size:12px;letter-spacing:.2em;color:#9aa3ad}
 @keyframes ptin{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}@keyframes pcpop{0%{opacity:0;transform:scale(1.4)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 #hud.potgmode>*:not(#feed):not(#hint):not(#xh):not(#hit){opacity:0!important}
-#hud.kcmode>*:not(#feed):not(#hint):not(#top):not(#xh):not(#hit){opacity:0!important}#potgov.kc .ptitle{bottom:20%}
+#hud.kcmode>*:not(#feed):not(#hint):not(#top):not(#xh):not(#hit):not(#kbcard){opacity:0!important}#potgov.kc .ptitle{bottom:20%}
 #protcue{position:absolute;top:63%;left:0;right:0;text-align:center;font-size:12px;letter-spacing:.2em;color:#8fd4ff;text-shadow:0 0 8px rgba(80,170,255,.8),0 1px 3px #000;opacity:0;transition:opacity .25s;pointer-events:none}
 #hint{position:absolute;top:58%;left:0;right:0;text-align:center;font-size:14px;letter-spacing:.15em;color:#ffcf6b;text-shadow:0 1px 4px #000;opacity:0}
 #hp{position:absolute;left:18px;bottom:18px;padding:10px 14px;width:270px}
@@ -350,6 +350,11 @@ img.thumb.tall{height:110px;object-fit:cover}
 .ldinfo{position:absolute;left:48px;bottom:120px;max-width:760px}.ldinfo small{letter-spacing:.3em;color:#ffb27a;font-weight:700}.ldinfo h2{margin:6px 0 8px;font-size:68px;letter-spacing:.1em;font-weight:900;line-height:1}.ldinfo p{color:#c8d0da;font-size:15px;line-height:1.5;margin:0}
 .ldtip{position:absolute;left:48px;right:48px;bottom:62px;font-size:13px;color:#dfe5ec}.ldtip b{color:var(--acc);letter-spacing:.2em;margin-right:8px}
 .ldbar{position:absolute;left:48px;right:48px;bottom:40px;height:4px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}.ldbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .5s ease-out}
+#kbcard{position:absolute;left:50%;bottom:11%;transform:translate(-50%,12px);min-width:340px;padding:10px 34px 12px;text-align:center;opacity:0;transition:opacity .25s,transform .25s;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.62) 18%,rgba(0,0,0,.62) 82%,rgba(0,0,0,0));border-top:2px solid rgba(255,90,74,.75);font-family:var(--hf);pointer-events:none}
+#kbcard.on{opacity:1;transform:translate(-50%,0)}#kbcard small{display:block;font:600 11px var(--hf);letter-spacing:.3em;color:#c9cfb8}#kbcard small em{font-style:normal;color:#ff5a4a;margin-left:8px;letter-spacing:.2em}
+#kbcard b{display:block;font:700 30px var(--hf);letter-spacing:.06em;text-shadow:0 2px 6px #000;margin:2px 0 4px}
+#kbcard .kbw{display:flex;justify-content:center;gap:12px;font:600 13px var(--hf);letter-spacing:.12em;color:#e8e2c0}#kbcard .kbw i{font-style:normal;color:#ff6b5a}#kbcard .kbw u{text-decoration:none;color:#b7bca8}
+#kbcard .kbhp{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:6px;font:600 10px var(--hf);letter-spacing:.2em;color:#9aa092}#kbcard .kbhp div{width:120px;height:4px;background:rgba(255,255,255,.15)}#kbcard .kbhp p{margin:0;height:100%;background:#ff5a4a}
 /* ---------- CoD-style HUD skin: no panels, dark fades behind text, condensed numerals, bullet ticks ---------- */
 #hud{--hf:"Bahnschrift","DIN Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
 #hud .box{background:none;border:0;border-radius:0;backdrop-filter:none}
@@ -570,7 +575,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=20261201063156"></script>
+<script src="game.js?v=20261201063359"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>

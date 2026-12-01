@@ -4143,7 +4143,7 @@ function botPlayerDie() {
   if (k && k.stat) k.stat.kills++; if (BD.teams && k) BD.teamKills[k.team]++;
   { const tc = t => (BD.teams && t >= 0 ? (t ? '#ff7a7a' : '#7ac4ff') : null); killFeed(k ? k.name : null, k ? tc(k.team) : null, k && k.W ? k.W.short : '', !!BD.lastHead, BD.stats[0].name, tc(0), true); }
   player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
-  showMsg('ELIMINATED', k ? 'by ' + k.name : '', 3); checkBotEnd(); if (k && k._pid) potgKillcam(k._pid);
+  if (k) { killedByCard({ name: k.name, color: BD.teams ? (k.team ? '#ff7a7a' : '#7ac4ff') : '#ff7a7a', weapon: k.W ? k.W.name : '', dist: k.pos.distanceTo(player.pos), head: !!BD.lastHead, hp: k.hp, maxHp: k.maxHp, nemesis: game.nemesis === k && (k.lifeK || 0) >= 2 }); showMsg('', '', 0.01); } else showMsg('ELIMINATED', '', 3); checkBotEnd(); if (k && k._pid) potgKillcam(k._pid);
 }
 function checkBotEnd() { if (BD.teams) { for (const t of [0, 1]) if (BD.teamKills[t] >= BD.limit) endBotMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + BD.limit + ' kills'); return; } const top = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); if (top.kills >= BD.limit) endBotMatch(top.name + ' reached the kill limit'); }
 function updateBotMatch(dt) {
@@ -5999,6 +5999,18 @@ function drawRadar() {
   g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(S / 2, S / 2, 12 * R, 0, 7); g.stroke();
 }
 let fpsAcc = 0, fpsN = 0;
+
+// CoD-style "KILLED BY" card while you're down: who, with what, from how far, headshot, how much health they had left, nemesis
+function killedByCard(o) {
+  let el = $('kbcard'); if (!el) { el = document.createElement('div'); el.id = 'kbcard'; $('hud').appendChild(el); }
+  if (!o) { el.classList.remove('on'); return; }
+  const hp = o.hp !== undefined && o.maxHp ? clamp(o.hp / o.maxHp, 0, 1) : null;
+  el.innerHTML = `<small>KILLED BY${o.nemesis ? ' <em>NEMESIS</em>' : ''}</small><b${o.color ? ` style="color:${o.color}"` : ''}>${esc(String(o.name || 'UNKNOWN').toUpperCase())}</b>`
+    + `<div class="kbw"><span>${esc(o.weapon || '')}</span>${o.head ? '<i>HEADSHOT</i>' : ''}${o.dist !== undefined ? `<u>${Math.round(o.dist)} m</u>` : ''}</div>`
+    + (hp !== null ? `<div class="kbhp"><span>HEALTH LEFT</span><div><p style="width:${(hp * 100).toFixed(0)}%"></p></div></div>` : '');
+  el.classList.add('on'); hud.kbT = 0;
+}
+function killedByTick() { const el = $('kbcard'); if (el && el.classList.contains('on') && player.alive) el.classList.remove('on'); }
 // ============================================================ MEDALS — CoD-style pop-ups for your kills, plus killstreak call-outs in the feed
 // Multi-kills (Double → Frenzy), kills in one life (Bloodthirsty 5 → Nuclear 25), and skill medals (Headshot, Longshot,
 // Point Blank, Backstab, First Blood, Revenge, Buzzkill). Up to three stack on screen; extra ones queue behind them.
@@ -6202,6 +6214,7 @@ function hitTick(dt) { /* pops out, snaps in, then fades */
   hm.style.opacity = Math.min(1, k * 3.2); hm.style.setProperty('--g', (4 + e * (hud.hitPop || 3.5)).toFixed(2) + 'px'); hm.style.transform = hud.hitCls === 'kill' ? `scale(${1 + e * 0.25})` : '';
 }
 function updateHUD(dt) {
+  killedByTick();
   const w = WEAPONS[wst.cur], s = inv[wst.cur];
   const alive = enemies.filter(e => !e.dead).length;
   if ((MP.active && MP.mode !== 'surv') || game.mode === 'botdm') {
@@ -7230,7 +7243,9 @@ function mpDie() {
   if (MP.players[by] && MP.players[by].bot) MP.botDeaths = (MP.botDeaths || 0) + 1;
   netSend({ t: 'die', by, head: MP.lastHead, w: by === MP.myId ? '' : MP.lastWeapon || '' });
   killFeed(by === MP.myId ? null : pname(by), null, wShort(by === MP.myId ? '' : MP.lastWeapon || ''), !!MP.lastHead && by !== MP.myId, pname(MP.myId), null, true); /* your own death in your feed (the message goes to everyone else, not back to you) */
-  showMsg('ELIMINATED', by === MP.myId ? 'Respawning…' : 'by ' + pname(by), 3); if (by !== MP.myId) { const ke = enemies.find(e => e.netId === by); potgKillcam(ke ? ke._pid : 'r' + by); }
+  if (by === MP.myId) showMsg('ELIMINATED', 'Respawning…', 3); else { const ke = enemies.find(e => e.netId === by), R = remotes.get(by), kp = ke ? ke.pos : R && (R.pos || (R.group && R.group.position)), W = WEAPONS.find(x => x.id === MP.lastWeapon);
+    killedByCard({ name: pname(by), color: '#ff7a7a', weapon: W ? W.name : wShort(MP.lastWeapon || ''), dist: kp ? kp.distanceTo(player.pos) : undefined, head: !!MP.lastHead, hp: ke ? ke.hp : undefined, maxHp: ke ? ke.maxHp : undefined }); }
+  if (by !== MP.myId) { const ke = enemies.find(e => e.netId === by); potgKillcam(ke ? ke._pid : 'r' + by); }
 }
 // ---- lobby UI
 function openMpScreen() {

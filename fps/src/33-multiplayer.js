@@ -502,7 +502,9 @@ function mpDie() {
   if (MP.players[by] && MP.players[by].bot) MP.botDeaths = (MP.botDeaths || 0) + 1;
   netSend({ t: 'die', by, head: MP.lastHead, w: by === MP.myId ? '' : MP.lastWeapon || '' });
   killFeed(by === MP.myId ? null : pname(by), null, wShort(by === MP.myId ? '' : MP.lastWeapon || ''), !!MP.lastHead && by !== MP.myId, pname(MP.myId), null, true); /* your own death in your feed (the message goes to everyone else, not back to you) */
-  showMsg('ELIMINATED', by === MP.myId ? 'Respawning…' : 'by ' + pname(by), 3); if (by !== MP.myId) { const ke = enemies.find(e => e.netId === by); potgKillcam(ke ? ke._pid : 'r' + by); }
+  if (by === MP.myId) showMsg('ELIMINATED', 'Respawning…', 3); else { const ke = enemies.find(e => e.netId === by), R = remotes.get(by), kp = ke ? ke.pos : R && (R.pos || (R.group && R.group.position)), W = WEAPONS.find(x => x.id === MP.lastWeapon);
+    killedByCard({ name: pname(by), color: '#ff7a7a', weapon: W ? W.name : wShort(MP.lastWeapon || ''), dist: kp ? kp.distanceTo(player.pos) : undefined, head: !!MP.lastHead, hp: ke ? ke.hp : undefined, maxHp: ke ? ke.maxHp : undefined }); }
+  if (by !== MP.myId) { const ke = enemies.find(e => e.netId === by); potgKillcam(ke ? ke._pid : 'r' + by); }
 }
 // ---- lobby UI
 function openMpScreen() {
