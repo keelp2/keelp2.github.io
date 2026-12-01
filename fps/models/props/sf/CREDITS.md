@@ -8,3 +8,7 @@ Converted to GLB (textures 512 px JPEG); geometry unchanged.
 - `pallet.glb` — "Realistic Wooden Pallet (Low-Poly)" by plank_de, CC-BY-4.0, https://sketchfab.com/3d-models/83723a87b7d44bd296a3d7a750b2e781
 - `drum.glb` — "Rusty oil barrel" by Wikiti, CC-BY-4.0, https://sketchfab.com/3d-models/1f88a382a99c4b94a997d087b4964327
 - `drum2.glb` — "Weathered Industrial Oil Drum" by Victor Ogbuka, CC-BY-4.0, https://sketchfab.com/3d-models/468692819f614533b43688e53a472528
+- `door.glb` — "Old wooden door" by Sousinho, CC-BY-4.0, https://sketchfab.com/3d-models/0b1053411bdb4af1b5a78a28887217aa
+- `door2.glb` — "Painted wooden door || Gameready PBR" by ebuchij animeshnik, CC-BY-4.0, https://sketchfab.com/3d-models/cae68b79395249fd9a0c748af3b47b56
+- `metaldoor.glb` — "Steel Portal | Rust Metal Door" by A.I.R, CC-BY-4.0, https://sketchfab.com/3d-models/49c85aa5a6404cf89c63696e7c04497c
+- `acunit.glb` — "Air conditioner external unit | Game-ready model" by GhInko, CC-BY-4.0, https://sketchfab.com/3d-models/b7a9a04e62144bdc85d5580e594b0b22

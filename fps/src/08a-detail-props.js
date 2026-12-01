@@ -2,7 +2,7 @@
 // Crates become real wooden / military crates (instanced, sized to the same collision box, so cover and gameplay don't change),
 // explosive barrels become red steel drums, and kerbside clutter (tyres, sacks, bin bags, gas bottles) is scattered along walls.
 // Models load only when the setting is on; until they arrive a map uses the procedural props, so nothing ever goes missing.
-const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank', 'sf_jersey', 'sf_barrier', 'sf_pallet', 'sf_drum', 'sf_drum2']; /* sf_*: CC-BY Sketchfab models, see models/props/sf/CREDITS.md */
+const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank', 'sf_jersey', 'sf_barrier', 'sf_pallet', 'sf_drum', 'sf_drum2', 'sf_door', 'sf_door2', 'sf_metaldoor', 'sf_acunit']; /* sf_*: CC-BY Sketchfab models, see models/props/sf/CREDITS.md */
 const DPROP = { models: {}, loading: false };
 function dpropLoad() { const full = cinOn('props'); if ((!full && settings.quality === 'low') || !window.BP_GLTF) return; /* light Sketchfab props on every tier but Low; heavy photoscans only with Detailed props */
   const req = DPROP.req || (DPROP.req = {}), ids = (full ? DPROP_IDS : DPROP_IDS.filter(k => k.startsWith('sf_'))).filter(k => !req[k]); ids.forEach(k => { req[k] = 1; }); if (!ids.length) return;
@@ -18,6 +18,9 @@ function dpropClaim(L) { const crates = !dpropReady() ? [] : L.boxes.filter(b =>
   const M = DPROP.models; /* real concrete barriers for the lane cover, real pallets for pallet stacks, real oil drums */
   L._sfJersey = M.sf_jersey ? L.boxes.filter(b => b.m === 'concrete' && b.jersey && !b.noRender) : []; for (const b of L._sfJersey) b.noRender = true;
   L._sfPallet = M.sf_pallet ? L.boxes.filter(b => b.pallet && !b.noRender) : []; for (const b of L._sfPallet) b.noRender = true;
+  const all = L.boxes.concat(L.decor || []); /* facade door panels and AC boxes */
+  L._sfDoor = M.sf_door ? all.filter(b => b.m === 'dark' && !b.noRender && Math.abs(b.y1 - b.y0 - 2.2) < 0.02 && Math.abs(Math.max(b.x1 - b.x0, b.z1 - b.z0) - 1.1) < 0.02 && Math.min(b.x1 - b.x0, b.z1 - b.z0) < 0.1) : []; for (const b of L._sfDoor) b.noRender = true;
+  L._sfAC = M.sf_acunit ? all.filter(b => b.m === 'acunit' && !b.noRender) : []; for (const b of L._sfAC) b.noRender = true;
   L._sfDrum = M.sf_drum ? L.props.filter(p => p.k === 'drum') : []; if (L._sfDrum.length) L.props = L.props.filter(p => p.k !== 'drum');
   return crates; }
 function dpropInstance(id, mats, group) { const M = DPROP.models[id]; if (!M || !mats.length) return; const nm = new THREE.Matrix4(), out = new THREE.Matrix4();
@@ -37,6 +40,13 @@ function dpropBuild(L, crates, group) {
     for (const b of L._sfPallet || []) { const sx = b.x1 - b.x0, sz = b.z1 - b.z0, h = b.y1 - b.y0, n = Math.max(1, Math.round(h / 0.16)), ph = h / n;
       for (let i = 0; i < n; i++) P.push(new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2 + (R() - 0.5) * 0.06, b.y0 + i * ph, (b.z0 + b.z1) / 2 + (R() - 0.5) * 0.06), new THREE.Quaternion().setFromAxisAngle(Y, (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.08), new V3(sx, ph, sz))); }
     for (const p of L._sfDrum || []) { const c = new THREE.Color(p.c || 0x2244aa), k = c.b > c.r || R() < 0.45 ? 'sf_drum' : 'sf_drum2'; D[k].push(new THREE.Matrix4().compose(new V3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(Y, R() * 6.28), new V3(0.6, 0.9, 0.6))); }
+    const DR = { sf_door: [], sf_door2: [], sf_metaldoor: [] }, AC = [], solidAt = (x, y, z) => L.boxes.some(b => !b.noRender && b.m !== 'acunit' && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1);
+    for (const b of L._sfDoor || []) { const k = ['sf_door', 'sf_door2', 'sf_metaldoor'][Math.floor(R() * 3)], Mk = DPROP.models[k], longZ = Mk.size.z >= Mk.size.x, alongX = b.x1 - b.x0 > b.z1 - b.z0, yaw = alongX ? (longZ ? Math.PI / 2 : 0) : (longZ ? 0 : Math.PI / 2);
+      DR[k].push(new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2), new THREE.Quaternion().setFromAxisAngle(Y, yaw), longZ ? new V3(0.09, 2.2, 1.12) : new V3(1.12, 2.2, 0.09))); }
+    for (const b of L._sfAC) { const sx = b.x1 - b.x0, sz = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, cy = (b.y0 + b.y1) / 2, thinX = sx < sz; /* the fan (model +z) faces away from the wall it hangs on */
+      let dir = 1; if (thinX) { if (solidAt(b.x1 + 0.25, cy, cz)) dir = -1; } else if (solidAt(cx, cy, b.z1 + 0.25)) dir = -1;
+      const yaw = thinX ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI); AC.push(new THREE.Matrix4().compose(new V3(cx, b.y0, cz), new THREE.Quaternion().setFromAxisAngle(Y, yaw), new V3(Math.max(sx, sz), b.y1 - b.y0, Math.min(sx, sz)))); }
+    for (const k in DR) dpropInstance(k, DR[k], group); dpropInstance('sf_acunit', AC, group);
     for (const k in J) dpropInstance(k, J[k], group); dpropInstance('sf_pallet', P, group); for (const k in D) dpropInstance(k, D[k], group); }
   /* kerbside clutter along walls: purely visual, never in a doorway or a lane you walk */
   const kinds = ['old_tyre', 'trashbag', 'cement_bag', 'propane_tank'].filter(k => DPROP.models[k]); if (!kinds.length || !world.nav) return;
