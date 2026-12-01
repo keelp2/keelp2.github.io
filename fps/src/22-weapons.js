@@ -666,7 +666,7 @@ function buildGun(id, att = {}, withHands = true) {
   return Object.assign(parts, { g, flash, muzzle: -mz, sightY, eject: eject ? new V3(eject[2], eject[1], -eject[0]) : null, casing, slideT: 0, cylRot: 0 });
 }
 function makeGun(w) {
-  const m = buildGun(w.id, settings.att[w.id] || {}, true);
+  const m = buildGun(w.id, settings.att[w.id] || {}, true); try { applyCamo(m.g, w.id); } catch (e) {}
   if (!w.melee) w.adsPos[1] = -m.sightY; // align the actual sights with the screen centre
   m.g.traverse(o => { if (o.isMesh) o.renderOrder = 1; });
   m.g.visible = false; vmRoot.add(m.g); return m;
@@ -695,6 +695,16 @@ const ATT_OPTS = {
   muzzle: { rifle: 1, ak: 1, scar: 1, bullpup: 1, smg: 1, vector: 1, ump: 1, lmg: 1, dmr: 1, sniper: 1, fifty: 1, pistol: 1, mpistol: 1 },
   mag: { rifle: 1, ak: 1, scar: 1, bullpup: 1, smg: 1, vector: 1, ump: 1, pistol: 1, mpistol: 1, dmr: 1, autoshotgun: 1 },
 };
+/* weapon progression (CoD-style): every gun levels up from its own kills and unlocks attachments; camos come from challenges */
+const WLV = [0, 5, 15, 30, 50, 80, 120], ATT_REQ = { reddot: 2, comp: 2, holo: 3, ext: 3, supp: 4, acog: 5 };
+const CAMOS = [{ id: 'none', name: 'FACTORY' }, { id: 'desert', name: 'DESERT', kills: 25, tint: 0xc8b48a }, { id: 'woodland', name: 'WOODLAND', kills: 50, tint: 0x7a8456 }, { id: 'arctic', name: 'ARCTIC', heads: 25, tint: 0xd8dde2 }, { id: 'gold', name: 'GOLD', kills: 100, heads: 50, gold: true }];
+function wLevel(id) { const k = (typeof STATS !== 'undefined' && STATS.weapons[id] ? STATS.weapons[id].kills : 0); let l = 1; for (let i = 1; i < WLV.length; i++) if (k >= WLV[i]) l = i + 1; return { l, k, next: WLV[l] || null }; }
+const attUnlocked = (id, opt) => settings.unlockAll === true || wLevel(id).l >= (ATT_REQ[opt] || 1);
+function camoUnlocked(id, c) { if (settings.unlockAll === true || !c.kills && !c.heads) return true; const S = typeof STATS !== 'undefined' && STATS.weapons[id] || {}; return (S.kills || 0) >= (c.kills || 0) && (S.heads || 0) >= (c.heads || 0); }
+function applyCamo(g, id) { const cid = (settings.camo || {})[id], C = CAMOS.find(c => c.id === cid); if (!C || C.id === 'none' || !camoUnlocked(id, C)) return; const arm = new Set([sleeveMat, gloveMat, cuffMat]), done = new Map();
+  g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.material || arm.has(o.material) || (o.material.transparent && o.material.opacity < 0.9) || o.material.blending === THREE.AdditiveBlending || o.userData.optic || (o.parent && o.parent.userData.hand)) return;
+    let m = done.get(o.material); if (!m) { m = o.material.clone(); const lum = m.color ? (m.color.r + m.color.g + m.color.b) / 3 : 0.5; m.map = null; /* the camo coats the gun: drop the colour texture, keep its normal/roughness detail */
+      if (C.gold) { m.color = new THREE.Color(0xd4a634); m.metalness = 0.95; m.roughness = 0.28; } else { m.color = new THREE.Color(C.tint).multiplyScalar(0.55 + Math.min(0.45, lum)); if (m.metalness > 0.6) m.metalness = 0.35; } m.needsUpdate = true; done.set(o.material, m); } o.material = m; }); }
 // newer guns share a base model, so they share its attachment options (minus what makes no sense, e.g. a double barrel's mag)
 for (const [id, base, noMag] of [['grau', 'rifle'], ['krig', 'ak'], ['burst', 'rifle'], ['blackout', 'rifle'], ['mp5', 'smg'], ['p90', 'smg'], ['mini', 'smg'], ['mg', 'lmg'], ['rpk', 'lmg'], ['db', 'shotgun', 1], ['slug', 'shotgun', 1], ['semi', 'dmr'], ['bolt', 'sniper'], ['deagle', 'pistol'], ['lever', 'shotgun', 1]]) {
   if (ATT_OPTS.optic[base]) ATT_OPTS.optic[id] = ATT_OPTS.optic[base].slice(); if (ATT_OPTS.muzzle[base] || id === 'lever' || id === 'slug') ATT_OPTS.muzzle[id] = 1; if (ATT_OPTS.mag[base] && !noMag) ATT_OPTS.mag[id] = 1; }
