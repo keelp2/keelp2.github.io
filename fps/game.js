@@ -4179,9 +4179,9 @@ function handMesh(C, A, P, r, sgn, opt = {}) { // C grip centre, A grip axis, P 
   const m = new THREE.Mesh(mergeParts(L), gloveMat), pm = new THREE.Mesh(mergeParts(pad), _padMat); m.castShadow = pm.castShadow = false; return [m, pm]; }
 
 /* real gun models (CC0, models/guns/): loaded in the background; until one arrives that gun is built procedurally, then the viewmodels are rebuilt */
-const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb' };
+const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb', deagle: 'models/guns/deagle.glb' };
 function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunModelsLoad.on = true;
-  for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=1', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); GUNMDL[k] = gl.scene;
+  for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=2', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); GUNMDL[k] = gl.scene;
     try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) { console.warn('gun model rebuild', e); } }, undefined, e => console.warn('gun model failed', f, e)); }
 addEventListener('bp-gltf', gunModelsLoad); setTimeout(gunModelsLoad, 0);
 // Build a weapon. Coordinates: x = forward along the bore (metres), y = up. Converted to three.js (-z forward).
@@ -4251,6 +4251,11 @@ function buildGun(id, att = {}, withHands = true) {
   const O = att.optic || 'iron';
   switch (gid) {
     case 'pistol': { // polymer-frame 9mm service pistol
+      if (id === 'deagle' && GUNMDL.deagle) { /* the real Desert Eagle model (CC0): long axis z, muzzle toward +z → turned round, scaled to 27 cm, fitted to bore, grip and sights */
+        const k = 0.000587, mg = GUNMDL.deagle.clone(true); mg.scale.setScalar(k); mg.rotation.y = Math.PI; mg.position.set(0, -0.0297, -0.052); g.add(mg); mg.updateMatrixWorld(true);
+        const S = parts.slide = sub(), MG = parts.mag = sub(), mv = []; mg.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (/^(Slide|Ironsights_Back|Safety|Safety_Screw|Hammer)$/.test(o.name)) mv.push([o, S]); else if (/^(Magazine|Bullets)$/.test(o.name)) mv.push([o, MG]); });
+        for (const [o, grp] of mv) grp.attach(o); extMag(MG, 0.0);
+        hands([-0.03, -0.05], [-0.035, -0.065, -0.02]); mz = muzzle(att.muzzle, 0.187, 0.029, 0.009, null); my = 0.029; sightY = 0.0484; eject = [0.06, 0.045, 0.016]; parts.model = 'deagle'; break; }
       const S = parts.slide = sub();
       P([[-0.035, 0.013], [0.15, 0.013], [0.158, 0.021], [0.158, 0.036], [0.15, 0.045], [-0.03, 0.045], [-0.035, 0.04]], 0.026, M.steel, S);
       for (let i = 0; i < 7; i++) X(-0.03 + i * 0.006, -0.027 + i * 0.006, 0.017, 0.042, 0.0266, M.black, 0, S);
