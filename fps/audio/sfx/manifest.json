@@ -34,5 +34,45 @@
   "gun_sniper_far": "gun_sniper_far.wav",
   "gun_dmr_far": "gun_dmr_far.wav",
   "gun_pistol_far": "gun_pistol_far.wav",
-  "gun_revolver_far": "gun_revolver_far.wav"
+  "gun_revolver_far": "gun_revolver_far.wav",
+  "step_stone": [
+    "step_stone_1.wav",
+    "step_stone_2.wav",
+    "step_stone_3.wav",
+    "step_stone_4.wav",
+    "step_stone_5.wav",
+    "step_stone_6.wav"
+  ],
+  "step_sand": [
+    "step_sand_1.wav",
+    "step_sand_2.wav",
+    "step_sand_3.wav",
+    "step_sand_4.wav",
+    "step_sand_5.wav",
+    "step_sand_6.wav"
+  ],
+  "step_concrete": [
+    "step_concrete_1.wav",
+    "step_concrete_2.wav",
+    "step_concrete_3.wav",
+    "step_concrete_4.wav",
+    "step_concrete_5.wav",
+    "step_concrete_6.wav"
+  ],
+  "step_metal": [
+    "step_metal_1.wav",
+    "step_metal_2.wav",
+    "step_metal_3.wav",
+    "step_metal_4.wav",
+    "step_metal_5.wav",
+    "step_metal_6.wav"
+  ],
+  "step_dirt": [
+    "step_sand_1.wav",
+    "step_sand_2.wav",
+    "step_sand_3.wav",
+    "step_sand_4.wav",
+    "step_sand_5.wav",
+    "step_sand_6.wav"
+  ]
 }

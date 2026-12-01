@@ -10,5 +10,9 @@ peak-normalised and faded for the game; nothing else was changed. Attribution is
 | `pump_a` | [Gun Reload Sounds](https://opengameart.org/content/gun-reload-sounds) | SpringySpringo |
 | `pump_b` | [Shotgun Reload Sound Effects](https://opengameart.org/content/shotgun-reload-sound-effects) | zer0_sol |
 
-Everything else in the game's audio (suppressed shots, distant tails, mag-out, charging handles, footsteps, explosions, UI)
+| `step_stone_*`, `step_sand_*` (also used for dirt) | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | Fantozzi (posted by qubodup) |
+| `step_concrete_*` | [Footsteps](https://opengameart.org/content/footsteps-0) | GboxMikeFozzy |
+| `step_metal_*` | [Metal footsteps on concrete](https://opengameart.org/content/metal-footsteps-on-concrete) | Thimras |
+
+Everything else in the game's audio (suppressed shots, mag-out, charging handles, wood and grass footsteps, explosions, UI)
 is synthesised at runtime in `src/04-audio.js`; guns without a recording also fall back to the synthesiser.

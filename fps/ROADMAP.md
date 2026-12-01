@@ -71,7 +71,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
   - Done: M4A1 (AR-pattern rifles), AKM (AK family), Desert Eagle (.50), 1911-style 9mm pistol, .357 revolver, sawn-off double barrel, lever-action (.45-70), Lee-Enfield (light bolt sniper) — all CC0, fitted with hands/sights/attachments, mags/slides/cylinder animate. Converters: three.js FBX→GLB in the browser; Blender 4 (`--disable-autoexec`) for .blend/.gltf/.obj, rigs baked, JPEG textures ≤1024 px.
   - Checked and rejected (flat-shaded/untextured, worse than the procedural guns): OGA weapons pack MP5/Uzi/shotgun/sniper, MachineGun.fbx, semi-auto shotgun OBJ, smallarms Dragunov/G3, Benelli M1, Sten, Soviet sniper, KSR-29 (no texture in the file), high-poly AK OBJ (single grey mesh). Still procedural: SMGs, LMGs, pump/auto shotguns, .338/.50 snipers, RPG — needs better CC0 sources (Poly Haven has no guns)
 ### #53 Recorded footsteps
-- [ ] CC0 footstep recordings per surface (concrete, wood, dirt/grass, metal) through the existing step system
+- [x] CC0 footstep recordings per surface (concrete, wood, dirt/grass, metal) through the existing step system — 24 recorded steps (stone, sand/dirt, concrete, metal; 6 each, random pick + pitch jitter) via the sample manifest; wood and grass have no good CC0 take yet so they keep the synthesiser (no more falling back to the concrete sound)
 ### #54 Viewmodel lighting
 - [ ] Gun + hands receive the world's sun shadow direction and environment light so they sit in the scene (no flat studio look)
 ### #55 Wall decals
