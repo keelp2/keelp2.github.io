@@ -5207,14 +5207,22 @@ const nadeVM = new THREE.Group(); { const body = new THREE.Mesh(new THREE.Sphere
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.022, 10), PHONG({ color: 0x6a6a60, specular: 0x666666, shininess: 50 })); top.position.y = 0.042; nadeVM.add(top);
   const spoon = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.06, 0.014), PHONG({ color: 0x8a8a80, specular: 0x777777, shininess: 60 })); spoon.position.set(0.026, 0.02, 0); spoon.rotation.z = -0.25; nadeVM.add(spoon);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0022, 6, 14), PHONG({ color: 0xb0b0a8, specular: 0xffffff, shininess: 80 })); ring.position.set(-0.016, 0.05, 0); ring.rotation.y = Math.PI / 2; nadeVM.add(ring); nadeVM.userData.ring = ring;
-  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.06, 0.09), gloveMat); hand.position.set(0.012, -0.03, 0.02); nadeVM.add(hand);
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.42, 10), sleeveMat); arm.position.set(0.05, -0.11, 0.2); arm.rotation.x = 1.15; nadeVM.add(arm);
+  /* throwing hand: real fingers wrapped round the body, palm behind-right, thumb over the spoon */
+  for (const m of handMesh(new V3(0.004, -0.004, 0.004), new V3(0, -1, 0.25), new V3(0.55, -0.15, 0.85), 0.03, 1, { thumbAl: -0.03 })) nadeVM.add(m);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.42, 14, 8, true), sleeveMat); arm.position.set(0.05, -0.11, 0.2); arm.rotation.x = 1.15; nadeVM.add(arm);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 8, 16), cuffMat); cuff.position.set(0.03, -0.035, 0.065); cuff.rotation.x = 1.15 + Math.PI / 2; nadeVM.add(cuff);
+  /* the support hand that pulls the pin (lives beside the throwing hand, swings in while you cook) */
+  const LH = new THREE.Group(); for (const m of handMesh(new V3(0, 0, 0), new V3(0, 0, -1), new V3(-0.3, -1, 0.2), 0.008, 1, { thumbCurl: 1.2 })) LH.add(m);
+  const la = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.42, 14, 8, true), sleeveMat); la.position.set(-0.08, -0.12, 0.17); la.rotation.set(1.05, 0, 0.45); LH.add(la);
+  const pin = new THREE.Group(), pr = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0022, 6, 14), PHONG({ color: 0xb0b0a8, specular: 0xffffff, shininess: 80 })), pw = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.03, 6), pr.material);
+  pr.rotation.y = Math.PI / 2; pw.rotation.z = Math.PI / 2; pw.position.x = 0.018; pin.add(pr, pw); pin.visible = false; LH.add(pin); LH.visible = false; nadeVM.add(LH); nadeVM.userData.lh = LH; nadeVM.userData.pin = pin;
   nadeVM.visible = false; vmScene.add(nadeVM); }
 function nadeVMKind(kind) { const b = nadeVM.children[0], c = { frag: 0x3e4a30, semtex: 0x8a8a7a, molotov: 0x5a3a18, smoke: 0x6a7a5a, flash: 0x22262a }[kind] || 0x3e4a30;
   b.material.color.setHex(c); b.scale.set(kind === 'molotov' ? 0.8 : 1, kind === 'frag' ? 1.15 : kind === 'molotov' ? 2.2 : kind === 'semtex' ? 0.7 : 1.7, kind === 'molotov' ? 0.8 : 1); }
 const trailMesh = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.4, 24, 1, 0, 1.6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
 trailMesh.position.set(0.02, -0.12, -0.5); trailMesh.renderOrder = 3; vmScene.add(trailMesh);
 function knifeTrail(side, k) { trailMesh.material.opacity = k * 0.34; trailMesh.visible = k > 0.01; trailMesh.rotation.set(-0.25, 0, side > 0 ? 2.1 : -0.55); trailMesh.scale.set(side, 1, 1); }
+const SPOONS = [];
 function updateNadeVM(dt) {
   if (!(WEAPONS[wst.cur].id === 'knife' && wst.swingT > 0)) trailMesh.visible = false;
   nadeVM.visible = ng.on && player.alive; vmRoot.visible = !ng.on; if (!ng.on) return;
@@ -5227,8 +5235,14 @@ function updateNadeVM(dt) {
       x += 0.06 * wind - 0.12 * fol; y += 0.13 * wind + 0.14 * whip * (1 - fol) - 0.42 * fol; z += 0.12 * wind - 0.38 * whip * (1 - fol * 0.5); rx += -0.9 * wind + 1.5 * whip * (1 - fol * 0.3) + 0.4 * fol; rz += -0.35 * wind + 0.5 * fol; ry += 0.3 * wind - 0.5 * fol; }
     else { const back = e(0, rel) * (1 - e(rel, rel * 1.8)), swing = e(rel * 0.6, rel * 1.8), fol = e(rel * 1.6, 1); // underhand: dip back, lob up and forward
       y += -0.1 * back + 0.08 * swing * (1 - fol) - 0.3 * fol; z += 0.08 * back - 0.25 * swing; rx += 0.7 * back - 0.9 * swing; } }
-  nadeVM.position.set(x, y, z); nadeVM.rotation.set(rx, ry, rz); nadeVM.userData.ring.visible = !cook && t <= 0;
+  nadeVM.position.set(x, y, z); nadeVM.rotation.set(rx, ry, rz);
+  { const U = nadeVM.userData, LH = U.lh; if (cook && !ng._ck) ng.pinT = 0.5; ng._ck = cook; ng.pinT = Math.max(0, (ng.pinT || 0) - dt); /* pin pull: reach in, hook the ring, yank it out and away */
+    const pp = ng.pinT > 0 ? 1 - ng.pinT / 0.5 : 1, reach = smooth(0, 0.35, pp), yank = smooth(0.4, 0.7, pp), away = smooth(0.7, 1, pp), inPull = ng.pinT > 0;
+    LH.visible = inPull && t <= 0; if (LH.visible) { const rx0 = -0.016, ry0 = 0.05; LH.position.set(lerp(-0.22, rx0 - 0.004, reach) - 0.09 * yank - 0.1 * away, lerp(-0.2, ry0, reach) + 0.02 * yank - 0.25 * away, lerp(0.1, 0.0, reach) + 0.05 * yank); LH.rotation.set(0, 0, -0.4 * yank); U.pin.visible = yank > 0.05; U.pin.position.set(0.008, 0.004, 0); }
+    U.ring.visible = !cook && t <= 0 || (inPull && yank < 0.05); }
   const held = !(t > rel); nadeVM.children[0].visible = held; nadeVM.children[1].visible = nadeVM.children[2].visible = held;
+  if (!held && ng._held) { const sp = nadeVM.children[2].clone(); sp.visible = true; nadeVM.parent.add(sp); nadeVM.children[2].getWorldPosition(sp.position); sp.userData.v = new V3(0.5, 1.2, -0.6); sp.userData.t = 0; SPOONS.push(sp); } ng._held = held; /* the spoon flips off as it leaves the hand */
+  for (let i = SPOONS.length - 1; i >= 0; i--) { const o = SPOONS[i], U = o.userData; U.t += dt; U.v.y -= 6 * dt; o.position.addScaledVector(U.v, dt); o.rotation.z += 22 * dt; o.rotation.x += 9 * dt; if (U.t > 0.7) { o.parent && o.parent.remove(o); SPOONS.splice(i, 1); } }
 }
 function pointInBox(x, y, z, r) { for (const b of world.boxes) if (!b.dead && x + r > b.x0 && x - r < b.x1 && y + r > b.y0 && y - r < b.y1 && z + r > b.z0 && z - r < b.z1) return true; return !!TERR && y - r < TH(x, z); }
 const smokes = [];

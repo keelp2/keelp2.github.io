@@ -55,7 +55,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #46 Scopes
 - [x] Picture-in-picture magnified view in sniper/ACOG lenses (Settings switch, off on Low), plus a scope glint visible to enemies — ACOG eyepiece shows a live 4× render under an etched chevron + stadia reticle with eye-relief vignette, the view itself only zooms 1.25× so you keep your surroundings (Settings → Scope picture-in-picture: Auto = High/Ultra, On, Off = old full-screen scope); snipers keep the full-screen scope; enemy snipers flash a glint toward whoever they face. `fpshot.js OPTIC=acog ADS=1`
 ### #47 Grenade viewmodel
-- [ ] Throwing arm: pin pull, cook, overhand throw / underhand lob
+- [x] Throwing arm: pin pull, cook, overhand throw / underhand lob — jointed fingers wrapped round the grenade with a cuffed sleeve, the support hand swings in on cook to hook the ring and yank the pin away, the spoon flips off spinning on release (existing overhand/underhand throw arcs kept)
 ### #48 Furnished interiors
 - [ ] Tables, chairs, shelves, beds, rugs in enterable buildings (visual, position-hashed, never blocks doorways or changes cover)
 ### #49 Bullet penetration
