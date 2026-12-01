@@ -81,7 +81,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ## Batch 4 — everything to CoD level (added 2026-12-01)
 ### #57 Throwables
-- [ ] Detailed models (M67-style frag with spoon/pin/fuze, semtex brick with detonator + blinking LED, M18-style smoke can, M84-style perforated flashbang, molotov bottle with liquid + burning rag) in the world and in hand
+- [x] Detailed models (M67-style frag with spoon/pin/fuze, semtex brick with detonator + blinking LED, M18-style smoke can, M84-style perforated flashbang, molotov bottle with liquid + burning rag) in the world and in hand — lathe-turned frag body, taped semtex with detonator + LED that blinks faster with a beep (the frag no longer glows red), banded smoke can, perforated flashbang, glass bottle with fuel + flickering flame on the rag; same models in hand (pin ring hides on cook). `fps/tools/nadestudio.js`
 - [ ] Molotov: real flames (flickering fire billboards carpeting the area, smoke plume, fire light, glass shards, scorch); semtex beeps; flashbang world flash; smoke grenade billows from the can and rolls
 ### #58 Soldiers
 - [ ] Character detail pass: gear (plate carriers, pouches, helmets with NVG mounts), faces/balaclavas, materials matched to the world lighting
