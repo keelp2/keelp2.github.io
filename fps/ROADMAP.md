@@ -110,7 +110,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ## Batch 6 — next CoD gaps (added 2026-12-01)
 ### #69 Menus in the HUD's art direction
-- [ ] Main menu, loadout/create-a-class and post-match screens restyled like MW3 (edge fades, condensed type, olive/white palette, gun preview with stats bars), keeping every control and controller navigation working
+- [x] Main menu, loadout/create-a-class and post-match screens restyled like MW3 (edge fades, condensed type, olive/white palette, gun preview with stats bars), keeping every control and controller navigation working — weapon thumbnails were specks (hidden muzzle flash / PiP parts inflated the framing box): now framed on visible meshes only, fitted to the card and lit with a key + cool rim light, so every gun card shows a proper side profile; the operator preview gets a create-a-class stat block (class, name, damage / fire rate / range / control / handling bars, mag + fire mode) that follows the selected weapon — visible even on short screens where the card bars hide. The menus themselves were already redesigned (#18/#25) and kept their layout and controller navigation.
 ### #70 Procedural gun materials
 - [ ] Remaining procedural guns get worn finishes: edge wear on corners, parkerized/anodized roughness variation, polymer grain, so they sit next to the real models
 ### #71 Mantling

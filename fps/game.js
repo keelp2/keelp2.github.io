@@ -7595,7 +7595,7 @@ function initPreview() {
     cv.addEventListener('pointerdown', e => { drag = e.clientX; cv.setPointerCapture(e.pointerId); PV.idleT = 0; });
     cv.addEventListener('pointermove', e => { if (drag === null) return; PV.userRot = (PV.userRot || 0) + (e.clientX - drag) * 0.012; drag = e.clientX; PV.idleT = 0; });
     cv.addEventListener('pointerup', () => { drag = null; }); cv.addEventListener('wheel', e => { e.preventDefault(); PV.zoom = clamp((PV.zoom || 1) * (e.deltaY > 0 ? 1.08 : 0.93), 0.55, 1.4); PV.idleT = 0; }, { passive: false }); cv.style.cursor = 'grab'; }
-  previewSelect = (id, force) => { if (menuTab === 'loadout' || game.state === 'armory') { PV.weapon = id; PV.mode = 'char'; if (PV.char && PV.obj === PV.char.group) { setCharWeapon(PV.char, id); PV.label = cls().name + ' · ' + WEAPONS[widx(id)].short; $('pvlabel').textContent = PV.label; } else buildPreview(); return; } PV.mode = 'gun'; PV.id = id; PV.hold = 3.5; buildPreview(); }; // in the loadout your operator holds what you pick
+  previewSelect = (id, force) => { if (menuTab === 'loadout' || game.state === 'armory') { PV.weapon = id; PV.mode = 'char'; if (PV.char && PV.obj === PV.char.group) { setCharWeapon(PV.char, id); PV.label = cls().name + ' · ' + WEAPONS[widx(id)].short; $('pvlabel').textContent = PV.label; pvStats(id); } else buildPreview(); return; } PV.mode = 'gun'; PV.id = id; PV.hold = 3.5; buildPreview(); }; // in the loadout your operator holds what you pick
   buildPreview(); makeThumbs();
 }
 function buildPreview() {
@@ -7604,8 +7604,11 @@ function buildPreview() {
   if (PV.mode === 'gun' && PV.id) { const w = WEAPONS[widx(PV.id)], ck = PV.id + JSON.stringify(settings.att[PV.id] || {}), g = (PV.gc || (PV.gc = {}))[ck] || (PV.gc[ck] = buildGun(PV.id, settings.att[PV.id] || {}, false).g); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new V3()); g.position.sub(c); const h = new THREE.Group(); h.add(g); h.position.y = 1.0; PV.obj = h; PV.disc.visible = false;
     const len = box.getSize(new V3()).length(); PV.cam.position.set(0, 1.04, len * 1.45 + 0.05); PV.cam.lookAt(0, 1.0, 0); PV.label = w.name; }
   else { const wpn = PV.weapon && widx(PV.weapon) >= 0 ? PV.weapon : lo.primary, ch = makeCharacter(C.model, { weapon: wpn, faction: 0, seed: PROFILE.id, byClass: true }); ch.showAtt = true; setCharWeapon(ch, wpn); PV.char = ch; PV.obj = ch.group; PV.disc.visible = true; PV.label = C.name + ' · ' + WEAPONS[widx(wpn)].short; }
-  PV.scene.add(PV.obj); $('pvlabel').textContent = PV.label;
+  PV.scene.add(PV.obj); $('pvlabel').textContent = PV.label; pvStats(PV.mode === 'gun' ? PV.id : PV.weapon && widx(PV.weapon) >= 0 ? PV.weapon : lo.primary);
 }
+/* create-a-class style stat block beside the operator: the selected weapon's name, class, bars and magazine */
+function pvStats(id) { const el = $('pvstats'); if (!el) return; const i = widx(id), w = i >= 0 && WEAPONS[i]; if (!w || w.melee) { el.innerHTML = ''; return; }
+  el.innerHTML = `<small>${CAT_NAMES[w.cat] || ''}</small><b>${esc(w.name)}</b>${statBars(w)}<em>${w.mag} rounds · ${w.launcher ? 'rocket' : w.auto && !w.shell ? 'full-auto' : w.shell ? 'pump / semi' : w.bolt ? 'bolt-action' : 'semi-auto'}</em>`; }
 function updatePreview(dt) {
   if (!PV.r || game.state !== 'menu' || !PV.obj) return;
   const cv = PV.r.domElement, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
@@ -7626,7 +7629,13 @@ function snap(obj, camPos, look, w = 220, h = 120) {
 }
 function makeThumbs() { // built in small slices while the browser is idle, so the menu never freezes
   if (!PV.r) return; const jobs = [];
-  for (const w of WEAPONS) jobs.push(() => { const g = buildGun(w.id, {}, false).g, box = new THREE.Box3().setFromObject(g), c = box.getCenter(new V3()); g.position.sub(c); g.rotation.y = Math.PI / 2; const len = box.getSize(new V3()).length(); THUMBS[w.id] = snap(g, new V3(0, 0.03, len * 1.25 + 0.05), new V3(0, 0, 0)); });
+  for (const w of WEAPONS) jobs.push(() => { const gm = buildGun(w.id, {}, false), g = gm.g; if (gm.flash) gm.flash.visible = false; g.rotation.y = Math.PI / 2; g.updateMatrixWorld(true);
+    /* frame only what you'd see: hidden parts (muzzle flash, scope PiP, spare bits) used to blow the box up and leave a speck of a gun */
+    const box = new THREE.Box3(), vis = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; }; g.traverse(o => { if (o.isMesh && vis(o) && !(o.material && (o.material.blending === THREE.AdditiveBlending || o.material.opacity < 0.05))) box.expandByObject(o); });
+    if (box.isEmpty()) box.setFromObject(g); const c = box.getCenter(new V3()), sz = box.getSize(new V3()); g.position.sub(c);
+    const d = Math.max(sz.x / (2 * Math.tan(15 * Math.PI / 180) * (220 / 120)), sz.y / (2 * Math.tan(15 * Math.PI / 180))) * 1.12 + sz.z / 2;
+    const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(0.6, 1, 1.2); const rim = new THREE.DirectionalLight(0xbfd4ff, 1.4); rim.position.set(-1, 0.4, -1); g.add(key, rim);
+    THUMBS[w.id] = snap(g, new V3(0, sz.y * 0.08, d), new V3(0, 0, 0)); });
   for (const k in CLASSES) jobs.push(() => { const ch = makeCharacter(CLASSES[k].model, { weapon: DEFAULT_LO[k][0], faction: 0, seed: 'class-' + k, byClass: true }); ch.group.rotation.y = 0.5; animChar(ch, 0.016, 0, 0); THUMBS['cls_' + k] = snap(ch.group, new V3(0, 1.05, 4.4), new V3(0, 0.98, 0), 160, 160);  });
   let i = 0; const later = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 250 }) : f => setTimeout(f, 16);
   const step = () => { if (game.state === 'play' || game.state === 'potg' || game.state === 'dying') { setTimeout(step, 1500); return; } /* never render thumbnails mid-match: each one is an off-screen render + encode */ const t = performance.now(); while (i < jobs.length && performance.now() - t < 10) { try { jobs[i](); } catch (e) {} i++; }
