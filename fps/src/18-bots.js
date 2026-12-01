@@ -157,8 +157,14 @@ class Enemy {
   }
   update(dt) {
     if (this.dead) {
-      this.deadT += dt; const t = this.deadT, buck = this.fallHead ? 0.05 : 0.18, k = smooth(buck, buck + 0.5, t), drop = smooth(0, buck + 0.2, t), bounce = t > buck + 0.5 && t < buck + 0.75 ? Math.sin((t - buck - 0.5) / 0.25 * Math.PI) * 0.06 : 0;
-      this.group.rotation.x = -this.fallDir * (k * 1.45 - bounce); this.group.rotation.z = (this.fallSide || 0) * k; if (this.inner) this.inner.position.y = -drop * (this.fallHead ? 0.25 : 0.4) * (1 - k * 0.6); /* knees buckle, then the body topples; a headshot drops straight */
+      this.deadT += dt; const t = this.deadT, ty = this.deathType || 'front';
+      if (ty === 'blast' && this.blastV) { /* thrown by the explosion: a ballistic arc with a tumble, then it lies where it lands */ const v = this.blastV, gp = this.group.position, gy = TH(gp.x, gp.z);
+        if (!this.landed) { const nx = gp.x + v.x * dt, nz = gp.z + v.z * dt; if (anyOverlap(nx, gp.y + 0.4, nz, 0.3, 1.0)) { v.x *= -0.2; v.z *= -0.2; } else { gp.x = nx; gp.z = nz; } gp.y += v.y * dt; v.y -= 18 * dt; if (gp.y <= gy && v.y < 0) { gp.y = gy; this.landed = true; } } /* walls stop the throw */ const lk = this.landed ? 1 : Math.min(1, t * 1.6);
+        this.group.rotation.x = -this.fallDir * (lk * 1.5); this.group.rotation.z += (this.landed ? 0 : this.blastSpin * dt); deathPose(this, smooth(0, 0.35, t)); }
+      else { const buck = ty === 'crumple' ? 0.32 : ty === 'back' ? 0.08 : 0.16, fall = ty === 'crumple' ? 0.75 : 0.5, k = smooth(buck, buck + fall, t), drop = smooth(0, buck + 0.25, t), bounce = t > buck + fall && t < buck + fall + 0.25 ? Math.sin((t - buck - fall) / 0.25 * Math.PI) * 0.06 : 0;
+        const lie = ty === 'crumple' ? 1.25 : 1.5; this.group.rotation.x = -this.fallDir * (k * lie - bounce); this.group.rotation.z = (this.fallSide || 0) * k; if (ty === 'spin') this.group.rotation.y = this.deathYaw0 + this.spinDir * smooth(0, 0.6, t) * 2.2;
+        if (this.inner) { this.inner.position.y = -drop * (ty === 'crumple' ? 0.55 : 0.35) * (1 - k * 0.6); if (ty === 'back') { const s = smooth(0, 0.3, t) * 0.35; this.inner.position.z = -s; } } /* a step back from the hit before going down */
+        deathPose(this, smooth(0, ty === 'crumple' ? 0.35 : 0.5, t)); }
       if (this.deadT > 2.5) this.group.position.y -= dt * 0.7;
       if (this.deadT > 4) { world.group.remove(this.group); if (this.glint) world.group.remove(this.glint); if (this.laser) world.group.remove(this.laser); return false; }
       return true;
@@ -377,6 +383,11 @@ class Enemy {
     if (this.bot && pvpOn() && !silent) pickups.push(new Pickup('ammo', this.pos.x, this.pos.y, this.pos.z, true)); /* Scavenger bag where they fell */
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
       this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
+    { /* pick the death: headshots crumple, shots from the front knock them back, from behind pitch them forward, some spin; explosions throw them */
+      const LB = this.lastBlast && game.time - this.lastBlast.t < 0.4 ? this.lastBlast : null, boom = !!LB, f = LB || this.lastHitFrom, gp = this.group.position; this.deathSide = Math.random() < 0.5 ? 1 : -1; this.deathYaw0 = this.group.rotation.y; this.spinDir = Math.random() < 0.5 ? 1 : -1; this._dpSnap = null; this.landed = false;
+      if (boom && f) { const dx = gp.x - f.x, dz = gp.z - f.z, d = Math.hypot(dx, dz) || 1, pw = clamp(6 - d, 2, 4.5); this.deathType = 'blast'; this.blastV = new V3(dx / d * pw, 3.6 + pw * 0.4, dz / d * pw); this.blastSpin = (Math.random() - 0.5) * 6; this.fallDir = -1; }
+      else if (this.fallHead) this.deathType = Math.random() < 0.75 ? 'crumple' : 'back';
+      else this.deathType = Math.random() < 0.22 ? 'spin' : this.fallDir > 0 ? 'back' : 'front'; }
     if (this.laser) this.laser.visible = false;
     this.bodyMat.emissive.setRGB(0, 0, 0); this.bodyMat.color.multiplyScalar(0.5);
     if (silent) return;

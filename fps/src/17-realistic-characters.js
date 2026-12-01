@@ -325,12 +325,27 @@ const SLIDE = { lu: -1.32, ll: 0.1, lf: -0.35, tu: -0.4, tl: 2.0, tf: 0.5, s: -0
    Purely visual — layered on the running animation; hitboxes don't move */
 function charHit(o, from, head, dmg) { if (!o || !o.group) return; const gp = o.group.position, yaw = o.group.rotation.y, dx = from ? from.x - gp.x : 0, dz = from ? from.z - gp.z : 1;
   const fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz, L = Math.hypot(fw, rt) || 1;
-  o.hitK = Math.min(1.2, (o.hitK || 0) * 0.5 + 0.45 + Math.min(dmg || 30, 100) / 160); o.hitFw = fw / L; o.hitRt = rt / L; o.hitHead = !!head; }
+  o.hitK = Math.min(1.4, (o.hitK || 0) * 0.5 + 0.55 + Math.min(dmg || 30, 100) / 120); o.hitFw = fw / L; o.hitRt = rt / L; o.hitHead = !!head; o.hitLeg = !head && Math.random() < 0.3; o.hitArm = Math.random() < 0.5 ? 'Left' : 'Right';
+  o.stagK = Math.min(1, (o.stagK || 0) + 0.35 + Math.min(dmg || 30, 100) / 150); } /* the body is also knocked a step away from the shot */
 function applyHitPose(o, dt) { if (!o.hitK || o.hitK < 0.01 || !o.bones) { if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } return; }
-  const k = o.hitK, B = o.bones, back = -o.hitFw, side = o.hitRt; o.hitK = Math.max(0, k - dt * 3.6);
-  for (const [n, rx, ry, rz] of [['Spine', -0.22 * back, 0.18 * side, 0.1 * side], ['Spine1', -0.18 * back, 0.14 * side, 0.08 * side], ['Spine2', -0.1 * back, 0.1 * side, 0], ['Head', o.hitHead ? -0.75 * back - 0.2 : -0.12 * back, o.hitHead ? 0.4 * side : 0, o.hitHead ? 0.3 * side : 0]]) { const bn = B[n]; if (!bn) continue;
+  const k = o.hitK, B = o.bones, back = -o.hitFw, side = o.hitRt; o.hitK = Math.max(0, k - dt * 3.0);
+  if (o.inner && !o.dead) { o.stagK = Math.max(0, (o.stagK || 0) - dt * 2.6); const sk = Math.sin(Math.min(1, o.stagK) * Math.PI * 0.5) * 0.11; o.inner.position.x = -(o.hitRt || 0) * sk; o.inner.position.z = -(o.hitFw || 0) * sk; } /* stagger: a step back from the hit, then recover */
+  for (const [n, rx, ry, rz] of [['Spine', -0.34 * back, 0.26 * side, 0.14 * side], ['Spine1', -0.26 * back, 0.2 * side, 0.1 * side], ['Spine2', -0.16 * back, 0.14 * side, 0], ['Head', o.hitHead ? -0.95 * back - 0.25 : -0.18 * back, o.hitHead ? 0.5 * side : 0.1 * side, o.hitHead ? 0.35 * side : 0], [o.hitArm + 'Arm', 0.25, 0, o.hitArm === 'Left' ? 0.3 : -0.3], [o.hitArm + 'ForeArm', 0.35, 0, 0], ...(o.hitLeg ? [['RightUpLeg', -0.35, 0, 0], ['RightLeg', 0.7, 0, 0]] : [])]) { const bn = B[n]; if (!bn) continue;
     (o._hrSave || (o._hrSave = [])).push([bn, bn.quaternion.clone()]); _hrE.set(rx * k, ry * k, rz * k); bn.quaternion.multiply(_hrQ.setFromEuler(_hrE)); } }
 const _hrE = new THREE.Euler(), _hrQ = new THREE.Quaternion();
+/* death poses (CoD-style): the limbs collapse from the frozen last frame — knees buckle, spine curls or arches, head flops, arms go loose —
+   shaped by how they died: headshot crumple, shot from the front (fall back, arms fling), from behind (pitch forward), spin, blast */
+const DEATHP = {
+  crumple: { UpLeg: [-1.0, 0, 0], Leg: [2.0, 0, 0], Foot: [-0.6, 0, 0], Spine: [0.3, 0, 0], Spine1: [0.2, 0, 0], Head: [0.55, 0, 0.25], Arm: [0.5, 0, 0.35], ForeArm: [0.5, 0, 0] },
+  back: { UpLeg: [-0.35, 0, 0], Leg: [0.6, 0, 0], Spine: [-0.35, 0, 0], Spine1: [-0.25, 0, 0], Head: [-0.5, 0, 0.2], Arm: [-0.9, 0, 0.6], ForeArm: [0.3, 0, 0] },
+  front: { UpLeg: [-0.7, 0, 0], Leg: [1.3, 0, 0], Spine: [0.45, 0, 0], Spine1: [0.3, 0, 0], Head: [0.35, 0, 0.3], Arm: [0.8, 0, 0.5], ForeArm: [0.6, 0, 0] },
+  spin: { UpLeg: [-0.5, 0, 0], Leg: [1.0, 0, 0], Spine: [0.1, 0.35, 0], Spine1: [0.1, 0.25, 0], Head: [0.3, 0.3, 0.3], Arm: [0.4, 0, 0.8], ForeArm: [0.4, 0, 0] },
+  blast: { UpLeg: [-0.8, 0, 0.2], Leg: [1.2, 0, 0], Spine: [-0.4, 0.2, 0], Spine1: [-0.3, 0, 0], Head: [-0.6, 0, 0.4], Arm: [-1.2, 0, 0.9], ForeArm: [0.8, 0, 0] } };
+function deathPose(o, k) { const B = o.bones, P = DEATHP[o.deathType] || DEATHP.crumple; if (!B) return;
+  if (!o._dpSnap) { o._dpSnap = new Map(); for (const n in B) o._dpSnap.set(B[n], B[n].quaternion.clone()); }
+  const sgn = o.deathSide || 1;
+  for (const [n, e] of Object.entries(P)) for (const sd of n === 'Spine' || n === 'Spine1' || n === 'Head' ? [''] : ['Left', 'Right']) { const bn = B[sd + n]; if (!bn) continue; const q0 = o._dpSnap.get(bn); if (!q0) continue;
+    const mir = sd === 'Right' ? -1 : 1, jit = sd === 'Right' ? 0.85 : 1.1; _hrE.set(e[0] * k * jit, e[1] * k * sgn, e[2] * k * mir * (n === 'Head' ? sgn : 1)); bn.quaternion.copy(q0).multiply(_hrQ.setFromEuler(_hrE)); } }
 function animChar(o, dt, speed, pitch = 0) {
   if (o.gunHolder) o.gunHolder.rotation.x = (o.gun && !o.gun.forePt ? -0.6 : 0) - pitch;
   if (o.mixer) {

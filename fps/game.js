@@ -3985,12 +3985,27 @@ const SLIDE = { lu: -1.32, ll: 0.1, lf: -0.35, tu: -0.4, tl: 2.0, tf: 0.5, s: -0
    Purely visual — layered on the running animation; hitboxes don't move */
 function charHit(o, from, head, dmg) { if (!o || !o.group) return; const gp = o.group.position, yaw = o.group.rotation.y, dx = from ? from.x - gp.x : 0, dz = from ? from.z - gp.z : 1;
   const fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz, L = Math.hypot(fw, rt) || 1;
-  o.hitK = Math.min(1.2, (o.hitK || 0) * 0.5 + 0.45 + Math.min(dmg || 30, 100) / 160); o.hitFw = fw / L; o.hitRt = rt / L; o.hitHead = !!head; }
+  o.hitK = Math.min(1.4, (o.hitK || 0) * 0.5 + 0.55 + Math.min(dmg || 30, 100) / 120); o.hitFw = fw / L; o.hitRt = rt / L; o.hitHead = !!head; o.hitLeg = !head && Math.random() < 0.3; o.hitArm = Math.random() < 0.5 ? 'Left' : 'Right';
+  o.stagK = Math.min(1, (o.stagK || 0) + 0.35 + Math.min(dmg || 30, 100) / 150); } /* the body is also knocked a step away from the shot */
 function applyHitPose(o, dt) { if (!o.hitK || o.hitK < 0.01 || !o.bones) { if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } return; }
-  const k = o.hitK, B = o.bones, back = -o.hitFw, side = o.hitRt; o.hitK = Math.max(0, k - dt * 3.6);
-  for (const [n, rx, ry, rz] of [['Spine', -0.22 * back, 0.18 * side, 0.1 * side], ['Spine1', -0.18 * back, 0.14 * side, 0.08 * side], ['Spine2', -0.1 * back, 0.1 * side, 0], ['Head', o.hitHead ? -0.75 * back - 0.2 : -0.12 * back, o.hitHead ? 0.4 * side : 0, o.hitHead ? 0.3 * side : 0]]) { const bn = B[n]; if (!bn) continue;
+  const k = o.hitK, B = o.bones, back = -o.hitFw, side = o.hitRt; o.hitK = Math.max(0, k - dt * 3.0);
+  if (o.inner && !o.dead) { o.stagK = Math.max(0, (o.stagK || 0) - dt * 2.6); const sk = Math.sin(Math.min(1, o.stagK) * Math.PI * 0.5) * 0.11; o.inner.position.x = -(o.hitRt || 0) * sk; o.inner.position.z = -(o.hitFw || 0) * sk; } /* stagger: a step back from the hit, then recover */
+  for (const [n, rx, ry, rz] of [['Spine', -0.34 * back, 0.26 * side, 0.14 * side], ['Spine1', -0.26 * back, 0.2 * side, 0.1 * side], ['Spine2', -0.16 * back, 0.14 * side, 0], ['Head', o.hitHead ? -0.95 * back - 0.25 : -0.18 * back, o.hitHead ? 0.5 * side : 0.1 * side, o.hitHead ? 0.35 * side : 0], [o.hitArm + 'Arm', 0.25, 0, o.hitArm === 'Left' ? 0.3 : -0.3], [o.hitArm + 'ForeArm', 0.35, 0, 0], ...(o.hitLeg ? [['RightUpLeg', -0.35, 0, 0], ['RightLeg', 0.7, 0, 0]] : [])]) { const bn = B[n]; if (!bn) continue;
     (o._hrSave || (o._hrSave = [])).push([bn, bn.quaternion.clone()]); _hrE.set(rx * k, ry * k, rz * k); bn.quaternion.multiply(_hrQ.setFromEuler(_hrE)); } }
 const _hrE = new THREE.Euler(), _hrQ = new THREE.Quaternion();
+/* death poses (CoD-style): the limbs collapse from the frozen last frame — knees buckle, spine curls or arches, head flops, arms go loose —
+   shaped by how they died: headshot crumple, shot from the front (fall back, arms fling), from behind (pitch forward), spin, blast */
+const DEATHP = {
+  crumple: { UpLeg: [-1.0, 0, 0], Leg: [2.0, 0, 0], Foot: [-0.6, 0, 0], Spine: [0.3, 0, 0], Spine1: [0.2, 0, 0], Head: [0.55, 0, 0.25], Arm: [0.5, 0, 0.35], ForeArm: [0.5, 0, 0] },
+  back: { UpLeg: [-0.35, 0, 0], Leg: [0.6, 0, 0], Spine: [-0.35, 0, 0], Spine1: [-0.25, 0, 0], Head: [-0.5, 0, 0.2], Arm: [-0.9, 0, 0.6], ForeArm: [0.3, 0, 0] },
+  front: { UpLeg: [-0.7, 0, 0], Leg: [1.3, 0, 0], Spine: [0.45, 0, 0], Spine1: [0.3, 0, 0], Head: [0.35, 0, 0.3], Arm: [0.8, 0, 0.5], ForeArm: [0.6, 0, 0] },
+  spin: { UpLeg: [-0.5, 0, 0], Leg: [1.0, 0, 0], Spine: [0.1, 0.35, 0], Spine1: [0.1, 0.25, 0], Head: [0.3, 0.3, 0.3], Arm: [0.4, 0, 0.8], ForeArm: [0.4, 0, 0] },
+  blast: { UpLeg: [-0.8, 0, 0.2], Leg: [1.2, 0, 0], Spine: [-0.4, 0.2, 0], Spine1: [-0.3, 0, 0], Head: [-0.6, 0, 0.4], Arm: [-1.2, 0, 0.9], ForeArm: [0.8, 0, 0] } };
+function deathPose(o, k) { const B = o.bones, P = DEATHP[o.deathType] || DEATHP.crumple; if (!B) return;
+  if (!o._dpSnap) { o._dpSnap = new Map(); for (const n in B) o._dpSnap.set(B[n], B[n].quaternion.clone()); }
+  const sgn = o.deathSide || 1;
+  for (const [n, e] of Object.entries(P)) for (const sd of n === 'Spine' || n === 'Spine1' || n === 'Head' ? [''] : ['Left', 'Right']) { const bn = B[sd + n]; if (!bn) continue; const q0 = o._dpSnap.get(bn); if (!q0) continue;
+    const mir = sd === 'Right' ? -1 : 1, jit = sd === 'Right' ? 0.85 : 1.1; _hrE.set(e[0] * k * jit, e[1] * k * sgn, e[2] * k * mir * (n === 'Head' ? sgn : 1)); bn.quaternion.copy(q0).multiply(_hrQ.setFromEuler(_hrE)); } }
 function animChar(o, dt, speed, pitch = 0) {
   if (o.gunHolder) o.gunHolder.rotation.x = (o.gun && !o.gun.forePt ? -0.6 : 0) - pitch;
   if (o.mixer) {
@@ -4189,8 +4204,14 @@ class Enemy {
   }
   update(dt) {
     if (this.dead) {
-      this.deadT += dt; const t = this.deadT, buck = this.fallHead ? 0.05 : 0.18, k = smooth(buck, buck + 0.5, t), drop = smooth(0, buck + 0.2, t), bounce = t > buck + 0.5 && t < buck + 0.75 ? Math.sin((t - buck - 0.5) / 0.25 * Math.PI) * 0.06 : 0;
-      this.group.rotation.x = -this.fallDir * (k * 1.45 - bounce); this.group.rotation.z = (this.fallSide || 0) * k; if (this.inner) this.inner.position.y = -drop * (this.fallHead ? 0.25 : 0.4) * (1 - k * 0.6); /* knees buckle, then the body topples; a headshot drops straight */
+      this.deadT += dt; const t = this.deadT, ty = this.deathType || 'front';
+      if (ty === 'blast' && this.blastV) { /* thrown by the explosion: a ballistic arc with a tumble, then it lies where it lands */ const v = this.blastV, gp = this.group.position, gy = TH(gp.x, gp.z);
+        if (!this.landed) { const nx = gp.x + v.x * dt, nz = gp.z + v.z * dt; if (anyOverlap(nx, gp.y + 0.4, nz, 0.3, 1.0)) { v.x *= -0.2; v.z *= -0.2; } else { gp.x = nx; gp.z = nz; } gp.y += v.y * dt; v.y -= 18 * dt; if (gp.y <= gy && v.y < 0) { gp.y = gy; this.landed = true; } } /* walls stop the throw */ const lk = this.landed ? 1 : Math.min(1, t * 1.6);
+        this.group.rotation.x = -this.fallDir * (lk * 1.5); this.group.rotation.z += (this.landed ? 0 : this.blastSpin * dt); deathPose(this, smooth(0, 0.35, t)); }
+      else { const buck = ty === 'crumple' ? 0.32 : ty === 'back' ? 0.08 : 0.16, fall = ty === 'crumple' ? 0.75 : 0.5, k = smooth(buck, buck + fall, t), drop = smooth(0, buck + 0.25, t), bounce = t > buck + fall && t < buck + fall + 0.25 ? Math.sin((t - buck - fall) / 0.25 * Math.PI) * 0.06 : 0;
+        const lie = ty === 'crumple' ? 1.25 : 1.5; this.group.rotation.x = -this.fallDir * (k * lie - bounce); this.group.rotation.z = (this.fallSide || 0) * k; if (ty === 'spin') this.group.rotation.y = this.deathYaw0 + this.spinDir * smooth(0, 0.6, t) * 2.2;
+        if (this.inner) { this.inner.position.y = -drop * (ty === 'crumple' ? 0.55 : 0.35) * (1 - k * 0.6); if (ty === 'back') { const s = smooth(0, 0.3, t) * 0.35; this.inner.position.z = -s; } } /* a step back from the hit before going down */
+        deathPose(this, smooth(0, ty === 'crumple' ? 0.35 : 0.5, t)); }
       if (this.deadT > 2.5) this.group.position.y -= dt * 0.7;
       if (this.deadT > 4) { world.group.remove(this.group); if (this.glint) world.group.remove(this.glint); if (this.laser) world.group.remove(this.laser); return false; }
       return true;
@@ -4409,6 +4430,11 @@ class Enemy {
     if (this.bot && pvpOn() && !silent) pickups.push(new Pickup('ammo', this.pos.x, this.pos.y, this.pos.z, true)); /* Scavenger bag where they fell */
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
       this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
+    { /* pick the death: headshots crumple, shots from the front knock them back, from behind pitch them forward, some spin; explosions throw them */
+      const LB = this.lastBlast && game.time - this.lastBlast.t < 0.4 ? this.lastBlast : null, boom = !!LB, f = LB || this.lastHitFrom, gp = this.group.position; this.deathSide = Math.random() < 0.5 ? 1 : -1; this.deathYaw0 = this.group.rotation.y; this.spinDir = Math.random() < 0.5 ? 1 : -1; this._dpSnap = null; this.landed = false;
+      if (boom && f) { const dx = gp.x - f.x, dz = gp.z - f.z, d = Math.hypot(dx, dz) || 1, pw = clamp(6 - d, 2, 4.5); this.deathType = 'blast'; this.blastV = new V3(dx / d * pw, 3.6 + pw * 0.4, dz / d * pw); this.blastSpin = (Math.random() - 0.5) * 6; this.fallDir = -1; }
+      else if (this.fallHead) this.deathType = Math.random() < 0.75 ? 'crumple' : 'back';
+      else this.deathType = Math.random() < 0.22 ? 'spin' : this.fallDir > 0 ? 'back' : 'front'; }
     if (this.laser) this.laser.visible = false;
     this.bodyMat.emissive.setRGB(0, 0, 0); this.bodyMat.color.multiplyScalar(0.5);
     if (silent) return;
@@ -4580,7 +4606,7 @@ const clouds = [];
 function areaDamage(x, y, z, r, dmg, kb, attacker) { // damages enemies / remote players around a point (not the local player)
   let n = 0;
   for (const list of [enemies, remoteList]) for (const e of list) {
-    if (e.dead || isAlly(attacker === 'player' ? PLAYER_T : attacker, e)) continue; const cx = e.pos.x, cy = e.pos.y + e.h * 0.5, cz = e.pos.z, d = Math.hypot(cx - x, cy - y, cz - z); if (d > r) continue;
+    if (e.dead || isAlly(attacker === 'player' ? PLAYER_T : attacker, e)) continue; const cx = e.pos.x, cy = e.pos.y + e.h * 0.5, cz = e.pos.z, d = Math.hypot(cx - x, cy - y, cz - z); if (d > r) continue; e.lastBlast = { x, y, z, t: game.time };
     const f = 1 - (d / r) * 0.5, dx = (cx - x) / (d || 1), dz = (cz - z) / (d || 1);
     if (e.damage(dmg * f, false, { x: dx * kb * f, z: dz * kb * f }, attacker) !== undefined) n++;
   }
@@ -8122,8 +8148,8 @@ function updatePotg(dt) {
   for (const id in G.ghosts) { const ch = G.ghosts[id], a0 = f0.a.find(a => a[0] === id), a1 = f1.a.find(a => a[0] === id) || a0;
     if (!a0) { ch.group.visible = false; continue; }
     if (!a0[6]) { if (!ch._seen) { ch.group.visible = false; continue; } /* died in the clip: drop where they stood, the same fall as in game */
-      if (ch._deadT == null) { ch._deadT = 0; ch._fallDir = Math.random() < 0.5 ? -1 : 1; } ch._deadT += dt * slow; const fk = Math.min(1, ch._deadT / 0.5);
-      ch.group.rotation.x = -ch._fallDir * fk * fk * 1.45; ch.group.position.y = ch._ly - 0.05 * fk; if (ch.mixer) ch.mixer.update(0); continue; }
+      if (ch._deadT == null) { ch._deadT = 0; ch._fallDir = Math.random() < 0.5 ? -1 : 1; const kh = G.B.kills.find(k => POTG.names[k.v] === id); ch.deathType = kh && kh.h ? 'crumple' : ch._fallDir > 0 ? 'back' : 'front'; ch.deathSide = Math.random() < 0.5 ? 1 : -1; ch._dpSnap = null; } ch._deadT += dt * slow; const fk = smooth(ch.deathType === 'crumple' ? 0.3 : 0.12, ch.deathType === 'crumple' ? 1.0 : 0.65, ch._deadT);
+      ch.group.rotation.x = -ch._fallDir * fk * (ch.deathType === 'crumple' ? 1.25 : 1.5); ch.group.position.y = ch._ly - 0.05 * fk; if (ch.mixer) ch.mixer.update(0); deathPose(ch, smooth(0, 0.45, ch._deadT)); continue; } /* same death poses as live play */
     if (ch._deadT != null) { ch._deadT = null; ch.group.rotation.x = 0; } ch._seen = true; ch.group.visible = true;
     let am = fm.a.find(a => a[0] === id) || a0, a2 = f2.a.find(a => a[0] === id) || a1; const jump = (p, q) => Math.abs(p[1] - q[1]) + Math.abs(p[3] - q[3]) > 3 || !p[6] !== !q[6];
     if (jump(am, a0)) am = a0; if (jump(a1, a2)) a2 = a1; const lin = jump(a0, a1);
