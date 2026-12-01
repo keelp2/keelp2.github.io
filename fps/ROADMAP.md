@@ -68,7 +68,8 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ## Batch 3 — biggest remaining visual gaps (added 2026-12-01)
 ### #52 Real gun models
 - [ ] CC0 3D gun models (OpenGameArt) replacing the procedural ones where a good model exists; keep hands, reload/inspect animations, attachments; procedural stays as fallback. Only CC0, credited in fps/models/guns/CREDITS.md
-  - Done so far: M4A1 (AR-pattern rifles), AKM (AK family, mag split for reloads), Desert Eagle (.50 pistol, rig baked, slide + mag animate), lever-action (.45-70), Lee-Enfield (light bolt sniper). Converters: three.js FBX→GLB in the browser, Blender 4 (`--disable-autoexec`) for .blend. Still procedural: SMGs, LMGs, shotguns, .338/.50 snipers, 9mm pistol, revolver — the OGA SMG/shotgun files were untextured/low quality; next look for textured CC0 ones
+  - Done: M4A1 (AR-pattern rifles), AKM (AK family), Desert Eagle (.50), 1911-style 9mm pistol, .357 revolver, sawn-off double barrel, lever-action (.45-70), Lee-Enfield (light bolt sniper) — all CC0, fitted with hands/sights/attachments, mags/slides/cylinder animate. Converters: three.js FBX→GLB in the browser; Blender 4 (`--disable-autoexec`) for .blend/.gltf/.obj, rigs baked, JPEG textures ≤1024 px.
+  - Checked and rejected (flat-shaded/untextured, worse than the procedural guns): OGA weapons pack MP5/Uzi/shotgun/sniper, MachineGun.fbx, semi-auto shotgun OBJ, smallarms Dragunov/G3, Benelli M1, Sten, Soviet sniper, KSR-29 (no texture in the file), high-poly AK OBJ (single grey mesh). Still procedural: SMGs, LMGs, pump/auto shotguns, .338/.50 snipers, RPG — needs better CC0 sources (Poly Haven has no guns)
 ### #53 Recorded footsteps
 - [ ] CC0 footstep recordings per surface (concrete, wood, dirt/grass, metal) through the existing step system
 ### #54 Viewmodel lighting
