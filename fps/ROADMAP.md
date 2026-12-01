@@ -127,7 +127,7 @@ Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item 
 ### #75 Grass and ground plants
 - [x] Grass: muted natural colours (no neon green), thin alpha blades with tip lightening and base darkening, mixed heights, dry/yellow mix on desert maps, small weeds/flowers, denser near walls and fences — new 256 px blade texture: ~95 thin curved blades, each a gradient from dark olive base to sun-bleached tip, ~22% dry straw blades; clumps are three cards at 60° (full from any angle) with a slight random tilt, per-clump brightness variation and 30% sun-dried tint. Density unchanged (performance), flowers kept.
 ### #76 Shipping containers
-- [ ] Freight Yard containers: corrugated side panels (real geometry or normal map), door ends with locking bars and hinges, corner castings, faded paint per container, rust streaks, stencilled IDs/logos
+- [x] Freight Yard containers: corrugated side panels (real geometry or normal map), door ends with locking bars and hinges, corner castings, faded paint per container, rust streaks, stencilled IDs/logos — every container now has darker corner posts with black corner castings top and bottom, top and bottom side rails, and one door end with four locking bars, cams, handles and a door seam (all non-colliding decor, so cover and nav are unchanged); the corrugated photo texture and per-container paint colour were already there. Not done: rust streaks and stencilled IDs (would need a per-container decal atlas).
 ### #77 Wall clutter that reads as placeholders
 - [ ] Flat white/blank rectangles on walls (posters, signs, AC units, boards) get real content: torn posters, painted shop signs, AC units with grilles, electrical boxes, graffiti, so nothing looks like an untextured box
 ### #78 Windows

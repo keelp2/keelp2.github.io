@@ -719,10 +719,16 @@ function container(L, x, z, len, axis, stack = 1, col, y0 = 0, solid = true) { /
   for (let k = 0; k < stack; k++) {
     const y = y0 + k * 2.6, cc = k ? pick([0xa8382a, 0x2f5f8a, 0x3f7a4a, 0xc08a2a, 0x8a8f94]) : c, w = axis === 'x' ? len : 2.44, d = axis === 'x' ? 2.44 : len;
     L.B(x, z, w, d, 2.6, y, 'container', { tint: cc, col: solid });
-    for (const e of [-1, 1]) { // door / end frames
-      if (axis === 'x') L.box(x + e * len / 2 - 0.06, y + 0.05, z - 1.25, x + e * len / 2 + 0.06, y + 2.55, z + 1.25, 'metal', { col: false });
-      else L.box(x - 1.25, y + 0.05, z + e * len / 2 - 0.06, x + 1.25, y + 2.55, z + e * len / 2 + 0.06, 'metal', { col: false });
-    }
+    /* structure that makes it read as a real ISO box: corner posts + castings, top/bottom side rails, and one door end with
+       four locking bars, cams and handles. All decor (no collision), local axis u = along the length, v = across. */
+    const dk = new THREE.Color(cc).multiplyScalar(0.72), P = (u0, y1, v0, u1, y2, v1, m, t) => axis === 'x' ? L.box(x + u0, y + y1, z + v0, x + u1, y + y2, z + v1, m, { col: false, tint: t }) : L.box(x + v0, y + y1, z + u0, x + v1, y + y2, z + u1, m, { col: false, tint: t });
+    const hl = len / 2 + 0.03, hw = 1.25;
+    for (const e of [-1, 1]) for (const f of [-1, 1]) { P(e * hl - 0.1, 0, f * hw - 0.1, e * hl + 0.1, 2.6, f * hw + 0.1, 'container', dk); /* corner post */
+      for (const yy of [0, 2.48]) P(e * hl - 0.13, yy, f * hw - 0.13, e * hl + 0.13, yy + 0.12, f * hw + 0.13, 'metal', 0x2a2a2a); } /* castings */
+    for (const f of [-1, 1]) { P(-hl, 2.46, f * hw - 0.06, hl, 2.6, f * hw + 0.06, 'container', dk); P(-hl, 0, f * hw - 0.07, hl, 0.16, f * hw + 0.07, 'container', dk); } /* side rails */
+    const de = pick([-1, 1]); for (const v of [-0.85, -0.3, 0.3, 0.85]) { P(de * hl, 0.18, v - 0.025, de * hl + de * 0.05, 2.42, v + 0.025, 'metal', 0x9a9a92); /* locking bar */
+      for (const yy of [0.25, 2.3]) P(de * hl, yy, v - 0.05, de * hl + de * 0.07, yy + 0.08, v + 0.05, 'metal', 0x3a3a36); P(de * hl, 1.1, v - 0.02, de * hl + de * 0.1, 1.16, v + 0.16, 'metal', 0x9a9a92); } /* cams + handle */
+    P(de * hl - 0.02, 0.12, -0.01, de * hl + de * 0.03, 2.48, 0.01, 'metal', 0x202020); /* door seam */
   }
 }
 function hesco(L, x0, z0, x1, z1, h = 2.2) { L.box(x0, 0, z0, x1, h, z1, 'hesco'); }
