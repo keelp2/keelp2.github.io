@@ -359,6 +359,10 @@ class Remote {
     this.snaps.push({ w: typeof d.w === 'string' ? d.w : this.weaponId, pitch: clamp(num(d.pt), -1.5, 1.5), t: now, x: p.x, y: p.y, z: p.z, yaw: num(d.yaw), h: clamp(num(d.h, 1.75), 1, 1.8), alive: !!d.alive, dn: !!d.dn });
     if (this.snaps.length > 40) this.snaps.shift();
   }
+  /* the replay records this: the network snapshots interpolated at the render delay, never extrapolated, so a late packet can't put a lurch into a Play of the Game */
+  recState() { const S = this.snaps, n = S.length; if (n < 2) return null; const rt = performance.now() - (this.delay || 80) - 40; let a = S[0], b = S[0], k = 0;
+    if (rt >= S[n - 1].t) a = b = S[n - 1]; else for (let i = n - 1; i > 0; i--) if (S[i - 1].t <= rt) { a = S[i - 1]; b = S[i]; k = clamp((rt - a.t) / Math.max(1, b.t - a.t), 0, 1); break; }
+    if (Math.hypot(b.x - a.x, b.z - a.z) > 6) k = 1; return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), yaw: a.yaw + angDiff(a.yaw, b.yaw) * k, pitch: lerp(a.pitch || 0, b.pitch || 0, k) }; }
   update(dt) {
     const n = this.snaps.length; if (!n) return;
     const rt = performance.now() - (this.delay || 80); let a = this.snaps[n - 1], b = a, k = 0;
