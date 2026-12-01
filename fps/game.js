@@ -879,6 +879,7 @@ class LevelBuilder {
     b.pad = { vy, px, pz }; this.pads.push(b); return b;
   }
   prop(k, x, y, z, s = 1, o = {}) {
+    if (k === 'lantern' && typeof vehReady === 'function' && vehReady()) { (this.vehicles || (this.vehicles = [])).push({ kind: 'streetlamp', x, z, y, ry: o.ry !== undefined ? o.ry : Math.random() * 6.28, fitH: 4.4 * s, lamp: true }); return; } /* real street lamp model */
     const fixed = ['log', 'gable', 'octo', 'coneroof', 'house', 'tower', 'mountain', 'chimney', 'wire', 'laundry'].includes(k);
     const p = Object.assign({ k, x, y, z, s, ry: fixed ? 0 : rand(0, 6.28) }, o); this.props.push(p);
     if (k === 'keg') this.B(x, z, 0.62, 0.62, 0.9 * s, y, 'wood').noRender = true; // you can't walk through barrels
@@ -1921,11 +1922,16 @@ function buildCrossroads(L) {
 
 // ---------------------------------------------------------------- real vehicles (Sketchfab, CC-BY — models/vehicles/CREDITS.md)
 // Loaded at boot; a map built after they arrive places them over the same collision boxes the code-built cars/tanks used.
-const VEH = { models: {}, ids: ['sedan', 'sedan2', 'pickup', 'burnt', 'humvee', 'btr'] };
-function vehLoad() { if (VEH.loading || !window.BP_GLTF) return; VEH.loading = true; for (const id of VEH.ids) window.BP_GLTF.load('models/vehicles/' + id + '.glb?v=1', gl => { gl.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 0.8; } }); VEH.models[id] = gl.scene; }, undefined, e => console.warn('vehicle failed', id, e)); }
+const VEH = { models: {}, ids: ['sedan', 'sedan2', 'pickup', 'burnt', 'humvee', 'btr', 'streetlamp', 'pole'] }, VEH_DIR = { streetlamp: 'models/props/sf/', pole: 'models/props/sf/' };
+function vehLoad() { if (VEH.loading || !window.BP_GLTF) return; VEH.loading = true; for (const id of VEH.ids) window.BP_GLTF.load((VEH_DIR[id] || 'models/vehicles/') + id + '.glb?v=1', gl => { gl.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 0.8; } }); VEH.models[id] = gl.scene; }, undefined, e => console.warn('vehicle failed', id, e)); }
 addEventListener('bp-gltf', vehLoad); setTimeout(vehLoad, 0);
 const vehReady = () => settings.quality !== 'low' && VEH.ids.every(k => VEH.models[k]);
 function vehBuild(L, group) { for (const v of L.vehicles || []) { const M = VEH.models[v.kind]; if (!M) continue; const m = M.clone(true), w = new THREE.Group(); w.add(m);
+    if (v.fitH) { m.updateMatrixWorld(true); let bb = new THREE.Box3().setFromObject(m); const sz = bb.getSize(new V3()); m.scale.multiplyScalar(v.fitH / sz.y); m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m); const c = bb.getCenter(new V3()); m.position.sub(new V3(c.x, bb.min.y, c.z));
+      if (v.lamp) { m.updateMatrixWorld(true); const pts = [], q = new V3(); m.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i += 3) { q.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (q.y > v.fitH * 0.72 && Math.hypot(q.x, q.z) > 0.25) pts.push(q.clone()); } });
+        for (const sg of [1, -1]) { const side = pts.filter(p => (Math.abs(p.x) > Math.abs(p.z) ? p.x : p.z) * sg > 0); if (!side.length) continue; const c2 = side.reduce((a, p) => a.add(p), new V3()).divideScalar(side.length), lo = Math.min(...side.map(p => p.y));
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); bulb.position.set(c2.x, lo + 0.03, c2.z); w.add(bulb); } } /* warm bulbs under each shade */
+      w.position.set(v.x, (v.y || 0) + TH(v.x, v.z) - 0.02, v.z); w.rotation.y = v.ry; group.add(w); continue; }
     m.updateMatrixWorld(true); let bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new V3()); if (sz.x > sz.z) { m.rotation.y = Math.PI / 2; m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m); sz = bb.getSize(new V3()); } /* long axis along z */
     const k = v.len / sz.z; m.scale.multiplyScalar(k); m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m); const c = bb.getCenter(new V3()); m.position.sub(new V3(c.x, bb.min.y, c.z));
     w.position.set(v.x, TH(v.x, v.z) - 0.02, v.z); w.rotation.y = v.ry; group.add(w); } }
