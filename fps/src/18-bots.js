@@ -152,7 +152,7 @@ class Enemy {
       this.deadT += dt; const t = this.deadT, buck = this.fallHead ? 0.05 : 0.18, k = smooth(buck, buck + 0.5, t), drop = smooth(0, buck + 0.2, t), bounce = t > buck + 0.5 && t < buck + 0.75 ? Math.sin((t - buck - 0.5) / 0.25 * Math.PI) * 0.06 : 0;
       this.group.rotation.x = -this.fallDir * (k * 1.45 - bounce); this.group.rotation.z = (this.fallSide || 0) * k; if (this.inner) this.inner.position.y = -drop * (this.fallHead ? 0.25 : 0.4) * (1 - k * 0.6); /* knees buckle, then the body topples; a headshot drops straight */
       if (this.deadT > 2.5) this.group.position.y -= dt * 0.7;
-      if (this.deadT > 4) { world.group.remove(this.group); if (this.laser) world.group.remove(this.laser); return false; }
+      if (this.deadT > 4) { world.group.remove(this.group); if (this.glint) world.group.remove(this.glint); if (this.laser) world.group.remove(this.laser); return false; }
       return true;
     }
     const T = this.T, W = this.W;
@@ -284,7 +284,7 @@ class Enemy {
     this.fireT -= dt;
     const onTarget = t && this.visible && Math.abs(angDiff(this.aimYaw, dYaw)) < 0.12;
     const ready = onTarget && this.seeT > T.reaction * (DIFF[settings.difficulty].react || 1) / Math.max(0.6, this.skill) && this.spawnT <= 0 && this.reloadT <= 0 && this.mag > 0 && dist < (this.W.melee ? 3 : 140);
-    if (T.sniper) {
+    if (T.sniper) { this.glintTick(dt);
       if (this.aimT > 0) { if (!this.visible) { this.aimT = 0; this.laser.visible = false; } else { this.aimT -= dt; this.updateLaser(); if (this.aimT <= 0) { this.laser.visible = false; this.errX *= 0.3; this.errY *= 0.3; this.shoot(dist); this.fireT = rand(2.2, 3.2); } } }
       else if (ready && this.fireT <= 0) { this.aimT = T.aim * (settings.difficulty === 'hard' ? 0.85 : settings.difficulty === 'easy' ? 1.3 : 1); this.laser.visible = true; this.updateLaser(); const sp = spatial(this.pos); sfx.play('charge', { vol: Math.max(0.35, sp.vol), pan: sp.pan }); }
     } else if (ready && this.fireT <= 0) {
@@ -303,6 +303,12 @@ class Enemy {
     mesh.position.copy(from); fx.add(mesh); grenades.push({ pos: from, vel, mesh, t: 2.0, owner: this });
     if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) { sfx.play('throw', spatial(this.pos)); if (this.target === PLAYER_T) showHint('GRENADE!', '#ff6b5a'); }
   }
+  /* scope glint: a sniper looking through his scope flashes sunlight at whoever he's aiming toward, brightest when it's you */
+  glintTick(dt) { if (!this.glint) { this.glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.dot, color: 0xfff4d8, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); this.glint.renderOrder = 4; world.group.add(this.glint); }
+    const g = this.glint, look = this.visible && !this.dead && (this.aimT > 0 || this.seeT > 0.4); this.glintK = damp(this.glintK || 0, look ? 1 : 0, 6, dt); if (this.glintK < 0.02) { g.visible = false; return; }
+    const yaw = this.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), hy = this.pos.y + 1.55 * (this.s || 1); g.position.set(this.pos.x + fx * 0.32, hy, this.pos.z + fz * 0.32);
+    const dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z, L = Math.hypot(dx, dz) || 1, face = Math.max(0, (fx * dx + fz * dz) / L), k = this.glintK * Math.pow(face, 6);
+    g.visible = k > 0.03; g.material.opacity = Math.min(1, k * (0.75 + 0.25 * Math.sin(game.time * 9 + this.pos.x))); g.scale.setScalar((0.25 + L * 0.018) * (0.7 + 0.5 * k)); }
   updateLaser() {
     const g = this.gunPos(_ea), h = playerHead(_eb); h.y -= 0.25; const a = this.laser.geometry.attributes.position.array;
     a[0] = g.x; a[1] = g.y; a[2] = g.z; a[3] = h.x; a[4] = h.y; a[5] = h.z; this.laser.geometry.attributes.position.needsUpdate = true;
@@ -354,7 +360,7 @@ class Enemy {
     return false;
   }
   die(head, silent, killer) {
-    this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false;
+    this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false; if (this.glint) this.glint.visible = false;
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
       this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
     if (this.laser) this.laser.visible = false;

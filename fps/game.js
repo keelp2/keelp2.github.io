@@ -13,7 +13,7 @@ const $ = id => document.getElementById(id);
 const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 
 // ============================================================ SETTINGS
-const settings = { inspect: 'i', xhair: 'cross', xcolor: '#ffffff', invertY: false, adsToggle: false, view: 'first', sens: 1, fov: 85, quality: 'medium', difficulty: 'normal', map: 0, volume: 0.6, primary: 'rifle', secondary: 'pistol', cls: 'assault', music: 0.5, ambience: true };
+const settings = { inspect: 'i', pip: 'auto', xhair: 'cross', xcolor: '#ffffff', invertY: false, adsToggle: false, view: 'first', sens: 1, fov: 85, quality: 'medium', difficulty: 'normal', map: 0, volume: 0.6, primary: 'rifle', secondary: 'pistol', cls: 'assault', music: 0.5, ambience: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('breachpoint') || '{}')); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('breachpoint', JSON.stringify(settings)); } catch (e) {} };
 const QUALITY = { // graphics tiers: each player picks their own (auto-detected the first time)
@@ -3561,7 +3561,7 @@ class Enemy {
       this.deadT += dt; const t = this.deadT, buck = this.fallHead ? 0.05 : 0.18, k = smooth(buck, buck + 0.5, t), drop = smooth(0, buck + 0.2, t), bounce = t > buck + 0.5 && t < buck + 0.75 ? Math.sin((t - buck - 0.5) / 0.25 * Math.PI) * 0.06 : 0;
       this.group.rotation.x = -this.fallDir * (k * 1.45 - bounce); this.group.rotation.z = (this.fallSide || 0) * k; if (this.inner) this.inner.position.y = -drop * (this.fallHead ? 0.25 : 0.4) * (1 - k * 0.6); /* knees buckle, then the body topples; a headshot drops straight */
       if (this.deadT > 2.5) this.group.position.y -= dt * 0.7;
-      if (this.deadT > 4) { world.group.remove(this.group); if (this.laser) world.group.remove(this.laser); return false; }
+      if (this.deadT > 4) { world.group.remove(this.group); if (this.glint) world.group.remove(this.glint); if (this.laser) world.group.remove(this.laser); return false; }
       return true;
     }
     const T = this.T, W = this.W;
@@ -3693,7 +3693,7 @@ class Enemy {
     this.fireT -= dt;
     const onTarget = t && this.visible && Math.abs(angDiff(this.aimYaw, dYaw)) < 0.12;
     const ready = onTarget && this.seeT > T.reaction * (DIFF[settings.difficulty].react || 1) / Math.max(0.6, this.skill) && this.spawnT <= 0 && this.reloadT <= 0 && this.mag > 0 && dist < (this.W.melee ? 3 : 140);
-    if (T.sniper) {
+    if (T.sniper) { this.glintTick(dt);
       if (this.aimT > 0) { if (!this.visible) { this.aimT = 0; this.laser.visible = false; } else { this.aimT -= dt; this.updateLaser(); if (this.aimT <= 0) { this.laser.visible = false; this.errX *= 0.3; this.errY *= 0.3; this.shoot(dist); this.fireT = rand(2.2, 3.2); } } }
       else if (ready && this.fireT <= 0) { this.aimT = T.aim * (settings.difficulty === 'hard' ? 0.85 : settings.difficulty === 'easy' ? 1.3 : 1); this.laser.visible = true; this.updateLaser(); const sp = spatial(this.pos); sfx.play('charge', { vol: Math.max(0.35, sp.vol), pan: sp.pan }); }
     } else if (ready && this.fireT <= 0) {
@@ -3712,6 +3712,12 @@ class Enemy {
     mesh.position.copy(from); fx.add(mesh); grenades.push({ pos: from, vel, mesh, t: 2.0, owner: this });
     if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) { sfx.play('throw', spatial(this.pos)); if (this.target === PLAYER_T) showHint('GRENADE!', '#ff6b5a'); }
   }
+  /* scope glint: a sniper looking through his scope flashes sunlight at whoever he's aiming toward, brightest when it's you */
+  glintTick(dt) { if (!this.glint) { this.glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.dot, color: 0xfff4d8, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); this.glint.renderOrder = 4; world.group.add(this.glint); }
+    const g = this.glint, look = this.visible && !this.dead && (this.aimT > 0 || this.seeT > 0.4); this.glintK = damp(this.glintK || 0, look ? 1 : 0, 6, dt); if (this.glintK < 0.02) { g.visible = false; return; }
+    const yaw = this.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), hy = this.pos.y + 1.55 * (this.s || 1); g.position.set(this.pos.x + fx * 0.32, hy, this.pos.z + fz * 0.32);
+    const dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z, L = Math.hypot(dx, dz) || 1, face = Math.max(0, (fx * dx + fz * dz) / L), k = this.glintK * Math.pow(face, 6);
+    g.visible = k > 0.03; g.material.opacity = Math.min(1, k * (0.75 + 0.25 * Math.sin(game.time * 9 + this.pos.x))); g.scale.setScalar((0.25 + L * 0.018) * (0.7 + 0.5 * k)); }
   updateLaser() {
     const g = this.gunPos(_ea), h = playerHead(_eb); h.y -= 0.25; const a = this.laser.geometry.attributes.position.array;
     a[0] = g.x; a[1] = g.y; a[2] = g.z; a[3] = h.x; a[4] = h.y; a[5] = h.z; this.laser.geometry.attributes.position.needsUpdate = true;
@@ -3763,7 +3769,7 @@ class Enemy {
     return false;
   }
   die(head, silent, killer) {
-    this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false;
+    this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false; if (this.glint) this.glint.visible = false;
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
       this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
     if (this.laser) this.laser.visible = false;
@@ -4169,7 +4175,9 @@ function buildGun(id, att = {}, withHands = true) {
       const tur = add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.022, 12), M.black)); tur.position.set(0, y + 0.024, -cx);
       if (big) { const t2 = add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.022, 12), M.black)); t2.rotation.z = Math.PI / 2; t2.position.set(0.024, y, -cx); }
       else X(cx - 0.03, cx + 0.05, y + 0.014, y + 0.018, 0.004, M.red);
-      const l = add(new THREE.Mesh(new THREE.CircleGeometry(big ? 0.025 : 0.019, 16), M.lens)); l.position.set(0, y, -(cx + (big ? 0.131 : 0.101))); return y; }
+      const l = add(new THREE.Mesh(new THREE.CircleGeometry(big ? 0.025 : 0.019, 16), M.lens)); l.position.set(0, y, -(cx + (big ? 0.131 : 0.101)));
+      if (!big) { const e = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipLensMat())); e.position.set(0, y, -(cx - 0.0962)); e.renderOrder = 2; const rt = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipReticleMat())); rt.position.set(0, y, -(cx - 0.0966)); rt.renderOrder = 3; parts.pip = [e, rt]; e.visible = rt.visible = false; } /* the eyepiece: live magnified picture-in-picture */
+      return y; }
     return 0;
   };
   const muzzle = (kind, mx, my, r, def) => {
@@ -5440,7 +5448,7 @@ function updateCamera(dt) {
   if (P.dnK) camera.position.y -= P.dnK * 0.55; if (P.revK) camera.position.y -= P.revK * 0.45; // downed: on the ground, tilted · reviving: kneel over them
   if (!P.alive) deathCam(game.state === 'dying' ? 1.6 - game.dieT : (game.deadT || 0));
   if (game.nukeEnd && !game.outro && NUKE.gz) nukeCam(); else outroCam();
-  const zoom = lerp(1, w.zoom, wst.ads);
+  const pipOn = pipActive(w), zoom = lerp(1, pipOn ? PIP_EYE_ZOOM : w.zoom, wst.ads); /* with picture-in-picture the view barely zooms: the magnification is in the lens */
   const base = settings.fov + (P.sprinting ? 6 : 0) + (P.sliding ? 8 : 0) + (wst.lock ? 7 : 0); // melee lunge surges the view forward
   const fovT = 2 * Math.atan(Math.tan(base * Math.PI / 360) / zoom) * 180 / Math.PI;
   camera.fov = damp(camera.fov, fovT, 14, dt); camera.updateProjectionMatrix();
@@ -5513,7 +5521,7 @@ function updateCamera(dt) {
   updateCasings(dt);
   vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.flame) m.flame.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);
-  m.g.visible = !(w.scope && a > 0.92);
+  m.g.visible = !(w.scope && !pipOn && a > 0.92); if (m.pip) for (const o of m.pip) o.visible = pipOn && a > 0.05;
   vmCam.fov = 60; updateNadeVM(dt);
 }
 
@@ -5539,6 +5547,21 @@ function dropMag(m) { if (!m.mag) return; const c = m.mag.clone(); m.g.add(c); c
 function tickDroppedMags(dt) { for (let i = dropped.length - 1; i >= 0; i--) { const d = dropped[i]; d.t += dt; d.vy -= 9.8 * dt; d.o.position.y += d.vy * dt; d.o.position.z += d.vz * dt; d.o.rotation.x += d.spin * dt;
   if (d.t > 0.9) { d.o.parent && d.o.parent.remove(d.o); dropped.splice(i, 1); } } }
 function startInspect() { const w = WEAPONS[wst.cur]; if (settings.inspect === 'off' || w.melee || wst.reloading || wst.switchT > 0 || ng.on || !player.alive || wst.inspT > 0) return; wst.inspT = 3.2; sfx.play('mtap', { vol: 0.35 }); }
+
+/* Scope picture-in-picture (ACOG): the world is rendered a second time through a narrow camera into a small target, shown on the eyepiece
+   under an etched chevron reticle. Only while aiming with the optic, and only when the setting allows (Auto = High/Ultra) */
+const PIP_EYE_ZOOM = 1.25, PIP = { rt: null, cam: new THREE.PerspectiveCamera(20, 1, 0.05, 900), mat: null, ret: null };
+const pipActive = w => !!w && w.scopeStyle === 'acog' && (settings.pip === 'on' || (settings.pip !== 'off' && HQ));
+function pipLensMat() { if (PIP.mat) return PIP.mat; PIP.rt = new THREE.WebGLRenderTarget(384, 384, { type: THREE.HalfFloatType });
+  return PIP.mat = new THREE.MeshBasicMaterial({ map: PIP.rt.texture, depthWrite: true }); }
+function pipReticleMat() { if (PIP.ret) return PIP.ret; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const vg = g.createRadialGradient(128, 128, 88, 128, 128, 128); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.95)'); g.fillStyle = vg; g.fillRect(0, 0, 256, 256); /* eye-relief vignette */
+  g.strokeStyle = 'rgba(10,10,10,0.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(128, 150); g.lineTo(128, 236); g.stroke(); for (let k = 1; k <= 4; k++) { g.beginPath(); g.moveTo(122 + k * 0.5, 150 + k * 18); g.lineTo(134 - k * 0.5, 150 + k * 18); g.stroke(); } /* bullet-drop stadia */
+  g.fillStyle = '#ff3a1a'; g.beginPath(); g.moveTo(128, 128); g.lineTo(119, 145); g.lineTo(122, 145); g.lineTo(128, 134); g.lineTo(134, 145); g.lineTo(137, 145); g.closePath(); g.fill(); /* lit chevron, tip on the aim point */
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return PIP.ret = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }); }
+function pipRender() { const w = WEAPONS[wst.cur]; if (!PIP.rt || !pipActive(w) || wst.ads < 0.05 || !world) return;
+  const C = PIP.cam; C.position.copy(camera.position); C.quaternion.copy(camera.quaternion); C.fov = 2 * Math.atan(Math.tan(settings.fov * Math.PI / 360) / (w.zoom * 1.6)) * 180 / Math.PI; C.updateProjectionMatrix();
+  const was = renderer.getRenderTarget(); renderer.setRenderTarget(PIP.rt); renderer.clear(); renderer.render(scene, C); renderer.setRenderTarget(was); }
 // ============================================================ HUD
 const hud = { vig: 0, hitT: 0, msgT: 0, streakT: 0, hintT: 0, flashT: 0 };
 let hudCache = {};
@@ -5841,7 +5864,7 @@ function updateHUD(dt) {
   xh.style.opacity = game.potg ? game.potg.xh || 0 : Math.max(0, op); if (hudCache.xs !== settings.xhair + settings.xcolor) { hudCache.xs = settings.xhair + settings.xcolor; xh.className = 'x-' + (settings.xhair || 'cross'); xh.style.setProperty('--xc', settings.xcolor || '#ffffff'); }
   if (hudCache.gap !== (gap | 0)) { hudCache.gap = gap | 0; const c = xh.children; c[0].style.top = (-gap - 9) + 'px'; c[1].style.top = gap + 'px'; c[2].style.left = (-gap - 9) + 'px'; c[3].style.left = gap + 'px'; }
   $('dot').style.opacity = w.id === 'rifle' && wst.ads > 0.85 ? 1 : 0;
-  $('scope').style.opacity = w.scope && wst.ads > 0.92 ? 1 : 0; if (hudCache.sc !== w.scopeStyle) { hudCache.sc = w.scopeStyle; $('scope').className = w.scopeStyle === 'acog' ? 'acog' : ''; }
+  $('scope').style.opacity = w.scope && !pipActive(w) && wst.ads > 0.92 ? 1 : 0; if (hudCache.sc !== w.scopeStyle) { hudCache.sc = w.scopeStyle; $('scope').className = w.scopeStyle === 'acog' ? 'acog' : ''; }
   // hitmarker
   hitTick(dt);
   // vignette
@@ -7402,6 +7425,7 @@ function frameStep(now) {
   sfx.listen(camera);
   updateSunShadow(); if (!composer && window.BP_POST) setupPost();
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
+  if (!menuFrame) pipRender();
   if (composer && !menuFrame) { cinTick(); if (composer.grade) composer.grade.uniforms.time.value = (game.time * 7.13) % 1; composer.render(dt); renderer.setRenderTarget(null); }
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;
@@ -7488,11 +7512,11 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['view', 'view', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String]]) {
+for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['view', 'view', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
 addEventListener('pointerdown', firstTouch); addEventListener('keydown', firstTouch);
 requestAnimationFrame(frame);
-window.__bp = { boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
+window.__bp = { boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS, applyAttachments }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
 })();

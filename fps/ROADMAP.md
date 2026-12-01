@@ -53,7 +53,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #45 Distant gunfire
 - [x] Mid-distance recordings (same CC0 library) for shots beyond ~25 m, crossfaded with the near clip by distance — 9 `gun_*_far` clips with the long rolling tail; near only under 18 m, blended 18–45 m, far only beyond; aliases follow (battle→AK, hyper→SMG, .50→sniper); suppressed stays synthesised
 ### #46 Scopes
-- [ ] Picture-in-picture magnified view in sniper/ACOG lenses (Settings switch, off on Low), plus a scope glint visible to enemies
+- [x] Picture-in-picture magnified view in sniper/ACOG lenses (Settings switch, off on Low), plus a scope glint visible to enemies — ACOG eyepiece shows a live 4× render under an etched chevron + stadia reticle with eye-relief vignette, the view itself only zooms 1.25× so you keep your surroundings (Settings → Scope picture-in-picture: Auto = High/Ultra, On, Off = old full-screen scope); snipers keep the full-screen scope; enemy snipers flash a glint toward whoever they face. `fpshot.js OPTIC=acog ADS=1`
 ### #47 Grenade viewmodel
 - [ ] Throwing arm: pin pull, cook, overhand throw / underhand lob
 ### #48 Furnished interiors

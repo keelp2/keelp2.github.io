@@ -1,5 +1,5 @@
 // First-person screenshot in a real match.  Usage: W=ar15 OUT=/tmp/fp.jpg [Q=high] [ADS=1] node fps/tools/fpshot.js
-// W is a weapon id from WEAPONS (omit for the class default). RL=0.2 [EMPTY=1] freezes the viewmodel at that point of a reload. FIRE=1 fires a burst and holds the muzzle flash.
+// W is a weapon id from WEAPONS (omit for the class default). RL=0.2 [EMPTY=1] freezes the viewmodel at that point of a reload. FIRE=1 fires a burst and holds the muzzle flash. OPTIC=acog fits a sight first.
 const { chromium } = require('playwright'); const fs = require('fs');
 (async () => { const close = await require('./serve')(8792); const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 960, height: 540 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.goto('http://127.0.0.1:8792/index.html'); await p.waitForFunction(() => window.__bp, null, { timeout: 240000 });
   await p.evaluate(() => { const B = __bp; Object.assign(B.settings, { cls: 'assault' }); B.startGame(); });
   await p.waitForFunction(() => __bp.game.state === 'play' && !document.getElementById('loading').classList.contains('on'), null, { timeout: 240000 });
-  const ids = await p.evaluate(w => { const B = __bp; B.player.protT = 1e9; for (const e of B.enemies()) e.group && (e.group.visible = false); if (w) B.equip(w); return B.WEAPONS.map(x => x.id); }, process.env.W || '');
+  const ids = await p.evaluate(([w, opt]) => { const B = __bp; B.player.protT = 1e9; for (const e of B.enemies()) e.group && (e.group.visible = false); if (w && opt) { B.settings.att[w] = Object.assign({}, B.settings.att[w], { optic: opt }); B.gunLab().applyAttachments(B.WEAPONS.find(x => x.id === w)); } if (w) B.equip(w); return B.WEAPONS.map(x => x.id); }, [process.env.W || '', process.env.OPTIC || '']);
   if (process.env.YAW || process.env.POS) await p.evaluate(([yw, ps]) => { const P = __bp.player; if (yw) P.yaw += +yw; if (ps) { const [x, z] = ps.split(',').map(Number); P.pos.x = x; P.pos.z = z; P.pos.y = __bp.TH(x, z); } }, [process.env.YAW || '', process.env.POS || '']); /* YAW=radians to turn, POS=x,z */
   if (process.env.ADS) await p.evaluate(() => __bp.setMouse(false, true));
   await p.waitForTimeout(+(process.env.WAIT || 9000));
