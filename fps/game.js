@@ -2126,7 +2126,7 @@ function buildSalvage(L) {
   // the source's two stair blocks become real stairs up to the depot roof; the leaning plank to the south dock becomes a plank stair
   L.stairs(10.4, 8.25, 'nz', 1.5, 0, 3.0, 5.5, 'metal'); L.stairs(10.4, -8.25, 'pz', 1.5, 0, 3.0, 5.5, 'metal');
   for (const [x0, y0, z0, x1, y1, z1] of SALVAGE.crates) L.box(x0, y0, z0, x1, y1, z1, 'crate');
-  for (const [x0, y0, z0, x1, y1, z1] of SALVAGE.pallets) L.box(x0, y0, z0, x1, y1, z1, 'planks');
+  for (const [x0, y0, z0, x1, y1, z1] of SALVAGE.pallets) L.box(x0, y0, z0, x1, y1, z1, 'planks').pallet = true;
   for (const [x, y, z, c] of SALVAGE.drums) { L.B(x, z, 0.6, 0.6, 0.92, y, 'metal').noRender = true; L.prop('drum', x, y, z, 1, { c }); }
   SALVAGE.cars.forEach(([x, z, a, c], i) => { const ry = Math.PI / 2 - a, dx = Math.sin(ry), dz = Math.cos(ry);
     for (const t of [-1.3, 0, 1.3]) L.B(x + dx * t, z + dz * t, 1.9, 1.9, 1.45, 0, 'carpaint').noRender = true;
@@ -2484,18 +2484,24 @@ if (!MAPS[settings.map]) settings.map = 0;
 // Crates become real wooden / military crates (instanced, sized to the same collision box, so cover and gameplay don't change),
 // explosive barrels become red steel drums, and kerbside clutter (tyres, sacks, bin bags, gas bottles) is scattered along walls.
 // Models load only when the setting is on; until they arrive a map uses the procedural props, so nothing ever goes missing.
-const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank'];
+const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank', 'sf_jersey', 'sf_barrier', 'sf_pallet', 'sf_drum', 'sf_drum2']; /* sf_*: CC-BY Sketchfab models, see models/props/sf/CREDITS.md */
 const DPROP = { models: {}, loading: false };
-function dpropLoad() { if (DPROP.loading || !cinOn('props') || !window.BP_GLTF) return; DPROP.loading = true;
-  const next = i => { if (i >= DPROP_IDS.length) return; const id = DPROP_IDS[i];
-    window.BP_GLTF.load('models/props/' + id + '/model.gltf', g => { const parts = []; g.scene.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g.scene), sz = bb.getSize(new V3()), c = bb.getCenter(new V3());
+function dpropLoad() { const full = cinOn('props'); if ((!full && settings.quality === 'low') || !window.BP_GLTF) return; /* light Sketchfab props on every tier but Low; heavy photoscans only with Detailed props */
+  const req = DPROP.req || (DPROP.req = {}), ids = (full ? DPROP_IDS : DPROP_IDS.filter(k => k.startsWith('sf_'))).filter(k => !req[k]); ids.forEach(k => { req[k] = 1; }); if (!ids.length) return;
+  const next = i => { if (i >= ids.length) return; const id = ids[i];
+    window.BP_GLTF.load(id.startsWith('sf_') ? 'models/props/sf/' + id.slice(3) + '.glb?v=1' : 'models/props/' + id + '/model.gltf', g => { const parts = []; g.scene.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g.scene), sz = bb.getSize(new V3()), c = bb.getCenter(new V3());
       g.scene.traverse(m => { if (m.isMesh) { m.material.envMapIntensity = 0.9; parts.push({ geo: m.geometry, mat: m.material, mtx: m.matrixWorld.clone() }); } });
       DPROP.models[id] = { parts, size: sz, base: new V3(c.x, bb.min.y, c.z) }; next(i + 1); }, undefined, () => next(i + 1)); };
   next(0); }
 addEventListener('bp-gltf', dpropLoad);
 const dpropReady = () => cinOn('props') && DPROP.models.wooden_crate_02 && DPROP.models.barrel_03;
 /* called while a map is built, before its meshes are merged: crates handed over to the models are skipped by the merge */
-function dpropClaim(L) { if (!dpropReady()) return null; const crates = L.boxes.filter(b => b.m === 'crate' && !b.noRender && b.x1 - b.x0 < 3.2 && b.z1 - b.z0 < 3.2 && b.y1 - b.y0 < 2.6); for (const b of crates) b.noRender = true; return crates; }
+function dpropClaim(L) { const crates = !dpropReady() ? [] : L.boxes.filter(b => b.m === 'crate' && !b.noRender && b.x1 - b.x0 < 3.2 && b.z1 - b.z0 < 3.2 && b.y1 - b.y0 < 2.6); for (const b of crates) b.noRender = true;
+  const M = DPROP.models; /* real concrete barriers for the lane cover, real pallets for pallet stacks, real oil drums */
+  L._sfJersey = M.sf_jersey ? L.boxes.filter(b => b.m === 'concrete' && b.jersey && !b.noRender) : []; for (const b of L._sfJersey) b.noRender = true;
+  L._sfPallet = M.sf_pallet ? L.boxes.filter(b => b.pallet && !b.noRender) : []; for (const b of L._sfPallet) b.noRender = true;
+  L._sfDrum = M.sf_drum ? L.props.filter(p => p.k === 'drum') : []; if (L._sfDrum.length) L.props = L.props.filter(p => p.k !== 'drum');
+  return crates; }
 function dpropInstance(id, mats, group) { const M = DPROP.models[id]; if (!M || !mats.length) return; const nm = new THREE.Matrix4(), out = new THREE.Matrix4();
   const norm = new THREE.Matrix4().makeScale(1 / M.size.x, 1 / M.size.y, 1 / M.size.z).multiply(new THREE.Matrix4().makeTranslation(-M.base.x, -M.base.y, -M.base.z)); /* model → unit box, standing on y = 0 */
   for (const p of M.parts) { const im = new THREE.InstancedMesh(p.geo, p.mat, mats.length); im.castShadow = im.receiveShadow = true;
@@ -2505,6 +2511,15 @@ function dpropBuild(L, crates, group) {
     for (const b of crates) { const sx = b.x1 - b.x0, sy = b.y1 - b.y0, sz = b.z1 - b.z0, yaw = R() < 0.5 ? 0 : Math.PI / 2, m = new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), yaw ? new V3(sz, sy, sx) : new V3(sx, sy, sz));
       (sy < sx * 0.7 && DPROP.models.wooden_military_crate ? mil : big).push(m); } /* long low crates read as military ammo crates */
     dpropInstance('wooden_crate_02', big, group); dpropInstance('wooden_military_crate', mil, group); }
+  { const R = seeded(hashStr(world.def.name + 'sfprops')), Y = new V3(0, 1, 0), J = { sf_jersey: [], sf_barrier: [] }, P = [], D = { sf_drum: [], sf_drum2: [] };
+    for (const b of L._sfJersey || []) { const lx = b.x1 - b.x0, lz = b.z1 - b.z0, len = Math.max(lx, lz), n = Math.max(1, Math.round(len / 2.2)), along = lx >= lz, seg = len / n;
+      for (let i = 0; i < n; i++) { const c = (along ? b.x0 : b.z0) + seg * (i + 0.5), k = R() < 0.5 ? 'sf_jersey' : 'sf_barrier', jit = (R() - 0.5) * 0.12, pos = along ? new V3(c, b.y0, (b.z0 + b.z1) / 2 + jit * 0.3) : new V3((b.x0 + b.x1) / 2 + jit * 0.3, b.y0, c);
+        const Mk = DPROP.models[k], longZ = Mk.size.z >= Mk.size.x; /* stand each block along the wall: its long side on the box's long side */
+        const yaw = (along ? (longZ ? Math.PI / 2 : 0) : (longZ ? 0 : Math.PI / 2)) + jit, w = Math.min(lx, lz) * 1.15; J[k].push(new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromAxisAngle(Y, yaw), longZ ? new V3(w, b.y1 - b.y0, seg * 0.97) : new V3(seg * 0.97, b.y1 - b.y0, w))); } }
+    for (const b of L._sfPallet || []) { const sx = b.x1 - b.x0, sz = b.z1 - b.z0, h = b.y1 - b.y0, n = Math.max(1, Math.round(h / 0.16)), ph = h / n;
+      for (let i = 0; i < n; i++) P.push(new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2 + (R() - 0.5) * 0.06, b.y0 + i * ph, (b.z0 + b.z1) / 2 + (R() - 0.5) * 0.06), new THREE.Quaternion().setFromAxisAngle(Y, (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.08), new V3(sx, ph, sz))); }
+    for (const p of L._sfDrum || []) { const c = new THREE.Color(p.c || 0x2244aa), k = c.b > c.r || R() < 0.45 ? 'sf_drum' : 'sf_drum2'; D[k].push(new THREE.Matrix4().compose(new V3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(Y, R() * 6.28), new V3(0.6, 0.9, 0.6))); }
+    for (const k in J) dpropInstance(k, J[k], group); dpropInstance('sf_pallet', P, group); for (const k in D) dpropInstance(k, D[k], group); }
   /* kerbside clutter along walls: purely visual, never in a doorway or a lane you walk */
   const kinds = ['old_tyre', 'trashbag', 'cement_bag', 'propane_tank'].filter(k => DPROP.models[k]); if (!kinds.length || !world.nav) return;
   const R = seeded(hashStr(world.def.name + 'clutter')), byKind = {}, nav = world.nav; let placed = 0;
@@ -5447,7 +5462,7 @@ function loadMap(i) {
   dressEdges(L, def.name);
   coverPass(L, def.name);
   buildTerrain(L, def.name);
-  try { const n = coverPass(L, i); if (window.__bpDebug) console.log('cover pass', MAPS[i].name, n); } catch (e) { console.warn('cover pass failed', e); } /* before windows/nav: these are real cover */
+  try { const n = laneCover(L, i); if (window.__bpDebug) console.log('cover pass', MAPS[i].name, n); } catch (e) { console.warn('cover pass failed', e); } /* before windows/nav: these are real cover */
   buildWindows(L); // before the nav grid: bots must know intact glass and boards block a window
   world.nav = new Nav(L.boxes, L.bounds, L.links);
   for (let pass = 0; pass < 3 && L.rstairs && L.rstairs.length; pass++) { // rooftop stairs must lead somewhere you can actually get to and off
@@ -5538,7 +5553,7 @@ function wallCoping(L) { if (settings.quality === 'low') return; const WM = /pla
 /* Map-design pass (roadmap #87): every route should have cover you can peek from. Wherever open, walkable ground has nothing waist-high or taller
    within 7 m, drop a cover piece (sandbag wall, jersey barrier, crate stack) turned across the line between the two team spawns. Seeded by map
    index, so every online player builds the identical map; never near spawns, water or narrow passages (the 7 m clearance guarantees that). */
-function coverPass(L, mapIdx) {
+function laneCover(L, mapIdx) {
   const ts = L.teamSpawns; if (!ts || !ts[0] || !ts[1] || !ts[0].length) return 0; const R = seeded(9001 + mapIdx * 131), [x0, z0, x1, z1] = L.bounds;
   const cen = t => ts[t].reduce((a, p) => [a[0] + p[0] / ts[t].length, a[1] + p[1] / ts[t].length], [0, 0]), A = cen(0), B = cen(1), ax = Math.atan2(B[0] - A[0], B[1] - A[1]); /* spawn-to-spawn heading */
   const tall = L.boxes.filter(b => b.y1 - b.y0 > 0.7 && b.y0 < 1.2 && Math.max(b.x1 - b.x0, b.z1 - b.z0) > 0.5 && (b.x1 - b.x0) * (b.z1 - b.z0) < 300 && !b.terrain);
@@ -5549,7 +5564,7 @@ function coverPass(L, mapIdx) {
     const px = x + (R() - 0.5) * 4, pz = z + (R() - 0.5) * 4; if (nearSpawn(px, pz) || !clear(px, pz, 5.5) || Math.abs(TH(px, pz)) > 1.5) continue;
     const across = Math.abs(Math.sin(ax)) > Math.abs(Math.cos(ax)) ? 'z' : 'x', kind = R(), y = TH(px, pz); /* a wall across the line of fire between the spawns */
     if (kind < 0.45) { const len = 2.4 + R() * 1.6; const b = across === 'x' ? L.B(px, pz, len, 0.7, 1.05, y, 'sandbag') : L.B(px, pz, 0.7, len, 1.05, y, 'sandbag'); }
-    else if (kind < 0.75) { const len = 3; across === 'x' ? L.B(px, pz, len, 0.55, 0.95, y, 'concrete', { tint: 0xcfc8b8 }) : L.B(px, pz, 0.55, len, 0.95, y, 'concrete', { tint: 0xcfc8b8 }); }
+    else if (kind < 0.75) { const len = 3; (across === 'x' ? L.B(px, pz, len, 0.55, 0.95, y, 'concrete', { tint: 0xcfc8b8 }) : L.B(px, pz, 0.55, len, 0.95, y, 'concrete', { tint: 0xcfc8b8 })).jersey = true; }
     else { L.B(px, pz, 1.2, 1.2, 1.2, y, 'crate'); if (R() < 0.5) L.B(px + (across === 'x' ? 1.25 : 0), pz + (across === 'x' ? 0 : 1.25), 1.2, 1.2, 1.2, y, 'crate'); }
     n++; }
   return n; }
