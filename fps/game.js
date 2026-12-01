@@ -4179,7 +4179,7 @@ function handMesh(C, A, P, r, sgn, opt = {}) { // C grip centre, A grip axis, P 
   const m = new THREE.Mesh(mergeParts(L), gloveMat), pm = new THREE.Mesh(mergeParts(pad), _padMat); m.castShadow = pm.castShadow = false; return [m, pm]; }
 
 /* real gun models (CC0, models/guns/): loaded in the background; until one arrives that gun is built procedurally, then the viewmodels are rebuilt */
-const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb', deagle: 'models/guns/deagle.glb', lee: 'models/guns/lee.glb', akm: 'models/guns/akm.glb', pistol: 'models/guns/pistol.glb', revolver: 'models/guns/revolver.glb' };
+const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb', deagle: 'models/guns/deagle.glb', lee: 'models/guns/lee.glb', akm: 'models/guns/akm.glb', pistol: 'models/guns/pistol.glb', revolver: 'models/guns/revolver.glb', db: 'models/guns/doublebarrel.glb' };
 function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunModelsLoad.on = true;
   for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=3', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); if (k === 'lee') { gl.scene.updateMatrixWorld(true); const v = new THREE.Vector3(); gl.scene.traverse(o => { if (!o.isMesh) return; const G = o.geometry, P = G.attributes.position, I = G.index ? G.index.array : Array.from({ length: P.count }, (_, i) => i), keep = []; /* drop the stray cartridge floating under the fore-end (measured in model space) */
       for (let t = 0; t < I.length; t += 3) { let cx = 0, cy = 0; for (let j = 0; j < 3; j++) { v.fromBufferAttribute(P, I[t + j]).applyMatrix4(o.matrixWorld); cx += v.x; cy += v.y; } cx /= 3; cy /= 3; if (!(cx > -60 && cx < 20 && cy < 2 && cy > -16)) keep.push(I[t], I[t + 1], I[t + 2]); } G.setIndex(keep); }); }
@@ -4421,6 +4421,9 @@ function buildGun(id, att = {}, withHands = true) {
       mz = muzzle(att.muzzle, 0.29, 0.024, 0.008, () => Cz(0.011, 0.27, 0.29, 0.024, M.black, 6)); my = 0.024; eject = [0.02, 0.03, 0.024]; break;
     }
     case 'shotgun': {
+      if (id === 'db' && GUNMDL.db) { /* the real sawn-off double-barrel model (CC0): muzzle toward +x → quarter turn, scaled to 0.6 m, fitted to bore, grip and barrels */
+        const k = 0.132, mg = GUNMDL.db.clone(true); mg.scale.setScalar(k); mg.rotation.y = Math.PI / 2; mg.position.set(0, -0.0017, -0.194); g.add(mg); mg.traverse(o => { if (o.isMesh) o.castShadow = true; });
+        sightY = 0.05; hands([-0.07, -0.036], [0.22, 0.0]); mz = 0.436; my = 0.026; eject = [0.06, 0.02, 0.024]; casing = 'shell'; parts.model = 'db'; break; }
       P([[-0.05, -0.012], [0.17, -0.012], [0.17, 0.046], [0.0, 0.048], [-0.03, 0.042], [-0.05, 0.03]], 0.046, M.blued);
       X(0.02, 0.1, 0.005, 0.034, 0.002, M.black, 0.0235);
       X(0.03, 0.09, 0.009, 0.03, 0.003, M.steel, 0.0222); { const sh = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.05, 12), M.red)); sh.rotation.x = Math.PI / 2; sh.position.set(0.0165, 0.02, -0.06); } /* bolt face + a shell in the port */

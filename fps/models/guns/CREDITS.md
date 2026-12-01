@@ -10,6 +10,7 @@ All CC0 (public domain), from OpenGameArt.org. Converted from FBX (three.js) or 
 | `akm.glb` | [AKM](https://opengameart.org/content/akm) | LonesomeDucky |
 | `pistol.glb` | [Pistol](https://opengameart.org/content/pistol-5) | loafbrr_1 |
 | `revolver.glb` | [Revolver game asset](https://opengameart.org/content/revolver-game-asset) | loafbrr_1 |
+| `doublebarrel.glb` | [Double Barrel Shotgun](https://opengameart.org/content/double-barrel-shotgun) | Jean PFP |
 | `deagle.glb` | [Desert Eagle](https://opengameart.org/content/desert-eagle-0) | SirDraco65 |
 
 The game falls back to its procedural guns for anything without a model, and while a model is still loading.
