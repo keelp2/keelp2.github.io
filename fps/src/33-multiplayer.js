@@ -222,6 +222,7 @@ function handleGame(d) {
     case 'rocket': { const p = arrV3(d.p), v = arrV3(d.v); if (p && v && v.length() < 80) { spawnRocket(p, v, d.id); const sp = spatial(p); sfx.boom(sp.dist + 4, sp.pan, 0.3); } break; }
     case 'air': { const pts = Array.isArray(d.pts) ? d.pts.slice(0, 9).map(arrV3).filter(Boolean) : []; if (pts.length) { const k = KS_DEFS[d.k] && d.k !== 'uav' && d.k !== 'heli' ? d.k : d.c ? 'air3' : 'air', hd = Array.isArray(d.h) ? new V3(num(d.h[0]), 0, num(d.h[1])) : null; callAirstrike(pts[0], k, d.id, pts, hd && hd.length() > 0.1 ? hd : null); } break; }
     case 'heli': heliGhost(d.id, d); break;
+    case 'jam': if (d.team !== mpTeamOf(PLAYER_T) || MP.mode !== 'tdm') { game.jamT = 30; showHint('ENEMY COUNTER-UAV · RADAR JAMMED', '#ff6b5a'); } break;
     case 'nuke': if (MP.mode !== 'surv') nukeLaunch(d.id); break;
     case 'nade': {
       const p = arrV3(d.p), v = arrV3(d.v); if (!p || !v) break;

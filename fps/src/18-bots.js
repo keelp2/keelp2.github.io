@@ -49,6 +49,7 @@ function footTick(ent, dt, speed, crouched, onGround, foe, quiet) {
   sfx.step(surfaceAt(ent.pos.x, ent.pos.y, ent.pos.z), { pan: sp.pan, pos: { x: ent.pos.x, y: ent.pos.y + 0.05, z: ent.pos.z }, vol: G.vol * fall * (foe ? 1.1 : 0.7) * (1 - muffle * 0.45), muffle, gait });
 }
 function noise(p, radius, src) { // like CoD: the nearest two or three react (the third swings wide); anyone already in a fight or holding a spot mostly ignores it
+  if (game.cuavT > 0 && src && (src === PLAYER_T || isAlly(src, PLAYER_T))) radius *= 0.45; /* your Counter-UAV jams their comms: only the ones right on top of you react */
   const near = enemies.filter(e => !e.dead && e !== src && !isAlly(src, e) && !e.visible && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) <= radius).sort((a, b) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) - Math.hypot(b.pos.x - p.x, b.pos.z - p.z));
   let k = 0;
   for (const e of near) { const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z); e.alertT = 4;
