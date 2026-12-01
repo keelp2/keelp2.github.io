@@ -178,6 +178,29 @@ function cinBounce() {
     const probe = new THREE.LightProbe(sh, HQ ? 1.6 : 1.3); scene.add(probe); CIN.probe = probe;
     if (hemi) { if (hemi.userData.i0 === undefined) hemi.userData.i0 = hemi.intensity; hemi.intensity = hemi.userData.i0 * 0.45; } /* the probe now carries most of the ambient: shadows take on the colour of what's around them */
   } catch (e) { console.warn('bounce lighting failed', e); } }
+
+/* Window light & dust (Settings → Window light & dust; Auto = High/Ultra). Sunlight through every real window is projected along the sun
+   onto the floor inside as a warm, soft-edged patch; houses get a soft pool of warm bounce on the floor; and dust motes drift around you,
+   catching the light when you face the sun. All additive decals and one points cloud: no extra lights, so it costs almost nothing */
+function cinLight() { if (CIN.light) { scene.remove(CIN.light); CIN.light.traverse(o => { if (o.geometry) o.geometry.dispose(); }); CIN.light = null; }
+  if (!world || !cinOn('light')) return; const L = world.L, sd = world.sunDir || new V3(0.4, 0.8, 0.3), g = new THREE.Group(); CIN.light = g; scene.add(g);
+  const soft = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.18, 'rgba(255,255,255,1)'); gr.addColorStop(0.82, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    const v = x.getImageData(0, 0, 64, 64); for (let j = 0; j < 64; j++) { const e = Math.min(1, Math.min(j, 63 - j) / 11); for (let i = 0; i < 64; i++) v.data[(j * 64 + i) * 4 + 3] *= e; } x.putImageData(v, 0, 0); return new THREE.CanvasTexture(c); })();
+  const zones = L.flatZones || [], inside = (x, z) => zones.some(f => x > f[0] && x < f[2] && z > f[1] && z < f[3]), sunC = new THREE.Color(world.def.theme.sunLight || 0xfff0d0);
+  const pos = [], uv = []; if (sd.y > 0.12) for (const w of L.windows || []) { if (w.type === 'boarded' || w.type === 'shutter') continue; const fy = w.y0 - 0.75, k0 = (w.y0 - fy) / sd.y, k1 = (w.y1 - fy) / sd.y;
+    const P = (u, k) => w.ax === 'x' ? [u - sd.x * k, fy + 0.02, w.c - sd.z * k] : [w.c - sd.x * k, fy + 0.02, u - sd.z * k], mid = P((w.a + w.b) / 2, (k0 + k1) / 2); if (!inside(mid[0], mid[2])) continue; /* the light must land indoors */
+    const A = P(w.a, k0), B = P(w.b, k0), C = P(w.b, k1), D = P(w.a, k1); pos.push(...A, ...B, ...C, ...A, ...C, ...D); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); }
+  if (pos.length) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: soft, color: sunC.clone().multiplyScalar(0.55), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, fog: false })); m.renderOrder = 2; g.add(m); }
+  const pool = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const pm = new THREE.MeshBasicMaterial({ map: pool, color: 0xffb070, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: false }), pg = new THREE.PlaneGeometry(1, 1);
+  for (const f of zones) { const m = new THREE.Mesh(pg, pm.clone()); m.material.opacity = 0.32; m.rotation.x = -Math.PI / 2; m.position.set((f[0] + f[2]) / 2, TH((f[0] + f[2]) / 2, (f[1] + f[3]) / 2) + 0.025, (f[1] + f[3]) / 2); m.scale.set((f[2] - f[0]) * 0.9, (f[3] - f[1]) * 0.9, 1); g.add(m); }
+  /* dust motes */ const N = 260, mp = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) mp[i] = rand(-4, 4); const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+  const dm = new THREE.PointsMaterial({ size: 0.012, color: sunC, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, sizeAttenuation: true, fog: false }), dust = new THREE.Points(dg, dm); dust.frustumCulled = false; g.add(dust); CIN.dust = dust; }
+function cinDustTick(dt) { const D = CIN.dust; if (!D || !CIN.light || !CIN.light.parent) return; const P = D.geometry.attributes.position, a = P.array, cp = camera.position, t = game.time;
+  for (let i = 0; i < a.length; i += 3) { a[i] += Math.sin(t * 0.3 + i) * 0.02 * dt; a[i + 1] += (Math.sin(t * 0.21 + i * 1.7) * 0.03 - 0.01) * dt; a[i + 2] += Math.cos(t * 0.27 + i) * 0.02 * dt;
+    for (let k = 0; k < 3; k++) { const r = a[i + k] + D.position.getComponent(k) - cp.getComponent(k); if (r > 4) a[i + k] -= 8; else if (r < -4) a[i + k] += 8; } } /* motes live in a box that follows you */
+  P.needsUpdate = true; const sd = world.sunDir || new V3(0, 1, 0), f = camera.getWorldDirection(_sunNdc).dot(sd); D.material.opacity = clamp(f * 1.3 - 0.1, 0, 1) * 0.55 + 0.1; }
 // ============================================================ TEXTURES
 const TEX = {};
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -4814,7 +4837,7 @@ function loadMap(i) {
     g.fillStyle = b.pad ? '#39ff88' : `rgb(${v},${v},${v + 10})`; g.fillRect((b.x0 - x0 + 2) * RS, (b.z0 - z0 + 2) * RS, (b.x1 - b.x0) * RS, (b.z1 - b.z0) * RS);
   }
   radarImg = { c, x0: x0 - 2, z0: z0 - 2, RS };
-  { const w0 = world; setTimeout(() => { if (world === w0) cinBounce(); }, 1500); } /* after textures arrive, so the bounce picks up real wall colours */
+  { const w0 = world; setTimeout(() => { if (world === w0) cinBounce(); }, 1500); } try { cinLight(); } catch (e) { console.warn('window light failed', e); } /* after textures arrive, so the bounce picks up real wall colours */
 }
 
 // sky reflections for physically based materials
@@ -7472,6 +7495,7 @@ function frameStep(now) {
   updateSunShadow(); if (!composer && window.BP_POST) setupPost();
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
   if (!menuFrame) pipRender();
+  if (!menuFrame) cinDustTick(dt);
   if (composer && !menuFrame) { cinTick(); if (composer.grade) composer.grade.uniforms.time.value = (game.time * 7.13) % 1; composer.render(dt); renderer.setRenderTarget(null); }
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;
@@ -7558,8 +7582,8 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['view', 'view', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String]]) {
-  const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
+for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['view', 'view', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String]]) {
+  const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
 addEventListener('pointerdown', firstTouch); addEventListener('keydown', firstTouch);

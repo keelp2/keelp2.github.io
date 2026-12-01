@@ -221,7 +221,7 @@ function loadMap(i) {
     g.fillStyle = b.pad ? '#39ff88' : `rgb(${v},${v},${v + 10})`; g.fillRect((b.x0 - x0 + 2) * RS, (b.z0 - z0 + 2) * RS, (b.x1 - b.x0) * RS, (b.z1 - b.z0) * RS);
   }
   radarImg = { c, x0: x0 - 2, z0: z0 - 2, RS };
-  { const w0 = world; setTimeout(() => { if (world === w0) cinBounce(); }, 1500); } /* after textures arrive, so the bounce picks up real wall colours */
+  { const w0 = world; setTimeout(() => { if (world === w0) cinBounce(); }, 1500); } try { cinLight(); } catch (e) { console.warn('window light failed', e); } /* after textures arrive, so the bounce picks up real wall colours */
 }
 
 // sky reflections for physically based materials

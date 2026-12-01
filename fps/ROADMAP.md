@@ -61,6 +61,6 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #49 Bullet penetration
 - [x] Thin wood / sheet metal / doors let rounds through with reduced damage; concrete and stone stop them (same rule for bots and online) — `penetrate()`: wood up to 0.32 m thick (55% damage left), metal up to 0.12 m (45%), measured along the ray, one wall per round (two for piercing guns), exit puff; your shots, remote players (they're hit by your local rays) and bot shots at you all use it
 ### #50 Lighting
-- [ ] Warm interior light pools, window light, floating dust motes in sun shafts (Settings switch)
+- [x] Warm interior light pools, window light, floating dust motes in sun shafts (Settings switch) — every real window projects a soft-edged sun patch along the sun onto the floor inside (skipped for boarded/shuttered windows and when it would land outdoors), warm bounce pool on house floors, 260 dust motes that follow you and glow when you face the sun; Settings → Window light & dust (Auto = High/Ultra); no extra lights, all additive decals + one points cloud
 ### #51 Performance
 - [ ] Draw-call and LOD pass so the new detail holds frame rate on weak laptops; measure before/after
