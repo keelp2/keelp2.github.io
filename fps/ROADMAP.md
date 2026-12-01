@@ -4,6 +4,7 @@ The scheduled build runs read this file first, do the **next unchecked item**, t
 Work in order. Do one piece well per run rather than many pieces badly.
 
 ## Standing rules
+- NEVER STOP to report or wait (user's explicit instruction, 2026-12-01). After each item: commit, push, and immediately start the next one. Do not end a run with a summary while unchecked items remain and usage is left — keep going until usage runs out. Only stop if every item is ticked or genuinely blocked on the user; if a run ends, the next one picks up exactly where it left off. When the list runs low, audit the game again and add new items rather than stopping.
 - CoD feel everywhere. Equal hitboxes. Bots never get stuck. PvP K/D counts PvP only. Voices off by default.
 - Online mode (PeerJS) must keep working; killcam online-only and skippable; replays faithful.
 - Every optional visual gets a well-designed Settings switch.
