@@ -8,7 +8,11 @@ const PG = {
   plane: new THREE.PlaneGeometry(1, 1),
   trunk: (() => { const g = new THREE.CylinderGeometry(0.62, 1, 1, 16, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 5 + y * 3) * 0.06 + Math.sin(a * 11 - y * 7) * 0.03; p.setXYZ(i, x * k + Math.sin(y * 4) * 0.04, y, z * k); } g.computeVertexNormals(); return g; })(), /* fluted, slightly crooked bark trunk */
 };
-const ROCKS = [0, 1, 2].map(() => { const g = new THREE.IcosahedronGeometry(1, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.75 + Math.random() * 0.45; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; });
+/* boulders: low-frequency lumps + a few flat fracture faces + a flattened, buried base, so they read as weathered stone, not shards */
+const ROCKS = [0, 1, 2].map(j => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, R = seeded(31 + j * 17), f = [0, 1, 2].map(() => new V3(R() - 0.5, R() * 0.6, R() - 0.5).normalize()), ph = [R() * 6, R() * 6, R() * 6];
+  for (let i = 0; i < p.count; i++) { const v = new V3(p.getX(i), p.getY(i), p.getZ(i)); let k = 1 + 0.16 * Math.sin(v.x * 2.1 + ph[0]) * Math.sin(v.z * 1.7 + ph[1]) + 0.08 * Math.sin(v.y * 4.3 + ph[2]) + 0.03 * Math.sin(v.x * 9 + v.z * 7);
+    v.multiplyScalar(k); for (const n of f) { const d = v.dot(n) - 0.72; if (d > 0) v.addScaledVector(n, -d); } if (v.y < -0.35) v.y = -0.35 + (v.y + 0.35) * 0.2; p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return g; });
 function gableGeo(w, d, h, oh = 0.35) { // ridge along x; w = length along x, d = depth along z
   const x0 = -w / 2 - oh, x1 = w / 2 + oh, z0 = -d / 2 - oh, z1 = d / 2 + oh, sl = Math.hypot(d / 2 + oh, h);
   const P = [], U = [];
@@ -77,11 +81,20 @@ const PROPT = {
   cart: () => [['wood', PG.box, M4(0, 0.75, 0, 0, 0, 0, 1.4, 0.15, 2.4)], ['wood', PG.box, M4(0.68, 1.0, 0, 0, 0, 0, 0.06, 0.4, 2.4)], ['wood', PG.box, M4(-0.68, 1.0, 0, 0, 0, 0, 0.06, 0.4, 2.4)],
     ['wood', PG.cyl, M4(0.78, 0.45, 0.6, 0, 0, Math.PI / 2, 0.45, 0.08, 0.45)], ['wood', PG.cyl, M4(-0.78, 0.45, 0.6, 0, 0, Math.PI / 2, 0.45, 0.08, 0.45)], ['wood', PG.box, M4(0, 0.6, -1.6, 0, 0, 0, 0.08, 0.08, 1.2)],
     ['hay', PG.blob, M4(0, 1.05, 0.2, 0, 0, 0, 0.55, 0.3, 0.9)]],
-  palm: () => { const out = [], lean = rand(-0.18, 0.18), h = rand(5.5, 7);
-    for (let i = 0; i < 6; i++) { const t = i / 6; out.push(['bark', PG.cylT, M4(lean * h * (t + 1 / 12), h * (t + 1 / 12), 0, 0, 0, -lean, 0.2 - t * 0.06, h / 6 + 0.05, 0.2 - t * 0.06), tint(0x9a7a58, 0.08)]); }
-    const tx = lean * h, lc = tint(0x5a8a3a, 0.12);
-    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + rand(-0.2, 0.2), r = rand(1.6, 2.2); out.push(['leaf', PG.blob, M4(tx + Math.cos(a) * r * 0.8, h - 0.3 - r * 0.25, Math.sin(a) * r * 0.8, 0, -a, 0.45, r, 0.12, 0.45), tint(lc, 0.08)]); }
-    out.push(['bark', PG.sph, M4(tx, h, 0, 0, 0, 0, 0.35, 0.3, 0.35), tint(0x6a5030)]); return out; },
+  palm: () => { const out = [], lean = rand(-0.25, 0.25) || 0.1, h = rand(5.5, 7.5), dir = rand(0, 6.283), N = 9, pts = [];
+    for (let i = 0; i <= N; i++) { const t = i / N, off = lean * h * t * t * 1.2; pts.push(new V3(Math.cos(dir) * off, h * t, Math.sin(dir) * off)); } /* trunk curves more toward the top, like a real palm */
+    for (let i = 0; i < N; i++) { const A = pts[i], B = pts[i + 1], d = B.clone().sub(A), L = d.length(), q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.clone().normalize()), r = 0.21 - i / N * 0.07;
+      out.push(['bark', PG.trunk, new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), q, new V3(r, L * 1.02, r)), tint(i % 2 ? 0x8a6c4c : 0x9a7a58, 0.06)]);
+      out.push(['bark', PG.cyl, new THREE.Matrix4().compose(B.clone(), q, new V3(r * 1.12, 0.05, r * 1.12)), tint(0x6a5038, 0.08)]); } /* leaf-scar rings */
+    const top = pts[N], lc = tint(0x5a7a36, 0.1);
+    out.push(['bark', PG.sph, M4(top.x, top.y - 0.1, top.z, 0, 0, 0, 0.36, 0.42, 0.36), tint(0x6a5a3a)]);
+    for (let i = 0; i < 3; i++) { const a = i * 2.1 + rand(0, 1); out.push(['bark', PG.sph, M4(top.x + Math.cos(a) * 0.28, top.y - 0.35, top.z + Math.sin(a) * 0.28, 0, 0, 0, 0.13, 0.15, 0.13), tint(0x5a4024)]); } /* coconuts */
+    const frond = (a, e, len, w, col, droop) => { let p0 = top.clone().add(new V3(0, 0.05, 0)), el = e; for (let k = 0; k < 2; k++) { const L = len * (k ? 0.55 : 0.5), d = new V3(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)), c = p0.clone().addScaledVector(d, L / 2);
+        const m = new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2 - el)).multiply(new THREE.Matrix4().makeRotationY(rand(-0.25, 0.25))).scale(new V3(w, L, 1)).setPosition(c);
+        out.push(['frond', PG.plane, m, col]); p0.addScaledVector(d, L * 0.96); el -= droop; } };
+    const nf = 11 + Math.floor(rand(0, 4)); for (let i = 0; i < nf; i++) { const a = i / nf * 6.283 + rand(-0.2, 0.2); frond(a, rand(0.15, 0.55), rand(3.2, 4.2), rand(0.85, 1.1), tint(lc, 0.12), rand(0.55, 0.85)); }
+    for (let i = 0; i < 4; i++) frond(rand(0, 6.283), -1.1, 2.6, 0.7, tint(0x8a6a3a, 0.12), 0.15); /* dead fronds hanging against the trunk */
+    return out; },
   car: p => { const c = new THREE.Color(p.c || 0x6a1c1c), out = [['carpaint', PG.box, M4(0, 0.62, 0, 0, 0, 0, 1.85, 0.62, 4.3), c], ['carpaint', PG.box, M4(0, 1.18, -0.2, 0, 0, 0, 1.6, 0.52, 2.1), c],
       [p.burnt ? 'burnt' : 'carglass', PG.box, M4(0, 1.2, -0.2, 0, 0, 0, 1.62, 0.36, 1.7)], ['metal', PG.box, M4(0, 0.42, 2.17, 0, 0, 0, 1.8, 0.22, 0.08)], ['metal', PG.box, M4(0, 0.42, -2.17, 0, 0, 0, 1.8, 0.22, 0.08)]];
     for (const [x, z] of [[-0.85, 1.35], [0.85, 1.35], [-0.85, -1.35], [0.85, -1.35]]) out.push(['tire', PG.cyl, M4(x, 0.34, z, 0, 0, Math.PI / 2, 0.34, 0.24, 0.34)]);
