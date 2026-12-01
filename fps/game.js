@@ -4179,10 +4179,14 @@ function handMesh(C, A, P, r, sgn, opt = {}) { // C grip centre, A grip axis, P 
   const m = new THREE.Mesh(mergeParts(L), gloveMat), pm = new THREE.Mesh(mergeParts(pad), _padMat); m.castShadow = pm.castShadow = false; return [m, pm]; }
 
 /* real gun models (CC0, models/guns/): loaded in the background; until one arrives that gun is built procedurally, then the viewmodels are rebuilt */
-const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb', deagle: 'models/guns/deagle.glb', lee: 'models/guns/lee.glb' };
+const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb', deagle: 'models/guns/deagle.glb', lee: 'models/guns/lee.glb', akm: 'models/guns/akm.glb' };
 function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunModelsLoad.on = true;
   for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=2', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); if (k === 'lee') { gl.scene.updateMatrixWorld(true); const v = new THREE.Vector3(); gl.scene.traverse(o => { if (!o.isMesh) return; const G = o.geometry, P = G.attributes.position, I = G.index ? G.index.array : Array.from({ length: P.count }, (_, i) => i), keep = []; /* drop the stray cartridge floating under the fore-end (measured in model space) */
       for (let t = 0; t < I.length; t += 3) { let cx = 0, cy = 0; for (let j = 0; j < 3; j++) { v.fromBufferAttribute(P, I[t + j]).applyMatrix4(o.matrixWorld); cx += v.x; cy += v.y; } cx /= 3; cy /= 3; if (!(cx > -60 && cx < 20 && cy < 2 && cy > -16)) keep.push(I[t], I[t + 1], I[t + 2]); } G.setIndex(keep); }); }
+    if (k === 'akm') { gl.scene.updateMatrixWorld(true); const meshes = []; gl.scene.traverse(o => { if (o.isMesh) meshes.push(o); }); const v = new THREE.Vector3(); /* split the magazine (the only geometry below the receiver ahead of the trigger guard) into its own mesh */
+      for (const o of meshes) { const G = o.geometry, P = G.attributes.position, I = G.index ? G.index.array : Array.from({ length: P.count }, (_, i) => i), body = [], mag = [];
+        for (let t = 0; t < I.length; t += 3) { let cy = 0, cz = 0; for (let j = 0; j < 3; j++) { v.fromBufferAttribute(P, I[t + j]).applyMatrix4(o.matrixWorld); cy += v.y; cz += v.z; } cy /= 3; cz /= 3; (cy < -0.035 && cz < 0.04 && cz > -0.16 ? mag : body).push(I[t], I[t + 1], I[t + 2]); }
+        if (!mag.length) continue; const mg = G.clone(); mg.setIndex(mag); G.setIndex(body); const mm = new THREE.Mesh(mg, o.material); mm.name = 'Magazine'; mm.position.copy(o.position); mm.quaternion.copy(o.quaternion); mm.scale.copy(o.scale); o.parent.add(mm); } }
     GUNMDL[k] = gl.scene;
     try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) { console.warn('gun model rebuild', e); } }, undefined, e => console.warn('gun model failed', f, e)); }
 addEventListener('bp-gltf', gunModelsLoad); setTimeout(gunModelsLoad, 0);
@@ -4350,6 +4354,11 @@ function buildGun(id, att = {}, withHands = true) {
       mz = muzzle(att.muzzle, bE, 0.022, 0.009, () => { Cz(0.0112, bE, bE + 0.052, 0.022, M.black, 12); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; X(bE + 0.016, bE + 0.044, 0.022 + Math.sin(a) * 0.0105 - 0.0015, 0.022 + Math.sin(a) * 0.0105 + 0.0015, 0.003, M.poly, Math.cos(a) * 0.0105); } }); my = 0.022; eject = [0.025, 0.022, 0.024]; break; /* A2 birdcage with ports */
     }
     case 'ak': {
+      if (GUNMDL.akm) { /* the real AKM model (CC0): metres, muzzle toward -z; magazine split out at load so reloads still drop it */
+        const mg = GUNMDL.akm.clone(true); mg.position.set(0, 0.026, -0.17); g.add(mg); mg.updateMatrixWorld(true); let magM = null; mg.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.name === 'Magazine') magM = o; } });
+        if (magM) { const MG = parts.mag = sub(); MG.attach(magM); extMag(MG, 0.0); }
+        sightY = O === 'iron' ? 0.076 : optic(O, 0.05, 0.072); hands([-0.03, -0.064], [0.41, 0.038]);
+        mz = muzzle(att.muzzle, 0.67, 0.026, 0.009, null); my = 0.026; eject = [0.03, 0.03, 0.022]; parts.model = 'akm'; break; }
       P([[-0.09, 0.0], [0.2, 0.0], [0.2, 0.038], [0.17, 0.042], [-0.06, 0.046], [-0.085, 0.04], [-0.09, 0.03]], 0.042, M.blued);
       prism([[-0.0175, 0], [0.0175, 0], [0.0175, 0.006], [0.012, 0.012], [-0.012, 0.012], [-0.0175, 0.006]], -0.075, 0.165, M.blued, g, 0.04); /* domed dust cover */
       for (let x = -0.05; x < 0.15; x += 0.022) X(x, x + 0.008, 0.052, 0.0535, 0.018, M.steel); /* stiffening ribs */
