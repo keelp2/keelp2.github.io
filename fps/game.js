@@ -4576,6 +4576,9 @@ function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunM
       for (const o of meshes) { const G = o.geometry, P = G.attributes.position, I = G.index ? G.index.array : Array.from({ length: P.count }, (_, i) => i), body = [], mag = [];
         for (let t = 0; t < I.length; t += 3) { let cy = 0, cz = 0; for (let j = 0; j < 3; j++) { v.fromBufferAttribute(P, I[t + j]).applyMatrix4(o.matrixWorld); cy += v.y; cz += v.z; } cy /= 3; cz /= 3; (cy < -0.035 && cz < 0.04 && cz > -0.16 ? mag : body).push(I[t], I[t + 1], I[t + 2]); }
         if (!mag.length) continue; const mg = G.clone(); mg.setIndex(mag); G.setIndex(body); const mm = new THREE.Mesh(mg, o.material); mm.name = 'Magazine'; mm.position.copy(o.position); mm.quaternion.copy(o.quaternion); mm.scale.copy(o.scale); o.parent.add(mm); } }
+    if (k === 'revolver') { gl.scene.updateMatrixWorld(true); const by = n => { let r = null; gl.scene.traverse(o => { if (o.name === n) r = o; }); return r; }, fr = by('REV_Frame'), cy = by('REV_Cylinder');
+      if (fr && cy) { const fz = new THREE.Box3().setFromObject(fr).getCenter(new V3()).z, cz = new THREE.Box3().setFromObject(cy).getCenter(new V3()).z, dz = fz - cz; /* the model ships with the cylinder swung out: close it into the frame window */
+        for (const n of ['REV_Cylinder', 'LOW_CHamberLock', 'LOW_CHamberRotate']) { const o = by(n); if (!o) continue; const wp = o.getWorldPosition(new V3()); wp.z += n === 'LOW_CHamberRotate' ? dz * 0.55 : dz; o.position.copy(o.parent.worldToLocal(wp)); } gl.scene.updateMatrixWorld(true); } }
     GUNMDL[k] = gl.scene;
     try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) { console.warn('gun model rebuild', e); } }, undefined, e => console.warn('gun model failed', f, e)); }
 /* Sketchfab gun models (CC-BY, credited in models/guns/CREDITS.md): normalised once at load — barrel along z with the muzzle at -z, up = +y,

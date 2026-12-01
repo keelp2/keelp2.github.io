@@ -167,6 +167,9 @@ Map rules to design and audit against (from the user's level-design notes): thre
 ## Batch 8b — user reports (2026-12-01)
 ### #99 Stray object in view
 - [ ] A grey slab floats in the viewmodel (seen with the .300 short carbine + RPG loadout, right of centre at mid height): find which viewmodel part it is and remove/fix it; check every Sketchfab gun for leftover procedural parts during idle, reload, sprint and inspect
+  - Not reproduced yet: with the short carbine idle, nothing in the viewmodel sits there, and the RPG viewmodel and world objects there are normal. Next suspects: the gas-canister ability item, the predator laptop/killstreak hand items, the reload/spare-magazine clone, a dropped magazine; reproduce with the Grenadier class + short carbine + RPG, cycle reload/sprint/ability, and probe vmScene again (scratchpad vmprobe approach: list visible viewmodel meshes by screen position).
+### #101 Revolver cylinder hangs out to the side
+- [x] The .357's cylinder sits swung out at rest (doesn't look loaded): close it into the frame except during the reload swing-out; check every gun's moving parts (slides, bolts, pumps, cylinder) at rest, firing and reloading — the CC0 revolver model was authored with the cylinder, crane and ejector rod swung open (3.6 cm to the side); they're moved into the frame window at load, so it sits closed and loaded; the per-shot cylinder turn still works. Other guns' slides/bolts/pumps were checked at rest in the gun lineups; magazines on the Sketchfab guns are #93.
 ### #100 Footstep volume by movement
 - [ ] Verify footstep loudness follows CoD rules for you, bots and online players: sprint loudest, normal walk, slow walk (Alt) and crouch much quieter (near-silent at distance), ADS walk quiet; same for what bots can hear; fix anything that doesn't
 
