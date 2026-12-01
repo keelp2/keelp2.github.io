@@ -152,8 +152,12 @@ function explosionFx(p, r) { const R = Math.max(1, r), g = (typeof TH === 'funct
   if (low) { if (!scorches.length) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
       for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, rr = Math.pow(Math.random(), 0.7) * 50, s = 6 + Math.random() * 16, gr = x.createRadialGradient(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, 0, 64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, s); gr.addColorStop(0, 'rgba(12,10,8,0.5)'); gr.addColorStop(1, 'rgba(12,10,8,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); }
       const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), geo = new THREE.PlaneGeometry(1, 1);
-      for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.visible = false; fx.add(m); scorches.push(m); } }
-    const m = scorches[scorchI]; scorchI = (scorchI + 1) % scorches.length; m.position.set(p.x, g + 0.03, p.z); m.rotation.z = Math.random() * 6.28; m.scale.setScalar(R * rand(2.2, 3)); m.visible = true; } }
+      for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.visible = false; fx.add(m); scorches.push(m); } }
+    const m = scorches[scorchI]; scorchI = (scorchI + 1) % scorches.length; m.rotation.set(-Math.PI / 2, 0, Math.random() * 6.28); m.position.set(p.x, g + 0.03, p.z); m.scale.setScalar(R * rand(2.2, 3)); m.visible = true;
+    /* soot on the walls around it: six rays out at waist height, a mark on every wall within reach, sized by distance */
+    const o = new V3(p.x, g + 0.9, p.z), reach = R * 1.8; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + rand(-0.2, 0.2), d = new V3(Math.cos(a), 0, Math.sin(a)), h = raycast(o, d, reach, false);
+      if (!h || h.t >= reach || !h.box || Math.abs(h.ny) > 0.5) continue; const w = scorches[scorchI]; scorchI = (scorchI + 1) % scorches.length; const hp = o.clone().addScaledVector(d, h.t);
+      w.position.set(hp.x + h.nx * 0.02, hp.y + rand(-0.2, 0.4), hp.z + h.nz * 0.02); w.rotation.set(0, 0, 0); w.lookAt(w.position.x + h.nx, w.position.y, w.position.z + h.nz); w.rotateZ(Math.random() * 6.28); w.scale.setScalar(R * (1.9 - h.t / reach) * rand(0.9, 1.2)); w.visible = true; } } }
 function updateBooms(dt) {
   for (let i = booms.length - 1; i >= 0; i--) {
     const b = booms[i]; b.t += dt; const k = b.t / 0.35;

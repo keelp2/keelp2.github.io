@@ -75,6 +75,6 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #54 Viewmodel lighting
 - [x] Gun + hands receive the world's sun shadow direction and environment light so they sit in the scene (no flat studio look) — viewmodel key light follows the real sun in view space (rakes across the gun as you turn); a ray toward the sun ~10×/s fades it to 25% in shade with dimmer fill + ambient indoors (measured: street 2.37 → house 0.59)
 ### #55 Wall decals
-- [ ] Bullet holes and scorch marks on walls/props, not just floors; capped pools
+- [x] Bullet holes and scorch marks on walls/props, not just floors; capped pools — bullet holes already landed on any surface (90-deep pool); explosions now soot every wall within 1.8× their radius (6 waist-height rays, mark sized by distance, oriented to the wall), scorch pool 12 → 24. Test blast in the Old Quarter lane: 1 floor + 2 wall marks
 ### #56 Weather & time of day
 - [ ] Rain variant (wet sheen, streaks, splashes, audio) and a dusk variant for two maps, selectable in match options
