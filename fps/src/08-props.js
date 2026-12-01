@@ -6,6 +6,11 @@ const PG = {
   cone: new THREE.ConeGeometry(1, 1, 9), cone6: new THREE.ConeGeometry(1, 1, 6), blob: new THREE.IcosahedronGeometry(1, 1), blob0: new THREE.IcosahedronGeometry(1, 0),
   box: new THREE.BoxGeometry(1, 1, 1), half: new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), sph: new THREE.SphereGeometry(1, 10, 8),
   plane: new THREE.PlaneGeometry(1, 1),
+  mount: (() => { const g = new THREE.ConeGeometry(1, 1, 64, 24, true), p = g.attributes.position; /* eroded ridge: ridged noise pushes spurs out, gullies cut down the slopes */
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), t = y + 0.5, r = Math.hypot(x, z); if (r < 1e-4) continue;
+      const ridge = 1 - Math.abs(Math.sin(a * 5 + Math.sin(a * 3) * 1.5)), gully = Math.pow(Math.abs(Math.sin(a * 17 + t * 4)), 3), k = 1 + 0.22 * ridge * (1 - t) - 0.06 * gully + 0.05 * Math.sin(a * 41 + t * 13);
+      p.setXYZ(i, x * k, y + 0.05 * Math.sin(a * 7) * (1 - t) + 0.03 * Math.sin(a * 23), z * k); }
+    g.computeVertexNormals(); return g; })(),
   trunk: (() => { const g = new THREE.CylinderGeometry(0.62, 1, 1, 16, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 5 + y * 3) * 0.06 + Math.sin(a * 11 - y * 7) * 0.03; p.setXYZ(i, x * k + Math.sin(y * 4) * 0.04, y, z * k); } g.computeVertexNormals(); return g; })(), /* fluted, slightly crooked bark trunk */
 };
 /* boulders: low-frequency lumps + a few flat fracture faces + a flattened, buried base, so they read as weathered stone, not shards */
@@ -74,7 +79,7 @@ const PROPT = {
     for (let i = 0; i < 2; i++) out.push(['glass', PG.box, M4((i - 0.5) * p.w * 0.45, p.h * 0.55, p.d / 2 + 0.01, 0, 0, 0, 0.6, 0.8, 0.02)]);
     out.push(['stonewall', PG.box, M4(p.w * 0.3, p.h + (p.rh || p.d * 0.55) * 0.6, 0, 0, 0, 0, 0.6, (p.rh || p.d * 0.55) * 1.4, 0.6)]);
     return out.filter(x => x[1]); },
-  mountain: p => { const c = new THREE.Color(p.c); return [['mountain', PG.cone6, M4(0, p.h / 2, 0, 0, rand(0, 3), 0, p.r, p.h, p.r), c]].concat(p.snow ? [['snow', PG.cone6, M4(0, p.h * 0.83, 0, 0, rand(0, 3), 0, p.r * 0.34, p.h * 0.34, p.r * 0.34)]] : []); },
+  mountain: p => { const c = new THREE.Color(p.c); return [['mountain', PG.mount, M4(0, p.h / 2, 0, 0, rand(0, 6.28), 0, p.r * rand(0.9, 1.15), p.h, p.r * rand(0.9, 1.15)), c]].concat(p.snow ? [['snow', PG.cone6, M4(0, p.h * 0.83, 0, 0, rand(0, 3), 0, p.r * 0.34, p.h * 0.34, p.r * 0.34)]] : []); },
   banner: p => [['metal', PG.cyl8, M4(0, 0, 0, 0, 0, Math.PI / 2, 0.03, 1.1, 0.03)], ['banner', PG.box, M4(0, -1.0, 0, 0, 0, 0, 0.9, 2, 0.02), new THREE.Color(p.c || 0x9a2a2a)], ['gold', PG.box, M4(0, -1.0, 0.012, 0, 0, Math.PI / 4, 0.32, 0.32, 0.01)]],
   fence: p => { const out = []; const n = Math.max(1, Math.round(p.len / 1.6)); for (let i = 0; i <= n; i++) out.push(['wood', PG.box, M4(-p.len / 2 + i * p.len / n, 0.5, 0, 0, 0, 0, 0.1, 1, 0.1)]);
     out.push(['wood', PG.box, M4(0, 0.75, 0, 0, 0, 0, p.len, 0.08, 0.04)], ['wood', PG.box, M4(0, 0.4, 0, 0, 0, 0, p.len, 0.08, 0.04)]); return out; },
@@ -304,12 +309,13 @@ function buildBackdrop(L, th, group) {
   const edge = a => Math.min(hw / Math.max(1e-3, Math.abs(Math.cos(a))), hd / Math.max(1e-3, Math.abs(Math.sin(a)))); // distance to the map's rectangular edge
   const sun = new V3(...th.sunDir).normalize();
   preset.forEach((Ly, li) => {
-    const sa = 360, sr = Ly.near ? 12 : 8, ph = [...Array(6)].map(() => R0() * 6.28), am = [1, 0.55, 0.3, 0.18, 0.1, 0.06];
+    const sa = 720, sr = Ly.near ? 14 : 9, ph = [...Array(6)].map(() => R0() * 6.28), am = [1, 0.55, 0.3, 0.18, 0.1, 0.06];
     const prof = a => { let n = 0, t = 0; for (let k = 0; k < 6; k++) { n += am[k] * Math.sin(a * Math.round(Ly.f * (k + 1) * (1 + k * 0.37)) + ph[k]); t += am[k]; } /* whole-number frequencies: no seam where the ring wraps */ n = 0.5 + 0.5 * n / t; return Math.pow(n, 1.6); };
     const pos = [], base = [], hzv = [], idx = [], lo = new THREE.Color(Ly.c[0]), hi = new THREE.Color(Ly.c[1]), snow = new THREE.Color(0xf2f5fa);
     for (let ia = 0; ia <= sa; ia++) { const a = ia / sa * Math.PI * 2, H = lerp(Ly.h[0], Ly.h[1], prof(a)), e0 = edge(a), dirx = Math.cos(a), dirz = Math.sin(a);
       for (let ir = 0; ir <= sr; ir++) { const t = ir / sr, r = e0 + lerp(Ly.near ? -1 : Ly.d0, Ly.d1, t) + (Ly.near ? 0 : Math.sin(a * 23 + li) * 2);
         let y = H * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.12)), 0.85) * (0.92 + 0.08 * Math.sin(a * 61 + t * 9 + li * 3));
+        y *= 1 + (0.09 * (1 - Math.abs(Math.sin(a * 97 + li * 2.1 + t * 3))) - 0.07 * Math.pow(Math.abs(Math.sin(a * 211 + t * 7 + li)), 4)) * Math.sin(Math.PI * Math.min(1, t * 1.1)); /* ridges and erosion gullies running down every slope */
         if (Ly.mesa) y = Math.min(y, H * Ly.mesa) / Ly.mesa * (Ly.mesa + (1 - Ly.mesa) * 0.25); // flat-topped mesas
         if (Ly.near) y = y * smooth(0.05, 0.4, t) + 0.3 + (L.edgeBerm || 0) * (1 - smooth(0, 0.3, t) * 0.4); // rises from the map's own ground (or berm) right at the boundary
         if (Ly.floor) y = 1.96 + (L.edgeBerm || 0) * 0.6; // ends up just under ground level

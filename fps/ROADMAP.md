@@ -139,7 +139,7 @@ Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item 
 ### #81 Debris and rubble
 - [x] Rubble piles and broken planks (Firebase, Crossroads): real chunked concrete with rebar, splintered planks with ends, dust at the base, instead of large flat polygons — the 'broken planks' in the audit were the jagged rock shards, now weathered boulders (#74 commit); rubble piles also get new `slab` props: tilted broken floor slabs with rusty rebar sticking out and small chunks around them. Dust at the base comes from the ground-detail gravel/drift decals (#60).
 ### #82 Terrain and backdrops
-- [ ] Distant mountains/dunes: higher-detail silhouettes with erosion texture and atmospheric fade; ground textures break up tiling (macro variation, detail blend)
+- [x] Distant mountains/dunes: higher-detail silhouettes with erosion texture and atmospheric fade; ground textures break up tiling (macro variation, detail blend) — backdrop ring doubled to 720 segments around and 9–14 rows deep, with ridges and erosion gullies running down every slope (on top of the existing multi-octave profile, mesas and haze-blended vertex colour); mountain props switched from 6-sided cones to a shared 64×24 eroded-ridge mesh (spurs, gullies, irregular summit), each stretched and turned differently. Ground tiling was already broken up by the vertex macro-noise + ground-detail decals; no change.
 ### #83 Building tops and trim
 - [ ] Roof edges, gutters, downpipes, parapet caps, cornices, balconies with rails, power/phone lines between buildings on every town map
 ### #84 Vehicles
