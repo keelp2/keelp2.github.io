@@ -117,3 +117,34 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] MW3-style mantle over waist-high cover and window sills (hold jump at a ledge): short vaulting animation for the viewmodel and third-person body, same rules for bots and online players, never through walls — the mantle/vault itself already existed (jump at a ledge up to ~1.85 m: climb on top, or one arc through a window / over a thin wall to the far side, crashing through glass, checked against every box so never through walls). Added the missing viewmodel move: the gun swings down, pitches and rolls out of the way through the climb (eased in and out with the mantle), with a slight camera dip. Online players see each other mantle through normal position sync; bots path around/over cover with the nav grid as before.
 ### #72 Medium-quality contact shadows
 - [x] Cheap ambient occlusion on Medium (baked vertex AO on merged level geometry at map load, or a light SSAO), so corners and props sit on the ground like on High — `contactShadows()` lays a soft rounded-square shadow footprint (padding grows with object height) under every free-standing object on the ground — crates, low walls, pillars, sandbags, ~500 per map — as one instanced draw call, Medium and up (off with Ground detail Off). Vertex AO was rejected: the merged boxes have too few vertices for it to read.
+
+## Batch 7 — realism inventory (audit of every map, 2026-12-01)
+Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item against MW3. Ordered by how much each one breaks the illusion.
+### #73 Trees
+- [ ] Broadleaf trees (Millbrook, Oasis edges): replace the low-poly cone canopies and faceted trunks with layered alpha-cut leaf cards on a branched trunk (tapered, bark texture, root flare), 2–3 species, colour variation, wind sway
+### #74 Palms
+- [ ] Palm trees (Oasis, Bazaar, Firebase): curved segmented trunks with ring bark, fronds as drooping alpha-cut leaf cards with leaflets (not flat orange triangles), dead fronds hanging, coconuts
+### #75 Grass and ground plants
+- [ ] Grass: muted natural colours (no neon green), thin alpha blades with tip lightening and base darkening, mixed heights, dry/yellow mix on desert maps, small weeds/flowers, denser near walls and fences
+### #76 Shipping containers
+- [ ] Freight Yard containers: corrugated side panels (real geometry or normal map), door ends with locking bars and hinges, corner castings, faded paint per container, rust streaks, stencilled IDs/logos
+### #77 Wall clutter that reads as placeholders
+- [ ] Flat white/blank rectangles on walls (posters, signs, AC units, boards) get real content: torn posters, painted shop signs, AC units with grilles, electrical boxes, graffiti, so nothing looks like an untextured box
+### #78 Windows
+- [ ] Windows: frames with depth and sills, glass with sky reflection + dirt, interiors that read (dark room with curtains/blinds, not a flat colour), shutters with slats
+### #79 First-person arms
+- [ ] Viewmodel sleeves: fabric texture at real camo scale (not big blobs), folds/creases (normal), rolled cuff or glove gap, gloves with knuckle panels and stitching, watch
+### #80 Rifle finish
+- [ ] Real gun models in the viewmodel read as flat black: add proper PBR (roughness/metal maps), edge wear, a touch of dust, so rail, receiver and furniture separate under light
+### #81 Debris and rubble
+- [ ] Rubble piles and broken planks (Firebase, Crossroads): real chunked concrete with rebar, splintered planks with ends, dust at the base, instead of large flat polygons
+### #82 Terrain and backdrops
+- [ ] Distant mountains/dunes: higher-detail silhouettes with erosion texture and atmospheric fade; ground textures break up tiling (macro variation, detail blend)
+### #83 Building tops and trim
+- [ ] Roof edges, gutters, downpipes, parapet caps, cornices, balconies with rails, power/phone lines between buildings on every town map
+### #84 Vehicles
+- [ ] Wrecked and parked vehicles (cars, trucks, Humvee-style): proper bodies with wheel arches, glass, burnt variants with rust, instead of boxes
+### #85 Lights at night/dusk
+- [ ] Street lamps and interior bulbs: real fixtures, light cones on walls/ground (cheap projected decals), moths/dust in the beam at dusk
+### #86 Water
+- [ ] Rivers/ponds (Millbrook, Oasis): normal-mapped ripples, shoreline foam/wet band, reflections, reeds at the edge
