@@ -958,6 +958,54 @@ function buildSalvage(L) {
   L.pickups = [['health', -8, 0, 4], ['ammo', 8, 0, -4], ['ammo', 0, 3.0, 0], ['health', -4, 3.0, 19.5]];
   L.barrels = [[-6, 8], [6, -8]];
 }
+// ---------------------------------------------------------------- MAP: LOCKSIDE (tight mirrored 3-lane city split by a canal; built to the map-design rules)
+// North: long street + footbridge (long range). Mid: plaza + stone bridge, the centre of action, overlooked by a two-storey house on
+// each bank (power position; countered by the mirror house and the street cars). South: market halls joined by a covered bridge (CQB).
+// Cross-alleys between every lane give flanks; the spawn courtyards feed all three lanes.
+function buildLockside(L) {
+  L.coverKit = 'town'; L.hills = 0; L.backdrop = 'urban'; L.postcard = { hk: 0.42, dk: 1.05 };
+  L.bounds = [-48, -32, 48, 32]; L.ground = 'cobble'; L.groundScale = 3; L.groundTint = 0xd8d4cc; L.grass = 0.04; L.noLamps = true; L.smoke = [];
+  L.box(-56, -1, -40, 56, 0, 40, 'floor').noRender = true;
+  const R = seeded(5150), mats = ['brickW', 'plasterA', 'plasterB', 'wallP2', 'wallP3'];
+  for (const z0 of [32, -36]) for (let x = -52; x < 52; x += 13) solid(L, x, z0, x + 13, z0 + 4, 8 + Math.round(R() * 6), mats[Math.floor(R() * mats.length)], { roof: R() < 0.5 });
+  for (const sx of [-1, 1]) solid(L, sx > 0 ? 48 : -52, -32, sx > 0 ? 52 : -48, 32, 11, 'brickW');
+  // ---- the canal: water between stone kerbs, crossable only on the three bridges
+  L.water.push([-3.5, -32, 3.5, 32, 0.06]);
+  for (const [z0, z1] of [[-32, -23], [-17, -3], [3, 17], [19.5, 32]]) { L.box(-3.5, 0, z0, 3.5, 1.3, z1, 'stone').noRender = true;
+    for (const sx of [-1, 1]) { const a = sx > 0 ? 3.5 : -3.9, b = sx > 0 ? 3.9 : -3.5; L.box(a, 0, z0, b, 0.35, z1, 'stone'); L.box(a + 0.15, 0.35, z0, b - 0.15, 1.05, z1, 'metal', { col: false }); } }
+  L.box(-4, 0, -3, 4, 0.12, 3, 'stone'); for (const z of [-3.25, 3]) L.box(-3.5, 0, z, 3.5, 0.9, z + 0.25, 'stonewall'); // mid bridge: low parapets you can shoot over
+  L.box(-4, 0, 17, 4, 0.1, 19.5, 'planks'); for (const z of [16.9, 19.5]) L.box(-3.5, 0, z, 3.5, 1.0, z + 0.1, 'metal'); // north footbridge
+  bunker(L, -6, -23, 12, 6, { e: [-20], w: [-20] }, 'brickW'); // south: covered bridge
+  for (const sx of [-1, 1]) { // ---- one bank; the other is its mirror
+    const X = (a, b) => sx > 0 ? [a, b] : [-b, -a], mx = v => v * sx, dW = d => sx > 0 ? d : { n: (d.n || []).map(mx), s: (d.s || []).map(mx), e: d.w, w: d.e };
+    const H2 = (x0, z0, w, d, o) => { const [a] = X(x0, x0 + w); house2(L, a, z0, w, d, Object.assign({}, o, { doors: dW(o.doors || {}) })); };
+    const BK = (x0, z0, w, d, doors, m) => { const [a] = X(x0, x0 + w); bunker(L, a, z0, w, d, dW(doors), m); };
+    const SO = (x0, z0, x1, z1, h, m, o) => { const [a, b] = X(x0, x1); solid(L, a, z0, b, z1, h, m, o); };
+    // spawn courtyard, shielded from the lanes
+    BK(38, 13, 8, 8, { s: [42], w: [17] }, 'plasterB'); SO(38, -20, 46, -13, 9, 'brickW', { roof: true });
+    crates(L, mx(42), 7, 2); crates(L, mx(43), -8, 1); L.prop('lantern', mx(37), 0, 0, 1);
+    // power position: two-storey house on the bank, upper windows over the plaza, the bridge and the north street
+    H2(6, 5, 10, 9, { m: 'plasterA', roofM: 'tiles', doors: { s: [11], e: [9.5] } });
+    // blocks between the lanes, split by cross-alleys (x 16..20 north, x 20..24 south) for flanks
+    SO(20, 6, 34, 13, 8, 'plasterB', { roof: true }); SO(8, -14, 20, -10, 8, 'brickW'); SO(24, -14, 34, -10, 9, 'wallP2', { roof: true });
+    // NORTH lane: long street, parked cars and planters as cover
+    car(L, mx(13), 22, 1, false); car(L, mx(27), 25, 1, R() < 0.3); car(L, mx(34), 18.5, 0, false);
+    for (const [x, z] of [[9, 26.5], [20, 16.5], [31, 28]]) L.B(mx(x), z, 2.6, 1, 0.9, 0, 'stonewall');
+    // MID lane: plaza on the bank — waist cover, a kiosk, a burnt car
+    sandbags(L, mx(8.5), -1, 3, 'z'); crates(L, mx(19), 1.5, 2); car(L, mx(25), -5.5, 1, true); crates(L, mx(31), 2, 1);
+    L.B(mx(14), -6, 2.2, 2.2, 2.4, 0, 'shutter'); L.B(mx(14), -6, 2.6, 2.6, 0.12, 2.4, 'metal', { col: false });
+    // SOUTH lane: market halls in a chain (doors line up with the covered bridge), counters inside
+    BK(8, -30, 12, 12, { n: [14], e: [-24], w: [-20] }, 'plasterA'); BK(22, -30, 12, 12, { n: [28], e: [-24], w: [-24] }, 'sandstone');
+    L.B(mx(14), -25, 3.2, 1, 1.0, 0, 'planks'); L.B(mx(28), -26.5, 1, 3.2, 1.0, 0, 'planks'); crates(L, mx(11), -27, 1); crates(L, mx(31), -21, 1);
+    sandbags(L, mx(21.5), -16, 3, 'x');
+    for (const z of [-12, 10]) L.prop('lantern', mx(4.6), 0, z, 1);
+  }
+  L.spawn = { x: -42, y: 0, z: 0, yaw: -Math.PI / 2 };
+  L.teamSpawns = [[[-42, 0], [-42, -7], [-42, 7], [-40, 10], [-40, -10], [-45, 3]], [[42, 0], [42, 7], [42, -7], [40, -10], [40, 10], [45, -3]]];
+  L.enemySpawns = L.teamSpawns[1].concat(L.teamSpawns[0], [[0, -20], [0, 18], [-22, -2], [22, 2]]);
+  L.pickups = [['health', 0, 0, 0.5], ['ammo', -11, 3.5, 9.5], ['ammo', 11, 3.5, 9.5], ['health', 14, 0, -24], ['health', -14, 0, -24], ['ammo', 0, 0, 18]];
+  L.barrels = [[18, -16], [-18, 16], [30, 20], [-30, -20]];
+}
 // ---------------------------------------------------------------- MAP: OASIS (golden-hour desert oasis: pond, caravanserai fort, mud-brick village, dunes)
 function buildOasis(L) {
   L.coverKit = 'mil';
@@ -1289,6 +1337,14 @@ const MAPS = [
     theme: {
       skyTop: 0x5d6d80, skyBottom: 0xc8c6c0, sunColor: 0xfff0dc, sunDir: [-0.45, 0.55, -0.4], fog: 0xb0b2b2, fogNear: 40, fogFar: 190,
       hemiSky: 0xd6dde6, hemiGround: 0x5e5a54, hemi: 1.3, sun: 2.1, sunLight: 0xfff0e0, shadowSun: [-0.45, 0.9, -0.4], farGround: 0x55554f, clouds: 20, cloudColor: 0xc0c0c0,
+      mats: {},
+    },
+  },
+  {
+    name: 'LOCKSIDE', desc: 'Tight mirrored city map split by a canal: a long street and footbridge to the north, a plaza and stone bridge in the middle overlooked by a two-storey house on each bank, and market halls joined by a covered bridge to the south. Cross-alleys between every lane.', tag: 'Medium · competitive · 3 lanes', build: buildLockside,
+    theme: {
+      skyTop: 0x6a7d92, skyBottom: 0xd6d6d0, sunColor: 0xfff2dc, sunDir: [0.5, 0.5, -0.45], fog: 0xbfc4c6, fogNear: 50, fogFar: 200,
+      hemiSky: 0xdbe2ea, hemiGround: 0x625e56, hemi: 1.3, sun: 2.3, sunLight: 0xfff0dc, shadowSun: [0.5, 0.85, -0.45], farGround: 0x5a5a54, water: 0x3e5a5e, clouds: 16, cloudColor: 0xd0d0d0,
       mats: {},
     },
   },
