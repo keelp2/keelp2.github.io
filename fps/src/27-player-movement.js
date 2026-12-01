@@ -17,6 +17,8 @@ function updatePlayer(dt) {
   const speed = Math.hypot(P.vel.x, P.vel.z);
   const aimHeld = settings.adsToggle ? wst.adsOn : mouseR;
   P.sprinting = !!(keys.ShiftLeft || keys.ShiftRight) && fwd > 0 && !mouseL && !aimHeld && wst.ads < 0.3 && !crouchKey && !P.sliding;
+  { const W = WEAPONS[wst.cur]; if (P._wasSpr && !P.sprinting) { P.sprintOutT = { LMG: 0.34, SNIPER: 0.32, MARKSMAN: 0.3, SHOTGUN: 0.26, AR: 0.24, SMG: 0.18, PISTOL: 0.14 }[W.cat] || 0.2; P.pss = 1; } /* sprint-out: the gun has to come up before it fires; the aim settles after running */
+    P._wasSpr = P.sprinting; P.sprintOutT = Math.max(0, (P.sprintOutT || 0) - dt); P.pss = Math.max(0, (P.pss || 0) - dt * 0.9); }
   if (P.sprinting) P.sprintLock = 0.14; else P.sprintLock = Math.max(0, P.sprintLock - dt);
   // slide
   if (crouchKey && !P.crouchKeyPrev && P.onGround && speed > 6.2 && P.slideCD <= 0 && !P.sliding) {

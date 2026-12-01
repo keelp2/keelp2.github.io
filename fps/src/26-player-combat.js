@@ -105,6 +105,7 @@ function currentSpread(w) {
 }
 function fire() {
   if (SURV.tgt || PRED.on || game.nukeEnd) return; /* holding the tablet / flying the missile */
+  if (player.sprintOutT > 0) return; /* still bringing the gun up from a sprint */
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.launcher) return fireRocket(w, s); rumble(w.vkick > 1.5 ? 0.5 : 0.25, w.vkick > 1.5 ? 0.9 : 0.35, w.vkick > 1.5 ? 140 : 70);
   s.mag--; wst.consec++; wst.sinceShot = 0; game.shots++; if (player.protT > game.time) player.protT = 0; // firing ends spawn protection wstat(w.id).shots++;
   aimBasis();

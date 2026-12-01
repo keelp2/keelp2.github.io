@@ -20,7 +20,10 @@ function updateCamera(dt) {
   game.shake = Math.max(0, game.shake - dt * 1.6);
   const sh = game.shake * game.shake * 0.05;
   let breathe = 0, breatheY = 0;
-  if (w.scope && wst.ads > 0.9) { const k = (keys.ShiftLeft || keys.ShiftRight) ? 0.15 : 1; breathe = Math.sin(game.time * 1.3) * 0.004 * k; breatheY = Math.sin(game.time * 0.9) * 0.003 * k; }
+  { const hold = (keys.ShiftLeft || keys.ShiftRight) && w.scope && wst.ads > 0.9; if (P.breath === undefined) P.breath = 1; /* hold breath: ~4 s steady, then the sway gets worse until you recover */
+    if (hold && P.breath > 0 && !(P.breathOut > 0)) { P.breath = Math.max(0, P.breath - dt / 4); if (P.breath <= 0) { P.breathOut = 2.5; sfx.voice('breath', { self: true, vol: 0.9 }); } } else P.breath = Math.min(1, P.breath + dt / 3); P.breathOut = Math.max(0, (P.breathOut || 0) - dt);
+    if (w.scope && wst.ads > 0.9) { const k = P.breathOut > 0 ? 1.9 : hold && P.breath > 0 ? 0.15 : 1; breathe = Math.sin(game.time * 1.3) * 0.004 * k; breatheY = Math.sin(game.time * 0.9) * 0.003 * k; }
+    if (P.pss > 0 && !P.sprinting) { breathe += Math.sin(game.time * 6.5) * 0.005 * P.pss * (1 - wst.ads * 0.4); breatheY += Math.sin(game.time * 8.3) * 0.004 * P.pss * (1 - wst.ads * 0.4); } }
   camera.position.set(P.pos.x, P.pos.y + P.h - 0.12 + P.stepSmooth + by - P.landKick - P.slK * 0.2 + (P.sliding ? rand(-1, 1) * 0.0035 * Math.min(1, speed / 9) : 0), P.pos.z); /* sliding: lower, and the ground buzzes through the camera */
   camera.rotation.set(clamp(P.pitch + recoil.p + rand(-sh, sh) + breatheY - (P.revK || 0) * 0.55 - (vm.mant || 0) * 0.07, -1.55, 1.55), P.yaw + recoil.y + rand(-sh, sh) + breathe, P.tilt + camPunch.x * 0.02 + (P.dnK || 0) * 0.22);
   if (P.dnK) camera.position.y -= P.dnK * 0.55; if (P.revK) camera.position.y -= P.revK * 0.45; // downed: on the ground, tilted · reviving: kneel over them

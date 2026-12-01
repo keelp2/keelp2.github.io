@@ -5989,6 +5989,7 @@ function currentSpread(w) {
 }
 function fire() {
   if (SURV.tgt || PRED.on || game.nukeEnd) return; /* holding the tablet / flying the missile */
+  if (player.sprintOutT > 0) return; /* still bringing the gun up from a sprint */
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.launcher) return fireRocket(w, s); rumble(w.vkick > 1.5 ? 0.5 : 0.25, w.vkick > 1.5 ? 0.9 : 0.35, w.vkick > 1.5 ? 140 : 70);
   s.mag--; wst.consec++; wst.sinceShot = 0; game.shots++; if (player.protT > game.time) player.protT = 0; // firing ends spawn protection wstat(w.id).shots++;
   aimBasis();
@@ -6375,6 +6376,8 @@ function updatePlayer(dt) {
   const speed = Math.hypot(P.vel.x, P.vel.z);
   const aimHeld = settings.adsToggle ? wst.adsOn : mouseR;
   P.sprinting = !!(keys.ShiftLeft || keys.ShiftRight) && fwd > 0 && !mouseL && !aimHeld && wst.ads < 0.3 && !crouchKey && !P.sliding;
+  { const W = WEAPONS[wst.cur]; if (P._wasSpr && !P.sprinting) { P.sprintOutT = { LMG: 0.34, SNIPER: 0.32, MARKSMAN: 0.3, SHOTGUN: 0.26, AR: 0.24, SMG: 0.18, PISTOL: 0.14 }[W.cat] || 0.2; P.pss = 1; } /* sprint-out: the gun has to come up before it fires; the aim settles after running */
+    P._wasSpr = P.sprinting; P.sprintOutT = Math.max(0, (P.sprintOutT || 0) - dt); P.pss = Math.max(0, (P.pss || 0) - dt * 0.9); }
   if (P.sprinting) P.sprintLock = 0.14; else P.sprintLock = Math.max(0, P.sprintLock - dt);
   // slide
   if (crouchKey && !P.crouchKeyPrev && P.onGround && speed > 6.2 && P.slideCD <= 0 && !P.sliding) {
@@ -6464,7 +6467,10 @@ function updateCamera(dt) {
   game.shake = Math.max(0, game.shake - dt * 1.6);
   const sh = game.shake * game.shake * 0.05;
   let breathe = 0, breatheY = 0;
-  if (w.scope && wst.ads > 0.9) { const k = (keys.ShiftLeft || keys.ShiftRight) ? 0.15 : 1; breathe = Math.sin(game.time * 1.3) * 0.004 * k; breatheY = Math.sin(game.time * 0.9) * 0.003 * k; }
+  { const hold = (keys.ShiftLeft || keys.ShiftRight) && w.scope && wst.ads > 0.9; if (P.breath === undefined) P.breath = 1; /* hold breath: ~4 s steady, then the sway gets worse until you recover */
+    if (hold && P.breath > 0 && !(P.breathOut > 0)) { P.breath = Math.max(0, P.breath - dt / 4); if (P.breath <= 0) { P.breathOut = 2.5; sfx.voice('breath', { self: true, vol: 0.9 }); } } else P.breath = Math.min(1, P.breath + dt / 3); P.breathOut = Math.max(0, (P.breathOut || 0) - dt);
+    if (w.scope && wst.ads > 0.9) { const k = P.breathOut > 0 ? 1.9 : hold && P.breath > 0 ? 0.15 : 1; breathe = Math.sin(game.time * 1.3) * 0.004 * k; breatheY = Math.sin(game.time * 0.9) * 0.003 * k; }
+    if (P.pss > 0 && !P.sprinting) { breathe += Math.sin(game.time * 6.5) * 0.005 * P.pss * (1 - wst.ads * 0.4); breatheY += Math.sin(game.time * 8.3) * 0.004 * P.pss * (1 - wst.ads * 0.4); } }
   camera.position.set(P.pos.x, P.pos.y + P.h - 0.12 + P.stepSmooth + by - P.landKick - P.slK * 0.2 + (P.sliding ? rand(-1, 1) * 0.0035 * Math.min(1, speed / 9) : 0), P.pos.z); /* sliding: lower, and the ground buzzes through the camera */
   camera.rotation.set(clamp(P.pitch + recoil.p + rand(-sh, sh) + breatheY - (P.revK || 0) * 0.55 - (vm.mant || 0) * 0.07, -1.55, 1.55), P.yaw + recoil.y + rand(-sh, sh) + breathe, P.tilt + camPunch.x * 0.02 + (P.dnK || 0) * 0.22);
   if (P.dnK) camera.position.y -= P.dnK * 0.55; if (P.revK) camera.position.y -= P.revK * 0.45; // downed: on the ground, tilted · reviving: kneel over them
