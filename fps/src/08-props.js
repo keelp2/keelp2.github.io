@@ -153,6 +153,7 @@ const PROPT = {
     return out; },
   trash: () => { const out = []; for (let i = 0; i < 4; i++) { const s = rand(0.25, 0.42); out.push(['dark', PG.blob, M4(rand(-0.5, 0.5), s * 0.7, rand(-0.5, 0.5), rand(0, 3), rand(0, 3), 0, s, s * 0.8, s), new THREE.Color(pick([0x222428, 0x2a3a2a, 0x3a3020]))]); } return out; },
   tires: () => { const out = []; for (let i = 0; i < 3; i++) out.push(['tire', PG.cyl, M4(rand(-0.05, 0.05), 0.12 + i * 0.23, rand(-0.05, 0.05), 0, rand(0, 3), 0, 0.38, 0.22, 0.38)]); return out; },
+  drum: p => { const c = new THREE.Color(p.c || 0x8a2a20); return [['metal', PG.cyl, M4(0, 0.44, 0, 0, 0, 0, 0.29, 0.86, 0.29), c], ['metal', PG.cyl, M4(0, 0.3, 0, 0, 0, 0, 0.297, 0.025, 0.297), c], ['metal', PG.cyl, M4(0, 0.6, 0, 0, 0, 0, 0.297, 0.025, 0.297), c], ['metal', PG.cyl, M4(0, 0.875, 0, 0, 0, 0, 0.298, 0.02, 0.298)], ['dark', PG.cyl, M4(0.12, 0.887, 0.05, 0, 0, 0, 0.035, 0.012, 0.035)]]; }, // steel oil drum
   keg: () => [['staves', PG.cylT, M4(0, 0.45, 0, 0, 0, 0, 0.33, 0.9, 0.33)], ['metal', PG.cyl, M4(0, 0.2, 0, 0, 0, 0, 0.32, 0.04, 0.32)], ['metal', PG.cyl, M4(0, 0.75, 0, 0, 0, 0, 0.3, 0.04, 0.3)]],
   well: () => [['stonewall', PG.cyl, M4(0, 0.45, 0, 0, 0, 0, 0.9, 0.9, 0.9)], ['dark', PG.cyl, M4(0, 0.91, 0, 0, 0, 0, 0.75, 0.02, 0.75)], ['wood', PG.box, M4(0.8, 1.4, 0, 0, 0, 0, 0.1, 1.9, 0.1)], ['wood', PG.box, M4(-0.8, 1.4, 0, 0, 0, 0, 0.1, 1.9, 0.1)], ['thatch', gableGeo(1.9, 1.4, 0.6, 0.15), M4(0, 2.3, 0, 0, Math.PI / 2, 0)]],
   statue: () => [['stone', PG.box, M4(0, 0.5, 0, 0, 0, 0, 1, 1, 1)], ['stone', PG.cylT, M4(0, 1.5, 0, 0, 0, 0, 0.28, 1.1, 0.28)], ['stone', PG.sph, M4(0, 2.25, 0, 0, 0, 0, 0.2, 0.22, 0.2)], ['stone', PG.cyl8, M4(0.28, 2.0, 0, 0, 0, -0.6, 0.06, 0.7, 0.06)], ['gold', PG.sph, M4(0.5, 2.35, 0, 0, 0, 0, 0.09, 0.09, 0.09)]],
@@ -931,6 +932,32 @@ function buildMeridian(L) {
   L.pickups = [['health', 0, 0, -11.5], ['ammo', 0, 0, 11.5], ['ammo', 22, 1.5, 26], ['ammo', -22, 1.5, 26], ['health', 16, 0, -25], ['health', -16, 0, -25], ['health', 0, 3.65, 26]];
   L.barrels = [[24, 6], [-24, -6], [14, -19], [-14, 19]];
 }
+// ---------------------------------------------------------------- MAP: SALVAGE YARD (small walled yard; layout converted from a CC-BY Sketchfab FPS map, see 08c-salvage-data.js)
+function buildSalvage(L) {
+  L.coverKit = 'yard'; L.backdrop = 'urban'; L.postcard = { hk: 0.3, dk: 1.1 };
+  L.hills = 0; L.bounds = [-12, -23, 12, 23]; L.ground = 'asphalt'; L.groundScale = 4; L.groundTint = 0xb8b4ac; L.grass = 0; L.noLamps = true; L.smoke = [];
+  L.box(-40, -1, -50, 40, 0, 50, 'floor').noRender = true;
+  const MM = { concrete: 'concrete', bldg: 'brickW', pillar: 'concrete', orange: 'wallP2', steel: 'metal', grey: 'metal', wood: 'planks', barrier: 'concrete', outer: 'metalwall' };
+  for (const [x0, y0, z0, x1, y1, z1, mi] of SALVAGE.boxes) { const k = SALVAGE.mats[mi]; if (k === 'stair') continue; L.box(x0, y0, z0, x1, y1, z1, MM[k] || 'concrete'); }
+  // the source's two stair blocks become real stairs up to the depot roof; the leaning plank to the south dock becomes a plank stair
+  L.stairs(10.4, 8.25, 'nz', 1.5, 0, 3.0, 5.5, 'metal'); L.stairs(10.4, -8.25, 'pz', 1.5, 0, 3.0, 5.5, 'metal');
+  for (const [x0, y0, z0, x1, y1, z1] of SALVAGE.crates) L.box(x0, y0, z0, x1, y1, z1, 'crate');
+  for (const [x0, y0, z0, x1, y1, z1, c] of SALVAGE.pallets) L.box(x0, y0, z0, x1, y1, z1, 'planks', c === 0x777777 ? {} : { tint: c });
+  for (const [x, y, z, c] of SALVAGE.drums) { L.B(x, z, 0.6, 0.6, 0.92, y, 'metal').noRender = true; L.prop('drum', x, y, z, 1, { c }); }
+  SALVAGE.cars.forEach(([x, z, a, c], i) => { const ry = Math.PI / 2 - a, dx = Math.sin(ry), dz = Math.cos(ry);
+    for (const t of [-1.3, 0, 1.3]) L.B(x + dx * t, z + dz * t, 1.9, 1.9, 1.45, 0, 'carpaint').noRender = true;
+    if (vehReady()) (L.vehicles || (L.vehicles = [])).push({ kind: ['burnt', 'sedan2', 'pickup'][i % 3], x, z, ry, len: 4.4, w: 1.9 });
+    else L.prop('car', x, 0, z, 1, { ry, c, burnt: i % 3 === 0 }); });
+  // a city around the walls: warehouses and blocks frame the skyline
+  const R = seeded(4242), mats = ['brickW', 'concrete', 'wallP2', 'wallP3', 'metalwall'];
+  for (const sx of [-1, 1]) for (let z = -30; z < 30; z += 10) { const h = 8 + Math.round(R() * 8); solid(L, sx > 0 ? 13 : -23, z, sx > 0 ? 23 : -13, z + 10, h, mats[Math.floor(R() * mats.length)], { roof: R() < 0.5 }); }
+  for (const sz of [-1, 1]) for (let x = -23; x < 23; x += 11.5) { const h = 9 + Math.round(R() * 9); solid(L, x, sz > 0 ? 24 : -34, x + 11.5, sz > 0 ? 34 : -24, h, mats[Math.floor(R() * mats.length)], { roof: R() < 0.5 }); }
+  L.spawn = { x: 0, y: 0, z: -14, yaw: Math.PI };
+  L.teamSpawns = [[[-6, -14], [6, -14], [-9, -11], [9, -12], [-3, -12], [4, -10]], [[-6, 14], [6, 14], [9, 11], [-9, 12], [3, 12], [-4, 10]]];
+  L.enemySpawns = L.teamSpawns[1].concat(L.teamSpawns[0], [[-8, 0], [8, -1]]);
+  L.pickups = [['health', -8, 0, 4], ['ammo', 8, 0, -4], ['ammo', 0, 3.0, 0], ['health', -4, 3.0, 19.5]];
+  L.barrels = [[-6, 8], [6, -8]];
+}
 // ---------------------------------------------------------------- MAP: OASIS (golden-hour desert oasis: pond, caravanserai fort, mud-brick village, dunes)
 function buildOasis(L) {
   L.coverKit = 'mil';
@@ -1254,6 +1281,14 @@ const MAPS = [
     theme: {
       skyTop: 0x4a82c8, skyBottom: 0xf0d8b0, sunColor: 0xffe2b0, sunDir: [0.55, 0.42, 0.3], fog: 0xc8d0c8, fogNear: 60, fogFar: 220,
       hemiSky: 0xdfeaff, hemiGround: 0x5a6a3a, hemi: 1.25, sun: 2.5, sunLight: 0xffe6c0, shadowSun: [0.55, 0.8, 0.3], farGround: 0x4a5a32, water: 0x4f7a78, clouds: 18, cloudColor: 0xfff0dc,
+      mats: {},
+    },
+  },
+  {
+    name: 'SALVAGE YARD', desc: 'Tiny walled salvage yard under a grey sky: a two-room depot with a roof to fight over, raised loading docks at both ends, pallet stacks, drums and wrecks. Non-stop close quarters.', tag: 'Small · close quarters · non-stop', build: buildSalvage,
+    theme: {
+      skyTop: 0x5d6d80, skyBottom: 0xc8c6c0, sunColor: 0xfff0dc, sunDir: [-0.45, 0.55, -0.4], fog: 0xb0b2b2, fogNear: 40, fogFar: 190,
+      hemiSky: 0xd6dde6, hemiGround: 0x5e5a54, hemi: 1.3, sun: 2.1, sunLight: 0xfff0e0, shadowSun: [-0.45, 0.9, -0.4], farGround: 0x55554f, clouds: 20, cloudColor: 0xc0c0c0,
       mats: {},
     },
   },
