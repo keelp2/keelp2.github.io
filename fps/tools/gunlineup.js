@@ -1,0 +1,14 @@
+// Side-by-side lineup of weapons (default: every AR) to spot look-alikes.  Usage: IDS=rifle,scar,... OUT=/tmp/l.jpg node fps/tools/gunlineup.js
+const { chromium } = require('playwright'); const fs = require('fs');
+(async () => { const close = await require('./serve')(8833); const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage();
+  p.on('pageerror', e => console.log('ERR', e.message));
+  await p.goto('http://127.0.0.1:8833/index.html'); await p.waitForFunction(() => window.__bp && __bp.gunModels && __bp.gunModels().m4 && __bp.gunModels().akm, null, { timeout: 300000 }); await p.waitForTimeout(1500);
+  const url = await p.evaluate(ids => { const W = 1400, n = ids.length, cols = 2, rows = Math.ceil(n / cols), H = rows * 190, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.setScissorTest(true);
+    const pm = new THREE.PMREMGenerator(r), es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ color: 0xb0c0d0, side: THREE.BackSide }))); const env = pm.fromScene(es).texture;
+    ids.forEach((id, i) => { const sc = new THREE.Scene(); sc.background = new THREE.Color(0x4a525c); sc.environment = env; sc.add(new THREE.HemisphereLight(0xdde6f0, 0x4a4038, 0.9)); const d = new THREE.DirectionalLight(0xfff2e0, 2.4); d.position.set(1, 2, 2); sc.add(d);
+      const gm = __bp.gunLab().buildGun(id, {}, false), g = gm.g; if (gm.flash) gm.flash.visible = false; g.rotation.y = Math.PI / 2; g.updateMatrixWorld(true); const box = new THREE.Box3(); g.traverse(o => { if (o.isMesh && o.visible && !(o.material && o.material.blending === THREE.AdditiveBlending)) box.expandByObject(o); }); g.position.sub(box.getCenter(new THREE.Vector3())); sc.add(g);
+      const cam = new THREE.PerspectiveCamera(22, (W / cols) / 190, 0.01, 20); cam.position.set(0, 0.05, 2.35); cam.lookAt(0, 0, 0);
+      const x = (i % cols) * W / cols, y = H - (Math.floor(i / cols) + 1) * 190; r.setViewport(x, y, W / cols, 190); r.setScissor(x, y, W / cols, 190); r.render(sc, cam); });
+    const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const g2 = c2.getContext('2d'); g2.drawImage(r.domElement, 0, 0); g2.fillStyle = '#fff'; g2.font = 'bold 16px sans-serif'; ids.forEach((id, i) => g2.fillText(__bp.WEAPONS.find(w => w.id === id).name, (i % cols) * W / cols + 12, Math.floor(i / cols) * 190 + 22));
+    return c2.toDataURL('image/jpeg', 0.9); }, (process.env.IDS || 'rifle,scar,grau,burst,blackout,bullpup,ak,krig').split(','));
+  fs.writeFileSync(process.env.OUT || 'lineup.jpg', Buffer.from(url.split(',')[1], 'base64')); await b.close(); close(); })();

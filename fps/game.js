@@ -4365,7 +4365,7 @@ for (const [id, base, o] of [
   ['mini', 'smg', { finish: 'black', name: '9MM MINI SMG', short: 'MINI SMG', desc: 'Tiny 9mm bullet hose. Fastest handling in the game, little range.', dmg: 17, rpm: 1000, mag: 32, range: [8, 22, 0.45], speedMul: 1.08, kick: 0.0075, gscale: 0.82, snd: 'hyper' }],
   ['rpk', 'lmg', { finish: 'wood', name: '7.62 LIGHT SUPPORT GUN', short: 'SUPPORT GUN', desc: 'Rifle-handling 60-round LMG. Moves and aims faster than the belt-feds.', dmg: 24, rpm: 680, mag: 60, reload: 3.4, speedMul: 0.93, kick: 0.012, snd: 'battle' }],
   ['lever', 'dmr', { finish: 'wood', name: '.45-70 LEVER ACTION', short: 'LEVER ACTION', desc: 'Two-shot body kills inside 40 m, one to the head. Every round counts.', dmg: 80, head: 2.0, rpm: 90, mag: 6, reload: 2.6, range: [40, 90, 0.75], pierce: false, kick: 0.04, snd: 'revolver', gscale: 0.95, geo: 'rifle', scope: false, zoom: 1.6, ads: 0.12, adsPos: [0, -0.09, -0.26], adsSpeed: 8 }],
-  ['slug', 'shotgun', { finish: 'black', name: '12GA SLUG SHOTGUN', short: 'SLUG', desc: 'Pump gun loaded with slugs: one heavy round, two-shot kills out to 25 m.', dmg: 85, head: 1.8, pellets: 0, rpm: 70, spread: 0.006, range: [25, 55, 0.6], snd: 'shotgun' }],
+  ['slug', 'shotgun', { finish: 'od', name: '12GA SLUG SHOTGUN', short: 'SLUG', desc: 'Pump gun loaded with slugs: one heavy round, two-shot kills out to 25 m.', dmg: 85, head: 1.8, pellets: 0, rpm: 70, spread: 0.006, range: [25, 55, 0.6], snd: 'shotgun' }],
 ]) { const b = WEAPONS.find(w => w.id === base); if (b) WEAPONS.splice(WEAPONS.indexOf(WEAPONS.find(w => w.id === 'rpg')), 0, Object.assign({}, b, { id, geo: b.geo || base }, o)); }
 // ---- balance pass (MW3-style Core: 100 HP, body shots). Close-range shots-to-kill: ARs 4 (SCAR 3), SMGs 4–6 at 650–1100 rpm, LMGs 4–5 → ~0.25–0.35 s TTK;
 // shotguns one-shot inside ~8 m, marksman 3-shot (one-shot heads on the DMR), .338 sniper one-shot body; everything falls off at its range.
@@ -4509,6 +4509,9 @@ function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunM
     try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) { console.warn('gun model rebuild', e); } }, undefined, e => console.warn('gun model failed', f, e)); }
 addEventListener('bp-gltf', gunModelsLoad); setTimeout(gunModelsLoad, 0);
 // Build a weapon. Coordinates: x = forward along the bore (metres), y = up. Converted to three.js (-z forward).
+/* every AR-family rifle built to its own pattern, so no two look alike: handguard, stock, magazine, barrel length, sights */
+const RIFLEV = { semi: { hgE: 0.5, bE: 0.76, hg: 'round', stock: 'a2', mag: 'straight', finish: 'wood' }, scar: { hgE: 0.47, bE: 0.62, hg: 'quad', stock: 'fold', mag: 'straight' }, grau: { hgE: 0.53, bE: 0.68 }, burst: { hgE: 0.36, bE: 0.6, hg: 'round', carry: 1, stock: 'a2' },
+  blackout: { hgE: 0.3, bE: 0.36, can: 1, stock: 'pdw' }, bullpup: { hgE: 0.34, bE: 0.46, hg: 'quad', stock: 'pdw', mag: 'drum' } };
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
   const add = (m, par = g) => { par.add(m); return m; };
@@ -4642,22 +4645,26 @@ function buildGun(id, att = {}, withHands = true) {
         const k = 0.0052, mg = GUNMDL.lever.clone(true); mg.scale.setScalar(k); mg.rotation.y = -Math.PI / 2; mg.position.set(0, 0.022 - 13.2 * k, 0.03 - 40 * k); g.add(mg); mg.traverse(o => { if (o.isMesh) o.castShadow = true; });
         sightY = O === 'iron' ? 0.0366 : optic(O, 0.03, 0.03); hands([-0.03, -0.052], [0.334, -0.002]);
         mz = muzzle(att.muzzle, 0.656, 0.022, 0.008, null); my = 0.022; eject = [0.06, 0.03, 0.02]; parts.model = 'lever'; break; }
-      if (gid === 'rifle' && id !== 'lever' && GUNMDL.m4) { /* the real M4A1 model (CC0): cm units, muzzle toward -z; fitted so its bore, grip and handguard sit where the hands and sights expect */
+      if (id === 'rifle' && GUNMDL.m4) { /* only the 5.56 Carbine wears the M4 model: every other rifle is built to its own pattern below */ /* the real M4A1 model (CC0): cm units, muzzle toward -z; fitted so its bore, grip and handguard sit where the hands and sights expect */
         const mg = GUNMDL.m4.clone(true); mg.scale.setScalar(0.01); mg.position.set(0, -0.044, -0.16); g.add(mg); mg.updateMatrixWorld(true); let magM = null; const hideRear = O !== 'iron';
         mg.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.name === 'Magazine') magM = o; if (hideRear && /^(Sight|Sight_2|Switch1|Switch2)$/.test(o.name)) o.visible = false; });
         if (magM) { const MG = parts.mag = sub(); MG.attach(magM); extMag(MG, 0.0); }
         sightY = O === 'iron' ? 0.0725 : optic(O, 0.03, 0.052);
         hands([-0.03, -0.084], [0.3, 0.0215]);
         mz = muzzle(att.muzzle, 0.589, 0.022, 0.009, null); my = 0.022; eject = [0.1, 0.01, 0.03]; parts.model = 'm4a1'; break; }
-      const dmr = gid === 'dmr', hgE = dmr ? 0.5 : 0.42, bE = dmr ? 0.7 : 0.56, rec = W0.finish ? M[W0.finish] : dmr ? M.fde : M.park;
+      const RV = RIFLEV[id] || {}, dmr = gid === 'dmr', hgE = RV.hgE || (dmr ? 0.5 : 0.42), bE = RV.bE || (dmr ? 0.7 : 0.56), rec = RV.finish ? M[RV.finish] : W0.finish ? M[W0.finish] : dmr ? M.fde : M.park;
       prism([[-0.022, 0], [0.022, 0], [0.022, 0.036], [0.0165, 0.047], [-0.0165, 0.047], [-0.022, 0.036]], -0.085, 0.175, rec); /* flat-top upper */
       X(0.012, 0.07, 0.009, 0.031, 0.0016, M.poly, 0.0236); X(0.012, 0.07, 0.029, 0.0315, 0.002, M.steel, 0.0242); /* ejection port + dust cover hinge */
       { const fa = Cz(0.0075, -0.045, -0.012, 0.031, M.black, 12, 0.0068, g, 0.024); Cz(0.009, -0.05, -0.044, 0.031, M.black, 12, undefined, g, 0.0245); } /* forward assist */
       P([[-0.012, 0.03], [0.006, 0.03], [0.002, 0.044], [-0.012, 0.044]], 0.006, rec, g, null, 0.024); /* brass deflector */
       X(-0.1, -0.084, 0.04, 0.05, 0.05, M.black); X(-0.103, -0.097, 0.04, 0.05, 0.062, M.black); /* charging handle */
       const ry = rail(-0.085, 0.175, 0.054);
-      prism(oct(0.0285, 0.027, 0.009), 0.175, hgE, M.black, g, 0.022); rail(0.175, hgE, 0.054, 0.019); /* free-float M-LOK handguard */
-      for (let x = 0.2; x < hgE - 0.03; x += 0.042) { for (const sd of [-1, 1]) X(x, x + 0.026, 0.016, 0.028, 0.0012, M.poly, sd * 0.0301); X(x, x + 0.026, -0.0072, -0.006, 0.009, M.poly); } /* M-LOK slot rows */
+      if (RV.hg === 'round') { Cz(0.03, 0.175, hgE, 0.022, M.poly, 16, 0.027); for (let x = 0.19; x < hgE - 0.012; x += 0.016) Cz(0.0306 - (x - 0.175) * 0.012, x, x + 0.005, 0.022, M.black, 16); X(hgE - 0.01, hgE + 0.004, -0.012, 0.056, 0.05, M.black); } /* A2 round ribbed handguard + delta ring */
+      else if (RV.hg === 'quad') { prism(oct(0.031, 0.031, 0.006), 0.175, hgE, rec, g, 0.022); rail(0.175, hgE, 0.054, 0.019); for (const sd of [-1, 1]) X(0.18, hgE - 0.01, 0.014, 0.03, 0.006, M.black, sd * 0.032); X(0.18, hgE - 0.01, -0.014, -0.008, 0.026, M.black); } /* quad-rail with side and bottom rails */
+      else { prism(oct(0.0285, 0.027, 0.009), 0.175, hgE, M.black, g, 0.022); rail(0.175, hgE, 0.054, 0.019); /* free-float M-LOK handguard */
+      for (let x = 0.2; x < hgE - 0.03; x += 0.042) { for (const sd of [-1, 1]) X(x, x + 0.026, 0.016, 0.028, 0.0012, M.poly, sd * 0.0301); X(x, x + 0.026, -0.0072, -0.006, 0.009, M.poly); } } /* M-LOK slot rows */
+      if (RV.carry) { for (const x of [-0.07, 0.11]) X(x, x + 0.03, 0.054, 0.084, 0.012, rec); X(-0.075, 0.145, 0.078, 0.092, 0.016, rec); X(-0.07, -0.05, 0.092, 0.104, 0.012, M.black); } /* A2 carry handle with rear aperture */
+      if (RV.can) Cz(0.019, bE - 0.02, bE + 0.16, 0.022, M.black, 16); /* integral suppressor of the short .300 */
       X(0.175, 0.18, -0.008, 0.05, 0.06, M.black); /* barrel nut collar */
       Cz(0.0085, hgE, bE, 0.022, M.steel, 14);
       P([[-0.085, 0.0], [0.165, 0.0], [0.165, -0.012], [0.13, -0.018], [0.125, -0.034], [0.055, -0.034], [0.05, -0.022], [-0.03, -0.022], [-0.085, -0.008]], 0.042, rec);
@@ -4667,13 +4674,18 @@ function buildGun(id, att = {}, withHands = true) {
       X(0.06, 0.07, 0.01, 0.026, 0.002, M.black, -0.0238); /* bolt catch (left) */
       P([[-0.012, -0.02], [0.01, -0.02], [-0.02, -0.11], [-0.024, -0.114], [-0.054, -0.114], [-0.052, -0.098], [-0.03, -0.03], [-0.03, -0.02]], 0.03, M.black);
       const MG = parts.mag = sub();
-      if (dmr) P([[0.06, -0.034], [0.125, -0.034], [0.13, -0.12], [0.065, -0.12]], 0.03, M.black, MG);
+      if (dmr && !RV.mag) P([[0.06, -0.034], [0.125, -0.034], [0.13, -0.12], [0.065, -0.12]], 0.03, M.black, MG);
+      else if (RV.mag === 'straight') { P([[0.058, -0.034], [0.122, -0.034], [0.126, -0.15], [0.062, -0.15]], 0.028, M.steel, MG); X(0.058, 0.128, -0.158, -0.15, 0.032, M.black, 0, MG); } /* 20-round steel box of the 7.62 battle rifle */
+      else if (RV.mag === 'drum') { P([[0.058, -0.034], [0.12, -0.034], [0.12, -0.07], [0.062, -0.07]], 0.028, M.black, MG); Cz(0.075, 0.03, 0.15, -0.12, M.black, 20); } 
       else { P([[0.058, -0.034], [0.12, -0.034], [0.13, -0.1], [0.145, -0.17], [0.152, -0.2], [0.092, -0.212], [0.083, -0.17], [0.072, -0.1]], 0.026, M.fde, MG);
         for (let k = 0; k < 4; k++) { const t = k / 3, y0 = -0.06 - t * 0.12, xa = 0.064 + t * 0.03; for (const sd of [-1, 1]) X(xa, xa + 0.05, y0 - 0.004, y0, 0.0016, M.fde, sd * 0.0146, MG); } /* grip ribs */
         P([[0.09, -0.204], [0.154, -0.192], [0.156, -0.2], [0.093, -0.216]], 0.03, M.black, MG); } /* floorplate */
       extMag(MG, -0.034);
       X(-0.1, -0.085, 0.036, 0.046, 0.03, M.black);
-      if (dmr) { P([[-0.085, 0.04], [-0.33, 0.05], [-0.34, 0.04], [-0.34, -0.085], [-0.32, -0.09], [-0.2, -0.035], [-0.085, -0.01]], 0.044, M.black); X(-0.3, -0.15, 0.05, 0.068, 0.03, M.black); }
+      if (dmr && !RV.stock) { P([[-0.085, 0.04], [-0.33, 0.05], [-0.34, 0.04], [-0.34, -0.085], [-0.32, -0.09], [-0.2, -0.035], [-0.085, -0.01]], 0.044, M.black); X(-0.3, -0.15, 0.05, 0.068, 0.03, M.black); }
+      else if (RV.stock === 'a2') P([[-0.085, 0.04], [-0.35, 0.03], [-0.355, 0.024], [-0.355, -0.08], [-0.34, -0.086], [-0.2, -0.03], [-0.085, -0.012]], 0.042, M.poly); /* fixed A2 stock */
+      else if (RV.stock === 'fold') { P([[-0.085, 0.04], [-0.32, 0.036], [-0.33, 0.028], [-0.33, -0.07], [-0.31, -0.076], [-0.2, -0.02], [-0.085, 0.0]], 0.04, rec, g, [[[-0.13, 0.024], [-0.29, 0.022], [-0.29, -0.04], [-0.2, -0.008], [-0.13, 0.006]]]); X(-0.1, -0.085, -0.004, 0.036, 0.044, M.black); } /* skeletonised folding stock + hinge */
+      else if (RV.stock === 'pdw') { Cz(0.0145, -0.17, -0.085, 0.02, M.black, 12); P([[-0.15, 0.03], [-0.22, 0.03], [-0.225, -0.06], [-0.205, -0.064], [-0.16, -0.01]], 0.036, M.black); } /* short PDW stock */
       else { Cz(0.0145, -0.25, -0.085, 0.02, M.black, 12); P([[-0.17, 0.036], [-0.3, 0.036], [-0.31, 0.03], [-0.31, -0.072], [-0.298, -0.078], [-0.26, -0.02], [-0.18, 0.0], [-0.17, 0.01]], 0.04, M.black); }
       if (O === 'iron') { X(-0.075, -0.052, ry, ry + 0.03, 0.022, M.black); X(-0.066, -0.06, ry + 0.022, ry + 0.03, 0.023, M.dot ? M.black : M.black);
         X(hgE - 0.035, hgE - 0.015, ry, ry + 0.02, 0.016, M.black); X(hgE - 0.028, hgE - 0.024, ry + 0.02, ry + 0.031, 0.003, M.black); sightY = ry + 0.029; }
@@ -4682,7 +4694,7 @@ function buildGun(id, att = {}, withHands = true) {
       mz = muzzle(att.muzzle, bE, 0.022, 0.009, () => { Cz(0.0112, bE, bE + 0.052, 0.022, M.black, 12); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; X(bE + 0.016, bE + 0.044, 0.022 + Math.sin(a) * 0.0105 - 0.0015, 0.022 + Math.sin(a) * 0.0105 + 0.0015, 0.003, M.poly, Math.cos(a) * 0.0105); } }); my = 0.022; eject = [0.025, 0.022, 0.024]; break; /* A2 birdcage with ports */
     }
     case 'ak': {
-      if (GUNMDL.akm) { /* the real AKM model (CC0): metres, muzzle toward -z; magazine split out at load so reloads still drop it */
+      if (id === 'ak' && GUNMDL.akm) { /* the real AKM model (CC0): metres, muzzle toward -z; magazine split out at load so reloads still drop it */
         const mg = GUNMDL.akm.clone(true); mg.position.set(0, 0.026, -0.17); g.add(mg); mg.updateMatrixWorld(true); let magM = null; mg.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.name === 'Magazine') magM = o; } });
         if (magM) { const MG = parts.mag = sub(); MG.attach(magM); extMag(MG, 0.0); }
         sightY = O === 'iron' ? 0.076 : optic(O, 0.05, 0.072); hands([-0.03, -0.064], [0.41, 0.038]);
@@ -4713,6 +4725,32 @@ function buildGun(id, att = {}, withHands = true) {
       mz = muzzle(att.muzzle, 0.62, 0.026, 0.009, () => { Cz(0.0118, 0.62, 0.665, 0.026, M.blued, 14); X(0.628, 0.648, 0.03, 0.04, 0.026, M.blued); for (const sd of [-1, 1]) X(0.632, 0.642, 0.02, 0.03, 0.002, M.poly, sd * 0.0118); }); my = 0.026; eject = [0.03, 0.03, 0.022]; break; /* slant brake with side ports */
     }
     case 'smg': {
+      if (id === 'ump') { /* boxy polymer .45: square receiver, wide straight mag, skeleton folding stock */
+        X(-0.075, 0.2, -0.002, 0.056, 0.05, M.poly); X(-0.05, 0.18, 0.056, 0.063, 0.02, M.black); X(0.12, 0.2, -0.018, 0.0, 0.046, M.poly); for (let x = 0.13; x < 0.19; x += 0.016) X(x, x + 0.008, -0.016, -0.004, 0.047, M.black);
+        Cz(0.009, 0.2, 0.275, 0.026, M.steel); X(0.0, 0.05, 0.02, 0.04, 0.0014, M.black, 0.0256); P([[-0.03, -0.002], [-0.005, -0.002], [-0.03, -0.1], [-0.062, -0.104], [-0.055, -0.02]], 0.034, M.poly);
+        const MG = parts.mag = sub(); P([[0.05, -0.002], [0.105, -0.002], [0.11, -0.16], [0.056, -0.16]], 0.032, M.poly, MG); X(0.054, 0.112, -0.168, -0.16, 0.036, M.black, 0, MG); extMag(MG, 0.0);
+        P([[-0.075, 0.05], [-0.3, 0.044], [-0.31, 0.034], [-0.31, -0.06], [-0.29, -0.066], [-0.17, -0.016], [-0.075, -0.0]], 0.03, M.poly, g, [[[-0.12, 0.032], [-0.28, 0.03], [-0.28, -0.03], [-0.18, -0.005], [-0.12, 0.012]]]);
+        sightY = O === 'iron' ? 0.072 : optic(O, 0.05, 0.063); if (O === 'iron') { X(-0.06, -0.04, 0.063, 0.074, 0.014, M.black); X(0.17, 0.18, 0.063, 0.074, 0.006, M.black); }
+        hands([-0.04, -0.062], [0.16, -0.01]); mz = muzzle(att.muzzle, 0.275, 0.026, 0.009, null); my = 0.026; eject = [0.02, 0.03, 0.026]; break; }
+      if (id === 'vector') { /* angular hyper-SMG: tall slanted housing, mag in front of the grip, folding tube stock */
+        P([[-0.085, 0.0], [0.15, 0.0], [0.185, 0.028], [0.175, 0.064], [-0.06, 0.064], [-0.085, 0.044]], 0.046, M.poly); P([[0.0, 0.0], [0.16, 0.0], [0.12, -0.07], [0.06, -0.075], [0.03, -0.03]], 0.044, M.black);
+        X(-0.05, 0.16, 0.064, 0.071, 0.02, M.black); Cz(0.008, 0.18, 0.26, 0.04, M.steel);
+        P([[-0.06, -0.0], [-0.035, -0.0], [-0.06, -0.1], [-0.09, -0.104], [-0.085, -0.02]], 0.032, M.poly);
+        const MG = parts.mag = sub(); P([[-0.03, -0.0], [0.005, -0.0], [0.002, -0.18], [-0.032, -0.18]], 0.026, M.black, MG); extMag(MG, 0.0);
+        Cz(0.011, -0.25, -0.085, 0.03, M.black, 12); P([[-0.2, 0.04], [-0.27, 0.04], [-0.275, -0.05], [-0.255, -0.055], [-0.21, 0.0]], 0.036, M.poly);
+        sightY = O === 'iron' ? 0.08 : optic(O, 0.05, 0.071); if (O === 'iron') { X(-0.05, -0.03, 0.071, 0.083, 0.014, M.black); X(0.14, 0.15, 0.071, 0.083, 0.006, M.black); }
+        hands([-0.07, -0.062], [0.1, -0.06]); mz = muzzle(att.muzzle, 0.26, 0.04, 0.008, null); my = 0.04; eject = [0.03, 0.04, 0.024]; break; }
+      if (id === 'p90') { /* bullpup PDW: one rounded shell with a thumbhole grip and the magazine lying on top */
+        P([[-0.15, -0.055], [-0.15, 0.03], [-0.1, 0.058], [0.14, 0.058], [0.2, 0.03], [0.2, 0.0], [0.11, -0.012], [0.07, -0.075], [0.03, -0.075], [0.01, -0.02], [-0.06, -0.02], [-0.09, -0.07], [-0.13, -0.07]], 0.052, M.black, g, [[[-0.075, -0.058], [-0.06, -0.026], [-0.02, -0.026], [-0.035, -0.058]]]);
+        Cz(0.008, 0.2, 0.25, 0.022, M.steel); const MG = parts.mag = sub(); X(-0.1, 0.14, 0.058, 0.08, 0.044, M.lens, 0, MG); X(-0.1, 0.14, 0.058, 0.062, 0.046, M.poly, 0, MG); extMag(MG, 0.0);
+        sightY = O === 'iron' ? 0.094 : optic(O, 0.05, 0.08); if (O === 'iron') { X(-0.02, 0.08, 0.08, 0.1, 0.022, M.black); }
+        hands([-0.045, -0.05], [0.09, -0.04]); mz = muzzle(att.muzzle, 0.25, 0.022, 0.008, null); my = 0.022; eject = [-0.08, -0.06, 0.0]; break; }
+      if (id === 'mini') { /* compact open-bolt 9mm: square stamped receiver, magazine through the grip, wire stock */
+        X(-0.09, 0.15, 0.0, 0.05, 0.048, M.park); X(-0.08, 0.14, 0.05, 0.054, 0.02, M.park); Cz(0.009, 0.15, 0.215, 0.026, M.steel); Cz(0.013, 0.15, 0.17, 0.026, M.black, 12);
+        P([[-0.02, 0.0], [0.03, 0.0], [0.03, -0.1], [-0.02, -0.1]], 0.036, M.poly); const MG = parts.mag = sub(); P([[-0.012, -0.1], [0.022, -0.1], [0.024, -0.2], [-0.012, -0.2]], 0.026, M.steel, MG); extMag(MG, 0.0);
+        for (const sd of [-1, 1]) Cz(0.003, -0.26, -0.09, 0.02, M.steel, 6, undefined, g, sd * 0.02); X(-0.27, -0.26, -0.03, 0.04, 0.044, M.steel);
+        sightY = O === 'iron' ? 0.064 : optic(O, 0.05, 0.054); if (O === 'iron') { X(-0.07, -0.06, 0.054, 0.066, 0.01, M.black); X(0.12, 0.13, 0.054, 0.066, 0.006, M.black); }
+        hands([0.005, -0.06], [0.11, -0.005]); mz = muzzle(att.muzzle, 0.215, 0.026, 0.009, null); my = 0.026; eject = [0.04, 0.03, 0.024]; break; }
       Cz(0.023, -0.06, 0.2, 0.024, M.black, 16); X(-0.04, 0.18, 0.044, 0.05, 0.016, M.black);
       for (const sd of [-1, 1]) { X(-0.05, 0.1, 0.03, 0.034, 0.0014, M.steel, sd * 0.0226); X(-0.05, 0.1, 0.012, 0.0145, 0.0014, M.steel, sd * 0.0226); } /* pressed receiver flutes */
       X(0.0, 0.06, 0.018, 0.034, 0.0012, M.poly, 0.0238); X(0.005, 0.055, 0.02, 0.032, 0.004, M.steel, 0.0232); /* ejection port + bolt face */
@@ -4732,7 +4770,8 @@ function buildGun(id, att = {}, withHands = true) {
       const MG = parts.mag = sub(); P([[0.06, 0.0], [0.09, 0.0], [0.105, -0.07], [0.135, -0.15], [0.11, -0.16], [0.082, -0.08], [0.062, -0.03]], 0.022, M.steel, MG);
       for (const sd of [-1, 1]) P([[0.07, -0.02], [0.08, -0.02], [0.112, -0.13], [0.102, -0.13]], 0.0014, M.black, MG, null, sd * 0.0115); /* stiffening rib */
       P([[0.108, -0.152], [0.137, -0.146], [0.139, -0.153], [0.111, -0.165]], 0.026, M.black, MG); extMag(MG, 0.0); /* floorplate */
-      for (const sd of [-1, 1]) Cz(0.004, -0.24, -0.06, 0.03, M.steel, 8, undefined, g, sd * 0.014); P([[-0.25, 0.045], [-0.235, 0.045], [-0.235, -0.04], [-0.25, -0.045]], 0.045, M.black);
+      if (id === 'mp5') P([[-0.055, 0.045], [-0.3, 0.036], [-0.305, 0.026], [-0.305, -0.06], [-0.29, -0.066], [-0.16, -0.012], [-0.055, 0.0]], 0.04, M.poly); /* the classic: fixed polymer stock */
+      else { for (const sd of [-1, 1]) Cz(0.004, -0.24, -0.06, 0.03, M.steel, 8, undefined, g, sd * 0.014); P([[-0.25, 0.045], [-0.235, 0.045], [-0.235, -0.04], [-0.25, -0.045]], 0.045, M.black); }
       if (O === 'iron') sightY = 0.06; else sightY = optic(O, 0.05, 0.05);
       hands([-0.04, -0.062], [0.18, 0.0]);
       mz = muzzle(att.muzzle, 0.29, 0.024, 0.008, () => Cz(0.011, 0.27, 0.29, 0.024, M.black, 6)); my = 0.024; eject = [0.02, 0.03, 0.024]; break;
@@ -4753,8 +4792,11 @@ function buildGun(id, att = {}, withHands = true) {
       Cz(0.009, 0.58, 0.592, -0.006, M.steel, 12); X(0.583, 0.59, -0.024, -0.017, 0.006, M.steel); /* cap + sling swivel */
       X(0.5, 0.515, -0.012, 0.03, 0.03, M.black); /* barrel clamp */
       { const bd = add(new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 6), M.brass)); bd.position.set(0, 0.0478, -0.648); } /* bead sight */
-      const PP = parts.pump = sub(); Cz(0.023, 0.25, 0.42, -0.006, M.wood, 16, undefined, PP); for (let x = 0.27; x < 0.41; x += 0.018) Cz(0.0235, x, x + 0.004, -0.006, M.black, 16, undefined, PP); Cz(0.0245, 0.25, 0.258, -0.006, M.wood, 16, undefined, PP); Cz(0.0245, 0.412, 0.42, -0.006, M.wood, 16, undefined, PP); /* flared ends */
-      P([[-0.05, 0.032], [-0.08, 0.03], [-0.38, 0.01], [-0.39, 0.012], [-0.395, -0.12], [-0.375, -0.128], [-0.14, -0.06], [-0.1, -0.07], [-0.08, -0.05], [-0.05, -0.01]], 0.044, M.wood); X(-0.408, -0.394, -0.126, 0.012, 0.044, M.black); for (let y = -0.115; y < 0.005; y += 0.016) X(-0.41, -0.407, y, y + 0.006, 0.046, M.poly); /* ribbed recoil pad */
+      const SGF = id === 'autoshotgun' ? M.poly : id === 'slug' ? M.od : M.wood; /* each 12-gauge its own furniture */
+      if (id === 'autoshotgun') { const SM = sub(); P([[0.03, -0.012], [0.12, -0.012], [0.13, -0.11], [0.04, -0.11]], 0.036, M.black, SM); X(0.03, 0.135, -0.118, -0.11, 0.04, M.steel, 0, SM); rail(-0.03, 0.16, 0.048); } /* detachable box mag + top rail */
+      if (id === 'slug') { Cz(0.017, 0.17, 0.5, 0.026, M.od, 16); X(0.1, 0.36, 0.044, 0.054, 0.02, M.black); X(-0.04, -0.02, 0.046, 0.062, 0.02, M.black); X(0.6, 0.612, 0.044, 0.06, 0.012, M.black); } /* rifled shroud, cantilever rail, ghost-ring sights */
+      const PP = parts.pump = sub(); Cz(0.023, 0.25, 0.42, -0.006, SGF, 16, undefined, PP); for (let x = 0.27; x < 0.41; x += 0.018) Cz(0.0235, x, x + 0.004, -0.006, M.black, 16, undefined, PP); Cz(0.0245, 0.25, 0.258, -0.006, M.wood, 16, undefined, PP); Cz(0.0245, 0.412, 0.42, -0.006, M.wood, 16, undefined, PP); /* flared ends */
+      P([[-0.05, 0.032], [-0.08, 0.03], [-0.38, 0.01], [-0.39, 0.012], [-0.395, -0.12], [-0.375, -0.128], [-0.14, -0.06], [-0.1, -0.07], [-0.08, -0.05], [-0.05, -0.01]], 0.044, SGF); X(-0.408, -0.394, -0.126, 0.012, 0.044, M.black); for (let y = -0.115; y < 0.005; y += 0.016) X(-0.41, -0.407, y, y + 0.006, 0.046, M.poly); /* ribbed recoil pad */
       Cz(0.004, -0.3, -0.29, -0.11, M.steel, 8, undefined, g, 0.0225); /* stock sling stud */
       X(-0.02, 0.05, -0.036, -0.032, 0.012, M.blued); X(0.046, 0.05, -0.036, -0.012, 0.012, M.blued); X(0.015, 0.02, -0.03, -0.012, 0.005, M.steel);
       if (O === 'iron') sightY = 0.047; else sightY = optic(O, 0.06, 0.048);
@@ -4776,14 +4818,16 @@ function buildGun(id, att = {}, withHands = true) {
       P([[0.2, -0.01], [0.34, -0.006], [0.34, 0.028], [0.2, 0.03]], 0.06, M.black);
       for (const sd of [-1, 1]) Cz(0.005, 0.38, 0.62, 0.0, M.black, 8, undefined, g, sd * 0.012); X(0.48, 0.5, -0.008, 0.02, 0.04, M.black);
       for (const x of [0.25, 0.33]) X(x, x + 0.012, 0.05, 0.1, 0.01, M.black); X(0.25, 0.345, 0.095, 0.106, 0.014, M.black);
-      const MG = parts.mag = sub(); P([[0.0, -0.01], [0.14, -0.01], [0.145, -0.14], [0.0, -0.14]], 0.1, M.od, MG, null, -0.02); X(0.02, 0.12, -0.06, -0.05, 0.102, M.black, -0.02, MG);
-      for (const y of [-0.035, -0.115]) X(0.0, 0.145, y - 0.003, y, 0.103, M.leather, -0.02, MG); X(0.03, 0.11, -0.14, -0.13, 0.06, M.leather, -0.02, MG); Cz(0.004, 0.06, 0.08, -0.025, M.steel, 8, undefined, MG, 0.032); /* pouch straps, sling, snap */
+      const MG = parts.mag = sub(); if (id === 'rpk') { P([[0.02, -0.01], [0.1, -0.01], [0.13, -0.1], [0.17, -0.2], [0.18, -0.24], [0.11, -0.26], [0.09, -0.2], [0.06, -0.1]], 0.03, M.bakelite, MG); } else { P([[0.0, -0.01], [0.14, -0.01], [0.145, -0.14], [0.0, -0.14]], 0.1, M.od, MG, null, -0.02); X(0.02, 0.12, -0.06, -0.05, 0.102, M.black, -0.02, MG);
+      for (const y of [-0.035, -0.115]) X(0.0, 0.145, y - 0.003, y, 0.103, M.leather, -0.02, MG); X(0.03, 0.11, -0.14, -0.13, 0.06, M.leather, -0.02, MG); Cz(0.004, 0.06, 0.08, -0.025, M.steel, 8, undefined, MG, 0.032); } /* pouch straps, sling, snap */
       P([[-0.025, -0.01], [0.0, -0.01], [-0.03, -0.1], [-0.064, -0.104], [-0.06, -0.03]], 0.032, M.black);
-      P([[-0.12, 0.04], [-0.36, 0.04], [-0.37, 0.03], [-0.37, -0.09], [-0.35, -0.095], [-0.2, -0.03], [-0.12, -0.01]], 0.044, M.black, g, [[[-0.33, 0.015], [-0.22, 0.015], [-0.2, -0.008], [-0.335, -0.06]]]);
+      if (id === 'rpk') P([[-0.12, 0.04], [-0.38, 0.02], [-0.39, 0.012], [-0.39, -0.1], [-0.37, -0.11], [-0.24, -0.05], [-0.12, -0.012]], 0.044, M.wood); /* club-foot wooden stock */
+      else if (id === 'mg') { P([[-0.12, 0.05], [-0.38, 0.046], [-0.39, 0.036], [-0.39, -0.08], [-0.37, -0.086], [-0.2, -0.02], [-0.12, -0.005]], 0.05, M.black); Cz(0.011, 0.66, 0.8, 0.03, M.steel, 12); X(0.4, 0.52, 0.06, 0.07, 0.012, M.black); for (const x of [0.42, 0.5]) X(x, x + 0.01, 0.044, 0.064, 0.01, M.black); } /* GPMG: solid butt, long barrel, carry handle */
+      else P([[-0.12, 0.04], [-0.36, 0.04], [-0.37, 0.03], [-0.37, -0.09], [-0.35, -0.095], [-0.2, -0.03], [-0.12, -0.01]], 0.044, M.black, g, [[[-0.33, 0.015], [-0.22, 0.015], [-0.2, -0.008], [-0.335, -0.06]]]);
       if (O === 'iron') { X(-0.045, -0.025, ry, ry + 0.022, 0.02, M.black); X(0.6, 0.606, 0.041, ry + 0.02, 0.004, M.black); sightY = ry + 0.019; }
       else sightY = optic(O, 0.02, ry);
       hands([-0.045, -0.06], [0.27, 0.0]);
-      mz = muzzle(att.muzzle, 0.66, 0.03, 0.011, () => { Cz(0.0135, 0.66, 0.71, 0.03, M.black, 12); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785; X(0.675, 0.71, 0.03 + Math.sin(a) * 0.0115 - 0.0025, 0.03 + Math.sin(a) * 0.0115 + 0.0025, 0.004, M.poly, Math.cos(a) * 0.0115); } }); my = 0.03; eject = [0.05, -0.01, 0.0]; break; /* slotted flash hider */
+      mz = muzzle(att.muzzle, id === 'mg' ? 0.8 : 0.66, 0.03, 0.011, () => { Cz(0.0135, 0.66, 0.71, 0.03, M.black, 12); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785; X(0.675, 0.71, 0.03 + Math.sin(a) * 0.0115 - 0.0025, 0.03 + Math.sin(a) * 0.0115 + 0.0025, 0.004, M.poly, Math.cos(a) * 0.0115); } }); my = 0.03; eject = [0.05, -0.01, 0.0]; break; /* slotted flash hider */
     }
     case 'sniper': {
       if (id === 'bolt' && GUNMDL.lee) { /* the real Lee-Enfield model (CC0): muzzle toward -x; rotated, scaled to 1.1 m, fitted to bore, wrist and fore-end, scope on the receiver */
@@ -4810,9 +4854,10 @@ function buildGun(id, att = {}, withHands = true) {
       Cz(0.009, -0.29, -0.28, 0.056, M.steel, 14, undefined, g, 0.024); /* cheek-riser knob */
       X(-0.32, -0.3, -0.14, -0.105, 0.02, M.black); /* rear monopod */
       for (let y = -0.12; y < 0.035; y += 0.016) X(-0.446, -0.442, y, y + 0.007, 0.052, M.poly); /* butt pad ribs */
+      if (id === 'fifty') { X(0.86, 0.96, 0.008, 0.052, 0.05, M.black); for (const x of [0.875, 0.905, 0.935]) for (const sd of [-1, 1]) X(x, x + 0.016, 0.016, 0.044, 0.004, M.poly, sd * 0.0252); X(-0.01, 0.12, -0.12, -0.015, 0.048, M.black); for (const sd of [-1, 1]) { Cz(0.006, 0.42, 0.7, -0.035, M.black, 8, undefined, g, sd * 0.018); X(0.69, 0.72, -0.045, -0.025, 0.012, M.black, sd * 0.018); } } /* .50: three-port brake, big box, folded bipod */
       sightY = optic('scope', 0.0, 0.06);
       hands([-0.055, -0.062], [0.3, -0.04]);
-      mz = muzzle(att.muzzle, 0.88, 0.03, 0.014, att.muzzle ? null : () => {}); my = 0.03; eject = [-0.05, 0.035, 0.02]; break;
+      mz = muzzle(att.muzzle, id === 'fifty' ? 0.96 : 0.88, 0.03, 0.014, att.muzzle ? null : () => {}); my = 0.03; eject = [-0.05, 0.035, 0.02]; break;
     }
     case 'knife': {
       P([[0.0, 0.0], [0.15, 0.003], [0.185, 0.012], [0.16, 0.022], [0.0, 0.022]], 0.0045, M.blade); X(0.005, 0.14, 0.017, 0.019, 0.005, M.steel);
