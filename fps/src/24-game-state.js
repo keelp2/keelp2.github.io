@@ -193,6 +193,7 @@ function loadMap(i) {
   dressEdges(L, def.name);
   coverPass(L, def.name);
   buildTerrain(L, def.name);
+  try { const n = coverPass(L, i); if (window.__bpDebug) console.log('cover pass', MAPS[i].name, n); } catch (e) { console.warn('cover pass failed', e); } /* before windows/nav: these are real cover */
   buildWindows(L); // before the nav grid: bots must know intact glass and boards block a window
   world.nav = new Nav(L.boxes, L.bounds, L.links);
   for (let pass = 0; pass < 3 && L.rstairs && L.rstairs.length; pass++) { // rooftop stairs must lead somewhere you can actually get to and off
@@ -279,3 +280,22 @@ function wallCoping(L) { if (settings.quality === 'low') return; const WM = /pla
     const near = cells.get(key((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)) || [], covered = near.some(o => o !== b && Math.abs(o.y0 - b.y1) < 0.06 && o.x0 < b.x1 - 0.05 && o.x1 > b.x0 + 0.05 && o.z0 < b.z1 - 0.05 && o.z1 > b.z0 + 0.05);
     if (covered) continue; const ox = w < d ? 0.06 : 0.01, oz = w < d ? 0.01 : 0.06; caps.push({ x0: b.x0 - ox, x1: b.x1 + ox, y0: b.y1 - 0.01, y1: b.y1 + 0.08, z0: b.z0 - oz, z1: b.z1 + oz, m: 'concrete', tint: 0xd8d2c4 }); }
   for (const c of caps) L.decor.push(c); return caps.length; }
+
+/* Map-design pass (roadmap #87): every route should have cover you can peek from. Wherever open, walkable ground has nothing waist-high or taller
+   within 7 m, drop a cover piece (sandbag wall, jersey barrier, crate stack) turned across the line between the two team spawns. Seeded by map
+   index, so every online player builds the identical map; never near spawns, water or narrow passages (the 7 m clearance guarantees that). */
+function coverPass(L, mapIdx) {
+  const ts = L.teamSpawns; if (!ts || !ts[0] || !ts[1] || !ts[0].length) return 0; const R = seeded(9001 + mapIdx * 131), [x0, z0, x1, z1] = L.bounds;
+  const cen = t => ts[t].reduce((a, p) => [a[0] + p[0] / ts[t].length, a[1] + p[1] / ts[t].length], [0, 0]), A = cen(0), B = cen(1), ax = Math.atan2(B[0] - A[0], B[1] - A[1]); /* spawn-to-spawn heading */
+  const tall = L.boxes.filter(b => b.y1 - b.y0 > 0.7 && b.y0 < 1.2 && Math.max(b.x1 - b.x0, b.z1 - b.z0) > 0.5 && (b.x1 - b.x0) * (b.z1 - b.z0) < 300 && !b.terrain);
+  const clear = (x, z, r) => !tall.some(b => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) && !(L.water || []).some(w => x > w[0] - 3 && x < w[2] + 3 && z > w[1] - 3 && z < w[3] + 3);
+  const nearSpawn = (x, z) => ts.some(t => t.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 10)) || (L.spawn && Math.hypot(L.spawn.x - x, L.spawn.z - z) < 10);
+  let n = 0; const step = 8;
+  for (let x = x0 + 8; x <= x1 - 8; x += step) for (let z = z0 + 8; z <= z1 - 8; z += step) {
+    const px = x + (R() - 0.5) * 4, pz = z + (R() - 0.5) * 4; if (nearSpawn(px, pz) || !clear(px, pz, 5.5) || Math.abs(TH(px, pz)) > 1.5) continue;
+    const across = Math.abs(Math.sin(ax)) > Math.abs(Math.cos(ax)) ? 'z' : 'x', kind = R(), y = TH(px, pz); /* a wall across the line of fire between the spawns */
+    if (kind < 0.45) { const len = 2.4 + R() * 1.6; const b = across === 'x' ? L.B(px, pz, len, 0.7, 1.05, y, 'sandbag') : L.B(px, pz, 0.7, len, 1.05, y, 'sandbag'); }
+    else if (kind < 0.75) { const len = 3; across === 'x' ? L.B(px, pz, len, 0.55, 0.95, y, 'concrete', { tint: 0xcfc8b8 }) : L.B(px, pz, 0.55, len, 0.95, y, 'concrete', { tint: 0xcfc8b8 }); }
+    else { L.B(px, pz, 1.2, 1.2, 1.2, y, 'crate'); if (R() < 0.5) L.B(px + (across === 'x' ? 1.25 : 0), pz + (across === 'x' ? 0 : 1.25), 1.2, 1.2, 1.2, y, 'crate'); }
+    n++; }
+  return n; }
