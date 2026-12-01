@@ -107,3 +107,13 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] Death camera drops and tilts with the body, killcam shows the killer's view with their weapon model, CoD-style "KILLED BY" card with weapon, perks and distance — new "KILLED BY" card (bot matches and online): killer's name in team colour, weapon full name, HEADSHOT tag, distance in metres, the killer's remaining health bar (bots), NEMESIS tag when the same bot has killed you twice in a row; slides in above the HUD, stays up through the killcam, clears on respawn. The death camera (knees buckle, body tips over, bounce) and the online third-person killcam replay were already in; there are no perks in this game, so none are listed.
 ### #68 Character faces and hands
 - [x] Better skin shading (subsurface tint, roughness map), eyes that blink and track the aim point, gloves/watch detail on third-person hands — troop skin is now a shared warmed clone (sun-weathered tint, roughness 0.62 over the model's roughness map, softer reflections, faint red emissive bleed standing in for subsurface scattering); eyes make small saccades on the rig's eye bones instead of a fixed doll stare; goggle lenses are dark tinted glass instead of white blobs. Not done: blinking (the rig has no eyelids — squashing the eyeball exposed the socket) and separate gloves (hands are part of the single skin mesh; the watch is already modelled).
+
+## Batch 6 — next CoD gaps (added 2026-12-01)
+### #69 Menus in the HUD's art direction
+- [ ] Main menu, loadout/create-a-class and post-match screens restyled like MW3 (edge fades, condensed type, olive/white palette, gun preview with stats bars), keeping every control and controller navigation working
+### #70 Procedural gun materials
+- [ ] Remaining procedural guns get worn finishes: edge wear on corners, parkerized/anodized roughness variation, polymer grain, so they sit next to the real models
+### #71 Mantling
+- [ ] MW3-style mantle over waist-high cover and window sills (hold jump at a ledge): short vaulting animation for the viewmodel and third-person body, same rules for bots and online players, never through walls
+### #72 Medium-quality contact shadows
+- [ ] Cheap ambient occlusion on Medium (baked vertex AO on merged level geometry at map load, or a light SSAO), so corners and props sit on the ground like on High
