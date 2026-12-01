@@ -73,7 +73,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #53 Recorded footsteps
 - [x] CC0 footstep recordings per surface (concrete, wood, dirt/grass, metal) through the existing step system — 24 recorded steps (stone, sand/dirt, concrete, metal; 6 each, random pick + pitch jitter) via the sample manifest; wood and grass have no good CC0 take yet so they keep the synthesiser (no more falling back to the concrete sound)
 ### #54 Viewmodel lighting
-- [ ] Gun + hands receive the world's sun shadow direction and environment light so they sit in the scene (no flat studio look)
+- [x] Gun + hands receive the world's sun shadow direction and environment light so they sit in the scene (no flat studio look) — viewmodel key light follows the real sun in view space (rakes across the gun as you turn); a ray toward the sun ~10×/s fades it to 25% in shade with dimmer fill + ambient indoors (measured: street 2.37 → house 0.59)
 ### #55 Wall decals
 - [ ] Bullet holes and scorch marks on walls/props, not just floors; capped pools
 ### #56 Weather & time of day

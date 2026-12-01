@@ -227,7 +227,7 @@ function loadMap(i) {
 // sky reflections for physically based materials
 let envRT = null;
 function vmTheme(th) { /* light the gun in your hands with this map's sun and sky, so it sits in the scene instead of looking pasted on */
-  try { vmSun.color.setHex(th.sunLight).lerp(new THREE.Color(0xffffff), 0.35); vmSun.intensity = 1.5 + 0.35 * (th.sun || 1); const sd = new V3(...(th.shadowSun || th.sunDir)).normalize(); vmSun.position.set(sd.x * 0.6 + 0.3, Math.max(0.5, sd.y), sd.z * 0.6 + 0.5);
+  try { vmSun.color.setHex(th.sunLight).lerp(new THREE.Color(0xffffff), 0.35); vmSun.intensity = 1.5 + 0.35 * (th.sun || 1); vmSun.userData.base = vmSun.intensity; const sd = new V3(...(th.shadowSun || th.sunDir)).normalize(); vmSun.position.set(sd.x * 0.6 + 0.3, Math.max(0.5, sd.y), sd.z * 0.6 + 0.5);
     const hm = vmScene.children.find(o => o.isHemisphereLight); if (hm) { hm.color.setHex(th.hemiSky).lerp(new THREE.Color(0xdde6ff), 0.4); hm.groundColor.setHex(th.hemiGround); hm.intensity = 1.25; } } catch (e) {} }
 function makeEnvMap(th) {
   try {

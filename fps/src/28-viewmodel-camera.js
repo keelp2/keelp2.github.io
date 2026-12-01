@@ -100,7 +100,7 @@ function updateCamera(dt) {
   vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.flame) m.flame.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);
   m.g.visible = !(w.scope && !pipOn && a > 0.92); if (m.pip) for (const o of m.pip) o.visible = pipOn && a > 0.05;
-  vmCam.fov = 60; updateNadeVM(dt);
+  vmCam.fov = 60; updateNadeVM(dt); vmLightTick(dt);
 }
 
 
@@ -140,3 +140,13 @@ function pipReticleMat() { if (PIP.ret) return PIP.ret; const c = document.creat
 function pipRender() { const w = WEAPONS[wst.cur]; if (!PIP.rt || !pipActive(w) || wst.ads < 0.05 || !world) return;
   const C = PIP.cam; C.position.copy(camera.position); C.quaternion.copy(camera.quaternion); C.fov = 2 * Math.atan(Math.tan(settings.fov * Math.PI / 360) / (w.zoom * 1.5)) * 180 / Math.PI; C.updateProjectionMatrix();
   const was = renderer.getRenderTarget(); renderer.setRenderTarget(PIP.rt); renderer.clear(); renderer.render(scene, C); renderer.setRenderTarget(was); }
+
+/* the gun and hands sit in the scene: their key light comes from the real sun (turned into view space, so it rakes across the gun as you
+   turn), and when the sun is blocked from your eye — under a roof, behind a wall — it fades to shade, ~10 times a second */
+const VML = { k: 1, t: 0, q: new THREE.Quaternion(), d: new V3() };
+function vmLightTick(dt) { if (!world || !world.sunDir) return; const base = vmSun.userData.base || 1.8;
+  VML.t -= dt; if (VML.t <= 0) { VML.t = 0.1; const h = raycast(camera.position, world.sunDir, 80, false); VML.lit = !(h && h.t < 80 && h.box); }
+  VML.k = damp(VML.k, VML.lit === false ? 0.25 : 1, 6, dt); vmSun.intensity = base * VML.k;
+  VML.d.copy(world.sunDir).applyQuaternion(VML.q.copy(camera.quaternion).invert()); vmSun.position.set(VML.d.x * 2, Math.max(0.35, VML.d.y) * 2, VML.d.z * 2); /* the viewmodel camera looks down -z with no rotation */
+  if (vmFill) vmFill.intensity = (vmFill.userData.base || (vmFill.userData.base = vmFill.intensity)) * (0.75 + 0.25 * VML.k);
+  const hemi = VML.h || (VML.h = vmScene.children.find(o => o.isHemisphereLight)); if (hemi) hemi.intensity = (hemi.userData.base || (hemi.userData.base = hemi.intensity)) * (0.7 + 0.3 * VML.k); } /* indoors the ambient is dimmer too */
