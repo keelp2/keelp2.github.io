@@ -1407,6 +1407,13 @@ function buildScenery(L, th, group) {
 }
 const windU = { value: 0 }, windK = { value: 1 };
 // ground, water, glows, fireflies, clouds
+let _rippleN = null;
+function rippleNormal() { if (_rippleN) return _rippleN; const N = 256, h = new Float32Array(N * N), R = seeded(808), RW = [...Array(8)].map((_, k) => { const f = 3 + k * 2.5, a = R() * 6.283; return [Math.round(Math.cos(a) * f), Math.round(Math.sin(a) * f), R() * 6.283, 0.5 / (1 + k * 0.6)]; }); /* tileable ripples: a few travelling wave trains + fine noise, turned into a normal map */
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * 6.283, v = y / N * 6.283; let z = 0; for (let k = 0; k < 8; k++) { const fx = RW[k][0], fy = RW[k][1]; z += Math.sin(u * fx + v * fy + RW[k][2]) * RW[k][3]; } h[y * N + x] = z; }
+  const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), id = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N], dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x], l = Math.hypot(dx, dy, 0.6), i = (y * N + x) * 4;
+    id.data[i] = (0.5 - dx / l * 0.5) * 255; id.data[i + 1] = (0.5 - dy / l * 0.5) * 255; id.data[i + 2] = (0.6 / l * 0.5 + 0.5) * 255; id.data[i + 3] = 255; }
+  g.putImageData(id, 0, 0); _rippleN = new THREE.CanvasTexture(c); _rippleN.wrapS = _rippleN.wrapT = THREE.RepeatWrapping; _rippleN.repeat.set(3, 3); return _rippleN; }
 function buildEnvironment(L, th, group, anim) {
   buildBackdrop(L, th, group);
   const [x0, z0, x1, z1] = L.bounds;
@@ -1431,8 +1438,15 @@ function buildEnvironment(L, th, group, anim) {
     const pos = [], uvs = [];
     for (const [a, b, c, d, y = 0.03] of L.water) { pos.push(a, y, b, a, y, d, c, y, d, a, y, b, c, y, d, c, y, b); uvs.push(a / 4, b / 4, a / 4, d / 4, c / 4, d / 4, a / 4, b / 4, c / 4, d / 4, c / 4, b / 4); }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); wg.computeVertexNormals();
-    const wm = MAT({ map: wt, color: th.water || 0x6a8a70, transparent: true, opacity: 0.88, emissive: new THREE.Color(th.water || 0x6a8a70).multiplyScalar(0.18) });
-    const wmesh = new THREE.Mesh(wg, wm); wmesh.receiveShadow = true; group.add(wmesh); anim.water = wt;
+    const rn = rippleNormal(), wc = new THREE.Color(th.water || 0x6a8a70).multiplyScalar(0.55);
+    const wm = MAT({ color: wc, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.86, normalMap: HQ ? rn : null, envMapIntensity: 1.5, emissive: wc.clone().multiplyScalar(0.12) }); if (wm.normalScale) wm.normalScale.set(0.35, 0.35);
+    const wmesh = new THREE.Mesh(wg, wm); wmesh.receiveShadow = true; group.add(wmesh); anim.water = HQ ? rn : wt; /* glossy, reflective water with scrolling ripple normals instead of a painted texture */
+    /* wet shore band (dark, fading outward) and a thin foam line at the waterline, round every pool / stretch of river */
+    const bandT = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.08, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.12, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
+    const bp = [], bu = [], W = 0.9; for (const [a, b, c, d, y = 0.03] of L.water) { const yy = y + 0.012, q = (x0, z0, x1, z1, x2, z2, x3, z3) => { bp.push(x0, yy, z0, x1, yy, z1, x2, yy, z2, x0, yy, z0, x2, yy, z2, x3, yy, z3); bu.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
+      q(a, d, c, d, c, d + W, a, d + W); q(c, b, a, b, a, b - W, c, b - W); q(a, b, a, d, a - W, d, a - W, b); q(c, d, c, b, c + W, b, c + W, d); }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(bu, 2)); bg.computeVertexNormals();
+    const bm = new THREE.MeshBasicMaterial({ map: bandT, transparent: true, depthWrite: false, color: 0xd8d8d0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }); bm.map.rotation = 0; group.add(new THREE.Mesh(bg, bm));
   }
   // warm glows (lanterns, torches, windows) as one additive point cloud
   if (L.glows.length) {

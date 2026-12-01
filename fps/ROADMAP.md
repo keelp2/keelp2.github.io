@@ -148,11 +148,12 @@ Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item 
 ### #85 Lights at night/dusk
 - [x] Street lamps and interior bulbs: real fixtures, light cones on walls/ground (cheap projected decals), moths/dust in the beam at dusk — every code-built lantern is now a real Sketchfab street lamp (wooden pole, two enamel shades) fitted to 4.4 m, with warm bulbs placed under each shade automatically; utility pole model loaded for future use. Credits in `models/props/sf/CREDITS.md` + footer. Light cones/moths not done (the window-light/dust system #48 covers interiors).
 ### #86 Water
-- [ ] Rivers/ponds (Millbrook, Oasis): normal-mapped ripples, shoreline foam/wet band, reflections, reeds at the edge
+- [x] Rivers/ponds (Millbrook, Oasis): normal-mapped ripples, shoreline foam/wet band, reflections, reeds at the edge — water is now glossy and reflective (roughness 0.06, env 1.5) with a tileable ripple normal map built from 8 random wave trains, scrolling; every pool/river gets a thin foam line at the waterline and a dark wet band fading 0.9 m outward. Reeds → #102.
 
 ## Batch 8 — maps, weapons, loading, killcam (user request 2026-12-01)
 Map rules to design and audit against (from the user's level-design notes): three main lanes with loops between them (no dead-end hallways, no single absolute chokepoint, but not so many paths it becomes a "guess map"); a centre of action that spawns funnel toward; every engagement range covered (long sightlines for snipers/LMGs, mid streets for ARs, tight interiors for SMGs/shotguns); power positions (towers, second floors) that always have a counter — a flank route, a window to grenade, an approach under cover; cover along every route, cover you can peek from; rooms you can clear corner by corner without a hidden blind spot; symmetry or carefully balanced asymmetry for spawns.
 ### #87 Map audit and fixes
+- Note (user): there are lots of good FPS map designs on Sketchfab — for the new maps (#88) look for downloadable CC0/CC-BY FPS map environments / modular level kits (desert town, middle-east, industrial, port) and build playable maps from them (collision boxes authored to match, nav grid as usual, spawns/lanes per the rules above).
 - [ ] Audit each of the 8 maps against the rules above (top-down render + notes in this file): fix dead ends, add missing loops/flanks, give every power position a counter, add cover where routes are bare, remove blind-spot room corners
 ### #88 New maps
 - [ ] At least two new CoD-sized maps built to the rules from the start: a tight 3-lane urban map (MW3 "Resistance"/"Seatown" scale, original layout) and a mid-size industrial/port map, each with a clear centre, power positions with counters, and all three engagement ranges
@@ -187,5 +188,7 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] Building kit pieces (doors, window frames, balconies, roof parts, Middle-Eastern facades, shutters) from Sketchfab to dress the procedural buildings without changing their collision
 ### #97 First-person arms and animations
 - [ ] Look for downloadable CC-BY FPS arms rigs and weapon animation sets (reload/inspect/sprint) that can drive the viewmodel; retarget to the game's guns
+### #102 Reeds and water plants
+- [ ] Pond reeds/cattails are thick box stalks: replace with thin alpha-cut reed cards (or a Sketchfab plant), clumped at the water's edge
 ### #98 Killstreak and world vehicles
 - [ ] Replace the code-built jet, bomber, attack helicopter, UAV and missile with Sketchfab aircraft
