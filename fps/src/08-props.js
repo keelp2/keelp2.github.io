@@ -64,8 +64,10 @@ const PROPT = {
   rock: p => [['rock', pick(ROCKS), M4(0, (p.sy || 0.6) * 0.35, 0, rand(0, 3), rand(0, 3), 0, 1, p.sy || 0.6, 1), tint(p.c || 0xa09a90, 0.1)]],
   mushrooms: () => { const out = []; for (let i = 0; i < 3; i++) { const sz = rand(0.15, 0.4); out.push(['rock', pick(ROCKS), M4(rand(-0.5, 0.5), sz * 0.3, rand(-0.5, 0.5), rand(0, 3), rand(0, 3), 0, sz, sz * 0.6, sz), tint(0x9a9488, 0.1)]); } return out; }, // small stones
   bigmush: () => [['metal', PG.cyl, M4(0, -0.02, 0, 0, 0, 0, 0.95, 0.3, 0.95)], ['dark', PG.cyl, M4(0, 0.13, 0, 0, 0, 0, 0.8, 0.02, 0.8)], ['gold', PG.cyl, M4(0, 0.125, 0, 0, 0, 0, 0.92, 0.015, 0.92)]], // launch plate
-  reeds: () => { const out = []; for (let i = 0; i < 7; i++) { const x = rand(-0.5, 0.5), z = rand(-0.5, 0.5), h = rand(1.0, 1.8), rx = rand(-0.12, 0.12), rz = rand(-0.12, 0.12);
-    out.push(['reed', PG.cyl8, M4(x, h / 2, z, rx, 0, rz, 0.015, h, 0.015), tint(0x8a9a5a)]); if (i % 2) out.push(['bark', PG.cyl8, M4(x + rz * -h * 0.5, h * 0.95, z + rx * h * 0.5, rx, 0, rz, 0.035, 0.22, 0.035), tint(0x5a3a22)]); } return out; },
+  reeds: () => { const out = [], c = tint(0xb8c088, 0.12); for (let i = 0; i < 5; i++) { const h = rand(1.1, 1.7), a = rand(0, 3.14), x = rand(-0.35, 0.35), z = rand(-0.35, 0.35); /* thin reed blades as crossed alpha cards */
+      for (const da of [0, 1.05, 2.1]) out.push(['grassBlade', PG.plane, M4(x, h * 0.48, z, rand(-0.08, 0.08), a + da, 0, h * 0.55, h, 1), c]); }
+    for (let i = 0; i < 4; i++) { const x = rand(-0.4, 0.4), z = rand(-0.4, 0.4), h = rand(1.3, 1.9), rx = rand(-0.1, 0.1), rz = rand(-0.1, 0.1); out.push(['reed', PG.cyl8, M4(x, h / 2, z, rx, 0, rz, 0.005, h, 0.005), tint(0x7a8a4a)]);
+      out.push(['bark', PG.cyl8, M4(x - rz * h * 0.45, h * 0.93, z + rx * h * 0.45, rx, 0, rz, 0.018, 0.16, 0.018), tint(0x4a3020)]); } return out; },
   lantern: p => [['bark', PG.cyl8, M4(0, 1.3, 0, 0, 0, 0, 0.06, 2.6, 0.06)], ['metal', PG.box, M4(0.22, 2.45, 0, 0, 0, 0, 0.5, 0.05, 0.05)], ['metal', PG.box, M4(0.42, 2.25, 0, 0, 0, 0, 0.2, 0.04, 0.2)],
     ['lampglow', PG.box, M4(0.42, 2.1, 0, 0, 0, 0, 0.15, 0.25, 0.15)], ['metal', PG.cone6, M4(0.42, 1.94, 0, Math.PI, 0, 0, 0.1, 0.08, 0.1)]],
   torch: () => [['metal', PG.box, M4(0, 0, 0, 0, 0, 0, 0.08, 0.08, 0.2)], ['wood', PG.cylT, M4(0, 0.15, 0.08, 0.25, 0, 0, 0.035, 0.45, 0.035)], ['metal', PG.cylT, M4(0, 0.38, 0.13, 0.25, 0, 0, 0.07, 0.1, 0.07)]],

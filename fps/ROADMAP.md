@@ -189,6 +189,6 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 ### #97 First-person arms and animations
 - [ ] Look for downloadable CC-BY FPS arms rigs and weapon animation sets (reload/inspect/sprint) that can drive the viewmodel; retarget to the game's guns
 ### #102 Reeds and water plants
-- [ ] Pond reeds/cattails are thick box stalks: replace with thin alpha-cut reed cards (or a Sketchfab plant), clumped at the water's edge
+- [x] Pond reeds/cattails are thick box stalks: replace with thin alpha-cut reed cards (or a Sketchfab plant), clumped at the water's edge — each reed clump is now 5 tufts of crossed alpha-cut blade cards (straw-green, swaying with the grass wind) plus 4 slim cattails on 5 mm stems.
 ### #98 Killstreak and world vehicles
 - [ ] Replace the code-built jet, bomber, attack helicopter, UAV and missile with Sketchfab aircraft
