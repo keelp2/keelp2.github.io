@@ -326,7 +326,8 @@ function hmSynth(kind, sr, seed) {
 }
 const sfx = {
   ctx: null,
-  sample(key, dest, t) { const L = SAMPLES[key]; if (!L || !L.length) return false; const c = this.ctx, s = c.createBufferSource(); s.buffer = L[Math.floor(Math.random() * L.length)]; s.playbackRate.value = 0.97 + Math.random() * 0.06; s.connect(dest); s.start(t === undefined ? c.currentTime : Math.max(t, c.currentTime)); return true; },
+  sample(key, dest, t, gain) { const L = SAMPLES[key]; if (!L || !L.length) return false; const c = this.ctx, s = c.createBufferSource(); s.buffer = L[Math.floor(Math.random() * L.length)]; s.playbackRate.value = 0.97 + Math.random() * 0.06;
+    if (gain !== undefined && gain !== 1) { const g = c.createGain(); g.gain.value = gain; s.connect(g); g.connect(dest); } else s.connect(dest); s.start(t === undefined ? c.currentTime : Math.max(t, c.currentTime)); return true; },
   init() {
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
@@ -405,7 +406,10 @@ const sfx = {
     const lpF = (far > 0.02 ? 12000 - far * 10200 : 0) || (occ ? 14000 : 0), lp = occ ? Math.min(lpF || 14000, 1400) : lpF;
     const dest = this.chain(o.pan || 0, sup ? 0.12 : (this.indoor ? 0.55 : 0.2) + far * 0.55, lp, (o.vol === undefined ? 1 : o.vol) * (o.comp ? 1.12 : 1) * (occ ? 0.62 : 1) / (1 + d * 0.025), o.pos);
     const t = this.ctx.currentTime + (d > 12 ? Math.min(0.9, d / 343) : 0); // sound arrives after the flash
-    if (this.sample(sup ? 'gun_suppressed' : 'gun_' + id, dest, t) || (!sup && GUNALIAS[id] && this.sample('gun_' + GUNALIAS[id], dest, t))) return;
+    if (!sup) { /* recorded shots: the close clip up to ~18 m, the mid-distance recording (long rolling tail) past ~45 m, blended in between */
+      const key = SAMPLES['gun_' + id] ? id : GUNALIAS[id] && SAMPLES['gun_' + GUNALIAS[id]] ? GUNALIAS[id] : null;
+      if (key) { const wf = SAMPLES['gun_' + key + '_far'] ? smooth(18, 45, d) : 0; if (wf < 0.97) this.sample('gun_' + key, dest, t, 1 - wf); if (wf > 0.03) this.sample('gun_' + key + '_far', dest, t, wf * 1.15); return; } }
+    else if (this.sample('gun_suppressed', dest, t)) return;
     if (!sup) this.nz(dest, { t, dur: 0.03, type: 'bandpass', f: 3400, q: 0.8, g: P.crack * 0.8 * (1 - far * 0.85) * (occ ? 0.4 : 1) }); // crack, without the fizzy top end
     if (!sup && d < 4) this.osc(dest, { t, type: 'sine', f: 95, f2: 38, dur: 0.11, g: 0.55 * Math.min(1.3, P.tg) }); // chest punch on your own shots
     this.nz(dest, { t, dur: sup ? P.bd * 0.6 : P.bd, type: 'lowpass', f: sup ? P.bf * 0.32 : P.bf, f2: P.bf * 0.2, g: P.bg * (sup ? 0.45 : 1), a: 0.001 });

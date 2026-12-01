@@ -5,7 +5,7 @@ peak-normalised and faded for the game; nothing else was changed. Attribution is
 
 | Files in `audio/sfx/` | Source | Author |
 |---|---|---|
-| `gun_rifle` (AR-15), `gun_ak` (AK-47), `gun_smg` (Carl Gustav M45), `gun_lmg` (Savage 10 .300 Blackout), `gun_shotgun_a/b` (Benelli Nova, Winchester Model 12), `gun_sniper_a/b` (Tikka T3, Mosin Nagant), `gun_dmr` (Norinco SKS), `gun_pistol_a/b` (Walther PPQ, Colt 1911), `gun_revolver` (S&W 642) | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) — "near distance" single shots | The Free Firearm Sound Library team (posted to OpenGameArt by bart) |
+| `gun_rifle` (AR-15), `gun_ak` (AK-47), `gun_smg` (Carl Gustav M45), `gun_lmg` (Savage 10 .300 Blackout), `gun_shotgun_a/b` (Benelli Nova, Winchester Model 12), `gun_sniper_a/b` (Tikka T3, Mosin Nagant), `gun_dmr` (Norinco SKS), `gun_pistol_a/b` (Walther PPQ, Colt 1911), `gun_revolver` (S&W 642) | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) — "near distance" single shots, plus the "mid distance" takes as `gun_*_far` | The Free Firearm Sound Library team (posted to OpenGameArt by bart) |
 | `magin_a`, `magin_b`, `shell` | [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) | Brian MacIntosh (BMacZero) |
 | `pump_a` | [Gun Reload Sounds](https://opengameart.org/content/gun-reload-sounds) | SpringySpringo |
 | `pump_b` | [Shotgun Reload Sound Effects](https://opengameart.org/content/shotgun-reload-sound-effects) | zer0_sol |

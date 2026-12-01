@@ -51,7 +51,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ## Batch 2 — next gaps vs real CoD (added 2026-11-30)
 ### #45 Distant gunfire
-- [ ] Mid-distance recordings (same CC0 library) for shots beyond ~25 m, crossfaded with the near clip by distance
+- [x] Mid-distance recordings (same CC0 library) for shots beyond ~25 m, crossfaded with the near clip by distance — 9 `gun_*_far` clips with the long rolling tail; near only under 18 m, blended 18–45 m, far only beyond; aliases follow (battle→AK, hyper→SMG, .50→sniper); suppressed stays synthesised
 ### #46 Scopes
 - [ ] Picture-in-picture magnified view in sniper/ACOG lenses (Settings switch, off on Low), plus a scope glint visible to enemies
 ### #47 Grenade viewmodel
