@@ -121,7 +121,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ## Batch 7 — realism inventory (audit of every map, 2026-12-01)
 Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item against MW3. Ordered by how much each one breaks the illusion.
 ### #73 Trees
-- [ ] Broadleaf trees (Millbrook, Oasis edges): replace the low-poly cone canopies and faceted trunks with layered alpha-cut leaf cards on a branched trunk (tapered, bark texture, root flare), 2–3 species, colour variation, wind sway
+- [x] Broadleaf trees (Millbrook, Oasis edges): replace the low-poly cone canopies and faceted trunks with layered alpha-cut leaf cards on a branched trunk (tapered, bark texture, root flare), 2–3 species, colour variation, wind sway — `canopyTree()` (oak, big tree) and a rebuilt pine: fluted, slightly crooked 16-sided trunk with root flare and limbs to each cluster; every canopy cluster is a dark leafy core wrapped in 10–15 alpha-cut leaf cards (painted leaf-and-twig texture) facing every way, tinted per tree, brighter on top; pines are drooping tiers of cards round a dark cone core. New `foliage` material: alpha-tested, double-sided, wind-swayed, with a cut-out shadow depth material so shadows are leaf-shaped. Millbrook: +120k triangles, +8 draw calls.
 ### #74 Palms
 - [ ] Palm trees (Oasis, Bazaar, Firebase): curved segmented trunks with ring bark, fronds as drooping alpha-cut leaf cards with leaflets (not flat orange triangles), dead fronds hanging, coconuts
 ### #75 Grass and ground plants

@@ -14,5 +14,5 @@ const { chromium } = require('playwright'); const fs = require('fs');
   await p.waitForTimeout(+(process.env.WAIT || 9000));
   if (process.env.RL) { await p.evaluate(([rl, em]) => { const W = __bp.wst; W.reloading = true; W.reloadTotal = 1e4; W.reloadT = 1e4 * (1 - rl); W.rlEmpty = !!em; W.rlEv = 9; }, [+process.env.RL, process.env.EMPTY || '']); await p.waitForTimeout(5000); } /* frozen at that point of the reload */
   if (process.env.FIRE) { await p.evaluate(() => __bp.setMouse(true, !!0)); await p.waitForTimeout(6000); await p.evaluate(() => { __bp.setMouse(false, false); const v = __bp.vmState(), m = __bp.vmRef()[__bp.wst.cur]; v.flashT = 1e9; m.flash.visible = true; if (m.flame) m.flame.visible = true; }); await p.waitForTimeout(2500); } /* FIRE=1: hold the trigger, then freeze the flash on screen */
-  await p.screenshot({ path: process.env.OUT || 'fp.jpg', quality: 88, type: 'jpeg', ...(process.env.CROP ? { clip: { x: 430, y: 260, width: 530, height: 280 } } : {}) });
+  await p.screenshot({ timeout: 240000, path: process.env.OUT || 'fp.jpg', quality: 88, type: 'jpeg', ...(process.env.CROP ? { clip: { x: 430, y: 260, width: 530, height: 280 } } : {}) });
   console.log(errs.slice(0, 3), process.env.W ? '' : ids.join(' ')); await b.close(); close(); })();

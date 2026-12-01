@@ -1038,6 +1038,17 @@ const TEXF = {
     const r = 1 - Math.abs(fbm(NZ, x, y, 256, 4, 4) * 2 - 1), c = Math.pow(r, 6);
     o[0] = 60 + c * 150; o[1] = 90 + c * 150; o[2] = 95 + c * 140;
   }),
+  foliage: () => { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(717);
+    g.strokeStyle = 'rgba(70,52,34,0.9)'; g.lineWidth = 2; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(N / 2 + (R() - 0.5) * 20, N * 0.95); g.quadraticCurveTo(N / 2 + (R() - 0.5) * 120, N / 2, R() * N, R() * N * 0.4); g.stroke(); } /* twigs */
+    for (let i = 0; i < 230; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * N * 0.46, x = N / 2 + Math.cos(a) * r, y = N / 2 + Math.sin(a) * r * 0.9, L = 7 + R() * 9, v = 0.55 + R() * 0.45, edge = r / (N * 0.46);
+      g.save(); g.translate(x, y); g.rotate(R() * 6.283); g.fillStyle = `rgb(${(150 * v + edge * 40) | 0},${(200 * v + edge * 30) | 0},${(120 * v) | 0})`; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -L * 0.48, L, 0); g.quadraticCurveTo(0, L * 0.48, -L, 0); g.fill();
+      g.strokeStyle = 'rgba(40,60,20,0.35)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); g.restore(); }
+    return c; },
+  frond: () => { const W = 128, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), R = seeded(919);
+    g.strokeStyle = 'rgb(150,140,90)'; g.lineWidth = 4; g.beginPath(); g.moveTo(W / 2, H); g.lineTo(W / 2, 8); g.stroke(); /* rib */
+    for (let y = H - 20; y > 14; y -= 7) { const t = 1 - y / H, len = (W / 2 - 4) * Math.sin(Math.min(1, t * 1.15) * Math.PI) * (0.8 + R() * 0.25), v = 0.65 + R() * 0.35;
+      for (const sd of [-1, 1]) { g.strokeStyle = `rgb(${(150 * v) | 0},${(200 * v) | 0},${(110 * v) | 0})`; g.lineWidth = 3.2; g.beginPath(); g.moveTo(W / 2, y); g.quadraticCurveTo(W / 2 + sd * len * 0.6, y - 8, W / 2 + sd * len, y + 10 + R() * 8); g.stroke(); } }
+    return c; },
   leaves: () => pixCanvas(128, (x, y, o) => { const n = fbm(NZ, x, y, 128, 16, 3), v = 0.6 + n * 0.6; o[0] = 200 * v; o[1] = 220 * v; o[2] = 190 * v; }),
   mushcap: () => { const c = pixCanvas(128, (x, y, o) => { const n = fbm(NZ, x, y, 128, 8, 3); o[0] = 190 + n * 40; o[1] = 40 + n * 20; o[2] = 30; });
     const g = c.getContext('2d'); g.fillStyle = '#f4efe2';
@@ -1061,7 +1072,7 @@ function getTex(name) {
   if (TEXC[name]) return TEXC[name];
   if (TEX[name]) return TEX[name];
   const f = TEXF[name]; if (!f) return null;
-  const c = f(); const noRepeat = name === 'grassBlade' || name === 'cloud' || name === 'puff';
+  const c = f(); const noRepeat = name === 'grassBlade' || name === 'foliage' || name === 'frond' || name === 'cloud' || name === 'puff';
   return (TEXC[name] = canvasTex(c, !noRepeat));
 }
 // tangent-space normal map derived from a texture's luminance (High/Ultra): gives bricks, stones and planks real relief
@@ -1150,6 +1161,7 @@ const PG = {
   cone: new THREE.ConeGeometry(1, 1, 9), cone6: new THREE.ConeGeometry(1, 1, 6), blob: new THREE.IcosahedronGeometry(1, 1), blob0: new THREE.IcosahedronGeometry(1, 0),
   box: new THREE.BoxGeometry(1, 1, 1), half: new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), sph: new THREE.SphereGeometry(1, 10, 8),
   plane: new THREE.PlaneGeometry(1, 1),
+  trunk: (() => { const g = new THREE.CylinderGeometry(0.62, 1, 1, 16, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 5 + y * 3) * 0.06 + Math.sin(a * 11 - y * 7) * 0.03; p.setXYZ(i, x * k + Math.sin(y * 4) * 0.04, y, z * k); } g.computeVertexNormals(); return g; })(), /* fluted, slightly crooked bark trunk */
 };
 const ROCKS = [0, 1, 2].map(() => { const g = new THREE.IcosahedronGeometry(1, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.75 + Math.random() * 0.45; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; });
 function gableGeo(w, d, h, oh = 0.35) { // ridge along x; w = length along x, d = depth along z
@@ -1164,22 +1176,26 @@ function gableGeo(w, d, h, oh = 0.35) { // ridge along x; w = length along x, d 
   g.computeVertexNormals(); return g;
 }
 const tint = (hex, v = 0.12) => { const c = new THREE.Color(hex); const k = 1 + (Math.random() - 0.5) * 2 * v; return c.multiplyScalar(k); };
+/* Broadleaf tree: tapered trunk with root flare, a few limbs, and canopy clusters — each a dark leafy core (no see-through holes)
+   wrapped in alpha-cut leaf cards facing every way, so the silhouette breaks up like real foliage and the light catches leaves */
+function canopyTree(p, s, leafHex) { const out = [], lc = tint(leafHex, 0.1), bark = tint(0x6a5a48, 0.1), H = 3.4 * s;
+  out.push(['bark', PG.trunk, M4(0, H / 2, 0, rand(-0.04, 0.04), rand(0, 6), rand(-0.04, 0.04), 0.26 * s, H, 0.26 * s), bark]);
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + rand(0, 1); out.push(['bark', PG.cone, M4(Math.cos(a) * 0.22 * s, 0.25 * s, Math.sin(a) * 0.22 * s, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6, 0.16 * s, 0.7 * s, 0.16 * s), bark]); } /* root flare */
+  const nc = 4 + Math.round(s), cl = [[0, H + 1.3 * s, 0, 1.5 * s]];
+  for (let i = 0; i < nc; i++) { const a = i / nc * 6.283 + rand(-0.35, 0.35), r = rand(1.0, 1.5) * s, y = H + rand(0.2, 1.1) * s; cl.push([Math.cos(a) * r, y, Math.sin(a) * r, rand(0.95, 1.25) * s]);
+    const tl = Math.atan2(r, y - H * 0.75), L = Math.hypot(r, y - H * 0.75); out.push(['bark', PG.cylT, M4(Math.cos(a) * r / 2, (H * 0.75 + y) / 2, Math.sin(a) * r / 2, Math.sin(a) * tl, 0, -Math.cos(a) * tl, 0.08 * s, L, 0.08 * s), bark]); }
+  for (const [cx, cy, cz, R] of cl) { out.push(['leaf', PG.blob, M4(cx, cy, cz, 0, rand(0, 3), 0, R * 0.7, R * 0.55, R * 0.7), tint(lc, 0.05).multiplyScalar(0.5)]);
+    const n = Math.round(9 + R * 3); for (let i = 0; i < n; i++) { const u = rand(0, 6.283), v = Math.acos(rand(-0.6, 1)), px = Math.sin(v) * Math.cos(u), py = Math.cos(v) * 0.75, pz = Math.sin(v) * Math.sin(u);
+      out.push(['foliage', PG.plane, M4(cx + px * R * 0.8, cy + py * R * 0.8, cz + pz * R * 0.8, rand(-0.9, 0.9), u, rand(-0.6, 0.6), R * rand(0.9, 1.3), R * rand(0.9, 1.3), 1), tint(lc, 0.12).multiplyScalar(py > 0.2 ? 1.08 : 0.9)]); } }
+  return out; }
 // Each template returns parts: [material key, geometry, local matrix, colour]
 const PROPT = {
-  pine: p => { const h = rand(0.9, 1.15); const out = [['bark', PG.cylT, M4(0, 1.6 * h, 0, 0, 0, 0, 0.22, 3.2 * h, 0.22)]];
-    const lc = tint(p.leaf || 0x2f5233, 0.15);
-    [[1.7, 2.6, 2.4], [1.4, 2.3, 3.5], [1.05, 2.0, 4.5], [0.65, 1.7, 5.4]].forEach(([r, hh, y]) => out.push(['leaf', PG.cone, M4(0, y * h, 0, 0, Math.random() * 3, 0, r, hh, r), lc]));
-    return out; },
-  oak: p => { const out = [['bark', PG.cylT, M4(0, 1.6, 0, 0, 0, 0, 0.3, 3.2, 0.3)], ['bark', PG.cylT, M4(0.5, 2.9, 0, 0, 0, -0.8, 0.12, 1.4, 0.12)], ['bark', PG.cylT, M4(-0.4, 3.0, 0.2, 0.3, 0, 0.7, 0.12, 1.3, 0.12)]];
-    const lc = tint(p.leaf || 0x4a7a35, 0.12);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + rand(-0.4, 0.4), r = i ? rand(0.9, 1.5) : 0, s = rand(1.2, 1.7); out.push(['leaf', PG.blob, M4(Math.cos(a) * r, 4.1 + rand(-0.4, 0.6), Math.sin(a) * r, 0, rand(0, 3), 0, s, s * 0.85, s), tint(lc, 0.08)]); }
-    return out; },
-  bigtree: p => { const out = [['bark', PG.cylT, M4(0, 4.5, 0, 0, 0, 0, 0.75, 9, 0.75)]];
-    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; out.push(['bark', PG.cone, M4(Math.cos(a) * 0.7, 0.35, Math.sin(a) * 0.7, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5, 0.35, 1.2, 0.35)]); }
-    for (let i = 0; i < 3; i++) { const a = i * 2.1 + rand(0, 1); out.push(['bark', PG.cylT, M4(Math.cos(a) * 1.3, 8.2, Math.sin(a) * 1.3, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9, 0.22, 3, 0.22)]); }
-    const lc = tint(p.leaf || 0x55703a, 0.1);
-    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + rand(-0.3, 0.3), r = i ? rand(1.6, 2.6) : 0, s = rand(2, 2.8); out.push(['leaf', PG.blob, M4(Math.cos(a) * r, 10.5 + rand(-0.8, 1), Math.sin(a) * r, 0, rand(0, 3), 0, s, s * 0.75, s), tint(lc, 0.1)]); }
-    return out; },
+  pine: p => { const h = rand(0.9, 1.15), out = [['bark', PG.trunk, M4(0, 3 * h, 0, 0, rand(0, 6), 0, 0.24, 6 * h, 0.24)]], lc = tint(p.leaf || 0x2f4a2c, 0.12);
+    [[1.9, 2.0], [1.6, 2.9], [1.3, 3.8], [1.0, 4.6], [0.6, 5.3]].forEach(([r, y]) => { out.push(['leaf', PG.cone, M4(0, (y + 0.3) * h, 0, 0, rand(0, 3), 0, r * 0.55, 1.1, r * 0.55), tint(lc, 0.05).multiplyScalar(0.55)]); /* dark core */
+      const n = Math.round(5 + r * 4); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rand(-0.3, 0.3); out.push(['foliage', PG.plane, M4(Math.cos(a) * r * 0.55, y * h, Math.sin(a) * r * 0.55, -0.55 + rand(-0.2, 0.2), -a + Math.PI / 2, 0, r * 1.25, 1.3, 1), tint(lc, 0.1)]); } });
+    out.push(['foliage', PG.plane, M4(0, 5.9 * h, 0, 0, rand(0, 3), 0, 0.9, 1.4, 1), lc], ['foliage', PG.plane, M4(0, 5.9 * h, 0, 0, rand(0, 3) + 1.57, 0, 0.9, 1.4, 1), lc]); return out; },
+  oak: p => canopyTree(p, 1, p.leaf || 0x4a6e33),
+  bigtree: p => canopyTree(p, 2.3, p.leaf || 0x55703a),
   deadtree: () => { const out = [['bark', PG.cylT, M4(0, 2, 0, rand(-0.1, 0.1), 0, rand(-0.1, 0.1), 0.25, 4, 0.25), tint(0x9a8a7a)]];
     for (let i = 0; i < 4; i++) { const a = rand(0, 6.28), y = rand(2, 3.6); out.push(['bark', PG.cylT, M4(Math.cos(a) * 0.5, y + 0.4, Math.sin(a) * 0.5, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9, 0.08, rand(1, 1.8), 0.08), tint(0x9a8a7a)]); }
     return out; },
@@ -1308,6 +1324,10 @@ function buildScenery(L, th, group) {
       // gentle wind sway in the vertex shader (top of each blade only)
       mat.onBeforeCompile = sh => { sh.uniforms.uTime = windU; sh.uniforms.uWind = windK; sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat sway = uv.y * 0.12 * uWind; transformed.x += sin(uTime * 1.7 + position.x * 0.4 + position.z * 0.3) * sway; transformed.z += cos(uTime * 1.3 + position.z * 0.5) * sway * 0.6;'); };
       geo.computeVertexNormals(); for (let i = 0; i < nor.length; i += 3) { nor[i] = 0; nor[i + 1] = 1; nor[i + 2] = 0; } // grass lit like the ground
+    } else if (mk === 'foliage' || mk === 'frond') { /* alpha-cut leaf cards, tinted per tree, swaying with the canopy */
+      mat = MAT({ map: getTex(mk), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.75 });
+      mat.onBeforeCompile = sh => { sh.uniforms.uTime = windU; sh.uniforms.uWind = windK; sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float amp = clamp(position.y * 0.014, 0.015, 0.14) * uWind; float gust = 0.6 + 0.4 * sin(uTime * 0.37 + position.x * 0.02); float ph = position.x * 0.35 + position.z * 0.27;\n  transformed.x += (sin(uTime * 1.9 + ph) * 0.7 + sin(uTime * 5.1 + ph * 3.0) * 0.3) * amp * gust; transformed.z += cos(uTime * 1.5 + ph * 1.3) * amp * 0.7 * gust; transformed.y += sin(uTime * 3.7 + ph * 2.3) * amp * 0.35; }'); };
+      mat.customProgramCacheKey = () => 'foliage-wind'; 
     } else if (mk === 'flower') mat = new THREE.MeshBasicMaterial({ vertexColors: true });
     else mat = matFor(mk, th).mat;
     if (mk === 'leaf') { const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey && mat.customProgramCacheKey(); mat = mat.clone(); if (mat.map) { mat.map = mat.map.clone(); mat.map.needsUpdate = true; mat.map.repeat.set(2, 2); }
@@ -1316,6 +1336,7 @@ function buildScenery(L, th, group) {
       mat.customProgramCacheKey = () => (pk || '') + 'wind'; }
     if (mk === 'mountain' || mk === 'snow') mat.vertexColors = true;
     const mesh = new THREE.Mesh(geo, mat); if (mk === 'grassBlade' || mk === 'flower') mesh.userData.noAO = true;
+    if (mk === 'foliage' || mk === 'frond') mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: 0.5 }); /* leaf-shaped shadows, not squares */
     mesh.castShadow = !['grassBlade', 'flower', 'mountain', 'snow', 'glass', 'lampglow'].includes(mk); mesh.receiveShadow = !['mountain', 'snow'].includes(mk);
     if (mk === 'mountain' || mk === 'snow') mesh.renderOrder = -2;
     group.add(mesh);

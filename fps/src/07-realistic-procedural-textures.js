@@ -139,6 +139,17 @@ const TEXF = {
     const r = 1 - Math.abs(fbm(NZ, x, y, 256, 4, 4) * 2 - 1), c = Math.pow(r, 6);
     o[0] = 60 + c * 150; o[1] = 90 + c * 150; o[2] = 95 + c * 140;
   }),
+  foliage: () => { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(717);
+    g.strokeStyle = 'rgba(70,52,34,0.9)'; g.lineWidth = 2; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(N / 2 + (R() - 0.5) * 20, N * 0.95); g.quadraticCurveTo(N / 2 + (R() - 0.5) * 120, N / 2, R() * N, R() * N * 0.4); g.stroke(); } /* twigs */
+    for (let i = 0; i < 230; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * N * 0.46, x = N / 2 + Math.cos(a) * r, y = N / 2 + Math.sin(a) * r * 0.9, L = 7 + R() * 9, v = 0.55 + R() * 0.45, edge = r / (N * 0.46);
+      g.save(); g.translate(x, y); g.rotate(R() * 6.283); g.fillStyle = `rgb(${(150 * v + edge * 40) | 0},${(200 * v + edge * 30) | 0},${(120 * v) | 0})`; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -L * 0.48, L, 0); g.quadraticCurveTo(0, L * 0.48, -L, 0); g.fill();
+      g.strokeStyle = 'rgba(40,60,20,0.35)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); g.restore(); }
+    return c; },
+  frond: () => { const W = 128, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), R = seeded(919);
+    g.strokeStyle = 'rgb(150,140,90)'; g.lineWidth = 4; g.beginPath(); g.moveTo(W / 2, H); g.lineTo(W / 2, 8); g.stroke(); /* rib */
+    for (let y = H - 20; y > 14; y -= 7) { const t = 1 - y / H, len = (W / 2 - 4) * Math.sin(Math.min(1, t * 1.15) * Math.PI) * (0.8 + R() * 0.25), v = 0.65 + R() * 0.35;
+      for (const sd of [-1, 1]) { g.strokeStyle = `rgb(${(150 * v) | 0},${(200 * v) | 0},${(110 * v) | 0})`; g.lineWidth = 3.2; g.beginPath(); g.moveTo(W / 2, y); g.quadraticCurveTo(W / 2 + sd * len * 0.6, y - 8, W / 2 + sd * len, y + 10 + R() * 8); g.stroke(); } }
+    return c; },
   leaves: () => pixCanvas(128, (x, y, o) => { const n = fbm(NZ, x, y, 128, 16, 3), v = 0.6 + n * 0.6; o[0] = 200 * v; o[1] = 220 * v; o[2] = 190 * v; }),
   mushcap: () => { const c = pixCanvas(128, (x, y, o) => { const n = fbm(NZ, x, y, 128, 8, 3); o[0] = 190 + n * 40; o[1] = 40 + n * 20; o[2] = 30; });
     const g = c.getContext('2d'); g.fillStyle = '#f4efe2';
@@ -162,7 +173,7 @@ function getTex(name) {
   if (TEXC[name]) return TEXC[name];
   if (TEX[name]) return TEX[name];
   const f = TEXF[name]; if (!f) return null;
-  const c = f(); const noRepeat = name === 'grassBlade' || name === 'cloud' || name === 'puff';
+  const c = f(); const noRepeat = name === 'grassBlade' || name === 'foliage' || name === 'frond' || name === 'cloud' || name === 'puff';
   return (TEXC[name] = canvasTex(c, !noRepeat));
 }
 // tangent-space normal map derived from a texture's luminance (High/Ultra): gives bricks, stones and planks real relief
