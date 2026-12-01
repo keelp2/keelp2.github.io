@@ -6236,10 +6236,11 @@ function updateCamera(dt) {
   if (wst.reloading) {
     const p = 1 - wst.reloadT / wst.reloadTotal, k = Math.sin(Math.PI * clamp(p, 0, 1));
     if (w.shell) { const bump = Math.sin(clamp((p - 0.35) / 0.4, 0, 1) * Math.PI); rx -= 0.24 - bump * 0.09; rz += 0.38; ry += 0.12; y -= 0.045 - bump * 0.018; x -= 0.03; } // rolled over, thumbing each shell in
-    else { const e = (a, b) => smooth(a, b, p), C = w.cat, roll = C === 'PISTOL' ? 0.35 : C === 'LMG' ? 0.6 : 0.5, pitch = C === 'PISTOL' ? 0.28 : C === 'LMG' ? 0.42 : 0.36;
+    else { const e = (a, b) => smooth(a, b, p), C = w.cat, roll = C === 'PISTOL' ? 0.3 : C === 'LMG' ? 0.36 : 0.42, pitch = C === 'PISTOL' ? 0.16 : C === 'LMG' ? 0.1 : 0.13;
       const tilt = e(0, 0.14) * (1 - e(0.84, 1)), out = e(0.16, 0.26) * (1 - e(0.26, 0.4)), seat = e(0.52, 0.62) * (1 - e(0.62, 0.72)), rack = wst.rlEmpty ? e(0.72, 0.79) * (1 - e(0.82, 0.92)) : 0;
-      rz += tilt * roll - rack * 0.65; rx += -tilt * pitch + out * 0.1 + seat * 0.14 + Math.sin(p * 19) * 0.008 * tilt; ry += tilt * 0.22 + rack * 0.15; // present the mag well -> drop -> seat -> rack
-      x -= tilt * 0.045 - rack * 0.03; y -= tilt * (C === 'LMG' ? 0.08 : 0.055) + out * 0.025 - seat * 0.03; z += rack * 0.045 - seat * 0.015; }
+      /* CoD framing: cant clockwise about the bore so the mag well turns to the support hand, muzzle a touch up, gun drawn in toward the centre and kept in view */
+      rz += -tilt * roll + rack * 0.3; rx += tilt * pitch + out * 0.06 - seat * 0.1 + Math.sin(p * 19) * 0.006 * tilt; ry += tilt * 0.09 - rack * 0.1; // present the mag well -> drop -> seat -> rack
+      x -= tilt * 0.055 - rack * 0.02; y += tilt * 0.012 - out * 0.018 - seat * 0.022; z += tilt * 0.03 + rack * 0.035 - seat * 0.012; }
   }
   { /* weapon inspect: roll it over to look down the left side, flip to the right side and top, settle back. Anything you do cancels it */
     if (wst.inspT > 0) { wst.inspT -= dt; if (mouseL || mouseR || wst.reloading || wst.switchT > 0 || P.sprinting || ng.on || !P.alive) wst.inspT = 0; }
