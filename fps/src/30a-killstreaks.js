@@ -44,6 +44,24 @@ function trailRibbon(n, w, col, op) { const pos = new Float32Array(n * 4 * 3), c
       const o = i * 12; pos[o] = q.x - ww; pos[o + 1] = q.y; pos[o + 2] = q.z; pos[o + 3] = q.x + ww; pos[o + 4] = q.y; pos[o + 5] = q.z; pos[o + 6] = q.x; pos[o + 7] = q.y - ww; pos[o + 8] = q.z; pos[o + 9] = q.x; pos[o + 10] = q.y + ww; pos[o + 11] = q.z;
       for (let v = 0; v < 4; v++) { const c4 = (i * 4 + v) * 4; cl[c4] = col[0]; cl[c4 + 1] = col[1]; cl[c4 + 2] = col[2]; cl[c4 + 3] = a; } }
     geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; } }; }
+/* Real aircraft (Sketchfab, CC-BY — see models/aircraft/CREDITS.md) over the code-built ones: the code model keeps its moving and
+   glowing parts (rotors + blur discs, afterburners, wingtip/tail points) and hides its body; the real model is fitted to its length. */
+const AIRM = { ids: { heli: 0, jet: -Math.PI / 2, bomber: Math.PI }, m: {} };
+function airLoad() { if (AIRM.loading || !window.BP_GLTF) return; AIRM.loading = true;
+  for (const id in AIRM.ids) window.BP_GLTF.load('models/aircraft/' + id + '.glb?v=1', gl => { const w = new THREE.Group(), m = gl.scene; m.rotation.y = AIRM.ids[id]; w.add(m); m.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.material) o.material.envMapIntensity = 1.2; } }); AIRM.m[id] = w; }); }
+addEventListener('bp-gltf', airLoad); setTimeout(airLoad, 0);
+function airSkin(g, id, keep) {
+  const M = AIRM.m[id]; if (!M || settings.quality === 'low') return g; g.updateMatrixWorld(true);
+  const isKeep = o => { for (let p = o; p && p !== g; p = p.parent) if (keep.has(p)) return true; return false; }, body = new THREE.Box3();
+  g.traverse(o => { if (o.isMesh && !isKeep(o)) { body.expandByObject(o); o.visible = false; } }); if (body.isEmpty()) return g;
+  const m = M.clone(true); g.add(m); m.updateMatrixWorld(true); const blades = [];
+  m.traverse(o => { if (!o.isMesh) return; const b = new THREE.Box3().setFromObject(o), s = b.getSize(new V3()), mn = Math.min(s.x, s.y, s.z), mx = Math.max(s.x, s.y, s.z); if (id === 'heli' && mn < mx * 0.04 && mx > 0.12 * 4) { o.visible = false; blades.push(b); } if (id === 'bomber' && mx < 1.1 && mx > mn * 5) o.visible = false; }); /* rotor blades (ours spin) and the B-1's loose bombs */
+  const sb = new THREE.Box3(); m.traverse(o => { if (o.isMesh && o.visible) sb.expandByObject(o); });
+  const k = (body.max.z - body.min.z) / Math.max(1e-6, sb.max.z - sb.min.z); m.scale.setScalar(k); m.updateMatrixWorld(true); sb.makeEmpty(); m.traverse(o => { if (o.isMesh && o.visible) sb.expandByObject(o); });
+  m.position.set((body.min.x + body.max.x) / 2 - (sb.min.x + sb.max.x) / 2, body.min.y - sb.min.y, body.min.z - sb.min.z);
+  if (id === 'heli') { m.updateMatrixWorld(true); sb.makeEmpty(); m.traverse(o => { if (o.isMesh && o.visible) sb.expandByObject(o); }); /* rotors onto the real mast and tail */
+    const U = g.userData; if (U.rotor) U.rotor.position.y = sb.max.y - 0.06; if (U.tr) { U.tr.position.z = sb.min.z + 0.5; U.tr.position.y = sb.min.y + (sb.max.y - sb.min.y) * 0.75; U.tr.position.x = (sb.max.x + sb.min.x) / 2 + 0.3; } }
+  g.userData.real = true; return g; }
 function makeJet(big) { /* F-16-style fighter, or a B-52-style heavy bomber for carpet bombing */
   const g = new THREE.Group(), dark = ksMat(0x25292c, 0.45, 0.6), glassM = MAT({ color: big ? 0x10161c : 0x4a3e22, roughness: 0.04, metalness: 0.95 }), noz = ksMat(0x3a3530, 0.4, 0.8), burns = [];
   const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
@@ -70,7 +88,7 @@ function makeJet(big) { /* F-16-style fighter, or a B-52-style heavy bomber for 
     add(_fin([[1.2, -9.5], [9, -13.8], [9, -16.2], [1.2, -16]], 0.3), body);
     g.userData.tips = [new V3(19.5, 1.2, -11), new V3(-19.5, 1.2, -11)]; g.userData.tail = new V3(0, 0, -16);
   }
-  g.userData.burns = burns; g.traverse(m => { if (m.isMesh && !m.material.blending) m.castShadow = true; }); return g;
+  g.userData.burns = burns; g.traverse(m => { if (m.isMesh && !m.material.blending) m.castShadow = true; }); return airSkin(g, big ? 'bomber' : 'jet', new Set(burns));
 }
 // UAV: MQ-1-style, slender, long straight wings, inverted-V tail, pusher prop — it circles high over the map while yours is up
 function makeUAV() { const g = new THREE.Group(), body = acMat(0x9aa0a4, 0.5, 0.3), dark = ksMat(0x2a2c2e, 0.5, 0.4); const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
@@ -186,7 +204,7 @@ function makeHeli() { /* AH-64-style attack helicopter: narrow fuselage, stepped
   const disc = new THREE.Mesh(new THREE.CircleGeometry(7.3, 40), new THREE.MeshBasicMaterial({ map: rotorBlurTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide })); disc.rotation.x = -Math.PI / 2; rotor.add(disc); g.add(rotor);
   const tr = new THREE.Group(); tr.position.set(0.24, 1.75, -7.6); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.5, 0.16), bladeM); b.rotation.x = i * Math.PI / 4; tr.add(b); }
   const td = new THREE.Mesh(new THREE.CircleGeometry(0.78, 24), new THREE.MeshBasicMaterial({ map: rotorBlurTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide })); td.rotation.y = Math.PI / 2; tr.add(td); g.add(tr);
-  g.userData = { rotor, tr }; g.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = true; }); return g; }
+  g.userData = { rotor, tr }; g.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = true; }); return airSkin(g, 'heli', new Set([rotor, tr])); }
 function heliStart() {
   SURV.support.shift(); const [x0, z0, x1, z1] = world.L.bounds, c = new V3((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const g = makeHeli(); scene.add(g); Object.assign(HELI, { on: true, g, c, r: Math.max(18, Math.min(x1 - x0, z1 - z0) * 0.32), ang: Math.atan2(player.pos.z - c.z, player.pos.x - c.x), t: 60, hp: 1800, burst: 0, cd: 1.5, tgt: null, look: 0, send: 0, snd: 0, pos: new V3(), st: { shots: 0, hits: 0, seen: 0, blind: 0 }, aa: new Map() });

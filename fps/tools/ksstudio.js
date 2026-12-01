@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'); const fs = require('fs');
 (async () => { const close = await require('./serve')(8823); const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage();
   p.on('pageerror', e => console.log('ERR', e.message));
-  await p.goto('http://127.0.0.1:8823/index.html'); await p.waitForFunction(() => window.__bp && __bp.ksLab, null, { timeout: 240000 }); await p.waitForTimeout(1500);
+  await p.goto('http://127.0.0.1:8823/index.html'); await p.waitForFunction(() => window.__bp && __bp.ksLab && (!__bp.air || __bp.air().length >= 3), null, { timeout: 240000 }); await p.waitForTimeout(1500);
   const url = await p.evaluate(() => { const W = 1400, H = 800, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
     const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9fb4c8); sc.add(new THREE.HemisphereLight(0xdde6f0, 0x6a5a48, 0.9)); const d = new THREE.DirectionalLight(0xfff2e0, 2.6); d.position.set(4, 8, 5); sc.add(d);
     const pm = new THREE.PMREMGenerator(r), es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ color: 0xb0c0d0, side: THREE.BackSide }))); sc.environment = pm.fromScene(es).texture;
