@@ -162,11 +162,14 @@ function buildScenery(L, th, group) {
     if (mk === 'grassBlade') {
       mat = MAT({ map: getTex('grassBlade'), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true });
       // gentle wind sway in the vertex shader (top of each blade only)
-      mat.onBeforeCompile = sh => { sh.uniforms.uTime = windU; sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat sway = uv.y * 0.12; transformed.x += sin(uTime * 1.7 + position.x * 0.4 + position.z * 0.3) * sway; transformed.z += cos(uTime * 1.3 + position.z * 0.5) * sway * 0.6;'); };
+      mat.onBeforeCompile = sh => { sh.uniforms.uTime = windU; sh.uniforms.uWind = windK; sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat sway = uv.y * 0.12 * uWind; transformed.x += sin(uTime * 1.7 + position.x * 0.4 + position.z * 0.3) * sway; transformed.z += cos(uTime * 1.3 + position.z * 0.5) * sway * 0.6;'); };
       geo.computeVertexNormals(); for (let i = 0; i < nor.length; i += 3) { nor[i] = 0; nor[i + 1] = 1; nor[i + 2] = 0; } // grass lit like the ground
     } else if (mk === 'flower') mat = new THREE.MeshBasicMaterial({ vertexColors: true });
     else mat = matFor(mk, th).mat;
-    if (mk === 'leaf' && mat.map) { mat.map = mat.map.clone(); mat.map.needsUpdate = true; mat.map.repeat.set(2, 2); }
+    if (mk === 'leaf') { const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey && mat.customProgramCacheKey(); mat = mat.clone(); if (mat.map) { mat.map = mat.map.clone(); mat.map.needsUpdate = true; mat.map.repeat.set(2, 2); }
+      /* foliage in the wind: canopies sway more than shrubs (amplitude grows with height), two frequencies + a slow gust so it never looks like a loop */
+      mat.onBeforeCompile = sh => { if (prev) prev(sh); sh.uniforms.uTime = windU; sh.uniforms.uWind = windK; sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float amp = clamp(position.y * 0.012, 0.012, 0.1) * uWind; float gust = 0.6 + 0.4 * sin(uTime * 0.37 + position.x * 0.02);\n  float ph = position.x * 0.35 + position.z * 0.27; transformed.x += (sin(uTime * 1.9 + ph) * 0.7 + sin(uTime * 4.3 + ph * 2.1) * 0.3) * amp * gust; transformed.z += cos(uTime * 1.5 + ph * 1.3) * amp * 0.7 * gust; transformed.y += sin(uTime * 3.1 + ph * 1.7) * amp * 0.25; }'); };
+      mat.customProgramCacheKey = () => (pk || '') + 'wind'; }
     if (mk === 'mountain' || mk === 'snow') mat.vertexColors = true;
     const mesh = new THREE.Mesh(geo, mat); if (mk === 'grassBlade' || mk === 'flower') mesh.userData.noAO = true;
     mesh.castShadow = !['grassBlade', 'flower', 'mountain', 'snow', 'glass', 'lampglow'].includes(mk); mesh.receiveShadow = !['mountain', 'snow'].includes(mk);
@@ -174,7 +177,7 @@ function buildScenery(L, th, group) {
     group.add(mesh);
   }
 }
-const windU = { value: 0 };
+const windU = { value: 0 }, windK = { value: 1 };
 // ground, water, glows, fireflies, clouds
 function buildEnvironment(L, th, group, anim) {
   buildBackdrop(L, th, group);
@@ -246,7 +249,7 @@ function buildEnvironment(L, th, group, anim) {
 }
 function updateEnvironment(dt) {
   if (!world || !world.anim) return; const A = world.anim, t = performance.now() / 1000;
-  windU.value = t;
+  windU.value = t; windK.value = settings.weather === 'rain' ? 1.9 : settings.weather === 'dusk' ? 0.7 : 1; /* rain brings wind, dusk is still */
   if (A.water) { A.water.offset.x = t * 0.015; A.water.offset.y = t * 0.01; }
   if (A.glow) { const c = A.glow.geo.attributes.color, b = A.glow.base; for (let i = 0; i < c.count; i++) { const f = 0.8 + 0.2 * Math.sin(t * 9 + i * 1.7) * Math.sin(t * 5.3 + i); c.array[i * 3] = b[i * 3] * f; c.array[i * 3 + 1] = b[i * 3 + 1] * f; c.array[i * 3 + 2] = b[i * 3 + 2] * f; } c.needsUpdate = true; }
   if (A.smoke) { const p = A.smoke.geo.attributes.position; A.smoke.seed.forEach((s, i) => { const k = ((t * 0.09 * s[4] + s[3] / 12) % 1); p.setXYZ(i, s[0] + Math.sin(k * 5 + s[3]) * k * 2.5 + k * 4, s[1] + k * 22, s[2] + Math.cos(k * 4 + s[3]) * k * 2); }); p.needsUpdate = true; }

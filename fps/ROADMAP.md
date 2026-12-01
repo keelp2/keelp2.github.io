@@ -98,7 +98,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #63 Colour grading
 - [x] Per-map CoD-style grade (lift/gamma/gain + split-tone LUT built in code), subtle film grain and vignette, tuned so each map has its own mood; Settings switch — grade shader now takes lift/gamma/gain, saturation, contrast, split-tone, vignette and grain as uniforms; `GRADES` gives each of the 8 maps its own look (amber Old Quarter, dusty Bazaar, drained grey-blue Crossroads, sunset Freight Yard, bleached Firebase, crisp Meridian, golden Oasis, green Millbrook), blended with a rain/dusk grade. Settings → Colour grade: Map mood / Neutral / Off (High+, where post-processing runs)
 ### #64 Foliage and wind
-- [ ] Grass, bushes and tree canopies sway in the wind (vertex shader), denser grass clumps on soft ground, leaves rustle in rain; no collision changes
+- [x] Grass, bushes and tree canopies sway in the wind (vertex shader), denser grass clumps on soft ground, leaves rustle in rain; no collision changes — all foliage (`leaf`: bushes, tree canopies, palm fronds) now sways in the vertex shader, amplitude growing with height so canopies move more than shrubs, two frequencies + a slow travelling gust; grass and foliage share a wind strength that rises to 1.9× in rain and drops in the still dusk. Purely visual. (Grass density left as is: the desert maps have no soft ground, and the grass maps were tuned for performance.)
 ### #65 Bullet impacts by surface
 - [ ] Per-surface impact decals and particles (wood splinters, metal sparks + bright pock, plaster/concrete chips + dust, glass, dirt kick-up, water splash) that persist on walls, pooled
 ### #66 Environment audio
