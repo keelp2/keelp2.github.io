@@ -14,7 +14,7 @@ function buildLevelMeshes(L, theme, group) {
     const { def, mat } = matFor(m, theme);
     const pos = [], nor = [], uv = [], col = [], idx = [];
     for (const b of byMat[m]) {
-      const base = new THREE.Color(b.tint !== undefined ? b.tint : 0xffffff);
+      const base = new THREE.Color(b.tint !== undefined ? b.tint : 0xffffff); if (def.atlas) base.lerp(WHITE, 0.75); /* atlas art carries its own colour */
       const j = def.e !== undefined ? 1 : rand(0.86, 1.04);
       const sx = b.x1 - b.x0, sy = b.y1 - b.y0, sz = b.z1 - b.z0;
       for (const f of FACES) {
@@ -24,6 +24,9 @@ function buildLevelMeshes(L, theme, group) {
           pos.push(p[0], p[1], p[2]); nor.push(f.n[0], f.n[1], f.n[2]);
           let u, v;
           if (def.local) [u, v] = f.ul((p[0] - b.x0) / sx, (p[1] - b.y0) / sy, (p[2] - b.z0) / sz);
+          if (def.atlas) { /* one atlas cell per box on its broad faces; thin edges read the cell's dark frame */ const A = def.atlas, cell = (Math.abs(Math.floor(b.x0 * 7.3 + b.z0 * 3.1 + b.y0 * 11.7)) + (b.cell || 0)) % (A * A), cx = cell % A, cy = Math.floor(cell / A);
+            const thin = sx <= sy && sx <= sz ? 0 : sz <= sy ? 2 : 1, broad = Math.abs(f.n[thin]) === 1; if (!broad) { u = 0.004; v = 0.004; }
+            u = (cx + u) / A; v = 1 - (cy + 1 - v) / A; }
           else { const s = def.s || 4; [u, v] = f.uv(p); u /= s; v /= s; }
           uv.push(u, v);
           let sh = j;

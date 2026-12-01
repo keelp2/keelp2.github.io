@@ -139,6 +139,32 @@ const TEXF = {
     const r = 1 - Math.abs(fbm(NZ, x, y, 256, 4, 4) * 2 - 1), c = Math.pow(r, 6);
     o[0] = 60 + c * 150; o[1] = 90 + c * 150; o[2] = 95 + c * 140;
   }),
+  /* 4×4 atlas of weathered shop signs (made-up businesses, Latin + Arabic-style script, the period's painted boards) */
+  signAtlas: () => { const N = 1024, C = N / 4, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(4321);
+    const words = ['CAFE', 'PHARMACY', 'BAKERY', 'HOTEL', 'MARKET', 'TAILOR', 'GARAGE', 'TELEPHONE', 'BARBER', 'SPICES', 'TEA HOUSE', 'RADIO TV', 'BOOKS', 'GOLD', 'TIRES', 'FABRIC'];
+    const bgs = ['#1d4a7a', '#7a1d1d', '#e8d8a8', '#1d5a3a', '#d8a020', '#2a2a2a', '#f0f0e8', '#5a2a6a', '#b04a1a', '#3a6a8a', '#c8c0a8', '#205050', '#8a6a2a', '#a01818', '#2a4a2a', '#e0e0d0'];
+    for (let i = 0; i < 16; i++) { const x = (i % 4) * C, y = Math.floor(i / 4) * C, bg = bgs[i], light = /^#[c-f]/.test(bg); g.save(); g.beginPath(); g.rect(x, y, C, C); g.clip();
+      g.fillStyle = '#151515'; g.fillRect(x, y, C, C); g.fillStyle = bg; g.fillRect(x + 6, y + 6, C - 12, C - 12);
+      g.strokeStyle = light ? '#7a1d1d' : '#e8d8a8'; g.lineWidth = 4; g.strokeRect(x + 14, y + 14, C - 28, C - 28);
+      g.fillStyle = light ? '#1a1a1a' : '#f4ecd8'; g.font = `bold ${words[i].length > 7 ? 30 : 40}px Arial`; g.textAlign = 'center'; g.fillText(words[i], x + C / 2, y + C * 0.62);
+      g.strokeStyle = g.fillStyle; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); let px = x + C * 0.78; g.moveTo(px, y + C * 0.33); for (let k = 0; k < 9; k++) { px -= 8 + R() * 10; g.quadraticCurveTo(px + 6, y + C * (0.24 + R() * 0.12), px, y + C * 0.33); } g.stroke(); /* script line */
+      for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(px + k * 14 + R() * 8, y + C * 0.27, 2.5, 0, 7); g.fill(); }
+      for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${R() < 0.5 ? '40,30,20' : '255,250,235'},${0.05 + R() * 0.12})`; g.fillRect(x + R() * C, y + R() * C, 2 + R() * 30, 1 + R() * 4); } /* sun fade, scratches */
+      const gr = g.createLinearGradient(0, y + C * 0.6, 0, y + C); gr.addColorStop(0, 'rgba(60,40,20,0)'); gr.addColorStop(1, 'rgba(60,40,20,0.45)'); g.fillStyle = gr; g.fillRect(x, y, C, C); /* rust run-off */
+      g.restore(); }
+    return c; },
+  /* 4×4 atlas of street posters, torn bills and graffiti: faded colour, peeling corners, staples, layered over each other */
+  posterAtlas: () => { const N = 1024, C = N / 4, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(8765);
+    const pal = [['#e8dcc0', '#a02020', '#202020'], ['#d8c8a0', '#1a3a6a', '#c09020'], ['#f0e8d8', '#2a6a2a', '#1a1a1a'], ['#c8b890', '#6a1a1a', '#e0d0b0']];
+    for (let i = 0; i < 16; i++) { const x = (i % 4) * C, y = Math.floor(i / 4) * C, P = pal[i % 4]; g.save(); g.beginPath(); g.rect(x, y, C, C); g.clip(); g.fillStyle = '#3a3630'; g.fillRect(x, y, C, C);
+      if (i % 5 === 4) { g.fillStyle = 'rgba(0,0,0,0)'; g.strokeStyle = ['#c02828', '#1a1a1a', '#2050a0', '#e8e8e8'][i % 4]; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 20, y + C * 0.6); for (let k = 0; k < 6; k++) g.quadraticCurveTo(x + 30 + k * 38, y + C * (0.3 + R() * 0.4), x + 50 + k * 38, y + C * (0.5 + R() * 0.2)); g.stroke(); } /* graffiti tag */
+      else { const pw = C * (0.7 + R() * 0.25), ph = C * (0.8 + R() * 0.18), px = x + (C - pw) / 2, py = y + (C - ph) / 2; g.fillStyle = P[0]; g.beginPath(); g.moveTo(px, py); g.lineTo(px + pw, py); g.lineTo(px + pw, py + ph * (0.7 + R() * 0.3)); g.lineTo(px + pw * (0.5 + R() * 0.3), py + ph); g.lineTo(px, py + ph); g.closePath(); g.fill(); /* torn corner */
+        g.fillStyle = P[1]; g.fillRect(px + 10, py + 12, pw - 20, ph * 0.16); g.fillStyle = P[2]; g.beginPath(); g.ellipse(px + pw / 2, py + ph * 0.5, pw * 0.22, ph * 0.2, 0, 0, 7); g.fill(); /* headline band + portrait/emblem */
+        g.fillStyle = P[2]; for (let k = 0; k < 4; k++) g.fillRect(px + 14, py + ph * (0.74 + k * 0.055), (pw - 28) * (0.5 + R() * 0.5), 5); /* copy lines */
+        g.fillStyle = '#9a9a9a'; for (const [sx, sy] of [[px + 6, py + 6], [px + pw - 10, py + 6]]) g.fillRect(sx, sy, 4, 2); } /* staples */
+      for (let k = 0; k < 80; k++) { g.fillStyle = `rgba(${R() < 0.6 ? '255,250,235' : '30,25,20'},${0.06 + R() * 0.12})`; g.fillRect(x + R() * C, y + R() * C, 2 + R() * 20, 2 + R() * 6); } /* fade + dirt */
+      g.restore(); }
+    return c; },
   foliage: () => { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(717);
     g.strokeStyle = 'rgba(70,52,34,0.9)'; g.lineWidth = 2; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(N / 2 + (R() - 0.5) * 20, N * 0.95); g.quadraticCurveTo(N / 2 + (R() - 0.5) * 120, N / 2, R() * N, R() * N * 0.4); g.stroke(); } /* twigs */
     for (let i = 0; i < 230; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * N * 0.46, x = N / 2 + Math.cos(a) * r, y = N / 2 + Math.sin(a) * r * 0.9, L = 7 + R() * 9, v = 0.55 + R() * 0.45, edge = r / (N * 0.46);
@@ -226,7 +252,7 @@ const MATDEF = {
   sandbag: { t: 'burlap', c: 0xc8b894, s: 1 }, container: { t: 'corrugated', s: 2.6, mt: 0.35, r: 0.55 }, metalwall: { t: 'corrugated', c: 0xd4d8dc, s: 3, mt: 0.12, r: 0.65 },
   grate: { t: 'corrugated', c: 0x46484c, s: 0.8, mt: 0.6, r: 0.5 }, hesco: { t: 'hesco', s: 2.2, r: 0.95 }, canvas: { t: 'burlap', c: 0x8a8664 }, hull: { t: 'corrugated', c: 0x7a2a22, s: 6, mt: 0.3, r: 0.6 },
   crane: { c: 0xd8a020, mt: 0.4, r: 0.5 }, wallP1: { t: 'plaster', s: 3 }, wallP2: { t: 'plaster', c: 0xf0e4d0, s: 3 }, wallP3: { t: 'plaster', c: 0xc8d8e8, s: 3 }, shutter: { t: 'corrugated', c: 0x9aa0a6, s: 2, mt: 0.3, r: 0.6 },
-  acunit: { c: 0xd0d0c8, mt: 0.3, r: 0.5 }, sign: { c: 0xffffff, r: 0.6 }, poster: { c: 0xffffff, r: 0.95 }, fuel: { c: 0xc8c8c0, mt: 0.3, r: 0.45 }, forklift: { c: 0xe0a020, mt: 0.2, r: 0.5 }, tire: { c: 0x161616, r: 0.95 }, carglass: { c: 0x1c242c, mt: 0.3, r: 0.12, env: 1.4 }, burnt: { c: 0x2a2725, r: 0.95 }, red: { c: 0x9a2a2a }, white: { c: 0xf0ece4 },
+  acunit: { c: 0xd0d0c8, mt: 0.3, r: 0.5 }, sign: { t: 'signAtlas', local: 1, atlas: 4, r: 0.55, nrm: 0, grime: 0, bump: 0 }, poster: { t: 'posterAtlas', local: 1, atlas: 4, r: 0.95, nrm: 0, grime: 0, bump: 0 }, fuel: { c: 0xc8c8c0, mt: 0.3, r: 0.45 }, forklift: { c: 0xe0a020, mt: 0.2, r: 0.5 }, tire: { c: 0x161616, r: 0.95 }, carglass: { c: 0x1c242c, mt: 0.3, r: 0.12, env: 1.4 }, burnt: { c: 0x2a2725, r: 0.95 }, red: { c: 0x9a2a2a }, white: { c: 0xf0ece4 },
   plasterA: { t: 'plaster', c: 0xecd6b0, s: 3, nrm: 0.4 }, plasterB: { t: 'plaster', c: 0xdcb88e, s: 3, nrm: 0.4 }, sandstone: { t: 'castle', c: 0xdcc49a, s: 3 }, palmleaf: { t: 'leaves', vc: true },
 };
 // ground-contact grime on vertical surfaces: dirt and damp near the ground, the way real walls weather
