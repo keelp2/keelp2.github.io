@@ -217,3 +217,4 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] Replays recorded a bot's body facing, not where its gun pointed: now aim yaw/pitch including its aim error and recoil, so the killcam looks where the shots went.
 - [x] A bot's ADS flag flickers frame to frame, so the sniper scope and viewmodel popped in/out: replay ADS is smoothed before the scope, crosshair and viewmodel use it.
 - [x] Overlay pile-up: KILLCAM title, killed-by card, respawn countdown and SKIP were stacked on one spot — title top-left, card centre-bottom, countdown bottom-left, skip bottom-right. The end-of-match Play of the Game shares all of these fixes.
+- [x] Play of the Game / killcam: other replay characters standing within 1.25 m of the replay camera are hidden — a body in the lens filled half the screen black, and a second gun + arm appeared next to the hero's (found by raycasting from the replay camera through the black areas).

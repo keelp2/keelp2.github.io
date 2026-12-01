@@ -98,6 +98,7 @@ function updatePotg(dt) {
   camera.fov = settings.fov / lerp(1, Wp.zoom || 1.3, ads); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
   const sc = $('potgScope'); if (sc) sc.style.opacity = scoped ? 1 : 0; G.xh = settings.xhair === 'none' ? 0 : Math.max(0, 1 - G.adsS * 1.6) * (G.spd > 5.5 && G.adsS < 0.2 ? 0.3 : 1); $('xh').style.opacity = G.xh; if (!G.killcam) hitTick(dt);
   const hg = G.ghosts[G.B.id]; if (hg) hg.group.visible = false;
+  for (const id in G.ghosts) { const g = G.ghosts[id].group; if (g.visible && Math.hypot(g.position.x - H.x, g.position.z - H.z) < 1.25 && Math.abs(g.position.y - H.y) < 1.6) g.visible = false; } /* a body standing in the lens fills the screen black */
   if (!G.warm && G.vm) { G.warm = true; /* compile every shader the replay will draw now, not mid-clip (first draws stall the GPU) */
     try { const hid = []; for (const id in G.ghosts) { const g = G.ghosts[id].group; if (!g.visible) { g.visible = true; hid.push(g); } } for (const m of G.kfx || []) if (!m.visible) { m.visible = true; hid.push(m); }
       const hm = makeHeli(), jt = makeJet(false), bm = makeJet(true), bb = makeBomb(true); for (const o of [hm, jt, bm, bb]) { o.position.copy(camera.position).add(new V3(0, -50, 0)); scene.add(o); }
