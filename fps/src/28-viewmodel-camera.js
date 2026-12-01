@@ -125,7 +125,7 @@ function updateCamera(dt) {
     { const st = rlStyle(w), rk = (st === 'ak' ? 0.32 : st === 'bullpup' ? 0.12 : st === 'pistol' ? 0 : 0.06) * (wst.reloading ? Math.min(1, my * 1.6) : 0); /* the new mag goes in at an angle and rocks home about its front lip */
       if (!m.magTop) m.magTop = new V3();
       m.mag.rotation.x = rk; const T = m.magTop, c = Math.cos(rk), s = Math.sin(rk); m.mag.position.y += T.y - (T.y * c - T.z * s); m.mag.position.z = T.z - (T.y * s + T.z * c); } }
-  reloadHand(m, w, dt); tickDroppedMags(dt);
+  reloadHand(m, w, dt); if (m.arms) armsPose(m); tickDroppedMags(dt);
   updateCasings(dt);
   vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.flame) m.flame.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);

@@ -4898,6 +4898,7 @@ function buildGun(id, att = {}, withHands = true) {
     parts.gripPt = mark(rg[0], rg[1], rg[2] || 0); parts.forePt = lf ? mark(lf[0], lf[1], lf[2] || 0) : null;
     if (!withHands) return;
     const R = new V3(rg[2] || 0.002, rg[1], -rg[0]);
+    if (armsReady()) { const L = lf ? new V3(lf[2] || 0, lf[1], -lf[0]) : null; if (L) { parts.lhand = sub(); parts.lrest = L.clone(); } parts.armsWant = [R, L]; return; } /* rigged arms: attached after the gun is finished */
     /* shooting hand: palm on the back-right of the pistol grip, fingers round the front, index on the trigger, thumb over the left side */
     for (const m of handMesh(R, new V3(0, -1, 0.32), new V3(0.55, 0, 1), 0.017, 1, { trigger: true })) add(m);
     const ra = limb(new V3(R.x + 0.012, R.y - 0.035, R.z + 0.045), new V3(R.x + 0.08, R.y - 0.22, R.z + 0.38), 0.036, sleeveMat); sleeveFolds(ra);
@@ -5274,6 +5275,7 @@ function buildGun(id, att = {}, withHands = true) {
   if (parts.mag) { parts.mag.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(parts.mag); if (!bb.isEmpty()) { const c = bb.getCenter(new V3()); parts.magPt = new V3(c.x - 0.03, bb.min.y + 0.035, c.z); parts.magTop = new V3(c.x, bb.max.y, bb.min.z).sub(parts.mag.position); } }
   { const R = { rifle: [-0.06, 0.062, 0.0], dmr: [-0.06, 0.062, 0.0], ak: [0.13, 0.035, 0.034], smg: [0.173, 0.06, -0.016], lmg: [0.106, 0.008, 0.04], sniper: [-0.09, 0.035, 0.035], pistol: [-0.02, 0.032, 0.0] }[gid];
     parts.rackPt = R ? new V3(R[2], R[1], -R[0]) : null; parts.portPt = gid === 'shotgun' ? new V3(0.0, -0.02, -0.07) : null; }
+  if (parts.armsWant) { try { armsAttach(parts, g, parts.armsWant[0], parts.armsWant[1]); } catch (e) { console.warn('arms failed', e); } }
   return Object.assign(parts, { g, flash, muzzle: -mz, sightY, eject: eject ? new V3(eject[2], eject[1], -eject[0]) : null, casing, slideT: 0, cylRot: 0 });
 }
 function makeGun(w) {
@@ -5326,6 +5328,58 @@ function applyAttachments(w) {
 
 let muzzleLight;
 
+// ============================================================ FIRST-PERSON ARMS (rigged, CC-BY — models/arms/CREDITS.md)
+// One skinned arms rig per viewmodel gun. Every frame both arms are solved with two-bone IK in the gun's space: the shoulder
+// is pinned behind the grip, the wrist goes to the grip (right) and to the support-hand target (left — which the reload / inspect
+// choreography already moves), the elbow bends toward a pole, and each hand is turned to wrap its grip. Classic arms remain on Low.
+const ARMS = { gl: null, loading: false };
+function armsLoad() { if (ARMS.loading || !window.BP_GLTF) return; ARMS.loading = true; window.BP_GLTF.load('models/arms/arms.gltf?v=1', gl => { ARMS.gl = gl; try { rebuildViewmodels(); } catch (e) {} }, undefined, () => {}); }
+addEventListener('bp-gltf', armsLoad); setTimeout(armsLoad, 0);
+const armsReady = () => !!(ARMS.gl && window.BP_SkeletonUtils && settings.quality !== 'low' && settings.arms !== 'classic');
+const _av = new V3(), _av2 = new V3(), _am = new THREE.Matrix4();
+function armsBasis(f, s) { const F = f.clone().normalize(), Sd = s.clone().addScaledVector(F, -s.dot(F)).normalize(), U = new V3().crossVectors(F, Sd); return new THREE.Matrix4().makeBasis(F, Sd, U); }
+function armsAttach(parts, g, R, L) {
+  const root = window.BP_SkeletonUtils.clone(ARMS.gl.scene); root.scale.setScalar(1.15); g.add(root); g.updateMatrixWorld(true);
+  const gi = new THREE.Matrix4().copy(g.matrixWorld).invert(), B = {}; root.traverse(o => { if (o.isBone) B[o.name.replace(/_\d+$/, '')] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = false; o.renderOrder = 1;
+      if (/Arm/.test(o.material.name) && typeof sleeveMat !== 'undefined') { const m = sleeveMat.clone(); m.side = THREE.DoubleSide; o.material = m; } } });
+  const pos = b => new V3().setFromMatrixPosition(_am.multiplyMatrices(gi, b.matrixWorld)), quat = b => { const q = new THREE.Quaternion(); _am.multiplyMatrices(gi, b.matrixWorld).decompose(_av, q, _av2); return q; };
+  const side = sd => { const a1 = B['Arm_1' + sd], a2 = B['Arm_2' + sd], h1 = B['Hand_1' + sd], f3 = B['Finger_3_1' + sd], th = B['Finger_1_1' + sd]; if (!a1 || !a2 || !h1) return null;
+    const P1 = pos(a1), P2 = pos(a2), P3 = pos(h1), F = pos(f3), T = pos(th);
+    return { a1, a2, h1, l1: P1.distanceTo(P2), l2: P2.distanceTo(P3), d1: P2.clone().sub(P1).normalize(), d2: P3.clone().sub(P2).normalize(), q1: quat(a1), q2: quat(a2), q3: quat(h1), pq: quat(a1.parent),
+      basis0: armsBasis(F.clone().sub(P3), T.clone().sub(P3)) }; };
+  const A = { root, R: side('R'), L: side('L'), gi };
+  if (!A.R || !A.L) { g.remove(root); return null; }
+  A.gripR = R.clone(); A.restL = L ? L.clone() : null;
+  /* the hands' wrap: right palm on the back of the pistol grip, fingers round to the left; left hand under the handguard, fingers up the far side */
+  A.wantR = armsBasis(new V3(-1, -0.3, -0.35), new V3(-0.25, 0.75, -0.6)); A.wantL = armsBasis(new V3(0.9, 0.45, -0.15), new V3(0.1, 0.25, -1));
+  A.rollR = -1.57; A.rollL = 0; A.curlAxis = 'x'; A.curlR = 0.95; A.curlL = 0.85;
+  A.fingers = { R: [], L: [] }; root.traverse(o => { if (!o.isBone) return; const n = o.name.replace(/_\d+$/, ''), mm = /^Finger_(\d)_(\d)(R|L)$/.exec(n); if (mm && +mm[2] >= 1) A.fingers[mm[3]].push({ b: o, f: +mm[1], j: +mm[2], q0: o.quaternion.clone() }); });
+  parts.arms = A; armsPose(parts); return A; }
+function armsCurl(A) { const ax = A.curlAxis === 'z' ? new V3(0, 0, 1) : A.curlAxis === 'y' ? new V3(0, 1, 0) : new V3(1, 0, 0), q = new THREE.Quaternion();
+  for (const sd of ['R', 'L']) for (const F of A.fingers[sd]) { let c = sd === 'R' ? A.curlR : A.curlL; if (F.f === 1) c *= 0.35; /* thumb */ if (sd === 'R' && F.f === 2) c *= 0.25; /* trigger finger stays straighter */
+    F.b.quaternion.copy(F.q0).multiply(q.setFromAxisAngle(ax, c * (F.j === 1 ? 0.6 : 1))); } }
+function armsSolve(S, Ar, T, pole, handQ) {
+  const a1 = Ar.a1, par = a1.parent; par.updateMatrixWorld(true);
+  const pw = new THREE.Matrix4().copy(Ar.giNow).multiply(par.matrixWorld), pwi = pw.clone().invert(); a1.position.copy(S).applyMatrix4(pwi);
+  const D = T.clone().sub(S), dl = Math.min(Math.max(D.length(), 1e-4), (Ar.l1 + Ar.l2) * 0.999), dir = D.normalize(), a = (Ar.l1 * Ar.l1 - Ar.l2 * Ar.l2 + dl * dl) / (2 * dl), h = Math.sqrt(Math.max(0, Ar.l1 * Ar.l1 - a * a));
+  const pd = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(), E = S.clone().addScaledVector(dir, a).addScaledVector(pd, h), W = S.clone().addScaledVector(dir, dl);
+  const pq = new THREE.Quaternion(); pw.decompose(_av, pq, _av2);
+  const q1 = new THREE.Quaternion().setFromUnitVectors(Ar.d1, E.clone().sub(S).normalize()).multiply(Ar.q1); a1.quaternion.copy(pq.clone().invert().multiply(q1));
+  const rd2 = Ar.d2.clone().applyQuaternion(q1.clone().multiply(Ar.q1.clone().invert())), q2 = new THREE.Quaternion().setFromUnitVectors(rd2, W.clone().sub(E).normalize()).multiply(q1).multiply(Ar.q1.clone().invert()).multiply(Ar.q2);
+  Ar.a2.quaternion.copy(q1.clone().invert().multiply(q2));
+  if (handQ) Ar.h1.quaternion.copy(q2.clone().invert().multiply(handQ.clone().multiply(Ar.q3)));
+}
+function armsPose(m) { const A = m.arms; if (!A) return; const g = A.root.parent; if (!g) return; armsCurl(A);
+  /* everything in the gun group's own space: the root bone's world matrix is taken relative to g */
+  g.updateMatrixWorld(true); const gi = new THREE.Matrix4().copy(g.matrixWorld).invert(); A.R.giNow = A.L.giNow = gi;
+  const R = A.gripR, wR = R.clone().add(new V3(0.055, -0.005, 0.035)), SR = R.clone().add(new V3(0.12, -0.27, 0.46)); /* wrist sits back from the palm point along the fingers */
+  const qR = new THREE.Quaternion().setFromAxisAngle(new V3().setFromMatrixColumn(A.wantR, 0), A.rollR).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(A.wantR, A.R.basis0.clone().transpose())));
+  armsSolve(SR, A.R, wR, new V3(0.5, -1, 0.1), qR);
+  if (A.restL && m.lhand) { const LH = m.lhand; LH.updateMatrix(); const Lnow = A.restL.clone().applyMatrix4(LH.matrix), wL = Lnow.clone().add(new V3(-0.06, -0.055, 0.03).applyQuaternion(LH.quaternion)), SL = A.restL.clone().add(new V3(-0.17, -0.27, 0.46));
+    const qL = LH.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new V3().setFromMatrixColumn(A.wantL, 0), A.rollL)).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(A.wantL, A.L.basis0.clone().transpose())));
+    armsSolve(SL, A.L, wL, new V3(-0.6, -1, 0.15), qL); }
+  else { const SL = R.clone().add(new V3(-0.2, -0.28, 0.42)); armsSolve(SL, A.L, R.clone().add(new V3(-0.06, -0.03, 0.02)), new V3(-0.6, -1, 0.1), null); }
+}
 // ============================================================ INPUT
 const keys = {}; let mL = false, mR = false, mouseL = false, mouseR = false, locked = false, mdx = 0, mdy = 0;
 addEventListener('keydown', e => {
@@ -6448,7 +6502,7 @@ function updateCamera(dt) {
     { const st = rlStyle(w), rk = (st === 'ak' ? 0.32 : st === 'bullpup' ? 0.12 : st === 'pistol' ? 0 : 0.06) * (wst.reloading ? Math.min(1, my * 1.6) : 0); /* the new mag goes in at an angle and rocks home about its front lip */
       if (!m.magTop) m.magTop = new V3();
       m.mag.rotation.x = rk; const T = m.magTop, c = Math.cos(rk), s = Math.sin(rk); m.mag.position.y += T.y - (T.y * c - T.z * s); m.mag.position.z = T.z - (T.y * s + T.z * c); } }
-  reloadHand(m, w, dt); tickDroppedMags(dt);
+  reloadHand(m, w, dt); if (m.arms) armsPose(m); tickDroppedMags(dt);
   updateCasings(dt);
   vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.flame) m.flame.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);
@@ -8602,5 +8656,5 @@ for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', 
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
 addEventListener('pointerdown', firstTouch); addEventListener('keydown', firstTouch);
 requestAnimationFrame(frame);
-window.__bp = { radarRef: () => radarImg, air: () => Object.keys(AIRM.m), spawnLab: () => ({ pickSpawn, teamSpawn, combatants, BD }), sfgun: () => SFGUN, veh: () => ({ ready: vehReady(), have: Object.keys(VEH.models), built: world && world.vehOK, n: world && world.L.vehicles ? world.L.vehicles.length : 0 }), addDecal: (...a) => addDecal(...a), gradeU: () => composer && composer.grade && composer.grade.uniforms, gdInfo: () => Object.assign({ cs: GD.cs }, GD.last), fireInfo: () => clouds.filter(c => c.fire).map(c => ({ t: +c.t.toFixed(2), gt: +game.time.toFixed(2), st: game.state, flames: c.fl ? c.fl.length : 0, light: fireLight ? +fireLight.intensity.toFixed(1) : 0 })), detonate: (k, x, y, z) => detonate({ kind: k, pos: new V3(x, y, z), owner: "test" }), vmCamRef: () => vmCam, vmSceneRef: () => vmScene, nadeMesh: k => nadeMesh(k), scorchCount: () => scorches.filter(m => m.visible).length, vmLight: () => ({ k: VML.k, lit: VML.lit, sun: vmSun.intensity }), startBotMatch: () => startBotMatch(), gunModels: () => GUNMDL, penetrate: (...a) => penetrate(...a), boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ makeJet, makeHeli, makeUAV, nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS, applyAttachments }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
+window.__bp = { radarRef: () => radarImg, air: () => Object.keys(AIRM.m), spawnLab: () => ({ pickSpawn, teamSpawn, combatants, BD }), sfgun: () => SFGUN, veh: () => ({ ready: vehReady(), have: Object.keys(VEH.models), built: world && world.vehOK, n: world && world.L.vehicles ? world.L.vehicles.length : 0 }), addDecal: (...a) => addDecal(...a), gradeU: () => composer && composer.grade && composer.grade.uniforms, gdInfo: () => Object.assign({ cs: GD.cs }, GD.last), fireInfo: () => clouds.filter(c => c.fire).map(c => ({ t: +c.t.toFixed(2), gt: +game.time.toFixed(2), st: game.state, flames: c.fl ? c.fl.length : 0, light: fireLight ? +fireLight.intensity.toFixed(1) : 0 })), detonate: (k, x, y, z) => detonate({ kind: k, pos: new V3(x, y, z), owner: "test" }), vmCamRef: () => vmCam, vmSceneRef: () => vmScene, nadeMesh: k => nadeMesh(k), scorchCount: () => scorches.filter(m => m.visible).length, vmLight: () => ({ k: VML.k, lit: VML.lit, sun: vmSun.intensity }), startBotMatch: () => startBotMatch(), gunModels: () => GUNMDL, penetrate: (...a) => penetrate(...a), boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ makeJet, makeHeli, makeUAV, nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS, applyAttachments, armsPose }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
 })();
