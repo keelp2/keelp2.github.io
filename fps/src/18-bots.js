@@ -283,7 +283,8 @@ class Enemy {
     this.errX += rand(-1, 1) * 0.0025; this.errY += rand(-1, 1) * 0.0018;
     this.recoilP *= Math.exp(-dt * (4 + 4 * this.skill));
     this.yaw += angDiff(this.yaw, this.aimYaw) * (1 - Math.exp(-14 * dt));
-    this.group.position.set(this.pos.x, this.pos.y, this.pos.z); this.group.rotation.y = this.yaw;
+    { const gp = this.group.position, far = Math.abs(gp.x - this.pos.x) + Math.abs(gp.z - this.pos.z) > 1.5; /* the drawn body follows the physics body through a light filter: frame-to-frame separation/strafe flips (a few cm) no longer read as vibration, live or in replays; teleports snap */
+      if (far) gp.copy(this.pos); else { gp.x = damp(gp.x, this.pos.x, 22, dt); gp.z = damp(gp.z, this.pos.z, 22, dt); gp.y = damp(gp.y, this.pos.y, 30, dt); } } this.group.rotation.y = this.yaw;
     animChar(this, dt, hs, this.aimPitch + this.recoilP);
     if (this.flashT > 0) { this.flashT -= dt; const f = Math.max(0, this.flashT / 0.12); this.bodyMat.emissive.setRGB(f, f * 0.9, f * 0.9); }
     else if (player.pulseT > 0) { const q = 0.35 + 0.25 * Math.sin(game.time * 6); this.bodyMat.emissive.setRGB(q, q * 0.6, 0); } else this.bodyMat.emissive.setRGB(0, 0, 0);
