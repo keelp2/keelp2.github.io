@@ -1,0 +1,13 @@
+// Renders the 12 troop models (Coalition top row, Guard bottom) in the game's lighting.  Usage: OUT=/tmp/t.jpg [ZOOM=head] node fps/tools/troopstudio.js
+const { chromium } = require('playwright'); const fs = require('fs');
+(async () => { const close = await require('./serve')(8819); const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage();
+  p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => { if (/error|fail/i.test(m.text())) console.log(m.text()); });
+  await p.goto('http://127.0.0.1:8819/index.html'); await p.waitForFunction(() => window.__bp && window.BP_TROOPS && Object.keys(BP_TROOPS).length >= 12, null, { timeout: 300000 }); await p.waitForTimeout(1500);
+  const url = await p.evaluate(zoom => { const W = 1400, H = zoom ? 560 : 700, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+    const sc = new THREE.Scene(); sc.background = new THREE.Color(0x8a9aaa); sc.add(new THREE.HemisphereLight(0xcfdcec, 0x5a4a3a, 0.8)); const d = new THREE.DirectionalLight(0xfff0dc, 2.6); d.position.set(3, 6, 5); d.castShadow = true; sc.add(d);
+    const pm = new THREE.PMREMGenerator(r), es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ color: 0xb0c0d0, side: THREE.BackSide }))); sc.environment = pm.fromScene(es).texture;
+    const L = __bp.charLab(), kinds = zoom === 'head' ? ['knight', 'wolf', 'witch'] : ['knight', 'ginger', 'ogre', 'fairy', 'wolf', 'witch'];
+    [0, 1].forEach(f => kinds.forEach((k, i) => { const c = L.makeCharacter(k, { faction: f, weapon: 'rifle', seed: 'x' + i }); c.group.position.set(zoom === 'head' ? (i - 1) * 0.6 + (f ? 0.3 : -0.3) : (i - 2.5) * 0.95, 0, f ? -1.3 : 0); c.group.rotation.y = zoom === 'head' ? 0.6 : 0.35; sc.add(c.group); for (let t = 0; t < 4; t++) L.animChar(c, 0.15, 0, 0); }));
+    const cam = new THREE.PerspectiveCamera(zoom ? 14 : 34, W / H, 0.05, 50); if (zoom === 'head') { cam.fov = 9; cam.updateProjectionMatrix(); cam.position.set(0, 1.75, 7); cam.lookAt(0, 1.62, -0.4); } else if (zoom) { cam.position.set(0, 1.62, 6); cam.lookAt(0, 1.45, 0); } else { cam.position.set(0, 1.4, 6.2); cam.lookAt(0, 0.9, -0.6); }
+    r.render(sc, cam); return r.domElement.toDataURL('image/jpeg', 0.9); }, process.env.ZOOM || '');
+  fs.writeFileSync(process.env.OUT || 'troops.jpg', Buffer.from(url.split(',')[1], 'base64')); await b.close(); close(); })();

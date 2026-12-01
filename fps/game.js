@@ -3353,6 +3353,8 @@ function makeTroopChar(kind, opt, gl, tid, faction) {
   const bones = {}; let bodyMat = null;
   root.traverse(o => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o;
     if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (/fatigue|vest|shirt/i.test(o.material.name || '')) { o.material = o.material.clone(); if (!bodyMat || /shirt/i.test(o.material.name)) bodyMat = o.material; } } });
+  root.traverse(o => { if (o.isMesh && o.material.map) { const nm = o.material.name || ''; if (/fatigue/i.test(nm)) { o.material.map = troopFabric(o.material.map, faction, 'cloth'); o.material.roughness = 0.95; if (o.material.normalMap) { o.material.normalMap.repeat.set(2, 2); o.material.normalScale.set(0.8, 0.8); } }
+      else if (/vest|pouch|belt|helmet/i.test(nm)) { if (!/fatigue|vest|shirt/i.test(nm)) o.material = o.material.clone(); o.material.map = troopFabric(o.material.map, faction, /helmet/i.test(nm) ? 'helm' : 'gear'); } } });
   if (!bodyMat) root.traverse(o => { if (!bodyMat && o.isMesh) { o.material = o.material.clone(); bodyMat = o.material; } });
   if (!bodyMat.emissive) bodyMat.emissive = new THREE.Color(0);
   // everyone stands the same height (fairness: no smaller target), and the hitbox never depends on the model
@@ -3367,34 +3369,88 @@ function makeTroopChar(kind, opt, gl, tid, faction) {
   const iq = inner.getWorldQuaternion(new THREE.Quaternion()).invert(), bq = b => b ? iq.clone().multiply(b.getWorldQuaternion(new THREE.Quaternion())).invert() : null;
   out.headBind = bq(bones.Head); out.chestBind = bq(bones.Spine2);
   if (tid === 'cr' || tid === 'gr') try { ghillieSuit(out, inner, bones, faction); } catch (e) { console.warn('ghillie failed', e); }
+  else try { troopKit(out, tid, faction); } catch (e) { console.warn('kit failed', e); }
   return out;
 }
+// Small period kit on top of the model's helmet/vest: goggles strapped round the Coalition helmet band, a PVS-7 night-vision
+// mount on the assault/breacher, rank-and-file radio with whip antenna on the assault, canteens on the belt. Rides headAcc/chestAcc.
+function troopKit(o, tid, f) {
+  const H = o.headAcc, C = o.chestAcc, Lm = (c, r = 0.85, m = 0) => MAT({ color: c, roughness: r, metalness: m });
+  const add = (par, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m); return m; };
+  const blk = Lm(0x1a1a1a, 0.55), rub = Lm(0x222222, 0.9), lens = PHONG({ color: 0x4a5a60, specular: 0xffffff, shininess: 90 }), strap = Lm(f ? 0x2e3020 : 0x5a4e3a, 0.95), cls = tid[1];
+  if (!f && (cls === 'a' || cls === 'b')) { // goggles on the helmet band
+    for (const sd of [-1, 1]) { add(H, CG.cyl, rub, sd * 0.034, 0.104, 0.112, Math.PI / 2 - 0.45, 0, 0, 0.028, 0.02, 0.024); add(H, CG.cyl, lens, sd * 0.034, 0.108, 0.121, Math.PI / 2 - 0.45, 0, 0, 0.022, 0.004, 0.018); }
+    add(H, CG.box, rub, 0, 0.104, 0.115, -0.45, 0, 0, 0.02, 0.012, 0.012); }
+  if (!f && (cls === 'a' || cls === 'b')) { add(H, CG.box, blk, 0, 0.145, 0.118, -0.55, 0, 0, 0.045, 0.032, 0.012); add(H, CG.box, blk, 0, 0.135, 0.13, -0.2, 0, 0, 0.018, 0.022, 0.018); }
+  if (cls === 'a') { const rad = add(C, CG.box, Lm(f ? 0x3a3c2a : 0x4a4636, 0.8), 0.04, -0.06, -0.19, 0, 0, 0, 0.13, 0.18, 0.07); add(C, CG.box, blk, 0.04, 0.04, -0.19, 0, 0, 0, 0.1, 0.03, 0.05);
+    add(C, CG.cyl, blk, 0.085, 0.28, -0.2, 0, 0, -0.08, 0.005, 0.42, 0.005); add(C, CG.cyl, blk, 0.07, 0.07, -0.2, 0, 0, 0, 0.014, 0.03, 0.014); }
+  const can = Lm(f ? 0x3a3e2a : 0x4c5236, 0.9); for (const sd of [-1, 1]) if (sd > 0 || cls === 'h') { add(C, CG.cyl, can, sd * 0.17, -0.34, -0.1, 0, 0, 0, 0.045, 0.08, 0.03); add(C, CG.cyl, blk, sd * 0.17, -0.255, -0.1, 0, 0, 0, 0.018, 0.012, 0.018); }
+}
+// Uniform fabric: the models ship flat vector camo with big blobs. Re-tile it at half size with softened edges, add the period
+// detail (1991 six-colour 'chocolate chip' rocks on the Coalition, fine speckle on the Guard), a woven grain and wear. Cached per texture.
+const FABRIC = {};
+function troopFabric(base, faction, kind) {
+  const img = base && base.image, key = base && base.uuid + kind; if (!img || !img.width) return base; if (FABRIC[key]) return FABRIC[key];
+  try { const N = kind === 'cloth' ? 1024 : Math.min(1024, img.width), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(faction * 977 + kind.length * 31 + 5);
+    const wrap = (fn, x, y, r) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) if (x + dx > -r && x + dx < N + r && y + dy > -r && y + dy < N + r) fn(x + dx, y + dy); };
+    if (kind === 'cloth') { g.filter = 'blur(1.2px)'; for (const x of [0, N / 2]) for (const y of [0, N / 2]) g.drawImage(img, x, y, N / 2, N / 2); g.filter = 'none';
+      if (!faction) { for (let i = 0; i < 90; i++) { const x = R() * N, y = R() * N; wrap((X, Y) => { g.fillStyle = 'rgba(38,30,24,0.85)'; for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(X + (R() - 0.5) * 14, Y + (R() - 0.5) * 10, 2 + R() * 4, 1.5 + R() * 3, R() * 3, 0, 7); g.fill(); }
+        g.fillStyle = 'rgba(236,228,206,0.9)'; g.beginPath(); g.ellipse(X + 3, Y - 2, 1.5 + R() * 2.5, 1.2 + R() * 2, R() * 3, 0, 7); g.fill(); }, x, y, 24); } }
+      else { for (let i = 0; i < 700; i++) { const x = R() * N, y = R() * N, r = 0.8 + R() * 1.8; wrap((X, Y) => { g.fillStyle = R() < 0.6 ? 'rgba(30,32,20,0.55)' : 'rgba(110,100,70,0.5)'; g.beginPath(); g.ellipse(X, Y, r * 1.6, r, 0.2, 0, 7); g.fill(); }, x, y, 6); } } }
+    else g.drawImage(img, 0, 0, N, N);
+    const id = g.getImageData(0, 0, N, N), d = id.data, weave = kind === 'cloth' ? 0.06 : kind === 'gear' ? 0.04 : 0.02, grain = kind === 'helm' ? 10 : 16;
+    // low-frequency mottling (dust, sun fade, sweat) tiles because it is built from a coarse periodic grid
+    const G = 8, mot = new Float32Array(G * G); for (let i = 0; i < G * G; i++) mot[i] = (R() - 0.5) * (kind === 'helm' ? 0.18 : 0.12);
+    const mo = (x, y) => { const fx = x / N * G, fy = y / N * G, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, a = mot[(y0 % G) * G + x0 % G], b = mot[(y0 % G) * G + (x0 + 1) % G], cc = mot[((y0 + 1) % G) * G + x0 % G], dd = mot[((y0 + 1) % G) * G + (x0 + 1) % G]; return (a * (1 - tx) + b * tx) * (1 - ty) + (cc * (1 - tx) + dd * tx) * ty; };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, w = 1 + (((x >> 1) + (y >> 1)) & 1 ? weave : -weave) * (((y & 3) === 0 || (x & 3) === 0) ? 1.4 : 0.6), m = 1 + mo(x, y), n = (Math.random() - 0.5) * grain;
+      d[i] = Math.max(0, Math.min(255, d[i] * w * m + n)); d[i + 1] = Math.max(0, Math.min(255, d[i + 1] * w * m + n)); d[i + 2] = Math.max(0, Math.min(255, d[i + 2] * w * m * 0.98 + n)); }
+    g.putImageData(id, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.flipY = base.flipY; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (FABRIC[key] = t);
+  } catch (e) { return base; }
+}
+// two frayed burlap/jute strips side by side: a woven core that splits into loose fibres toward the tip (alpha-tested)
+let _ghTex = null;
+function ghillieTex() {
+  if (_ghTex) return _ghTex; const W = 128, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), R = seeded(77);
+  for (let s = 0; s < 2; s++) { const x0 = s * 64;
+    for (let i = 0; i < 70; i++) { const x = x0 + 8 + R() * 48, len = H * (0.45 + R() * 0.55), v = 195 + R() * 60 | 0; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 0.8 + R() * 1.8; g.beginPath(); g.moveTo(x + (R() - 0.5) * 6, H); let px = x, py = H;
+      for (let k = 1; k <= 8; k++) { px += (R() - 0.5) * 5 + (x - (x0 + 32)) * 0.04; py = H - len * k / 8; g.lineTo(px, py); } g.stroke(); }
+    const gr = g.createLinearGradient(0, H, 0, H * 0.55); gr.addColorStop(0, 'rgba(210,210,210,1)'); gr.addColorStop(1, 'rgba(210,210,210,0)'); g.fillStyle = gr; g.fillRect(x0 + 14, H * 0.55, 36, H * 0.45); }
+  _ghTex = new THREE.CanvasTexture(c); _ghTex.colorSpace = THREE.SRGBColorSpace; return _ghTex;
+}
+// build every troop's fabric in idle slices once the models are in, one texture per slice, so the first spawn never hitches
+(function prewarmFabric() { const done = new Set(), q = [];
+  const scan = () => { const T = window.BP_TROOPS; if (T) for (const id in T) if (!done.has(id)) { done.add(id); const f = id[0] === 'g' ? 1 : 0;
+    T[id].scene.traverse(o => { if (o.isMesh && o.material.map) { const nm = o.material.name || '', k = /fatigue/i.test(nm) ? 'cloth' : /helmet/i.test(nm) ? 'helm' : /vest|pouch|belt/i.test(nm) ? 'gear' : null; if (k) q.push([o.material.map, f, k]); } }); } };
+  const idle = window.requestIdleCallback || (cb => setTimeout(() => cb({ timeRemaining: () => 8 }), 60));
+  const step = () => { scan(); const j = q.shift(); if (j) { const img = j[0].image; if (img && img.width) troopFabric(j[0], j[1], j[2]); else q.push(j); } if (q.length || (done.size < 12 && performance.now() < 240000)) idle(step, { timeout: 1500 }); };
+  setTimeout(() => idle(step), 1500); })();
 // Ghillie suit + boonie: thousands of burlap/leaf tufts on every limb, merged into one mesh per bone so they follow the animation cheaply
 function ghillieSuit(o, inner, bones, faction) {
   inner.updateMatrixWorld(true); const iq = inner.getWorldQuaternion(new THREE.Quaternion()), tmp = new V3(), R = seeded(faction ? 4242 : 2424);
   const cols = (faction ? [0x3c4226, 0x4a4a2e, 0x2e3420, 0x5a5236, 0x434a2c, 0x6a6040] : [0xa8946a, 0x8a7652, 0xc0ac80, 0x7a6644, 0x9a8a5c, 0xb5a175]).map(c => new THREE.Color(c));
-  const mat = MAT({ vertexColors: true, roughness: 1 }); mat.side = THREE.DoubleSide;
+  const mat = MAT({ vertexColors: true, roughness: 1, map: ghillieTex(), alphaTest: 0.45 }); mat.side = THREE.DoubleSide;
   const P = n => inner.worldToLocal(bones[n].getWorldPosition(new V3()));
   const attach = n => { const b = bones[n], gq = new THREE.Group(); gq.quaternion.copy(b.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(iq)); gq.scale.setScalar(1 / b.getWorldScale(tmp).x * inner.getWorldScale(new V3()).x); b.add(gq); return gq; };
   const tuft = (pos, nrm, col, len, out) => { // one shaggy strip: a thin quad hanging along/away from the surface
-    const w = 0.02 + R() * 0.025, h = len * (0.7 + R() * 0.6), down = new V3(0, -1, 0).lerp(nrm, 0.35 + R() * 0.4).normalize(), side = new V3().crossVectors(down, nrm).normalize().multiplyScalar(w);
+    const w = 0.035 + R() * 0.04, h = len * (0.8 + R() * 0.7), down = new V3(0, -1, 0).lerp(nrm, 0.35 + R() * 0.4).normalize(), side = new V3().crossVectors(down, nrm).normalize().multiplyScalar(w);
     const a = pos.clone().add(side), b2 = pos.clone().sub(side), c = pos.clone().addScaledVector(down, h).sub(side.clone().multiplyScalar(0.3)), d = pos.clone().addScaledVector(down, h).add(side.clone().multiplyScalar(0.3));
-    for (const v of [a, b2, c, a, c, d]) { out.p.push(v.x, v.y, v.z); out.n.push(nrm.x, nrm.y, nrm.z); const k = 0.8 + R() * 0.4; out.c.push(col.r * k, col.g * k, col.b * k); } };
+    const k = 0.95 + R() * 0.45, u0 = R() < 0.5 ? 0 : 0.5; [a, b2, c, a, c, d].forEach((v, j) => { out.p.push(v.x, v.y, v.z); out.n.push(nrm.x, nrm.y, nrm.z); out.c.push(col.r * k, col.g * k, col.b * k); const uv = [[1, 0], [0, 0], [0, 1], [1, 0], [0, 1], [1, 1]][j]; out.uv.push(u0 + uv[0] * 0.5, uv[1]); }); };
   const limb = (a, b, r, n, len) => { if (!bones[a] || !bones[b]) return; const A = P(a), B = P(b), ax = B.clone().sub(A), L = ax.length(); ax.normalize();
     const u = new V3(0, 1, 0).cross(ax); if (u.lengthSq() < 1e-4) u.set(1, 0, 0); u.normalize(); const v = new V3().crossVectors(ax, u);
-    const out = { p: [], n: [], c: [] };
+    const out = { p: [], n: [], c: [], uv: [] };
     for (let i = 0; i < n; i++) { const t = R(), ang = R() * 6.283, nrm = u.clone().multiplyScalar(Math.cos(ang)).addScaledVector(v, Math.sin(ang)); const pos = A.clone().addScaledVector(ax, t * L).addScaledVector(nrm, r * (0.9 + R() * 0.3)).sub(A);
       tuft(pos, nrm, cols[Math.floor(R() * cols.length)], len, out); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(out.uv, 2));
     const m = new THREE.Mesh(g, mat); m.castShadow = true; m.frustumCulled = false; attach(a).add(m); };
-  limb('Hips', 'Spine1', 0.17, 150, 0.2); limb('Spine1', 'Neck', 0.18, 220, 0.22); limb('Neck', 'Head', 0.09, 50, 0.16);
-  for (const sd of ['Left', 'Right']) { limb(sd + 'Shoulder', sd + 'Arm', 0.08, 50, 0.15); limb(sd + 'Arm', sd + 'ForeArm', 0.07, 90, 0.13); limb(sd + 'ForeArm', sd + 'Hand', 0.055, 60, 0.1); limb(sd + 'UpLeg', sd + 'Leg', 0.095, 120, 0.17); limb(sd + 'Leg', sd + 'Foot', 0.07, 80, 0.13); }
+  limb('Hips', 'Spine1', 0.17, 260, 0.2); limb('Spine1', 'Neck', 0.18, 380, 0.22); limb('Neck', 'Head', 0.09, 80, 0.16);
+  for (const sd of ['Left', 'Right']) { limb(sd + 'Shoulder', sd + 'Arm', 0.08, 80, 0.15); limb(sd + 'Arm', sd + 'ForeArm', 0.07, 150, 0.13); limb(sd + 'ForeArm', sd + 'Hand', 0.055, 90, 0.1); limb(sd + 'UpLeg', sd + 'Leg', 0.095, 210, 0.17); limb(sd + 'Leg', sd + 'Foot', 0.07, 130, 0.13); }
   // boonie hat with a hood of tufts over the head
   if (bones.Head) { const H = attach('Head'), top = bones.HeadTop_End ? P('HeadTop_End').sub(P('Head')) : new V3(0, 0.2, 0), hc = MAT({ color: cols[0].getHex(), roughness: 1 });
     const crown = new THREE.Mesh(CG.half, hc); crown.position.copy(top).multiplyScalar(0.8); crown.scale.set(0.11, 0.075, 0.12); H.add(crown);
     const brim = new THREE.Mesh(CG.cyl, hc); brim.position.copy(top).multiplyScalar(0.78); brim.scale.set(0.19, 0.008, 0.2); H.add(brim);
-    const out = { p: [], n: [], c: [] }; for (let i = 0; i < 70; i++) { const a = R() * 6.283, nrm = new V3(Math.cos(a), 0.15, Math.sin(a)).normalize(); tuft(top.clone().multiplyScalar(0.8).addScaledVector(nrm, 0.17), nrm, cols[Math.floor(R() * cols.length)], 0.14, out); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3)); H.add(new THREE.Mesh(g, mat)); }
+    const out = { p: [], n: [], c: [], uv: [] }; for (let i = 0; i < 120; i++) { const a = R() * 6.283, nrm = new V3(Math.cos(a), 0.15, Math.sin(a)).normalize(); tuft(top.clone().multiplyScalar(0.8).addScaledVector(nrm, 0.17), nrm, cols[Math.floor(R() * cols.length)], 0.14, out); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(out.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(out.uv, 2)); H.add(new THREE.Mesh(g, mat)); }
 }
 function makeCharacter(kind, opt = {}) {
   let o = null;
@@ -3423,7 +3479,8 @@ function setCharWeapon(o, id) {
   const gm = buildGun(id, o.showAtt ? settings.att[id] || {} : {}, false); gm.g.traverse(m => { if (m.isMesh) m.castShadow = true; });
   const holder = new THREE.Group(); gm.g.rotation.y = Math.PI; holder.add(gm.g);
   const gp = gm.gripPt.position, s = o.rsign || 1;
-  holder.position.set(0.12 * s, 1.24, 0.24); gm.g.position.set(gp.x, -gp.y, gp.z); // put the grip at the holder origin
+  holder.position.set(0.12 * s, 1.24, o.troop ? 0.17 : 0.24); gm.g.position.set(gp.x, -gp.y, gp.z); // put the grip at the holder origin
+  if (o.troop) holder.rotation.y = -0.3 * s; /* shouldered and angled across the chest, so the support hand reaches the handguard */
   if (gm.forePt === null || !gm.forePt) holder.rotation.x = -0.6; // melee: blade raised
   o.inner.add(holder); o.gunHolder = holder; o.gun = gm; o.weaponId = id;
   o.flash = gm.flash; gm.flash.scale.set(0.45, 0.45, 0.45);
@@ -3455,7 +3512,7 @@ function animChar(o, dt, speed, pitch = 0) {
     if (o._slSave) { for (const [bn, q] of o._slSave) bn.quaternion.copy(q); o._slSave = null; } /* undo last frame's slide pose (the mixer doesn't rewrite every bone every frame) */
     if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } /* undo last frame's flinch */
     o.mixer.update(dt); applyHitPose(o, dt);
-    if (dir && o.act.CrouchIdle) { o.inner.position.y = 0; o._ck = damp(o._ck || 0, (o.crouchK || 0) > 0.45 ? 1 : 0, 9, dt); if (o.gunHolder) { o.gunHolder.position.y = 1.24 - 0.5 * o._ck; o.gunHolder.position.z = 0.24 + 0.06 * o._ck; } } else { /* the crouch clip lowers the body, so the gun comes down with it */ const c = o.crouchK || 0, B = o.bones; o.inner.position.y = -0.5 * c;
+    if (dir && o.act.CrouchIdle) { o.inner.position.y = 0; o._ck = damp(o._ck || 0, (o.crouchK || 0) > 0.45 ? 1 : 0, 9, dt); if (o.gunHolder) { o.gunHolder.position.y = 1.24 - 0.5 * o._ck; o.gunHolder.position.z = (o.troop ? 0.17 : 0.24) + 0.06 * o._ck; } } else { /* the crouch clip lowers the body, so the gun comes down with it */ const c = o.crouchK || 0, B = o.bones; o.inner.position.y = -0.5 * c;
       if (c > 0.01) { for (const sd of ['Left', 'Right']) { if (B[sd + 'UpLeg']) B[sd + 'UpLeg'].rotation.x += CROUCH.u * c; if (B[sd + 'Leg']) B[sd + 'Leg'].rotation.x += CROUCH.l * c; if (B[sd + 'Foot']) B[sd + 'Foot'].rotation.x += CROUCH.f * c; } if (B.Spine) B.Spine.rotation.x += CROUCH.s * c; } }
     if (o.slideK > 0.01 && dir) { const k = o.slideK, B = o.bones; /* slide: lead leg out straight, back leg tucked under, torso leaned back, hips near the floor */
       o.inner.position.y = -SLIDE.drop * k; if (o.gunHolder) { o.gunHolder.position.y = lerp(o.gunHolder.position.y, 1.24 - SLIDE.gun, k); o.gunHolder.rotation.z = 0.2 * k * (o.rsign || 1); }
