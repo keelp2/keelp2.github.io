@@ -801,6 +801,15 @@ function watchtower(L, cx, cz, dir, y = 4.5) { // stilted tower with sandbag par
   else if (dir === 'px') L.stairs(cx + s + run, cz, 'nx', sw, 0, y, run, 'wood');
   else L.stairs(cx - s - run, cz, 'px', sw, 0, y, run, 'wood');
 }
+/* furniture with real collision (placed before the nav grid is built, so bots path round it): a shelf, a sofa or a table set in
+   corners of an interior, never in front of a door; the real models are drawn over the boxes (plain boxes on Low) */
+function furnishRoom(L, ix0, iz0, ix1, iz1, doors, y0 = 0, corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+  if (ix1 - ix0 < 5.5 || iz1 - iz0 < 5.5) return; const R = seeded(Math.floor(ix0 * 73 + iz0 * 131 + 7)), kinds = ['shelf', 'sofa', 'tablechair'], D = { shelf: [1.3, 0.55, 2.0], sofa: [1.95, 0.95, 0.85], tablechair: [1.65, 1.2, 0.8] };
+  let n = 0; const order = corners.slice().sort(() => R() - 0.5);
+  for (const [sx, sz] of order) { if (n >= 2) break; const k = kinds[Math.floor(R() * kinds.length)], [len, dep, h] = D[k], gap = k === 'tablechair' ? 0.55 : 0.08;
+    const xa = sx < 0 ? ix0 + 0.15 + gap : ix1 - 0.15 - gap - len, xb = xa + len, za = sz < 0 ? iz0 + gap : iz1 - gap - dep, zb = za + dep;
+    if ((doors[sz < 0 ? 's' : 'n'] || []).some(c => c > xa - 1.5 && c < xb + 1.5)) continue; if ((doors[sx < 0 ? 'w' : 'e'] || []).some(c => c > za - 1.7 && c < zb + 1.7)) continue;
+    const b = L.box(xa, y0, za, xb, y0 + h, zb, k === 'shelf' ? 'metal' : 'planks'); b.furn = k; b.flip = sz > 0; n++; } }
 function bunker(L, x0, z0, w, d, doors, m = 'concrete') { // single-storey building with interior; doors {n,s,e,w:[centres]}, flat roof
   (L.flatZones || (L.flatZones = [])).push([x0, z0, x0 + w, z0 + d]);
   const h = 3.2, th = 0.4, x1 = x0 + w, z1 = z0 + d, ops = side => (doors[side] || []).map(D2).concat([]);
@@ -809,6 +818,7 @@ function bunker(L, x0, z0, w, d, doors, m = 'concrete') { // single-storey build
   wallZ2(L, z0 + th, z1 - th, x1 - th / 2, th, 0, h, ops('e').concat(wins(z0, z1, 'e')), m); wallZ2(L, z0 + th, z1 - th, x0 + th / 2, th, 0, h, ops('w').concat(wins(z0, z1, 'w')), m);
   L.box(x0 - 0.25, h, z0 - 0.25, x1 + 0.25, h + 0.3, z1 + 0.25, m);
   L.box(x0 - 0.25, h + 0.3, z0 - 0.25, x1 + 0.25, h + 0.6, z0 + 0.05, m, { col: false }); L.box(x0 - 0.25, h + 0.3, z1 - 0.05, x1 + 0.25, h + 0.6, z1 + 0.25, m, { col: false });
+  furnishRoom(L, x0 + th, z0 + th, x1 - th, z1 - th, doors);
 }
 function warehouse(L, x0, z0, w, d, o = {}) { // big shed: corrugated walls, roll-up doors, catwalk mezzanine with stairs
   (L.flatZones || (L.flatZones = [])).push([x0, z0, x0 + w, z0 + d]);

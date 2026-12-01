@@ -15,3 +15,9 @@ Converted to GLB (textures 512 px JPEG); geometry unchanged.
 - `hesco.glb` — "Hesco Barrier PBR" by polbrainstorm, CC-BY-4.0, https://sketchfab.com/3d-models/ab21217481094e9a84f989e71fd56a59
 - `sandbags.glb` — "Sandbags / Sandbag Wall - Low Poly" by wallstreetgoat, CC-BY-4.0, https://sketchfab.com/3d-models/38f07ac2de9b484c952e72353c606b5d
 - `generator.glb` — "Diesel Generator (low-poly game asset)" by Eugene Flerko, CC-BY-4.0, https://sketchfab.com/3d-models/03db834f3fd94212a6a07d3127630b3b
+- `stall.glb` — "Bazaar Stall" by Daniel Silver (Severyan), CC-BY-4.0, https://sketchfab.com/3d-models/5b3f208dbdf840cba0b8cb079738c6a7
+- `tablechair.glb` — "Old wooden table and chair" by MaX3Dd, CC-BY-4.0, https://sketchfab.com/3d-models/da18a40480ec42d6920a2a828d10018c
+- `sofa.glb` — "Old Sofa Low-poly" by MaX3Dd, CC-BY-4.0, https://sketchfab.com/3d-models/42b8abdd7711491eab79b7a468d9ff14
+- `shelf.glb` — "Metal Wire Shelf" by Tsawodi, CC-BY-4.0, https://sketchfab.com/3d-models/ef69cb7f369d47ba86e9a873b2401bfd
+- `dish.glb` — "Rusty House Satellite Dish" by TomasKiniulis, CC-BY-4.0, https://sketchfab.com/3d-models/929f056abe02416da19d7b1aa805d235
+- `watertank.glb` — "Overhead Water tank" by Nodeaxis Interactive, CC-BY-4.0, https://sketchfab.com/3d-models/1745c92e50b441c6bf6588e11cdba538

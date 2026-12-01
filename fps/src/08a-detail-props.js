@@ -2,7 +2,7 @@
 // Crates become real wooden / military crates (instanced, sized to the same collision box, so cover and gameplay don't change),
 // explosive barrels become red steel drums, and kerbside clutter (tyres, sacks, bin bags, gas bottles) is scattered along walls.
 // Models load only when the setting is on; until they arrive a map uses the procedural props, so nothing ever goes missing.
-const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank', 'sf_jersey', 'sf_barrier', 'sf_pallet', 'sf_drum', 'sf_drum2', 'sf_door', 'sf_door2', 'sf_metaldoor', 'sf_acunit', 'sf_hesco', 'sf_sandbags', 'sf_generator']; /* sf_*: CC-BY Sketchfab models, see models/props/sf/CREDITS.md */
+const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank', 'sf_jersey', 'sf_barrier', 'sf_pallet', 'sf_drum', 'sf_drum2', 'sf_door', 'sf_door2', 'sf_metaldoor', 'sf_acunit', 'sf_hesco', 'sf_sandbags', 'sf_generator', 'sf_stall', 'sf_watertank', 'sf_dish', 'sf_tablechair', 'sf_sofa', 'sf_shelf']; /* sf_*: CC-BY Sketchfab models, see models/props/sf/CREDITS.md */
 const DPROP = { models: {}, loading: false };
 function dpropLoad() { const full = cinOn('props'); if ((!full && settings.quality === 'low') || !window.BP_GLTF) return; /* light Sketchfab props on every tier but Low; heavy photoscans only with Detailed props */
   const req = DPROP.req || (DPROP.req = {}), ids = (full ? DPROP_IDS : DPROP_IDS.filter(k => k.startsWith('sf_'))).filter(k => !req[k]); ids.forEach(k => { req[k] = 1; }); if (!ids.length) return;
@@ -24,6 +24,9 @@ function dpropClaim(L) { const crates = !dpropReady() ? [] : L.boxes.filter(b =>
   L._sfHesco = M.sf_hesco ? L.boxes.filter(b => b.m === 'hesco' && !b.noRender && Math.min(b.x1 - b.x0, b.z1 - b.z0) >= 0.8) : []; for (const b of L._sfHesco) b.noRender = true;
   L._sfBags = M.sf_sandbags ? L.boxes.filter(b => b.m === 'sandbag' && b.noRender && b.y0 < 0.05 && Math.abs(b.y1 - b.y0 - 1.0) < 0.02) : []; if (L._sfBags.length) L.props = L.props.filter(p => p.k !== 'sandbags');
   L._sfGen = M.sf_generator ? L.boxes.filter(b => b.generator && !b.noRender) : []; for (const b of L._sfGen) b.noRender = true;
+  L._sfStall = M.sf_stall ? L.props.filter(p => p.k === 'stall') : []; if (L._sfStall.length) L.props = L.props.filter(p => p.k !== 'stall');
+  L._sfRoof = M.sf_watertank ? L.props.filter(p => (p.k === 'fueltank' || p.k === 'mast') && p.s < 0.6) : []; if (L._sfRoof.length) { const set = new Set(L._sfRoof); L.props = L.props.filter(p => !set.has(p)); }
+  L._sfFurn = M.sf_tablechair ? L.boxes.filter(b => b.furn && !b.noRender) : []; for (const b of L._sfFurn) b.noRender = true;
   L._sfDrum = M.sf_drum ? L.props.filter(p => p.k === 'drum') : []; if (L._sfDrum.length) L.props = L.props.filter(p => p.k !== 'drum');
   return crates; }
 function dpropInstance(id, mats, group) { const M = DPROP.models[id]; if (!M || !mats.length) return; const nm = new THREE.Matrix4(), out = new THREE.Matrix4();
@@ -54,6 +57,14 @@ function dpropBuild(L, crates, group) {
     for (const b of L._sfHesco || []) tile(b, Math.min(b.x1 - b.x0, b.z1 - b.z0), HS, Math.max(1.0, Math.min(b.x1 - b.x0, b.z1 - b.z0)), 0.02);
     for (const b of L._sfBags || []) tile(b, 1.0, SB, 0, 0.12);
     { const GN = []; for (const b of L._sfGen || []) { const lx = b.x1 - b.x0, lz = b.z1 - b.z0, Mg = DPROP.models.sf_generator, mLongZ = Mg.size.z >= Mg.size.x, bLongX = lx >= lz, yaw = (mLongZ === bLongX ? Math.PI / 2 : 0) + (R() < 0.5 ? 0 : Math.PI); GN.push(new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2), new THREE.Quaternion().setFromAxisAngle(Y, yaw), mLongZ ? new V3(Math.min(lx, lz), b.y1 - b.y0, Math.max(lx, lz)) : new V3(Math.max(lx, lz), b.y1 - b.y0, Math.min(lx, lz)))); } dpropInstance('sf_generator', GN, group); }
+    { const ST = [], PL = [], WT = [], DS = [], FU = { sf_tablechair: [], sf_sofa: [], sf_shelf: [] };
+      for (const p of L._sfStall || []) { ST.push(new THREE.Matrix4().compose(new V3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(Y, p.ry || 0), new V3(2.9, 2.6, 2.3)));
+        for (let i = 0; i < 5; i++) PL.push(new THREE.Matrix4().compose(new V3(p.x, p.y + i * 0.17, p.z), new THREE.Quaternion().setFromAxisAngle(Y, (p.ry || 0) + (R() - 0.5) * 0.1), new V3(1.45, 0.17, 1.45))); } /* goods stacked on pallets under the canvas = the counter you take cover behind */
+      for (const p of L._sfRoof || []) { if (p.k === 'fueltank') WT.push(new THREE.Matrix4().compose(new V3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(Y, R() * 6.28), new V3(2.3, 1.35, 1.25)));
+        else DS.push(new THREE.Matrix4().compose(new V3(p.x, p.y + 0.6, p.z), new THREE.Quaternion().setFromAxisAngle(Y, R() * 6.28), new V3(0.9, 0.8, 0.9))); }
+      for (const b of L._sfFurn || []) { const k = 'sf_' + b.furn, Mk = DPROP.models[k]; if (!Mk) continue; const lx = b.x1 - b.x0, lz = b.z1 - b.z0, mLongZ = Mk.size.z >= Mk.size.x, bLongX = lx >= lz, yaw = (mLongZ === bLongX ? Math.PI / 2 : 0) + (b.flip ? Math.PI : 0);
+        FU[k].push(new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2), new THREE.Quaternion().setFromAxisAngle(Y, yaw), mLongZ ? new V3(Math.min(lx, lz), b.y1 - b.y0, Math.max(lx, lz)) : new V3(Math.max(lx, lz), b.y1 - b.y0, Math.min(lx, lz)))); }
+      dpropInstance('sf_stall', ST, group); dpropInstance('sf_pallet', PL, group); dpropInstance('sf_watertank', WT, group); dpropInstance('sf_dish', DS, group); for (const k in FU) dpropInstance(k, FU[k], group); }
     dpropInstance('sf_hesco', HS, group); dpropInstance('sf_sandbags', SB, group);
     for (const k in DR) dpropInstance(k, DR[k], group); dpropInstance('sf_acunit', AC, group);
     for (const k in J) dpropInstance(k, J[k], group); dpropInstance('sf_pallet', P, group); for (const k in D) dpropInstance(k, D[k], group); }
