@@ -137,7 +137,7 @@ Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item 
 ### #80 Rifle finish
 - [x] Real gun models in the viewmodel read as flat black: add proper PBR (roughness/metal maps), edge wear, a touch of dust, so rail, receiver and furniture separate under light — on load every opaque material of the real gun models gets the shared machining normal map; dark/metal parts become gun metal (metalness ≥ 0.55, roughness 0.32–0.6 with the handling-wear roughness map) and all parts get the curvature edge-wear shader (bare metal on metal, scuffed lighter on furniture). Reflections up (env 1.35).
 ### #81 Debris and rubble
-- [ ] Rubble piles and broken planks (Firebase, Crossroads): real chunked concrete with rebar, splintered planks with ends, dust at the base, instead of large flat polygons
+- [x] Rubble piles and broken planks (Firebase, Crossroads): real chunked concrete with rebar, splintered planks with ends, dust at the base, instead of large flat polygons — the 'broken planks' in the audit were the jagged rock shards, now weathered boulders (#74 commit); rubble piles also get new `slab` props: tilted broken floor slabs with rusty rebar sticking out and small chunks around them. Dust at the base comes from the ground-detail gravel/drift decals (#60).
 ### #82 Terrain and backdrops
 - [ ] Distant mountains/dunes: higher-detail silhouettes with erosion texture and atmospheric fade; ground textures break up tiling (macro variation, detail blend)
 ### #83 Building tops and trim

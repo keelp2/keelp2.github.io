@@ -1264,6 +1264,12 @@ const PROPT = {
   cart: () => [['wood', PG.box, M4(0, 0.75, 0, 0, 0, 0, 1.4, 0.15, 2.4)], ['wood', PG.box, M4(0.68, 1.0, 0, 0, 0, 0, 0.06, 0.4, 2.4)], ['wood', PG.box, M4(-0.68, 1.0, 0, 0, 0, 0, 0.06, 0.4, 2.4)],
     ['wood', PG.cyl, M4(0.78, 0.45, 0.6, 0, 0, Math.PI / 2, 0.45, 0.08, 0.45)], ['wood', PG.cyl, M4(-0.78, 0.45, 0.6, 0, 0, Math.PI / 2, 0.45, 0.08, 0.45)], ['wood', PG.box, M4(0, 0.6, -1.6, 0, 0, 0, 0.08, 0.08, 1.2)],
     ['hay', PG.blob, M4(0, 1.05, 0.2, 0, 0, 0, 0.55, 0.3, 0.9)]],
+  slab: () => { const out = [], w = rand(0.9, 1.6), d = rand(0.6, 1.2), t = rand(0.12, 0.2), rx = rand(-0.5, 0.5), rz = rand(-0.35, 0.35), ry = rand(0, 6.28); /* a tilted chunk of floor slab, crumbled edge, rebar sticking out */
+    out.push(['concrete', PG.box, M4(0, 0.15 + Math.abs(rx) * d * 0.4, 0, rx, ry, rz, w, t, d), tint(0xb8b4ac, 0.08)]);
+    for (let i = 0; i < 4; i++) { const a = ry + rand(-0.3, 0.3), L = rand(0.3, 0.7), ex = Math.cos(ry) * w * 0.45 * (i % 2 ? 1 : -1), ez = -Math.sin(ry) * w * 0.45 * (i % 2 ? 1 : -1);
+      out.push(['metal', PG.cyl8, M4(ex + Math.sin(a) * L * 0.4, 0.25 + rand(0, 0.25), ez + Math.cos(a) * L * 0.4, rand(-1.2, 1.2), a, rand(0.6, 1.4), 0.008, L, 0.008), tint(0x6a3a22, 0.1)]); } /* rusty rebar */
+    for (let i = 0; i < 5; i++) out.push(['rock', pick(ROCKS), M4(rand(-w, w) * 0.5, 0.04, rand(-d, d) * 0.6, 0, rand(0, 6), 0, rand(0.08, 0.18), rand(0.05, 0.1), rand(0.08, 0.18)), tint(0xa8a49c, 0.1)]); /* chunks */
+    return out; },
   palm: () => { const out = [], lean = rand(-0.25, 0.25) || 0.1, h = rand(5.5, 7.5), dir = rand(0, 6.283), N = 9, pts = [];
     for (let i = 0; i <= N; i++) { const t = i / N, off = lean * h * t * t * 1.2; pts.push(new V3(Math.cos(dir) * off, h * t, Math.sin(dir) * off)); } /* trunk curves more toward the top, like a real palm */
     for (let i = 0; i < N; i++) { const A = pts[i], B = pts[i + 1], d = B.clone().sub(A), L = d.length(), q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.clone().normalize()), r = 0.21 - i / N * 0.07;
@@ -1813,7 +1819,7 @@ function sandbags(L, x, z, len, axis) { // waist-high cover
   L.prop('sandbags', x, 0, z, 1, { len, ry: axis === 'x' ? 0 : Math.PI / 2 });
 }
 function barrier(L, x, z, axis) { if (axis === 'x') L.B(x, z, 3, 0.7, 1.05, 0, 'concrete'); else L.B(x, z, 0.7, 3, 1.05, 0, 'concrete'); }
-function rubble(L, x, z, r, R) { for (let i = 0; i < 5; i++) { const s = rand(0.3, 0.8) * r; L.prop('rock', x + rand(-r, r), 0, z + rand(-r, r), 1, { sy: s * 0.7, c: pick([0xb0aca4, 0x9a8a7a, 0x8a8680]) }); } L.B(x, z, r * 1.1, r * 1.1, 0.7 * r, 0, 'concrete').noRender = true; }
+function rubble(L, x, z, r, R) { for (let i = 0; i < 3; i++) L.prop('slab', x + rand(-r, r) * 0.6, 0, z + rand(-r, r) * 0.6, r * rand(0.6, 0.9)); /* broken floor slabs with rebar */ for (let i = 0; i < 5; i++) { const s = rand(0.3, 0.8) * r; L.prop('rock', x + rand(-r, r), 0, z + rand(-r, r), 1, { sy: s * 0.7, c: pick([0xb0aca4, 0x9a8a7a, 0x8a8680]) }); } L.B(x, z, r * 1.1, r * 1.1, 0.7 * r, 0, 'concrete').noRender = true; }
 function ruin(L, x0, z0, x1, z1, R) { // bombed-out shell: broken walls with gaps, rubble inside
   const m = R() < 0.5 ? 'brickW' : 'concrete', th = 0.45;
   const wall = (a, b, fixed, axis) => { let c = a; while (c < b - 0.5) { const seg = 2 + R() * 4, gap = R() < 0.55 ? 1.8 + R() * 1.6 : 0, e = Math.min(b, c + seg), h = 1.3 + R() * 3.2;
