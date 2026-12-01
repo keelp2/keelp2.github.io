@@ -235,7 +235,7 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 
 ### #107 Next batch (user: "add them all to the list and as always keep going down the list")
 - [x] 1. Player hit feedback — aim flinch on every hit (pitch kick + yaw jitter scaled by damage, 40% less when aiming down sights) on top of the existing blood edges, damage-direction arrows and shake; explosions within 9 m muffle all game sound through a lowpass that opens back up over 0.8–3.5 s with a fading high ring (CoD shell shock)
-- [ ] 2. Bodies slump off ledges/stairs (no floating bodies on edges; fall settles to the ground under the body)
+- [x] 2. Bodies slump off ledges/stairs — after the fall, the ground under the head is ray-tested; over a drop the body slides off the edge and drops under gravity until it rests (checked: shot on the Refinery roof edge, falls back over the edge and down the wall). Also fixed an old bug: dead bodies tipped along world z whatever way they faced (Euler XYZ) — now they fall about their own axis (YXZ), so "fall away from the shooter" is actually true; same for online players and replays
 - [ ] 3. Bullet penetration for all guns through thin walls/wood/doors/glass with per-material resistance (+ impact FX on exit)
 - [ ] 4. Weapon handling: ADS move speed, sprint-out ready delay, post-sprint sway, sniper hold-breath (Shift while scoped)
 - [ ] 5. Modes: Domination (3 flags), Kill Confirmed (dog tags), Search & Destroy (bomb, one life) — Bot Deathmatch + online

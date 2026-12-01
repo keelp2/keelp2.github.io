@@ -165,6 +165,10 @@ class Enemy {
         const lie = ty === 'crumple' ? 1.25 : 1.5; this.group.rotation.x = -this.fallDir * (k * lie - bounce); this.group.rotation.z = (this.fallSide || 0) * k; if (ty === 'spin') this.group.rotation.y = this.deathYaw0 + this.spinDir * smooth(0, 0.6, t) * 2.2;
         if (this.inner) { this.inner.position.y = -drop * (ty === 'crumple' ? 0.55 : 0.35) * (1 - k * 0.6); if (ty === 'back') { const s = smooth(0, 0.3, t) * 0.35; this.inner.position.z = -s; } } /* a step back from the hit before going down */
         deathPose(this, smooth(0, ty === 'crumple' ? 0.35 : 0.5, t)); }
+      if (this.deathType !== 'blast' && this.bones && this.bones.Head && this.deadT > 0.85) { /* slump: a body that came down over a ledge or stairs slides off and drops until it rests on something */
+        const gp = this.group.position; if (!this.slump) { const h = new V3(); this.bones.Head.getWorldPosition(h); const r = raycast(new V3(h.x, h.y + 0.3, h.z), new V3(0, -1, 0), 8, false), gy = h.y + 0.3 - (r && r.t < 8 ? r.t : 8);
+            this.slump = gp.y - gy > 0.45 ? { vy: 0, dx: (h.x - gp.x) * 0.9, dz: (h.z - gp.z) * 0.9, floor: gy, moved: 0 } : { done: true }; }
+        const S = this.slump; if (!S.done) { const step = Math.min(1, dt * 2.5); gp.x += S.dx * step * (S.moved < 1 ? 1 : 0); gp.z += S.dz * step * (S.moved < 1 ? 1 : 0); S.moved += step; S.vy -= 14 * dt; gp.y += S.vy * dt; if (gp.y <= S.floor) { gp.y = S.floor; S.done = true; } } }
       if (this.deadT > 2.5) this.group.position.y -= dt * 0.7;
       if (this.deadT > 4) { world.group.remove(this.group); if (this.glint) world.group.remove(this.glint); if (this.laser) world.group.remove(this.laser); return false; }
       return true;
@@ -384,7 +388,7 @@ class Enemy {
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
       this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
     { /* pick the death: headshots crumple, shots from the front knock them back, from behind pitch them forward, some spin; explosions throw them */
-      const LB = this.lastBlast && game.time - this.lastBlast.t < 0.4 ? this.lastBlast : null, boom = !!LB, f = LB || this.lastHitFrom, gp = this.group.position; this.deathSide = Math.random() < 0.5 ? 1 : -1; this.deathYaw0 = this.group.rotation.y; this.spinDir = Math.random() < 0.5 ? 1 : -1; this._dpSnap = null; this.landed = false;
+      const LB = this.lastBlast && game.time - this.lastBlast.t < 0.4 ? this.lastBlast : null, boom = !!LB, f = LB || this.lastHitFrom, gp = this.group.position; this.deathSide = Math.random() < 0.5 ? 1 : -1; this.deathYaw0 = this.group.rotation.y; this.spinDir = Math.random() < 0.5 ? 1 : -1; this._dpSnap = null; this.landed = false; this.slump = null; this.group.rotation.order = 'YXZ'; /* fall about the body's own axis (XYZ tipped every body along world z, whatever way it faced) */
       if (boom && f) { const dx = gp.x - f.x, dz = gp.z - f.z, d = Math.hypot(dx, dz) || 1, pw = clamp(6 - d, 2, 4.5); this.deathType = 'blast'; this.blastV = new V3(dx / d * pw, 3.6 + pw * 0.4, dz / d * pw); this.blastSpin = (Math.random() - 0.5) * 6; this.fallDir = -1; }
       else if (this.fallHead) this.deathType = Math.random() < 0.75 ? 'crumple' : 'back';
       else this.deathType = Math.random() < 0.22 ? 'spin' : this.fallDir > 0 ? 'back' : 'front'; }

@@ -374,7 +374,7 @@ class Remote {
     this.yaw = a.yaw + angDiff(a.yaw, b.yaw) * Math.min(k, 1); this.h = (b.h / 1.75) * 1.82 * this.s;
     const alive = b.alive;
     if (alive && this.dead) { this.dead = false; this.group.rotation.x = 0; this.bodyMat.color.setHex(this.baseColor); }
-    if (!alive && !this.dead) { this.dead = true; this.deadT = 0; this.fallDir = Math.random() < 0.5 ? 1 : -1; this.bodyMat.color.multiplyScalar(0.5); this._dpSnap = null; this.deathSide = Math.random() < 0.5 ? 1 : -1; this.deathYaw0 = this.group.rotation.y; this.spinDir = Math.random() < 0.5 ? 1 : -1;
+    if (!alive && !this.dead) { this.dead = true; this.deadT = 0; this.fallDir = Math.random() < 0.5 ? 1 : -1; this.bodyMat.color.multiplyScalar(0.5); this._dpSnap = null; this.deathSide = Math.random() < 0.5 ? 1 : -1; this.deathYaw0 = this.group.rotation.y; this.spinDir = Math.random() < 0.5 ? 1 : -1; this.group.rotation.order = 'YXZ';
       const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const fw = Math.sin(yaw) * (f.x - gp.x) + Math.cos(yaw) * (f.z - gp.z); this.fallDir = fw > 0 ? 1 : -1; } /* same death reactions as bots */
       this.deathType = this.hitHead ? (Math.random() < 0.75 ? 'crumple' : 'back') : Math.random() < 0.22 ? 'spin' : this.fallDir > 0 ? 'back' : 'front'; }
     this.group.visible = alive || this.deadT < 2.5;
