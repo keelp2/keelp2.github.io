@@ -4179,9 +4179,11 @@ function handMesh(C, A, P, r, sgn, opt = {}) { // C grip centre, A grip axis, P 
   const m = new THREE.Mesh(mergeParts(L), gloveMat), pm = new THREE.Mesh(mergeParts(pad), _padMat); m.castShadow = pm.castShadow = false; return [m, pm]; }
 
 /* real gun models (CC0, models/guns/): loaded in the background; until one arrives that gun is built procedurally, then the viewmodels are rebuilt */
-const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb', deagle: 'models/guns/deagle.glb' };
+const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb', deagle: 'models/guns/deagle.glb', lee: 'models/guns/lee.glb' };
 function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunModelsLoad.on = true;
-  for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=2', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); GUNMDL[k] = gl.scene;
+  for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=2', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); if (k === 'lee') { gl.scene.updateMatrixWorld(true); const v = new THREE.Vector3(); gl.scene.traverse(o => { if (!o.isMesh) return; const G = o.geometry, P = G.attributes.position, I = G.index ? G.index.array : Array.from({ length: P.count }, (_, i) => i), keep = []; /* drop the stray cartridge floating under the fore-end (measured in model space) */
+      for (let t = 0; t < I.length; t += 3) { let cx = 0, cy = 0; for (let j = 0; j < 3; j++) { v.fromBufferAttribute(P, I[t + j]).applyMatrix4(o.matrixWorld); cx += v.x; cy += v.y; } cx /= 3; cy /= 3; if (!(cx > -60 && cx < 20 && cy < 2 && cy > -16)) keep.push(I[t], I[t + 1], I[t + 2]); } G.setIndex(keep); }); }
+    GUNMDL[k] = gl.scene;
     try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) { console.warn('gun model rebuild', e); } }, undefined, e => console.warn('gun model failed', f, e)); }
 addEventListener('bp-gltf', gunModelsLoad); setTimeout(gunModelsLoad, 0);
 // Build a weapon. Coordinates: x = forward along the bore (metres), y = up. Converted to three.js (-z forward).
@@ -4444,6 +4446,10 @@ function buildGun(id, att = {}, withHands = true) {
       mz = muzzle(att.muzzle, 0.66, 0.03, 0.011, () => { Cz(0.0135, 0.66, 0.71, 0.03, M.black, 12); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.785; X(0.675, 0.71, 0.03 + Math.sin(a) * 0.0115 - 0.0025, 0.03 + Math.sin(a) * 0.0115 + 0.0025, 0.004, M.poly, Math.cos(a) * 0.0115); } }); my = 0.03; eject = [0.05, -0.01, 0.0]; break; /* slotted flash hider */
     }
     case 'sniper': {
+      if (id === 'bolt' && GUNMDL.lee) { /* the real Lee-Enfield model (CC0): muzzle toward -x; rotated, scaled to 1.1 m, fitted to bore, wrist and fore-end, scope on the receiver */
+        const k = 0.00117, mg = GUNMDL.lee.clone(true); mg.scale.setScalar(k); mg.rotation.y = -Math.PI / 2; mg.position.set(0, 0.03 - 58 * k, -0.214); g.add(mg); mg.traverse(o => { if (o.isMesh) o.castShadow = true; });
+        sightY = optic('scope', 0.08, 0.045); hands([-0.055, -0.025], [0.448, 0.017]);
+        mz = muzzle(att.muzzle, 0.764, 0.03, 0.012, null); my = 0.03; eject = [0.08, 0.06, 0.02]; parts.model = 'lee'; break; }
       P([[0.08, -0.035], [0.47, -0.03], [0.48, -0.01], [0.47, 0.02], [0.08, 0.022]], 0.052, M.fde);
       Cz(0.019, -0.1, 0.13, 0.03, M.steel, 16);
       const B = parts.bolt = sub(); Cz(0.009, -0.13, -0.05, 0.03, M.steel, 12, undefined, B); X(-0.082, -0.072, 0.012, 0.032, 0.04, M.steel, 0.03, B);
