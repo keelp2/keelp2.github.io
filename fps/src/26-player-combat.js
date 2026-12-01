@@ -345,6 +345,7 @@ function knifeTrail(side, k) { trailMesh.material.opacity = k * 0.34; trailMesh.
 const SPOONS = [];
 function updateNadeVM(dt) {
   if (!(WEAPONS[wst.cur].id === 'knife' && wst.swingT > 0)) trailMesh.visible = false;
+  for (let i = SPOONS.length - 1; i >= 0; i--) { const o = SPOONS[i], U = o.userData; U.t += dt; U.v.y -= 6 * dt; o.position.addScaledVector(U.v, dt); o.rotation.z += 22 * dt; o.rotation.x += 9 * dt; if (U.t > 0.7) { o.parent && o.parent.remove(o); SPOONS.splice(i, 1); } } /* flying spoons finish their arc even after the throw ends (they used to freeze in view: this update sat behind the early return) */
   nadeVM.visible = ng.on && player.alive; vmRoot.visible = !ng.on; if (!ng.on) return;
   const P = player, bob = Math.sin(P.bob || 0) * 0.01, t = ng.throwT > 0 ? 1 - ng.throwT / NADE_THROW : 0, cook = ng.cook >= 0 ? 1 : 0, low = 1 - ng.raise;
   let x = 0.16, y = -0.15 - low * 0.25 + bob, z = -0.36, rx = 0, rz = 0;
@@ -362,7 +363,7 @@ function updateNadeVM(dt) {
     U.ring.visible = false; if (U.mring) U.mring.visible = !cook && t <= 0 || (inPull && yank < 0.05); }
   const held = !(t > rel); if (nadeVM.userData.model) { nadeVM.userData.model.visible = held; const f = nadeVM.userData.model.userData.flame; if (f) f.scale.set(0.07 * rand(0.85, 1.15), 0.13 * rand(0.8, 1.2), 1); } else { nadeVM.children[0].visible = held; nadeVM.children[1].visible = nadeVM.children[2].visible = held; }
   if (!held && ng._held) { const sp = nadeVM.children[2].clone(); sp.visible = true; nadeVM.parent.add(sp); nadeVM.children[2].getWorldPosition(sp.position); sp.userData.v = new V3(0.5, 1.2, -0.6); sp.userData.t = 0; SPOONS.push(sp); } ng._held = held; /* the spoon flips off as it leaves the hand */
-  for (let i = SPOONS.length - 1; i >= 0; i--) { const o = SPOONS[i], U = o.userData; U.t += dt; U.v.y -= 6 * dt; o.position.addScaledVector(U.v, dt); o.rotation.z += 22 * dt; o.rotation.x += 9 * dt; if (U.t > 0.7) { o.parent && o.parent.remove(o); SPOONS.splice(i, 1); } }
+
 }
 function pointInBox(x, y, z, r) { for (const b of world.boxes) if (!b.dead && x + r > b.x0 && x - r < b.x1 && y + r > b.y0 && y - r < b.y1 && z + r > b.z0 && z - r < b.z1) return true; return !!TERR && y - r < TH(x, z); }
 const smokes = [];
