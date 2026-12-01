@@ -3168,19 +3168,28 @@ function weatherTick(dt) { if (!RAIN.on || !RAIN.mesh) return; const P = RAIN.me
 // ============================================================ BARRELS / PICKUPS
 // ---------------------------------------------------------------- WINDOWS: clear / frosted glass (shatters), boards (splinter), shutters, already-broken
 let panes = []; const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _ps = new V3(), _pp = new V3(), ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
+/* window glass: mostly clear, with rain-streaked dust toward the bottom and smudges, so panes read as glass, not a hole */
+let _gdTex = null;
+function glassDirtTex() { if (_gdTex) return _gdTex; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(55);
+  const gr = g.createLinearGradient(0, 0, 0, N); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.65, '#f4f2ec'); gr.addColorStop(1, '#c8bca4'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(150,135,110,${0.15 + R() * 0.2})`; g.lineWidth = 1 + R() * 2; const x = R() * N; g.beginPath(); g.moveTo(x, R() * N * 0.5); g.lineTo(x + (R() - 0.5) * 4, N); g.stroke(); } /* rain streaks */
+  for (let i = 0; i < 14; i++) { const x = R() * N, y = R() * N, r = 6 + R() * 14, s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, 'rgba(170,160,140,0.35)'); s.addColorStop(1, 'rgba(170,160,140,0)'); g.fillStyle = s; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  _gdTex = new THREE.CanvasTexture(c); _gdTex.colorSpace = THREE.SRGBColorSpace; return _gdTex; }
 function buildWindows(L) {
   panes = []; const W = L.windows || []; if (!W.length) return;
   const outSign = w => { // which side is outdoors: the side without a ceiling above it
     const ym = (w.y0 + w.y1) / 2, u = (w.a + w.b) / 2, roofed = sg => { const px = w.ax === 'x' ? u : w.c + sg * 1.4, pz = w.ax === 'x' ? w.c + sg * 1.4 : u; return world.boxes.some(b => px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1 && b.y0 > ym && b.y0 < ym + 6); };
     const p = roofed(1), n = roofed(-1); return p && !n ? -1 : 1; };
-  const glassM = MAT({ color: 0xa8ccd8, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.26, depthWrite: false }), frostM = MAT({ color: 0xe4ecee, roughness: 0.55, transparent: true, opacity: 0.86 });
+  const glassM = MAT({ map: glassDirtTex(), color: 0xb8d2dc, roughness: 0.05, metalness: 0.25, transparent: true, opacity: 0.34, depthWrite: false, envMapIntensity: 1.6 }), frostM = MAT({ color: 0xe4ecee, roughness: 0.55, transparent: true, opacity: 0.86 });
   const bt = getTex('planks'), boardM = MAT(bt ? { map: bt, color: 0xb8946c, roughness: 0.95 } : { color: 0x7a5a3a, roughness: 0.95 });
-  const specs = { glass: [], frost: [], board: [] }, deco = [];
+  const specs = { glass: [], frost: [], board: [], frame: [], sill: [] }, deco = [];
   for (const w of W) {
     const sg = outSign(w), u0 = w.a, u1 = w.b, uw = u1 - u0, h = w.y1 - w.y0, um = (u0 + u1) / 2, ym = (w.y0 + w.y1) / 2;
     const P = (u, y, n) => w.ax === 'x' ? [u, y, w.c + n] : [w.c + n, y, u]; // (along-wall, height, normal offset) -> world
     const add = (kind, u, y, n, su, sy, sn, rz = 0, col = true) => { const [x, yy, z] = P(u, y, n); const sx = w.ax === 'x' ? su : sn, sz = w.ax === 'x' ? sn : su; specs[kind].push({ x, y: yy, z, sx, sy, sz, rz, col, ax: w.ax, sg }); };
-    if (w.type === 'glass' || w.type === 'frosted') { add(w.type === 'glass' ? 'glass' : 'frost', um, ym, 0, uw, h, 0.03); }
+    if (w.type === 'glass' || w.type === 'frosted') { add(w.type === 'glass' ? 'glass' : 'frost', um, ym, 0, uw, h, 0.03);
+      add('frame', um, ym, 0, 0.045, h, 0.06, 0, false); add('frame', um, ym + (h > 1.2 ? h * 0.12 : 0), 0, uw, 0.045, 0.06, 0, false); } /* painted muntins: four panes */
+    if (w.type !== 'none') add('sill', um, w.y0 - 0.05, sg * (w.th / 2 + 0.06), uw + 0.24, 0.07, 0.16, 0, false); /* stone sill sticking out under the opening */
     else if (w.type === 'boarded') { const n = h > 1.2 ? 4 : 3; for (let i = 0; i < n; i++) add('board', um, w.y0 + h * (i + 0.5) / n, sg * (w.th / 2 + 0.03), uw + 0.22, 0.17, 0.035, (Math.sin(i * 7.3 + w.a) * 0.12)); }
     else if (w.type === 'broken') { for (const [fu, fy, s] of [[0.12, 0.85, 0.3], [0.88, 0.9, 0.24], [0.15, 0.12, 0.22], [0.9, 0.1, 0.18], [0.5, 0.95, 0.16]]) add('glass', u0 + uw * fu, w.y0 + h * fy, 0, uw * s, h * s * 0.8, 0.02, fu * 3 + fy, false); } // jagged remnants left in the frame
     else if (w.type === 'shutter') deco.push({ w, sg });
@@ -3192,7 +3201,7 @@ function buildWindows(L) {
       pn.box = { x0: q.x - hx, y0: q.y - hy, z0: q.z - hz, x1: q.x + hx, y1: q.y + hy, z1: q.z + hz, m: kind === 'board' ? 'planks' : 'glass', seeThru: kind !== 'frost', [kind === 'board' ? 'board' : 'glass']: pn };
       pn.box.noRender = true; world.boxes.push(pn.box); panes.push(pn); });
     im.instanceMatrix.needsUpdate = true; world.group.add(im); return im; };
-  mk('glass', glassM); mk('frost', frostM); mk('board', boardM);
+  mk('glass', glassM); mk('frost', frostM); mk('board', boardM); mk('frame', MAT({ color: 0xd8d0c0, roughness: 0.6 })); mk('sill', MAT({ map: getTex('concrete') || null, color: 0xc8c0b0, roughness: 0.9 }));
   const SC = [0x2f5a6a, 0x6a3a2a, 0x3e5a3a, 0x8a7a5a, 0x2a3a5a];
   const byCol = new Map(), q = new THREE.Quaternion(), Y = new V3(0, 1, 0); /* open wooden shutters folded back against the outside wall: static, so all of them merge into one mesh per colour */
   for (const { w, sg } of deco) {
