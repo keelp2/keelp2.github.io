@@ -44,6 +44,7 @@ function rebuildViewmodels() { // apply attachments and rebuild the weapons the 
   vmModels.forEach((m, i) => { if (m) m.g.visible = i === wst.cur; });
 }
 function renderInventory() {
+  { const ip = $('invp'), cod = game.mode === 'botdm' && !MP.active; if (ip.classList.contains('cod') !== cod) ip.classList.toggle('cod', cod); if (cod) { setHTML($('invlist'), codBoard()); return; } }
   setHTML($('invlist'), (MP.active ? scoreTable(Object.entries(MP.players).sort((a, b) => b[1].kills - a[1].kills)) : game.mode === 'botdm' ? botBoard() : '') + carry.map((wi, k) => { const w = WEAPONS[wi], s = inv[wi];
     return `<div class="invrow${wi === wst.cur ? ' on' : ''}"><kbd>${k + 1}</kbd><div><b>${w.name}</b><small>${['PRIMARY', 'SECONDARY', 'MELEE'][k]} · ${w.desc}</small></div><span>${w.melee ? '—' : s.mag + ' / ' + (isFinite(s.res) ? s.res : '∞')}</span></div>`; }).join('')
     + `<div class="invrow"><kbd>E</kbd><div><b>${cls().name} · ${cls().ability}</b><small>${cls().abDesc} · ${cls().passive}</small></div><span>${player.abilityCD > 0 ? Math.ceil(player.abilityCD) + 's' : 'READY'}</span></div>`

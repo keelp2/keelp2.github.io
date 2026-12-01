@@ -220,3 +220,8 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] A bot's ADS flag flickers frame to frame, so the sniper scope and viewmodel popped in/out: replay ADS is smoothed before the scope, crosshair and viewmodel use it.
 - [x] Overlay pile-up: KILLCAM title, killed-by card, respawn countdown and SKIP were stacked on one spot — title top-left, card centre-bottom, countdown bottom-left, skip bottom-right. The end-of-match Play of the Game shares all of these fixes.
 - [x] Play of the Game / killcam: other replay characters standing within 1.25 m of the replay camera are hidden — a body in the lens filled half the screen black, and a second gun + arm appeared next to the hero's (found by raycasting from the replay camera through the black areas).
+
+### #105 Audit (after the arms): CoD gaps found
+- [x] Hold-Tab in Bot Deathmatch showed an "INVENTORY" panel mixing the player list with the weapon list — now a CoD scoreboard: TDM shows a header (mode, score limit), then a Coalition table and a Republican Guard table, each with a live team score bar, ranked rows (#, player, BOT tag, class, SCORE = 100/kill, K, D, K/D), aligned columns; FFA shows one table. Survival keeps the inventory panel.
+- [x] Settings → Arms: rigged (default) or classic arms, rebuilt instantly
+- [ ] Menu footer credits now run three lines — move asset credits behind a "Credits" link/panel (keep the licence-required attribution reachable from the menu)
