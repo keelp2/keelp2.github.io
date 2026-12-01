@@ -2190,6 +2190,53 @@ function buildLockside(L) {
   L.pickups = [['health', 0, 0, 0.5], ['ammo', -11, 3.5, 9.5], ['ammo', 11, 3.5, 9.5], ['health', 14, 0, -24], ['health', -14, 0, -24], ['ammo', 0, 0, 18]];
   L.barrels = [[18, -16], [-18, 16], [30, 20], [-30, -20]];
 }
+// ---------------------------------------------------------------- MAP: REFINERY (mid-size mirrored industrial plant; built to the map-design rules)
+// North: container rows along a rail siding (long range). Mid: open yard under an elevated pipe-rack catwalk you can climb (centre of
+// action; the catwalk is exposed from both control roofs). South: linked warehouses (CQB). Each side: a control building with an outside
+// stair to its roof (power position over mid, countered by the catwalk and the far roof), storage tanks that break the sightlines.
+function buildRefinery(L) {
+  L.coverKit = 'yard'; L.hills = 0; L.backdrop = 'coast'; L.postcard = { hk: 0.36, dk: 1.0 };
+  L.bounds = [-56, -40, 56, 40]; L.ground = 'asphalt'; L.groundScale = 5; L.groundTint = 0xbcb8b0; L.grass = 0.02; L.big = true; L.noLamps = true; L.smoke = [[-38, 14, 30], [40, 14, -32]];
+  L.box(-64, -1, -48, 64, 0, 48, 'floor').noRender = true;
+  const R = seeded(8086), cc = () => [0xa8382a, 0x2f5f8a, 0x3f7a4a, 0xc08a2a, 0x8a8f94, 0xb85a20][Math.floor(R() * 6)];
+  for (const [a, b, c, d] of [[-57, -41, 57, -40], [-57, 40, 57, 41], [-57, -40, -56, 40], [56, -40, 57, 40]]) L.box(a, 0, b, c, 4.2, d, 'metalwall'); // the plant fence
+  // centre: pipe-rack catwalk across the mid yard, 4.2 m up, stairs at both ends
+  L.box(-1.5, 4.0, -14, 1.5, 4.2, 14, 'grate'); for (const x of [-1.5, 1.4]) L.box(x, 4.2, -14, x + 0.1, 5.2, 14, 'metal', { col: false });
+  for (const z of [-14, -7, 0, 7, 14]) for (const x of [-1.4, 1.1]) L.box(x, 0, z - 0.15, x + 0.3, 4.0, z + 0.15, 'metal');
+  for (const z of [-0.9, 0.9]) L.box(-30, 2.6 + z * 0.2, z - 0.35, 30, 3.3 + z * 0.2, z + 0.35, 'metal', { col: false }); // pipe runs
+  L.stairs(0, 20.2, 'nz', 2.2, 0, 4.2, 6.2, 'metal'); L.stairs(0, -20.2, 'pz', 2.2, 0, 4.2, 6.2, 'metal');
+  // north: the rail siding with a flatcar line down the middle
+  L.box(-50, 0, 25.6, 50, 0.08, 26.4, 'metal', { col: false }); L.box(-50, 0, 27.6, 50, 0.08, 28.4, 'metal', { col: false });
+  container(L, 0, 27, 12.2, 'x', 1, cc());
+  for (const sx of [-1, 1]) { // ---- one side; the other is its mirror
+    const X = (a, b) => sx > 0 ? [a, b] : [-b, -a], mx = v => v * sx, dW = d => sx > 0 ? d : { n: (d.n || []).map(mx), s: (d.s || []).map(mx), e: d.w, w: d.e };
+    const BK = (x0, z0, w, d, doors, m) => { const [a] = X(x0, x0 + w); bunker(L, a, z0, w, d, dW(doors), m); };
+    const SO = (x0, z0, x1, z1, h, m, o) => { const [a, b] = X(x0, x1); solid(L, a, z0, b, z1, h, m, o); };
+    // spawn: loading bay behind a warehouse wall
+    SO(44, 14, 54, 22, 9, 'metalwall', { roof: true }); SO(44, -22, 54, -14, 9, 'metalwall', { roof: true }); crates(L, mx(47), 6, 2); crates(L, mx(48), -7, 1, true);
+    // power position: control building, outside stair to the roof, parapet to shoot over
+    BK(12, 4, 10, 8, { s: [17], e: [8] }, 'concrete'); { const [a, b] = X(12, 22); for (const [z0, z1] of [[4, 4.3], [11.7, 12]]) L.box(a, 3.2, z0, b, 4.2, z1, 'concrete'); L.box(sx > 0 ? 21.7 : -22, 3.2, 4, sx > 0 ? 22 : -21.7, 4.2, 6, 'concrete'); } /* the east parapet stops where the stair lands */
+    L.stairs(mx(23), 15.4, 'nz', 1.6, 0, 3.2, 5.2, 'metal'); L.box(sx > 0 ? 22 : -23.8, 3.0, 6, sx > 0 ? 23.8 : -22, 3.2, 10.3, 'grate'); /* stair up the side, landing onto the roof */
+    // storage tanks between the lanes: break the long sightlines, cover around their bases
+    L.octo(mx(32), 13.5, 4.2, 8.5, 'fuel'); L.octo(mx(32), -13.5, 4.2, 8.5, 'fuel');
+    // NORTH lane: container rows along the siding, gaps to cut through
+    container(L, mx(14), 33.5, 12.2, 'x', 2, cc()); container(L, mx(34), 33.5, 12.2, 'x', 1, cc()); container(L, mx(22), 21, 6.1, 'x', 1, cc()); container(L, mx(42), 26, 6.1, 'z', 1, cc());
+    // MID lane: open yard — waist cover, a forklift, pallets of drums
+    sandbags(L, mx(7), -3, 3, 'z'); crates(L, mx(18), -4, 2); L.prop('forklift', mx(25), 0, 1.5, 1); L.B(mx(25), 1.5, 1.4, 2.6, 2.1, 0, 'forklift').noRender = true; crates(L, mx(36), 3, 1);
+    for (const [x, z] of [[11, -8.5], [29, -6]]) { L.B(mx(x), z, 1.3, 1.3, 0.15, 0, 'planks').pallet = true; for (const [dx, dz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) { L.B(mx(x + dx), z + dz, 0.58, 0.58, 0.9, 0.15, 'metal').noRender = true; L.prop('drum', mx(x + dx), 0.15, z + dz, 1, { c: R() < 0.5 ? 0x2a4a9a : 0xb8a020 }); } }
+    // SOUTH lane: two warehouses in a chain, racking inside, doors lined up
+    BK(6, -36, 14, 12, { n: [10, 16], e: [-30], w: [-30] }, 'metalwall'); BK(24, -36, 14, 12, { n: [31], e: [-30], w: [-30] }, 'metalwall');
+    for (const [x, z] of [[13, -32], [13, -28], [31, -33]]) L.B(mx(x), z, 4, 0.9, 2.4, 0, 'metal'); crates(L, mx(9), -27.5, 1); crates(L, mx(35), -27, 2);
+    container(L, mx(16), -19.5, 6.1, 'x', 1, cc()); sandbags(L, mx(42), -26, 3, 'z');
+  }
+  // the south lane crosses the centre through a gate in a low wall
+  L.box(-6, 0, -36, -2, 2.2, -24.5, 'concrete'); L.box(2, 0, -36, 6, 2.2, -24.5, 'concrete');
+  L.spawn = { x: -49, y: 0, z: 0, yaw: -Math.PI / 2 };
+  L.teamSpawns = [[[-49, 0], [-49, -6], [-49, 6], [-46, 9], [-46, -9], [-52, 3]], [[49, 0], [49, 6], [49, -6], [46, -9], [46, 9], [52, -3]]];
+  L.enemySpawns = L.teamSpawns[1].concat(L.teamSpawns[0], [[0, 22], [0, -30], [-22, -2], [22, 2]]);
+  L.pickups = [['health', 0, 4.2, 0], ['ammo', -17, 3.2, 8], ['ammo', 17, 3.2, 8], ['health', 15, 0, -30], ['health', -15, 0, -30], ['ammo', 0, 0, 21]];
+  L.barrels = [[20, 20], [-20, -20], [40, -4], [-40, 4]];
+}
 // ---------------------------------------------------------------- MAP: OASIS (golden-hour desert oasis: pond, caravanserai fort, mud-brick village, dunes)
 function buildOasis(L) {
   L.coverKit = 'mil';
@@ -2529,6 +2576,14 @@ const MAPS = [
     theme: {
       skyTop: 0x6a7d92, skyBottom: 0xd6d6d0, sunColor: 0xfff2dc, sunDir: [0.5, 0.5, -0.45], fog: 0xbfc4c6, fogNear: 50, fogFar: 200,
       hemiSky: 0xdbe2ea, hemiGround: 0x625e56, hemi: 1.3, sun: 2.3, sunLight: 0xfff0dc, shadowSun: [0.5, 0.85, -0.45], farGround: 0x5a5a54, water: 0x3e5a5e, clouds: 16, cloudColor: 0xd0d0d0,
+      mats: {},
+    },
+  },
+  {
+    name: 'REFINERY', desc: 'Mid-size industrial plant at dusk: container rows on a rail siding to the north, an open yard under a climbable pipe-rack catwalk in the middle, linked warehouses to the south, and a control building with a roof position on each side.', tag: 'Medium · all ranges · verticality', build: buildRefinery,
+    theme: {
+      skyTop: 0x4c6488, skyBottom: 0xf0b888, sunColor: 0xffc890, sunDir: [-0.6, 0.28, 0.4], fog: 0xb8a898, fogNear: 55, fogFar: 220,
+      hemiSky: 0xd8dce8, hemiGround: 0x5a5048, hemi: 1.2, sun: 2.3, sunLight: 0xffd0a0, shadowSun: [-0.6, 0.7, 0.4], farGround: 0x4a4640, water: 0x2f4c5a, clouds: 12, cloudColor: 0xf0c8a8,
       mats: {},
     },
   },
@@ -8081,7 +8136,7 @@ function updateIntro(dt0) {
   const n = Math.ceil(I.dur - I.t - 0.35); if (I.t > I.glide && n !== I.last && n >= 0 && n <= 3) { I.last = n; const el = $('introCount'); el.textContent = n > 0 ? n : 'GO'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx.play(n > 0 ? 'cd' : 'go'); if (n === 0) rumble(0.4, 0.4, 200); }
   if (I.t >= I.dur) { game.introT = 0; game.intro = null; $('introov').className = ''; $('hud').classList.remove('cine'); $('ifade').style.opacity = 0; }
 }
-const MAPLOC = { 'OLD QUARTER': 'North Africa · old town', BAZAAR: 'Middle East · market district', CROSSROADS: 'Eastern Europe · city centre', 'FREIGHT YARD': 'Black Sea coast · container port', FIREBASE: 'Central Asia · forward operating base', MERIDIAN: 'Mediterranean coast · harbour town', OASIS: 'Arabian Peninsula · caravan route', MILLBROOK: 'Northern Europe · river valley', 'SALVAGE YARD': 'Industrial outskirts · scrapyard', LOCKSIDE: 'Northern Europe · canal district' };
+const MAPLOC = { 'OLD QUARTER': 'North Africa · old town', BAZAAR: 'Middle East · market district', CROSSROADS: 'Eastern Europe · city centre', 'FREIGHT YARD': 'Black Sea coast · container port', FIREBASE: 'Central Asia · forward operating base', MERIDIAN: 'Mediterranean coast · harbour town', OASIS: 'Arabian Peninsula · caravan route', MILLBROOK: 'Northern Europe · river valley', 'SALVAGE YARD': 'Industrial outskirts · scrapyard', LOCKSIDE: 'Northern Europe · canal district', REFINERY: 'Caspian coast · oil refinery' };
 function ldObjective(label) { const l = label.toUpperCase();
   return /SURVIVAL/.test(l) ? 'Hold the area against endless waves. Earn cash for every kill, buy at the armories and revive your squad.' : /TEAM/.test(l) ? 'Eliminate the enemy team. The first team to reach the score limit wins.' : /FREE/.test(l) ? 'Every soldier for themselves. Finish in the top three to win.' : 'Win the firefight. Kills earn score, kill streaks earn support.'; }
 function ldAssets() { // real progress: weapon models, Sketchfab guns and vehicles that are still streaming in
