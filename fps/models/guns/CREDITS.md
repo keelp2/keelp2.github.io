@@ -1,0 +1,9 @@
+# Gun model credits
+
+All CC0 (public domain), from OpenGameArt.org. Converted from FBX to binary glTF (textures embedded, max 1024 px); geometry unchanged.
+
+| File | Source | Author |
+|---|---|---|
+| `m4a1.glb` | [M4A1 Assault Rifle](https://opengameart.org/content/m4a1-assault-rifle) | nisu |
+
+The game falls back to its procedural guns for anything without a model, and while a model is still loading.

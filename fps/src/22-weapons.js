@@ -139,6 +139,12 @@ function handMesh(C, A, P, r, sgn, opt = {}) { // C grip centre, A grip axis, P 
     for (const st of [-0.75, -0.6, -0.5]) { th += st * (opt.thumbCurl || 1); const q = at(th, al - 0.004, rr); seg(p, q, rad, rad * 0.9); rad *= 0.9; sph(q, rad); p = q; } }
   const m = new THREE.Mesh(mergeParts(L), gloveMat), pm = new THREE.Mesh(mergeParts(pad), _padMat); m.castShadow = pm.castShadow = false; return [m, pm]; }
 
+/* real gun models (CC0, models/guns/): loaded in the background; until one arrives that gun is built procedurally, then the viewmodels are rebuilt */
+const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb' };
+function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunModelsLoad.on = true;
+  for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=1', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); GUNMDL[k] = gl.scene;
+    try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) { console.warn('gun model rebuild', e); } }, undefined, e => console.warn('gun model failed', f, e)); }
+addEventListener('bp-gltf', gunModelsLoad); setTimeout(gunModelsLoad, 0);
 // Build a weapon. Coordinates: x = forward along the bore (metres), y = up. Converted to three.js (-z forward).
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
@@ -254,6 +260,13 @@ function buildGun(id, att = {}, withHands = true) {
       mz = 0.207; my = 0.034; sightY = 0.061; eject = null; break;
     }
     case 'rifle': case 'dmr': { // AR-15 carbine / SR-25 style marksman
+      if (gid === 'rifle' && GUNMDL.m4) { /* the real M4A1 model (CC0): cm units, muzzle toward -z; fitted so its bore, grip and handguard sit where the hands and sights expect */
+        const mg = GUNMDL.m4.clone(true); mg.scale.setScalar(0.01); mg.position.set(0, -0.044, -0.16); g.add(mg); mg.updateMatrixWorld(true); let magM = null; const hideRear = O !== 'iron';
+        mg.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.name === 'Magazine') magM = o; if (hideRear && /^(Sight|Sight_2|Switch1|Switch2)$/.test(o.name)) o.visible = false; });
+        if (magM) { const MG = parts.mag = sub(); MG.attach(magM); extMag(MG, 0.0); }
+        sightY = O === 'iron' ? 0.0725 : optic(O, 0.03, 0.052);
+        hands([-0.03, -0.084], [0.3, 0.0215]);
+        mz = muzzle(att.muzzle, 0.589, 0.022, 0.009, null); my = 0.022; eject = [0.1, 0.01, 0.03]; parts.model = 'm4a1'; break; }
       const dmr = gid === 'dmr', hgE = dmr ? 0.5 : 0.42, bE = dmr ? 0.7 : 0.56, rec = W0.finish ? M[W0.finish] : dmr ? M.fde : M.park;
       prism([[-0.022, 0], [0.022, 0], [0.022, 0.036], [0.0165, 0.047], [-0.0165, 0.047], [-0.022, 0.036]], -0.085, 0.175, rec); /* flat-top upper */
       X(0.012, 0.07, 0.009, 0.031, 0.0016, M.poly, 0.0236); X(0.012, 0.07, 0.029, 0.0315, 0.002, M.steel, 0.0242); /* ejection port + dust cover hinge */
