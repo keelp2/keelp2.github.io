@@ -225,3 +225,4 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] Hold-Tab in Bot Deathmatch showed an "INVENTORY" panel mixing the player list with the weapon list — now a CoD scoreboard: TDM shows a header (mode, score limit), then a Coalition table and a Republican Guard table, each with a live team score bar, ranked rows (#, player, BOT tag, class, SCORE = 100/kill, K, D, K/D), aligned columns; FFA shows one table. Survival keeps the inventory panel.
 - [x] Settings → Arms: rigged (default) or classic arms, rebuilt instantly
 - [x] Menu footer credits ran three lines — now one line with a "Credits & licences" link opening a panel with the full attribution and links to every CREDITS.md (licence attribution still one click from the menu)
+- [x] End-of-match results (Bot Deathmatch) use the same CoD scoreboard (team bars with final scores, score/K/D/K-D per player) instead of the plain table
