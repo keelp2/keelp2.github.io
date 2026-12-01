@@ -93,3 +93,17 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] Better helicopter, jets, predator missile and UAV models and effects (rotor blur, contrails, missile exhaust) — F-16-style fighters (lathe fuselage, extruded wings/strakes/tailplanes, gold canopy, chin intake, wingtip missiles, Mk-84s on pylons, flickering afterburner), B-52-style bomber (swept wing, paired engine pods), AH-64-style gunship (tandem faceted canopy, engine nacelles, stub wings with rocket pods + Hellfires, chin gun, wheels, 4-blade rotor with a streaked blur disc + tail-rotor blur), all in panel-lined paint; wingtip vapour + engine smoke ribbons behind every jet; UAV now an MQ-1-style drone circling high over the map with a blinking beacon while it's up. The Predator is ridden in first person so its body/exhaust are never in view (unchanged). `fps/tools/ksstudio.js`; `check.js` now flies an airstrike, a carpet bombing and the UAV
 ### #62 Remaining gun models
 - [ ] SMGs, LMGs, pump/auto shotguns, .338/.50, RPG — waiting on a source (Sketchfab account, user-supplied models, or keep procedural)
+
+## Batch 5 — closing the gap to CoD (added 2026-12-01)
+### #63 Colour grading
+- [ ] Per-map CoD-style grade (lift/gamma/gain + split-tone LUT built in code), subtle film grain and vignette, tuned so each map has its own mood; Settings switch
+### #64 Foliage and wind
+- [ ] Grass, bushes and tree canopies sway in the wind (vertex shader), denser grass clumps on soft ground, leaves rustle in rain; no collision changes
+### #65 Bullet impacts by surface
+- [ ] Per-surface impact decals and particles (wood splinters, metal sparks + bright pock, plaster/concrete chips + dust, glass, dirt kick-up, water splash) that persist on walls, pooled
+### #66 Environment audio
+- [ ] Indoor/outdoor reverb (convolution tail chosen by ceiling cover), gunfire slap-back off nearby walls, distant battle ambience per map
+### #67 Killcam and death polish
+- [ ] Death camera drops and tilts with the body, killcam shows the killer's view with their weapon model, CoD-style "KILLED BY" card with weapon, perks and distance
+### #68 Character faces and hands
+- [ ] Better skin shading (subsurface tint, roughness map), eyes that blink and track the aim point, gloves/watch detail on third-person hands
