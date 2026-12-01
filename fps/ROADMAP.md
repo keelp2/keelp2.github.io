@@ -78,3 +78,18 @@ Work in order. Do one piece well per run rather than many pieces badly.
 - [x] Bullet holes and scorch marks on walls/props, not just floors; capped pools — bullet holes already landed on any surface (90-deep pool); explosions now soot every wall within 1.8× their radius (6 waist-height rays, mark sized by distance, oriented to the wall), scorch pool 12 → 24. Test blast in the Old Quarter lane: 1 floor + 2 wall marks
 ### #56 Weather & time of day
 - [x] Rain variant (wet sheen, streaks, splashes, audio) and a dusk variant for two maps, selectable in match options — Settings → Weather (Clear / Rain / Dusk), on every map: rain = overcast sky, thick grey fog, dim cool sun, glistening wet materials, 600–1500 slanted streaks around you, bandpassed rain hiss, distant thunder with sheet lightning; dusk = low orange sun with long shadows, warm dark sky + fog. Visual/audio only so online play is unaffected. `fpshot.js WEATHER=`
+
+## Batch 4 — everything to CoD level (added 2026-12-01)
+### #57 Throwables
+- [ ] Detailed models (M67-style frag with spoon/pin/fuze, semtex brick with detonator + blinking LED, M18-style smoke can, M84-style perforated flashbang, molotov bottle with liquid + burning rag) in the world and in hand
+- [ ] Molotov: real flames (flickering fire billboards carpeting the area, smoke plume, fire light, glass shards, scorch); semtex beeps; flashbang world flash; smoke grenade billows from the can and rolls
+### #58 Soldiers
+- [ ] Character detail pass: gear (plate carriers, pouches, helmets with NVG mounts), faces/balaclavas, materials matched to the world lighting
+### #59 HUD and menus
+- [ ] CoD-style HUD polish (ammo counter, minimap frame, killfeed, hit markers, scorestreak icons) and menu screens (loadout, scoreboard) with the same art direction
+### #60 Ground detail
+- [ ] Ground clutter and wear: debris, litter, puddles, cracks, tyre marks, leaves, kerb rubbish, height-blended dirt at wall bases
+### #61 Killstreak vehicles
+- [ ] Better helicopter, jets, predator missile and UAV models and effects (rotor blur, contrails, missile exhaust)
+### #62 Remaining gun models
+- [ ] SMGs, LMGs, pump/auto shotguns, .338/.50, RPG — waiting on a source (Sketchfab account, user-supplied models, or keep procedural)
