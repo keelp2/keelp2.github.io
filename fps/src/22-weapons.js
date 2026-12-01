@@ -656,7 +656,7 @@ function buildGun(id, att = {}, withHands = true) {
   if (W0.gscale) { g.scale.z = W0.gscale; mz *= W0.gscale; }
   if (W0.finish && gid !== 'rifle' && gid !== 'dmr') { const F = M[W0.finish], swap = new Set([M.park, M.blued, M.fde, M.od, M.wood, M.poly]); g.traverse(o => { if (o.isMesh && swap.has(o.material) && o.material !== F) o.material = F; }); }
   /* reload choreography points (three.js space): where the support hand grabs the magazine, and where it racks the action on an empty reload */
-  if (parts.mag) { parts.mag.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(parts.mag); if (!bb.isEmpty()) { const c = bb.getCenter(new V3()); parts.magPt = new V3(c.x - 0.03, bb.min.y + 0.035, c.z); } }
+  if (parts.mag) { parts.mag.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(parts.mag); if (!bb.isEmpty()) { const c = bb.getCenter(new V3()); parts.magPt = new V3(c.x - 0.03, bb.min.y + 0.035, c.z); parts.magTop = new V3(c.x, bb.max.y, bb.min.z).sub(parts.mag.position); } }
   { const R = { rifle: [-0.06, 0.062, 0.0], dmr: [-0.06, 0.062, 0.0], ak: [0.13, 0.035, 0.034], smg: [0.173, 0.06, -0.016], lmg: [0.106, 0.008, 0.04], sniper: [-0.09, 0.035, 0.035], pistol: [-0.02, 0.032, 0.0] }[gid];
     parts.rackPt = R ? new V3(R[2], R[1], -R[0]) : null; parts.portPt = gid === 'shotgun' ? new V3(0.0, -0.02, -0.07) : null; }
   return Object.assign(parts, { g, flash, muzzle: -mz, sightY, eject: eject ? new V3(eject[2], eject[1], -eject[0]) : null, casing, slideT: 0, cylRot: 0 });

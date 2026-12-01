@@ -5125,7 +5125,7 @@ function buildGun(id, att = {}, withHands = true) {
   if (W0.gscale) { g.scale.z = W0.gscale; mz *= W0.gscale; }
   if (W0.finish && gid !== 'rifle' && gid !== 'dmr') { const F = M[W0.finish], swap = new Set([M.park, M.blued, M.fde, M.od, M.wood, M.poly]); g.traverse(o => { if (o.isMesh && swap.has(o.material) && o.material !== F) o.material = F; }); }
   /* reload choreography points (three.js space): where the support hand grabs the magazine, and where it racks the action on an empty reload */
-  if (parts.mag) { parts.mag.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(parts.mag); if (!bb.isEmpty()) { const c = bb.getCenter(new V3()); parts.magPt = new V3(c.x - 0.03, bb.min.y + 0.035, c.z); } }
+  if (parts.mag) { parts.mag.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(parts.mag); if (!bb.isEmpty()) { const c = bb.getCenter(new V3()); parts.magPt = new V3(c.x - 0.03, bb.min.y + 0.035, c.z); parts.magTop = new V3(c.x, bb.max.y, bb.min.z).sub(parts.mag.position); } }
   { const R = { rifle: [-0.06, 0.062, 0.0], dmr: [-0.06, 0.062, 0.0], ak: [0.13, 0.035, 0.034], smg: [0.173, 0.06, -0.016], lmg: [0.106, 0.008, 0.04], sniper: [-0.09, 0.035, 0.035], pistol: [-0.02, 0.032, 0.0] }[gid];
     parts.rackPt = R ? new V3(R[2], R[1], -R[0]) : null; parts.portPt = gid === 'shotgun' ? new V3(0.0, -0.02, -0.07) : null; }
   return Object.assign(parts, { g, flash, muzzle: -mz, sightY, eject: eject ? new V3(eject[2], eject[1], -eject[0]) : null, casing, slideT: 0, cylRot: 0 });
@@ -6240,7 +6240,17 @@ function updateCamera(dt) {
       const tilt = e(0, 0.14) * (1 - e(0.84, 1)), out = e(0.16, 0.26) * (1 - e(0.26, 0.4)), seat = e(0.52, 0.62) * (1 - e(0.62, 0.72)), rack = wst.rlEmpty ? e(0.72, 0.79) * (1 - e(0.82, 0.92)) : 0;
       /* CoD framing: cant clockwise about the bore so the mag well turns to the support hand, muzzle a touch up, gun drawn in toward the centre and kept in view */
       rz += -tilt * roll + rack * 0.3; rx += tilt * pitch + out * 0.06 - seat * 0.1 + Math.sin(p * 19) * 0.006 * tilt; ry += tilt * 0.09 - rack * 0.1; // present the mag well -> drop -> seat -> rack
-      x -= tilt * 0.055 - rack * 0.02; y += tilt * 0.012 - out * 0.018 - seat * 0.022; z += tilt * 0.03 + rack * 0.035 - seat * 0.012; }
+      x -= tilt * 0.055 - rack * 0.02; y += tilt * 0.012 - out * 0.018 - seat * 0.022; z += tilt * 0.03 + rack * 0.035 - seat * 0.012;
+      /* per-family choreography on top of the shared beats */
+      const st = rlStyle(w), ins = e(0.42, 0.52) * (1 - e(0.6, 0.7));
+      if (st === 'ak') { rx += ins * 0.07; rz += ins * 0.08 + rack * 0.55; x += rack * 0.03; y += rack * 0.01; } // rock the mag in front-first; reach over to the right-side charging handle
+      else if (st === 'bullpup') { rz -= tilt * 0.12; x += tilt * 0.045; z += tilt * 0.05; ry -= tilt * 0.06; } // mag well is behind the grip: bring the butt forward and roll it over
+      else if (st === 'belt') { rz += tilt * 0.26; rx += tilt * 0.22; y -= tilt * 0.03; z += tilt * 0.02; } // lid up: muzzle high, top cover toward you
+      else if (st === 'bolt') { rz += rack * 0.5; x += rack * 0.035; ry -= rack * 0.06; } // the bolt is worked on the right side
+      else if (st === 'pistol') { rz += tilt * 0.08; rx -= tilt * 0.04; y += tilt * 0.01; rz += rack * 0.2; } // a quick cant; slide release with the thumb
+      else if (st === 'launcher') { rz += tilt * 0.36; rx -= tilt * 0.3; z += tilt * 0.05; y += tilt * 0.02; } // tip the tube down and load the rocket from the front
+      else { rx += seat * 0.04; } // AR: straight in, palm slap, bolt release on empty
+    }
   }
   { /* weapon inspect: roll it over to look down the left side, flip to the right side and top, settle back. Anything you do cancels it */
     if (wst.inspT > 0) { wst.inspT -= dt; if (mouseL || mouseR || wst.reloading || wst.switchT > 0 || P.sprinting || ng.on || !P.alive) wst.inspT = 0; }
@@ -6274,7 +6284,10 @@ function updateCamera(dt) {
   if (m.cyl) { m.cylRot = damp(m.cylRot || 0, m.cylTarget || 0, 18, dt); m.cyl.rotation.z = m.cylRot; }
   if (m.mag) { let my = 0; if (wst.reloading && !w.shell) { const p = 1 - wst.reloadT / wst.reloadTotal; my = p < 0.14 ? 0 : p < 0.3 ? (p - 0.14) / 0.16 : p < 0.42 ? 1 : p < 0.62 ? 1 - (p - 0.42) / 0.2 : 0;
       if (wst.rlEmpty && p >= 0.14 && !m.dropped) { m.dropped = true; dropMag(m); } if (wst.rlEmpty && p > 0.14 && p < 0.42) my = 1; } /* an empty mag falls free; the hand comes back with a fresh one */
-    if (!wst.reloading) m.dropped = false; m.mag.position.y = -my * 0.22; m.mag.visible = my < 0.95; }
+    if (!wst.reloading) m.dropped = false; m.mag.position.y = -my * 0.22; m.mag.visible = my < 0.95;
+    { const st = rlStyle(w), rk = (st === 'ak' ? 0.32 : st === 'bullpup' ? 0.12 : st === 'pistol' ? 0 : 0.06) * (wst.reloading ? Math.min(1, my * 1.6) : 0); /* the new mag goes in at an angle and rocks home about its front lip */
+      if (!m.magTop) m.magTop = new V3();
+      m.mag.rotation.x = rk; const T = m.magTop, c = Math.cos(rk), s = Math.sin(rk); m.mag.position.y += T.y - (T.y * c - T.z * s); m.mag.position.z = T.z - (T.y * s + T.z * c); } }
   reloadHand(m, w, dt); tickDroppedMags(dt);
   updateCasings(dt);
   vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.flame) m.flame.visible = false; }
@@ -6288,6 +6301,8 @@ function updateCamera(dt) {
    back up with a fresh one, seat it and slap it home, then — on an empty mag — over the top to rack the charging handle / slide, and back.
    Shotguns: the hand leaves the pump for each shell and thumbs it into the loading port. */
 const _rh = new V3(), _rh2 = new V3();
+const RLSTYLE = { ak: 'ak', rpk: 'ak', krig: 'ak', bullpup: 'bullpup', p90: 'bullpup', lmg: 'belt', mg: 'belt', sniper: 'bolt', bolt: 'bolt', lee: 'bolt', rpg: 'launcher' };
+function rlStyle(w) { return RLSTYLE[w.id] || (w.cat === 'PISTOL' ? 'pistol' : w.cat === 'LAUNCHER' ? 'launcher' : 'ar'); }
 function reloadHand(m, w, dt) { const LH = m.lhand; if (!LH) return; _rh.set(0, 0, 0);
   if (wst.reloading && m.lrest) { const p = 1 - wst.reloadT / wst.reloadTotal, e = (a, b) => smooth(a, b, p);
     if (w.shell && m.portPt) { const k = Math.sin(clamp((p - 0.08) / 0.8, 0, 1) * Math.PI); _rh.subVectors(m.portPt, m.lrest).multiplyScalar(k); _rh.y -= 0.05 * Math.sin(clamp(p / 0.45, 0, 1) * Math.PI) * (p < 0.45 ? 1 : 0); }
