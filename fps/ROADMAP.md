@@ -148,3 +148,18 @@ Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item 
 - [ ] Street lamps and interior bulbs: real fixtures, light cones on walls/ground (cheap projected decals), moths/dust in the beam at dusk
 ### #86 Water
 - [ ] Rivers/ponds (Millbrook, Oasis): normal-mapped ripples, shoreline foam/wet band, reflections, reeds at the edge
+
+## Batch 8 — maps, weapons, loading, killcam (user request 2026-12-01)
+Map rules to design and audit against (from the user's level-design notes): three main lanes with loops between them (no dead-end hallways, no single absolute chokepoint, but not so many paths it becomes a "guess map"); a centre of action that spawns funnel toward; every engagement range covered (long sightlines for snipers/LMGs, mid streets for ARs, tight interiors for SMGs/shotguns); power positions (towers, second floors) that always have a counter — a flank route, a window to grenade, an approach under cover; cover along every route, cover you can peek from; rooms you can clear corner by corner without a hidden blind spot; symmetry or carefully balanced asymmetry for spawns.
+### #87 Map audit and fixes
+- [ ] Audit each of the 8 maps against the rules above (top-down render + notes in this file): fix dead ends, add missing loops/flanks, give every power position a counter, add cover where routes are bare, remove blind-spot room corners
+### #88 New maps
+- [ ] At least two new CoD-sized maps built to the rules from the start: a tight 3-lane urban map (MW3 "Resistance"/"Seatown" scale, original layout) and a mid-size industrial/port map, each with a clear centre, power positions with counters, and all three engagement ranges
+### #89 No duplicate weapons
+- [ ] Every weapon looks different: the rifles that currently share the M4 model (carbine, tactical, burst, short carbine, bullpup/heavy variants) each get their own receiver/handguard/stock/muzzle/magazine silhouette; SMGs, LMG, shotguns, snipers likewise; check every pair in the gun studio side by side
+### #90 Per-weapon animations
+- [ ] Each weapon class (and distinct weapons within it) gets its own reload choreography (AK rock-in mag, AR mag + bolt release, bullpup behind-the-grip mag, belt-fed LMG lid + belt, pump/tube shell loading one by one, bolt-action stripper/rounds, revolver speedloader, RPG rocket load), its own sprint pose, inspect, and fire kick feel (bolt carrier movement, ejection, slide lock on empty)
+### #91 Loading screens
+- [ ] CoD-style loading screen per map: full-bleed map art (a real in-engine render of the map), map name + location + mode, a gameplay tip, objective/intel line, a progress bar that reflects real loading, smooth fade into the match intro
+### #92 Killcam
+- [ ] Killcam from the killer's eyes: first-person view with their weapon model and aim, slow-motion on the final shot, red "KILLCAM" frame, killer name/weapon card, skippable; final killcam at match end like CoD; works for bots and online
