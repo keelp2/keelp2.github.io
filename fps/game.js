@@ -2955,15 +2955,15 @@ function buildWindows(L) {
     im.instanceMatrix.needsUpdate = true; world.group.add(im); return im; };
   mk('glass', glassM); mk('frost', frostM); mk('board', boardM);
   const SC = [0x2f5a6a, 0x6a3a2a, 0x3e5a3a, 0x8a7a5a, 0x2a3a5a];
-  for (const { w, sg } of deco) { // open wooden shutters folded back against the outside wall
-    const uw = w.b - w.a, h = w.y1 - w.y0, pw = uw / 2, col = SC[Math.floor(Math.abs(Math.sin(w.a * 3.1 + w.c)) * SC.length) % SC.length], m = MAT({ color: col, roughness: 0.9 });
-    for (const side of [-1, 1]) { const hu = side < 0 ? w.a : w.b, ang = 0.35, mesh = new THREE.Mesh(_gBox, m), nOff = sg * (w.th / 2 + 0.02);
-      const du = side * Math.cos(ang) * pw / 2, dn = sg * Math.sin(ang) * pw / 2, u = hu + du - side * 0.0, ym = (w.y0 + w.y1) / 2;
-      if (w.ax === 'x') { mesh.position.set(u, ym, w.c + nOff + dn); mesh.scale.set(pw, h, 0.04); mesh.rotation.y = -side * sg * ang; }
-      else { mesh.position.set(w.c + nOff + dn, ym, u); mesh.scale.set(0.04, h, pw); mesh.rotation.y = side * sg * ang; }
-      mesh.castShadow = true; world.group.add(mesh);
-      for (let k = 1; k < 6; k++) { const sl = new THREE.Mesh(_gBox, MAT({ color: tint(col, 0.08).getHex(), roughness: 0.9 })); sl.position.set(0, -0.5 + k / 6, 0); sl.scale.set(w.ax === 'x' ? 0.98 : 1.6, 0.012, w.ax === 'x' ? 1.6 : 0.98); mesh.add(sl); } } // louvre lines
-  }
+  const byCol = new Map(), q = new THREE.Quaternion(), Y = new V3(0, 1, 0); /* open wooden shutters folded back against the outside wall: static, so all of them merge into one mesh per colour */
+  for (const { w, sg } of deco) {
+    const uw = w.b - w.a, h = w.y1 - w.y0, pw = uw / 2, col = SC[Math.floor(Math.abs(Math.sin(w.a * 3.1 + w.c)) * SC.length) % SC.length], B = byCol.get(col) || (byCol.set(col, { p: [], s: [] }), byCol.get(col));
+    for (const side of [-1, 1]) { const hu = side < 0 ? w.a : w.b, ang = 0.35, nOff = sg * (w.th / 2 + 0.02);
+      const du = side * Math.cos(ang) * pw / 2, dn = sg * Math.sin(ang) * pw / 2, u = hu + du, ym = (w.y0 + w.y1) / 2; let pos, sc, ry;
+      if (w.ax === 'x') { pos = new V3(u, ym, w.c + nOff + dn); sc = new V3(pw, h, 0.04); ry = -side * sg * ang; } else { pos = new V3(w.c + nOff + dn, ym, u); sc = new V3(0.04, h, pw); ry = side * sg * ang; }
+      const M = new THREE.Matrix4().compose(pos, q.setFromAxisAngle(Y, ry), sc); B.p.push([_hBox, M]);
+      for (let k = 1; k < 6; k++) B.s.push([_hBox, M.clone().multiply(new THREE.Matrix4().compose(new V3(0, -0.5 + k / 6, 0), new THREE.Quaternion(), new V3(w.ax === 'x' ? 0.98 : 1.6, 0.012, w.ax === 'x' ? 1.6 : 0.98)))]); } } /* louvre lines */
+  for (const [col, B] of byCol) for (const [list, c] of [[B.p, col], [B.s, tint(col, 0.08).getHex()]]) { if (!list.length) continue; const m = new THREE.Mesh(mergeParts(list), MAT({ color: c, roughness: 0.9 })); m.castShadow = true; m.receiveShadow = true; world.group.add(m); }
 }
 function breakPane(p, send, quiet) {
   if (!p || p.box.dead) return; p.box.dead = true; p.im.setMatrixAt(p.idx, ZERO_M); p.im.instanceMatrix.needsUpdate = true;

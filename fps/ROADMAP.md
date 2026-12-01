@@ -63,4 +63,4 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #50 Lighting
 - [x] Warm interior light pools, window light, floating dust motes in sun shafts (Settings switch) — every real window projects a soft-edged sun patch along the sun onto the floor inside (skipped for boarded/shuttered windows and when it would land outdoors), warm bounce pool on house floors, 260 dust motes that follow you and glow when you face the sun; Settings → Window light & dust (Auto = High/Ultra); no extra lights, all additive decals + one points cloud
 ### #51 Performance
-- [ ] Draw-call and LOD pass so the new detail holds frame rate on weak laptops; measure before/after
+- [x] Draw-call and LOD pass so the new detail holds frame rate on weak laptops; measure before/after — window shutters were 6 meshes (and 6 materials) each; merged into one mesh per colour. Draw calls at High: Old Quarter 664 → 232, Bazaar 450 → 270, Millbrook 463 → 270. `node fps/tools/perf.js` (MAP=, Q=, BREAK=1 lists what the visible objects are)
