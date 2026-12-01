@@ -135,7 +135,7 @@ Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item 
 ### #79 First-person arms
 - [x] Viewmodel sleeves: fabric texture at real camo scale (not big blobs), folds/creases (normal), rolled cuff or glove gap, gloves with knuckle panels and stitching, watch — `sleeveFabric()`: a dedicated 512 px sleeve cloth spanning ~25 cm (one turn of the forearm), so the 1991 desert pattern's blotches are a few cm across, with dark/white 'chocolate chip' rocks, a woven grain and soft creases running round the arm; still tinted per class. Gloves, knuckles and the cuff were already modelled (#39).
 ### #80 Rifle finish
-- [ ] Real gun models in the viewmodel read as flat black: add proper PBR (roughness/metal maps), edge wear, a touch of dust, so rail, receiver and furniture separate under light
+- [x] Real gun models in the viewmodel read as flat black: add proper PBR (roughness/metal maps), edge wear, a touch of dust, so rail, receiver and furniture separate under light — on load every opaque material of the real gun models gets the shared machining normal map; dark/metal parts become gun metal (metalness ≥ 0.55, roughness 0.32–0.6 with the handling-wear roughness map) and all parts get the curvature edge-wear shader (bare metal on metal, scuffed lighter on furniture). Reflections up (env 1.35).
 ### #81 Debris and rubble
 - [ ] Rubble piles and broken planks (Firebase, Crossroads): real chunked concrete with rebar, splintered planks with ends, dust at the base, instead of large flat polygons
 ### #82 Terrain and backdrops
