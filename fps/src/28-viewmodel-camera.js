@@ -55,6 +55,12 @@ function updateCamera(dt) {
   const vmM = vmModels[wst.cur], pull = pipOn && vmM && vmM.pipEye !== undefined ? Math.max(0, -(ap[2] - vmM.pipEye) - 0.075) : 0; /* ACOG: bring the eyepiece to 7.5 cm from the eye (never past it), so the magnified lens fills much of the screen */
   let z = lerp(hip[2], ap[2] + pull, a) + vm.kick * 0.06 + vm.mz * sw;
   let rx = vm.kick * 0.12 * (1 - a * 0.6) - vm.sprint * 0.25 - vm.mant * 0.55 - vm.swayY * 1.2 * sw + vm.vy * 1.5 * sw, ry = vm.sprint * 0.55 + vm.swayX * 2 * sw, rz = vm.sprint * 0.25 + vm.mant * 0.7 + P.tilt * 2 + vm.swayX * 1.4 * sw + vm.mx * 2.2 * sw + Math.sin(P.bob * 0.5) * 0.018 * bobAmt * sw + vm.adsArc; /* roll into turns and strafes; a figure-8 walk */
+  { /* per-family sprint carry and fire kick (CoD: pistols held up by the chest, belt-fed slung low across the body, shotguns and snipers thump back, SMGs buzz) */
+    const st = rlStyle(w), sp = vm.sprint * (1 - a), K = vm.kick * (1 - a * 0.7);
+    if (st === 'pistol') { rx += sp * 0.62; ry -= sp * 0.5; rz -= sp * 0.15; y += sp * 0.06; x -= sp * 0.03; rx += K * 0.1; }
+    else if (st === 'belt') { ry += sp * 0.2; rz += sp * 0.12; y -= sp * 0.035; rx -= sp * 0.08; }
+    else if (st === 'launcher') { rx += sp * 0.3; ry -= sp * 0.3; y += sp * 0.03; }
+    if (w.cat === 'SHOTGUN' || w.cat === 'SNIPER') { z += K * 0.035; rx += K * 0.06; } else if (w.cat === 'SMG') { x += Math.sin(game.time * 90) * K * 0.002; } }
   if (P.slK > 0.01) { const k = P.slK * (1 - a * 0.85); rz += 0.42 * k; ry -= 0.1 * k; rx += 0.06 * k; x -= 0.035 * k; y -= 0.025 * k; z += 0.03 * k; } /* slide: gun canted over, tucked in to the body */
   if (wst.reloading) {
     const p = 1 - wst.reloadT / wst.reloadTotal, k = Math.sin(Math.PI * clamp(p, 0, 1));
