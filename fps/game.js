@@ -391,6 +391,10 @@ const sfx = {
     /* slap-back: four delay lines tuned every few frames to the real distance of the walls left, right, ahead and behind you */
     this.slapIn = c.createGain(); this.slaps = [0.85, -0.85, 0, 0].map(pan => { const dl = c.createDelay(0.4), lp = c.createBiquadFilter(), sp = c.createStereoPanner ? c.createStereoPanner() : null, g = c.createGain(); dl.delayTime.value = 0.1; lp.type = 'lowpass'; lp.frequency.value = 2600; g.gain.value = 0;
       this.slapIn.connect(dl); dl.connect(lp); if (sp) { sp.pan.value = pan; lp.connect(sp); sp.connect(g); } else lp.connect(g); g.connect(this.sfxBus); return { dl, g }; });
+    /* terrain echo: the long rolling repeats a shot throws back off far hillsides and the town edge (0.4–1.6 s), with a little feedback so it rumbles away; tuned per map from how open it is */
+    this.echoIn = c.createGain(); this.echoIn.gain.value = 0; this.echoes = [[-0.7, 0.55], [0.75, 0.9], [-0.2, 1.35]].map(([pan, dt]) => { const dl = c.createDelay(2.5), lp = c.createBiquadFilter(), hp = c.createBiquadFilter(), fb = c.createGain(), sp = c.createStereoPanner ? c.createStereoPanner() : null, g = c.createGain();
+      dl.delayTime.value = dt; lp.type = 'lowpass'; lp.frequency.value = 950; hp.type = 'highpass'; hp.frequency.value = 90; fb.gain.value = 0.28; g.gain.value = 0.5;
+      this.echoIn.connect(dl); dl.connect(lp); lp.connect(hp); hp.connect(fb); fb.connect(dl); if (sp) { sp.pan.value = pan; hp.connect(sp); sp.connect(g); } else hp.connect(g); g.connect(this.sfxBus); return { dl, g, fb }; });
     const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.nb = buf; loadSamples(c);
@@ -406,11 +410,15 @@ const sfx = {
     if (!this.ok()) return; const L = this.ctx.listener, e = cam.matrixWorld.elements, f = [-e[8], -e[9], -e[10]], u = [e[4], e[5], e[6]], p = cam.position;
     if (L.positionX) { const t = this.ctx.currentTime; L.positionX.setTargetAtTime(p.x, t, 0.01); L.positionY.setTargetAtTime(p.y, t, 0.01); L.positionZ.setTargetAtTime(p.z, t, 0.01); L.forwardX.setTargetAtTime(f[0], t, 0.01); L.forwardY.setTargetAtTime(f[1], t, 0.01); L.forwardZ.setTargetAtTime(f[2], t, 0.01); L.upX.setTargetAtTime(u[0], t, 0.01); L.upY.setTargetAtTime(u[1], t, 0.01); L.upZ.setTargetAtTime(u[2], t, 0.01); }
     else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f[0], f[1], f[2], u[0], u[1], u[2]); }
+    if (world && this._echoW !== world && world.L && world.L.bounds) { this._echoW = world; const [x0, z0, x1, z1] = world.L.bounds, c0 = new V3((x0 + x1) / 2, TH((x0 + x1) / 2, (z0 + z1) / 2) + 2, (z0 + z1) / 2); let sum = 0; /* how open is this map: average clear sight from the middle */
+      for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; sum += Math.min(120, raycast(c0, new V3(Math.sin(a), 0, Math.cos(a)), 120, false).t); } this.tuneEcho(clamp((sum / 16 - 15) / 70 * 0.6 + clamp(Math.max(x1 - x0, z1 - z0) / 260, 0, 1) * 0.4, 0, 1)); }
     this.indoorT = (this.indoorT || 0) - 1; if (this.indoorT <= 0 && world) { this.indoorT = 20; const h = raycast(p, new V3(0, 1, 0), 9, false); this.indoor = h.t < 9;
-      const t = this.ctx.currentTime; if (this.gRoom) { this.gRoom.gain.setTargetAtTime(this.indoor ? 1.1 : 0.08, t, 0.25); this.gOut.gain.setTargetAtTime(this.indoor ? 0.3 : 1, t, 0.25); }
+      const t = this.ctx.currentTime; if (this.echoIn) this.echoIn.gain.setTargetAtTime(this.indoor ? 0.12 : 1, t, 0.3); if (this.gRoom) { this.gRoom.gain.setTargetAtTime(this.indoor ? 1.1 : 0.08, t, 0.25); this.gOut.gain.setTargetAtTime(this.indoor ? 0.3 : 1, t, 0.25); }
       if (this.slaps) { const r = new V3(e[0], 0, e[2]).normalize(), fw = new V3(f[0], 0, f[2]).normalize(); [r, r.clone().negate(), fw, fw.clone().negate()].forEach((dir, i) => { const w = raycast(p, dir, 60, false), S = this.slaps[i];
         if (w.t < 60 && w.t > 1.5) { S.dl.delayTime.setTargetAtTime(Math.min(0.35, 2 * w.t / 343), t, 0.05); S.g.gain.setTargetAtTime((this.indoor ? 0.1 : 0.3) / (1 + w.t * 0.06) * (i === 3 ? 0.7 : 1), t, 0.1); } else S.g.gain.setTargetAtTime(0, t, 0.1); }); } }
   },
+  tuneEcho(open) { /* open: 0 (tight streets) .. 1 (wide valley, port): farther, louder, longer echoes */ if (!this.echoes) return; const t = this.ctx.currentTime; this.echoOpen = open;
+    this.echoes.forEach((E, i) => { E.dl.delayTime.setTargetAtTime([0.35, 0.6, 0.9][i] + open * [0.35, 0.6, 0.75][i], t, 0.2); E.fb.gain.setTargetAtTime(0.18 + open * 0.17, t, 0.2); E.g.gain.setTargetAtTime(0.32 + open * 0.3, t, 0.2); }); },
   setVol(v) { if (this.sfxBus) this.sfxBus.gain.value = v; },
   setMusic(v) { if (this.musicBus) this.musicBus.gain.value = v; },
   // chain: pan + optional lowpass (distance) + dry/wet split
@@ -461,6 +469,7 @@ const sfx = {
     const lpF = (far > 0.02 ? 12000 - far * 10200 : 0) || (occ ? 14000 : 0), lp = occ ? Math.min(lpF || 14000, 1400) : lpF;
     const dest = this.chain(o.pan || 0, sup ? 0.12 : (this.indoor ? 0.55 : 0.2) + far * 0.55, lp, (o.vol === undefined ? 1 : o.vol) * (o.comp ? 1.12 : 1) * (occ ? 0.62 : 1) / (1 + d * 0.025), o.pos);
     const t = this.ctx.currentTime + (d > 12 ? Math.min(0.9, d / 343) : 0); // sound arrives after the flash
+    if (!sup && d < 140 && this.echoIn) { const es = this.ctx.createGain(); es.gain.value = 0.55 * (1 - d / 140) * (id === 'sniper' || id === 'fifty' || id === 'lmg' ? 1.3 : id === 'pistol' || id === 'smg' ? 0.7 : 1); dest.connect(es); es.connect(this.echoIn); ambience.heat = Math.min(4, (ambience.heat || 0) + (d < 40 ? 0.08 : 0.03)); } /* every unsuppressed shot rolls off the terrain; a firefight raises the heat of the war around you */
     if (!sup && d < 25 && this.slapIn) { const ss = this.ctx.createGain(); ss.gain.value = 0.9 * (1 - d / 25); dest.connect(ss); ss.connect(this.slapIn); } /* close shots ring off the nearby walls */
     if (!sup) { /* recorded shots: the close clip up to ~18 m, the mid-distance recording (long rolling tail) past ~45 m, blended in between */
       const key = SAMPLES['gun_' + id] ? id : GUNALIAS[id] && SAMPLES['gun_' + GUNALIAS[id]] ? GUNALIAS[id] : null;
@@ -608,8 +617,12 @@ const ambience = { t: 2,
   update(dt) {
     if (!sfx.ok() || settings.ambience === false) return;
     if (!this.wind) this.startWind();
-    this.t -= dt; if (this.t > 0) return; this.t = rand(1.2, 5); const r = Math.random();
-    if (r < 0.5) { const id = pick(['rifle', 'ak', 'lmg', 'smg', 'battle', 'rifle', 'lmg']), n = randi(3, 12), dist = rand(120, 320), P = this.far(dist), gap = id === 'lmg' ? 0.075 : id === 'smg' ? 0.065 : rand(0.09, 0.22);
+    this.heat = Math.max(0, (this.heat || 0) - dt * 0.12); const prog = this.prog ? this.prog() : 0; /* 0..1 how close the match is to its end: the war swells */
+    this.t -= dt * (1 + this.heat * 0.35 + prog * 1.2); if (this.t > 0) return; this.t = rand(1.2, 5); const r = Math.random();
+    if (Math.random() < 0.12 + prog * 0.12) { const P = this.far(rand(70, 160)); P.y = camera.position.y + rand(0, 4); const ids = ['hurt', 'pain', 'hurt', 'death', 'effort']; /* far-off shouting: someone else's firefight */
+      for (let i = 0, k = randi(1, 3); i < k; i++) setTimeout(() => { try { sfx.voice(pick(ids), { pos: P, vol: 0.22, pitch: rand(90, 150) }); } catch (e) {} }, i * rand(400, 1100)); }
+    if (r < 0.06 + prog * 0.08) { const dist = rand(200, 420), P = this.far(dist); for (let i = 0, k = randi(4, 9); i < k; i++) setTimeout(() => sfx.boom(dist + rand(-40, 40), 0, 0.5, P), i * rand(180, 420)); } /* a rolling barrage */
+    else if (r < 0.5) { const id = pick(['rifle', 'ak', 'lmg', 'smg', 'battle', 'rifle', 'lmg']), n = randi(3, 12), dist = rand(120, 320), P = this.far(dist), gap = id === 'lmg' ? 0.075 : id === 'smg' ? 0.065 : rand(0.09, 0.22);
       for (let i = 0; i < n; i++) setTimeout(() => sfx.gun(id, { dist, pos: P, vol: 0.34 }), i * gap * 1000 * rand(0.85, 1.15)); }
     else if (r < 0.7) { const dist = rand(250, 600), P = this.far(dist), k = randi(1, 4); for (let i = 0; i < k; i++) setTimeout(() => sfx.boom(dist, 0, 0.7, P), i * rand(500, 1400)); } // artillery salvo
     else if (r < 0.8) { const dist = rand(150, 320), P = this.far(dist); for (let i = 0; i < 3; i++) setTimeout(() => sfx.gun('sniper', { dist, pos: P, vol: 0.45 }), i * rand(1200, 2400)); }
@@ -4705,6 +4718,9 @@ function mpObjTick(dt) { if (!mpObjOn() || !OBJ.group) return;
   /* host bots play the objective too */ OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; for (const e of enemies) { if (e.dead || !e.netId || e.state === 'engage' || (e.visible && e.target)) continue; const tm = mpTeamOf(e);
       if (MP.obj === 'kc') { let best = 22, goal = null; for (const T of OBJ.tags) { const d = Math.hypot(T.g.position.x - e.pos.x, T.g.position.z - e.pos.z); if (d < best) { best = d; goal = T.g.position; } } if (goal) { e.investigate = new V3(goal.x, goal.y - 0.9, goal.z); e.repathT = 0; } }
       else if (OBJ.flags.length) { const want = OBJ.flags.filter(F => F.owner !== tm), F = (want.length ? want : OBJ.flags)[Math.floor(Math.random() * (want.length || OBJ.flags.length))]; if (Math.hypot(F.x - e.pos.x, F.z - e.pos.z) > 2.5) { e.roam = new V3(F.x + rand(-2, 2), F.y, F.z + rand(-2, 2)); e.roamPost = false; e.holdT = F.owner !== tm ? rand(6, 10) : 0; } } } } }
+/* the war around the map swells as the match nears its end (score or clock) */
+ambience.prog = () => { try { if (MP.active) { const top = Math.max(0, ...Object.values(MP.players || {}).map(p => +p.kills || 0), ...(MP.teamScore || [0])); return clamp(top / (MP.limit || 20), 0, 1); }
+    if (game.mode !== 'botdm') return clamp((SURV.wave || 0) / 20, 0, 1); const top = BD.teams ? Math.max(...(BD.teamKills || [0])) : Math.max(0, ...BD.stats.map(c => c.kills || 0)); return clamp(Math.max(top / (BD.limit || 20), (BD.matchT || 0) / (BD.time || 480)), 0, 1); } catch (e) { return 0; } };
 // ============================================================ PLAYER
 const player = {
   pos: new V3(), vel: new V3(), r: 0.33, h: 1.75, onGround: false, ground: null, stepSmooth: 0, yaw: 0, pitch: 0,
