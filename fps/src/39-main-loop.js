@@ -60,7 +60,7 @@ function frameStep(now) {
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
   if (!menuFrame) pipRender();
   if (!menuFrame) { cinDustTick(dt); weatherTick(dt); }
-  if (composer && !menuFrame) { cinTick(); if (composer.grade) composer.grade.uniforms.time.value = (game.time * 7.13) % 1; composer.render(dt); renderer.setRenderTarget(null); }
+  if (composer && !menuFrame) { cinTick(); if (composer.grade) { composer.grade.uniforms.time.value = (game.time * 7.13) % 1; gradeTick(composer.grade); } composer.render(dt); renderer.setRenderTarget(null); }
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;
   if ((game.state === 'play' || game.state === 'paused' || game.state === 'dying' || game.state === 'armory') && settings.view !== 'third' && !(game.intro && (game.intro.showAvatar || game.intro.t < 3.95)) && !(game.outro && game.outro.t > 1.4) && !game.potg && !PRED.on && !game.nukeEnd) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }

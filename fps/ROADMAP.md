@@ -96,7 +96,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ## Batch 5 — closing the gap to CoD (added 2026-12-01)
 ### #63 Colour grading
-- [ ] Per-map CoD-style grade (lift/gamma/gain + split-tone LUT built in code), subtle film grain and vignette, tuned so each map has its own mood; Settings switch
+- [x] Per-map CoD-style grade (lift/gamma/gain + split-tone LUT built in code), subtle film grain and vignette, tuned so each map has its own mood; Settings switch — grade shader now takes lift/gamma/gain, saturation, contrast, split-tone, vignette and grain as uniforms; `GRADES` gives each of the 8 maps its own look (amber Old Quarter, dusty Bazaar, drained grey-blue Crossroads, sunset Freight Yard, bleached Firebase, crisp Meridian, golden Oasis, green Millbrook), blended with a rain/dusk grade. Settings → Colour grade: Map mood / Neutral / Off (High+, where post-processing runs)
 ### #64 Foliage and wind
 - [ ] Grass, bushes and tree canopies sway in the wind (vertex shader), denser grass clumps on soft ground, leaves rustle in rain; no collision changes
 ### #65 Bullet impacts by surface
