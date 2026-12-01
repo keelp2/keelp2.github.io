@@ -4380,6 +4380,15 @@ const GMAT = {
   lens: new THREE.MeshBasicMaterial({ color: 0x4f9adf, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
   dot: new THREE.MeshBasicMaterial({ color: 0xff2a2a }), trit: new THREE.MeshBasicMaterial({ color: 0x9cff6a }), red: new THREE.MeshBasicMaterial({ color: 0xff4020 }),
 };
+/* Edge wear: where the surface normal turns quickly on screen (the softened edges of every machined/moulded part) the finish is rubbed
+   through to bare, polished metal (or lighter, scuffed polymer). Screen-space curvature from fwidth(vNormal), so it needs no extra maps. */
+function gunWear(m, col, amt, metal) { m.onBeforeCompile = sh => { sh.uniforms.wCol = { value: new THREE.Color(col) }; sh.uniforms.wAmt = { value: amt };
+    sh.fragmentShader = 'uniform vec3 wCol; uniform float wAmt;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  float wEdge = smoothstep(0.2, 0.7, length(fwidth(normalize(vNormal))) * 3.0) * wAmt; diffuseColor.rgb = mix(diffuseColor.rgb, wCol, wEdge);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.24, wEdge);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, 1.0, wEdge * ' + (metal ? '1.0' : '0.0') + ');'); };
+  m.customProgramCacheKey = () => 'gunwear' + col + amt + metal; return m; }
+for (const [k, col, amt, metal] of [['black', 0x8a8c90, 0.75, 1], ['park', 0x8e8e86, 0.7, 1], ['blued', 0x9a9ea6, 0.6, 1], ['steel', 0xb8bcc2, 0.5, 1], ['iron', 0x8c8c90, 0.6, 1], ['poly', 0x4a4b50, 0.55, 0], ['fde', 0xc2b494, 0.5, 0], ['od', 0x707858, 0.5, 0]]) gunWear(GMAT[k], col, amt, metal);
 /* unit box with softened normals: highlights roll over the edges like machined / moulded parts instead of hard facets */
 const _gBox = (() => { const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), p = g.attributes.position, n = g.attributes.normal, v = new V3(), f = new V3();
   for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)); f.set(n.getX(i), n.getY(i), n.getZ(i)); const e = Math.min(1, (Math.abs(v.x) + Math.abs(v.y) + Math.abs(v.z) - 0.5) / 1.0); f.addScaledVector(v.normalize(), 0.55 * e).normalize(); n.setXYZ(i, f.x, f.y, f.z); }
