@@ -26,7 +26,7 @@ function updateCamera(dt) {
   if (P.dnK) camera.position.y -= P.dnK * 0.55; if (P.revK) camera.position.y -= P.revK * 0.45; // downed: on the ground, tilted · reviving: kneel over them
   if (!P.alive) deathCam(game.state === 'dying' ? 1.6 - game.dieT : (game.deadT || 0));
   if (game.nukeEnd && !game.outro && NUKE.gz) nukeCam(); else outroCam();
-  const pipOn = pipActive(w), zoom = lerp(1, pipOn ? PIP_EYE_ZOOM : w.zoom, wst.ads); /* with picture-in-picture the view barely zooms: the magnification is in the lens */
+  const pipOn = pipActive(w), zoom = lerp(1, w.zoom, wst.ads); /* the view zooms exactly as much as the full-screen scope did; the lens magnifies further */
   const base = settings.fov + (P.sprinting ? 6 : 0) + (P.sliding ? 8 : 0) + (wst.lock ? 7 : 0); // melee lunge surges the view forward
   const fovT = 2 * Math.atan(Math.tan(base * Math.PI / 360) / zoom) * 180 / Math.PI;
   camera.fov = damp(camera.fov, fovT, 14, dt); camera.updateProjectionMatrix();
@@ -138,5 +138,5 @@ function pipReticleMat() { if (PIP.ret) return PIP.ret; const c = document.creat
   g.fillStyle = '#ff3a1a'; g.beginPath(); g.moveTo(128, 128); g.lineTo(119, 145); g.lineTo(122, 145); g.lineTo(128, 134); g.lineTo(134, 145); g.lineTo(137, 145); g.closePath(); g.fill(); /* lit chevron, tip on the aim point */
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return PIP.ret = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }); }
 function pipRender() { const w = WEAPONS[wst.cur]; if (!PIP.rt || !pipActive(w) || wst.ads < 0.05 || !world) return;
-  const C = PIP.cam; C.position.copy(camera.position); C.quaternion.copy(camera.quaternion); C.fov = 2 * Math.atan(Math.tan(settings.fov * Math.PI / 360) / (w.zoom * 1.6)) * 180 / Math.PI; C.updateProjectionMatrix();
+  const C = PIP.cam; C.position.copy(camera.position); C.quaternion.copy(camera.quaternion); C.fov = 2 * Math.atan(Math.tan(settings.fov * Math.PI / 360) / (w.zoom * 1.5)) * 180 / Math.PI; C.updateProjectionMatrix();
   const was = renderer.getRenderTarget(); renderer.setRenderTarget(PIP.rt); renderer.clear(); renderer.render(scene, C); renderer.setRenderTarget(was); }
