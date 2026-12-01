@@ -50,7 +50,7 @@ function meleeHit(w) {
   }
   game.shots++;
   if (hits) { sfx.play(w.snd); game.shake = Math.min(1, game.shake + 0.22); spring.v[1] -= 7; wst.hitStop = 0.06; rumble(0.7, 0.4, 120); }
-  else if (mh.box && !mh.box.terrain && mh.t < (w.reach || 1.6) + 0.2) { const p = camera.position.clone().addScaledVector(_f, mh.t); sfx.play(w.id === 'pan' ? 'clang' : 'kwall', { vol: 0.9 }); sparks.burst(p.x, p.y, p.z, 8, 4, 1, 0.85, 0.5, 0.2, 1, mh.nx, mh.ny, mh.nz); addDecal(p, mh.nx, mh.ny, mh.nz); spring.v[1] -= 4; wst.hitStop = 0.04; }
+  else if (mh.box && !mh.box.terrain && mh.t < (w.reach || 1.6) + 0.2) { const p = camera.position.clone().addScaledVector(_f, mh.t); sfx.play(w.id === 'pan' ? 'clang' : 'kwall', { vol: 0.9 }); sparks.burst(p.x, p.y, p.z, 8, 4, 1, 0.85, 0.5, 0.2, 1, mh.nx, mh.ny, mh.nz); addDecal(p, mh.nx, mh.ny, mh.nz, mh.box); spring.v[1] -= 4; wst.hitStop = 0.04; }
   else { const h = raycast(eye, _f, w.reach, false); if (h.box && h.t < w.reach) { sfx.play(w.id === 'pan' ? 'clang' : 'impact'); sparks.burst(eye.x + _f.x * h.t, eye.y + _f.y * h.t, eye.z + _f.z * h.t, 6, 3, 1, 0.8, 0.5, 0.25, 1); spring.v[1] -= 5; } }
 }
 function switchTo(i) {
@@ -142,7 +142,7 @@ function fire() {
       } else if (hit.box) {
         if (hit.box.barrel) hit.box.barrel.hit(w.dmg);
         else if (hit.box.board) { hitPane(hit.box.board, w.dmg * (w.pellets ? 1.5 : 1), true); impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); }
-        else if (hit.t < 300) { addDecal(_hp, hit.nx, hit.ny, hit.nz); if (i < 4) impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); if (i < 3 && Math.random() < 0.6) debris.burst(_hp.x, _hp.y, _hp.z, 2, 2, 0.35, 0.33, 0.3, 0.6, 1, hit.nx, hit.ny, hit.nz);
+        else if (hit.t < 300) { addDecal(_hp, hit.nx, hit.ny, hit.nz, hit.box); if (i < 4) impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); if (i < 3 && Math.random() < 0.6) debris.burst(_hp.x, _hp.y, _hp.z, 2, 2, 0.35, 0.33, 0.3, 0.6, 1, hit.nx, hit.ny, hit.nz);
           const pen = walls < (w.pierce ? 2 : 1) && penetrate(hit.box, origin, _d, hit.t); /* thin wood / sheet metal: the round punches through, weakened */
           if (pen) { walls++; const ex = origin.clone().addScaledVector(_d, pen.exitT); if (i < 3) impactFx(ex, _d.x, _d.y, _d.z, hit.box, false); travelled += pen.exitT; origin = ex; dmgMul *= pen.mul * (w.pellets ? 0.7 : 1); ignore = null; pierce++; continue; } }
       }

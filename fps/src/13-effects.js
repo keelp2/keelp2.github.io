@@ -70,10 +70,28 @@ function updateTracers(dt) {
 }
 // decals
 const decals = []; let decalI = 0;
+/* bullet holes by surface, painted into one atlas (4 × 2 cells of 128 px): concrete crater with chipped ring + hairline cracks,
+   bright steel pock with a dark core and blued rim, splintered wood hole, soft dirt/sand scuff, star-cracked glass */
+const DECAL_CELL = { concrete: 0, stone: 0, metal: 1, wood: 2, dirt: 3, sand: 3, grass: 3, glass: 4 }, DECAL_SIZE = [0.2, 0.11, 0.15, 0.24, 0.22], decalGeo = [];
+function decalAtlas() { const C = 128, c = document.createElement('canvas'); c.width = C * 4; c.height = C * 2; const g = c.getContext('2d'), R = seeded(4040);
+  const cell = (i, fn) => { g.save(); g.translate((i % 4) * C + C / 2, Math.floor(i / 4) * C + C / 2); fn(); g.restore(); };
+  const rg = (r0, r1, stops) => { const gr = g.createRadialGradient(0, 0, r0, 0, 0, r1); stops.forEach(([o, c2]) => gr.addColorStop(o, c2)); return gr; };
+  cell(0, () => { g.fillStyle = rg(0, 60, [[0, 'rgba(150,146,138,0.0)'], [0.35, 'rgba(176,172,164,0.85)'], [0.6, 'rgba(140,136,128,0.45)'], [1, 'rgba(120,116,110,0)']]); g.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283, r = 34 + R() * 22; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    g.fillStyle = rg(0, 22, [[0, 'rgba(12,11,10,1)'], [0.6, 'rgba(40,38,34,0.95)'], [1, 'rgba(70,66,60,0)']]); g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(30,28,26,0.7)'; g.lineWidth = 1.2; for (let k = 0; k < 6; k++) { let a = R() * 6.283, r = 14, x = Math.cos(a) * r, y = Math.sin(a) * r; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) { a += (R() - 0.5) * 0.6; r += 8 + R() * 8; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); } });
+  cell(1, () => { g.fillStyle = rg(0, 58, [[0, 'rgba(70,80,110,0.5)'], [0.5, 'rgba(90,70,60,0.35)'], [1, 'rgba(60,50,40,0)']]); g.beginPath(); g.arc(0, 0, 58, 0, 7); g.fill();
+    g.fillStyle = rg(0, 30, [[0, 'rgba(240,240,236,1)'], [0.55, 'rgba(200,200,196,0.95)'], [1, 'rgba(150,150,146,0)']]); g.beginPath(); g.arc(0, 0, 30, 0, 7); g.fill(); g.fillStyle = rg(0, 12, [[0, 'rgba(20,20,20,1)'], [1, 'rgba(60,60,60,0.6)']]); g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); });
+  cell(2, () => { g.fillStyle = 'rgba(214,180,130,0.9)'; for (let k = 0; k < 14; k++) { const a = R() * 6.283, l = 22 + R() * 34; g.save(); g.rotate(a); g.beginPath(); g.moveTo(8, -2.5); g.lineTo(l, -0.6); g.lineTo(l, 0.6); g.lineTo(8, 2.5); g.fill(); g.restore(); }
+    g.fillStyle = rg(0, 26, [[0, 'rgba(18,12,8,1)'], [0.5, 'rgba(40,26,14,0.95)'], [1, 'rgba(90,60,30,0)']]); g.beginPath(); g.ellipse(0, 0, 24, 18, 0, 0, 7); g.fill(); });
+  cell(3, () => { g.fillStyle = rg(0, 62, [[0, 'rgba(40,30,20,0.85)'], [0.45, 'rgba(60,46,32,0.5)'], [1, 'rgba(70,54,38,0)']]); g.beginPath(); for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283, r = 40 + R() * 22; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); });
+  cell(4, () => { g.strokeStyle = 'rgba(235,240,245,0.85)'; g.lineWidth = 1.3; for (let k = 0; k < 11; k++) { let a = k / 11 * 6.283 + R() * 0.3, r = 6; g.beginPath(); g.moveTo(Math.cos(a) * r, Math.sin(a) * r); for (let j = 0; j < 5; j++) { a += (R() - 0.5) * 0.25; r += 9 + R() * 4; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); }
+    g.lineWidth = 0.9; for (const r of [16, 30]) { g.beginPath(); for (let k = 0; k <= 22; k++) { const a = k / 22 * 6.283, rr = r + (R() - 0.5) * 5; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.stroke(); }
+    g.fillStyle = rg(0, 9, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(255,255,255,0.3)']]); g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill(); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 function initDecals() {
-  const g = new THREE.PlaneGeometry(0.16, 0.16);
-  const mat = new THREE.MeshBasicMaterial({ map: TEX.decal, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: 0x222222 });
-  for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(g, mat); m.visible = false; fx.add(m); decals.push(m); }
+  for (let i = 0; i < 5; i++) { const gq = new THREE.PlaneGeometry(1, 1), u = gq.attributes.uv, col = i % 4, row = Math.floor(i / 4); for (let j = 0; j < u.count; j++) u.setXY(j, (col + u.getX(j)) / 4, (1 - row + u.getY(j)) / 2); decalGeo.push(gq); } /* row 0 is the top of the canvas (v = 0.5..1) */
+  const mat = MAT({ map: decalAtlas(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.85 });
+  for (let i = 0; i < 160; i++) { const m = new THREE.Mesh(decalGeo[0], mat); m.visible = false; fx.add(m); decals.push(m); }
 }
 function surfOfBox(b) { return b && b.m === 'floor' && b.y1 <= 0.05 ? (GROUNDSURF[world.L.ground] || 'dirt') : (b && SURF[b.m]) || 'concrete'; }
 function impactFx(p, nx, ny, nz, box, snd) {
@@ -125,11 +143,11 @@ function bloodHit(p, dir, head) { // spray + splatter on whatever is behind (and
   else { const dn = raycast(p.clone().addScaledVector(dir, 0.6), new V3(0, -1, 0), 3, false); if (dn.t < 3 && dn.box) placeBlood(p.clone().addScaledVector(dir, 0.6).add(new V3(0, -dn.t, 0)), 0, 1, 0, rand(0.4, 0.9)); }
 }
 function placeBlood(p, nx, ny, nz, s) { const m = bloodDecals[bloodI]; bloodI = (bloodI + 1) % bloodDecals.length; m.position.set(p.x + nx * 0.015, p.y + ny * 0.015, p.z + nz * 0.015); m.lookAt(m.position.x + nx, m.position.y + ny, m.position.z + nz); m.rotation.z = Math.random() * 6.28; m.scale.set(s, s, s); m.visible = true; }
-function addDecal(p, nx, ny, nz) {
-  const m = decals[decalI]; decalI = (decalI + 1) % decals.length;
+function addDecal(p, nx, ny, nz, box) {
+  const m = decals[decalI]; decalI = (decalI + 1) % decals.length; const ci = box === 'glass' ? 4 : DECAL_CELL[surfOfBox(box)] ?? 0; m.geometry = decalGeo[ci]; m.userData.sz = DECAL_SIZE[ci];
   m.position.set(p.x + nx * 0.012, p.y + ny * 0.012, p.z + nz * 0.012);
   m.lookAt(m.position.x + nx, m.position.y + ny, m.position.z + nz); m.rotation.z = Math.random() * 6.28;
-  const s = rand(0.7, 1.2); m.scale.set(s, s, s); m.visible = true;
+  const s = rand(0.7, 1.2) * m.userData.sz; m.scale.set(s, s, s); m.visible = true;
 }
 // explosion flashes
 const booms = [];

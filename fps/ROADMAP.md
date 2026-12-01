@@ -100,7 +100,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #64 Foliage and wind
 - [x] Grass, bushes and tree canopies sway in the wind (vertex shader), denser grass clumps on soft ground, leaves rustle in rain; no collision changes — all foliage (`leaf`: bushes, tree canopies, palm fronds) now sways in the vertex shader, amplitude growing with height so canopies move more than shrubs, two frequencies + a slow travelling gust; grass and foliage share a wind strength that rises to 1.9× in rain and drops in the still dusk. Purely visual. (Grass density left as is: the desert maps have no soft ground, and the grass maps were tuned for performance.)
 ### #65 Bullet impacts by surface
-- [ ] Per-surface impact decals and particles (wood splinters, metal sparks + bright pock, plaster/concrete chips + dust, glass, dirt kick-up, water splash) that persist on walls, pooled
+- [x] Per-surface impact decals and particles (wood splinters, metal sparks + bright pock, plaster/concrete chips + dust, glass, dirt kick-up, water splash) that persist on walls, pooled — bullet holes now come from a painted 4×2 atlas: chipped concrete/stone crater with hairline cracks, bright steel pock with a blued rim, splintered wood hole, soft dirt/sand scuff, star-cracked glass; sized per surface, lit (not flat black), pool raised 90 → 160 so walls keep their history. Player, bot and melee hits all pass the surface. The per-surface particles (sparks, splinters, chips + dust, dirt kick-up) were already in. Water splash not added: water is only decorative on two maps.
 ### #66 Environment audio
 - [ ] Indoor/outdoor reverb (convolution tail chosen by ceiling cover), gunfire slap-back off nearby walls, distant battle ambience per map
 ### #67 Killcam and death polish
