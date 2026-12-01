@@ -12,3 +12,5 @@ Converted to GLB (textures 512 px JPEG); geometry unchanged.
 - `door2.glb` — "Painted wooden door || Gameready PBR" by ebuchij animeshnik, CC-BY-4.0, https://sketchfab.com/3d-models/cae68b79395249fd9a0c748af3b47b56
 - `metaldoor.glb` — "Steel Portal | Rust Metal Door" by A.I.R, CC-BY-4.0, https://sketchfab.com/3d-models/49c85aa5a6404cf89c63696e7c04497c
 - `acunit.glb` — "Air conditioner external unit | Game-ready model" by GhInko, CC-BY-4.0, https://sketchfab.com/3d-models/b7a9a04e62144bdc85d5580e594b0b22
+- `hesco.glb` — "Hesco Barrier PBR" by polbrainstorm, CC-BY-4.0, https://sketchfab.com/3d-models/ab21217481094e9a84f989e71fd56a59
+- `sandbags.glb` — "Sandbags / Sandbag Wall - Low Poly" by wallstreetgoat, CC-BY-4.0, https://sketchfab.com/3d-models/38f07ac2de9b484c952e72353c606b5d
