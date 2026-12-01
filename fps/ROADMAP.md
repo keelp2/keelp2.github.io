@@ -133,7 +133,7 @@ Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item 
 ### #78 Windows
 - [ ] Windows: frames with depth and sills, glass with sky reflection + dirt, interiors that read (dark room with curtains/blinds, not a flat colour), shutters with slats
 ### #79 First-person arms
-- [ ] Viewmodel sleeves: fabric texture at real camo scale (not big blobs), folds/creases (normal), rolled cuff or glove gap, gloves with knuckle panels and stitching, watch
+- [x] Viewmodel sleeves: fabric texture at real camo scale (not big blobs), folds/creases (normal), rolled cuff or glove gap, gloves with knuckle panels and stitching, watch — `sleeveFabric()`: a dedicated 512 px sleeve cloth spanning ~25 cm (one turn of the forearm), so the 1991 desert pattern's blotches are a few cm across, with dark/white 'chocolate chip' rocks, a woven grain and soft creases running round the arm; still tinted per class. Gloves, knuckles and the cuff were already modelled (#39).
 ### #80 Rifle finish
 - [ ] Real gun models in the viewmodel read as flat black: add proper PBR (roughness/metal maps), edge wear, a touch of dust, so rail, receiver and furniture separate under light
 ### #81 Debris and rubble

@@ -4450,7 +4450,19 @@ for (const [k, col, amt, metal] of [['black', 0x8a8c90, 0.75, 1], ['park', 0x8e8
 const _gBox = (() => { const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), p = g.attributes.position, n = g.attributes.normal, v = new V3(), f = new V3();
   for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)); f.set(n.getX(i), n.getY(i), n.getZ(i)); const e = Math.min(1, (Math.abs(v.x) + Math.abs(v.y) + Math.abs(v.z) - 0.5) / 1.0); f.addScaledVector(v.normalize(), 0.55 * e).normalize(); n.setXYZ(i, f.x, f.y, f.z); }
   return g; })();
-const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2a, roughness: 0.78, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(0.9, 0.9) }), sleeveMat = new THREE.MeshStandardMaterial({ map: (() => { const t = getTex('camo').clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); return t; })(), color: 0xa89a7c, roughness: 0.92, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(1.2, 1.2) }), cuffMat = new THREE.MeshStandardMaterial({ color: 0x6f6650, roughness: 0.95 });
+/* Sleeve fabric at real scale: the texture spans ~25 cm of cloth (one turn round the forearm), so the 1991 desert pattern's blotches
+   are a few centimetres across, with dark 'chocolate chip' rocks, a woven grain and soft creases running round the arm. */
+function sleeveFabric() { const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(2211);
+  const wrap = (fn, x, y, r) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) if (x + dx > -r && x + dx < N + r && y + dy > -r && y + dy < N + r) fn(x + dx, y + dy); };
+  g.fillStyle = '#cdb98f'; g.fillRect(0, 0, N, N);
+  for (const [col, n, r0, r1] of [['#b29a6e', 26, 30, 60], ['#9a7f58', 22, 22, 46], ['#d9c9a2', 16, 18, 36]]) for (let i = 0; i < n; i++) { const x = R() * N, y = R() * N, r = r0 + R() * (r1 - r0), rot = R() * 3;
+    wrap((X, Y) => { g.fillStyle = col; g.beginPath(); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, rr = r * (0.6 + R() * 0.5); g.lineTo(X + Math.cos(a + rot) * rr * 1.4, Y + Math.sin(a + rot) * rr * 0.8); } g.fill(); }, x, y, r1 * 1.5); }
+  for (let i = 0; i < 70; i++) { const x = R() * N, y = R() * N; wrap((X, Y) => { g.fillStyle = 'rgba(52,40,30,0.92)'; for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(X + (R() - 0.5) * 10, Y + (R() - 0.5) * 8, 2 + R() * 3, 1.5 + R() * 2.5, R() * 3, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(238,230,210,0.95)'; g.beginPath(); g.ellipse(X + 4, Y - 3, 1.5 + R() * 2, 1.2 + R() * 1.6, R() * 3, 0, 7); g.fill(); }, x, y, 14); }
+  const id = g.getImageData(0, 0, N, N), d = id.data; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, w = 1 + ((((x >> 1) + (y >> 1)) & 1) ? 0.05 : -0.05), crease = 1 - 0.13 * Math.pow(Math.max(0, Math.sin(y / N * 6.283 * 4 + Math.sin(x / N * 6.283) * 1.2)), 6), n = (Math.random() - 0.5) * 12;
+    for (let k = 0; k < 3; k++) d[i + k] = Math.max(0, Math.min(255, d[i + k] * w * crease + n)); }
+  g.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1.8); t.anisotropy = 8; return t; }
+const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2a, roughness: 0.78, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(0.9, 0.9) }), sleeveMat = new THREE.MeshStandardMaterial({ map: sleeveFabric(), color: 0xa89a7c, roughness: 0.92, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(1.2, 1.2) }), cuffMat = new THREE.MeshStandardMaterial({ color: 0x6f6650, roughness: 0.95 });
 
 /* First-person hands: a palm, four three-jointed fingers and a thumb that really wrap around a grip axis, merged into one mesh per hand. */
 const _hSph = new THREE.SphereGeometry(1, 14, 10).toNonIndexed(), _hCyl = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).toNonIndexed(), _hBox = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
