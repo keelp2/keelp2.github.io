@@ -205,6 +205,7 @@ function loadMap(i) {
       world.boxes = L.boxes; world.nav = new Nav(L.boxes, L.bounds, L.links); L.rstairs = L.rstairs.filter(r => !dl.has(r.link)); } else break;
   }
   world.nav.markSafe(L.spawn.x, L.spawn.y, L.spawn.z);
+  try { wallCoping(L); } catch (e) { console.warn('coping failed', e); }
   const dCrates = dpropClaim(L); /* detailed props: crates handed to the real models skip the merge */
   buildLevelMeshes(L, th, world.group); if (dCrates) try { dpropBuild(L, dCrates, world.group); } catch (e) { console.warn('detailed props failed', e); }
   world.anim = {}; buildScenery(L, th, world.group); buildEnvironment(L, th, world.group, world.anim); try { groundDetail(L, world.group); } catch (e) { console.warn('ground detail failed', e); } try { contactShadows(L, world.group); } catch (e) { console.warn('contact shadows failed', e); } try { vehBuild(L, world.group); } catch (e) { console.warn('vehicles failed', e); } world.vehOK = vehReady();
@@ -269,3 +270,12 @@ function resetRun() {
   if (settings.intro === false) showMsg('GET READY', world.def.name, 2.5);
 }
 
+
+/* Coping along every exposed wall top: a slightly overhanging stone cap where nothing is built on top of the wall, so rooflines and parapets
+   have a finished edge instead of a bare box corner. Visual only (decor list, no collision). */
+function wallCoping(L) { if (settings.quality === 'low') return; const WM = /plaster|sandstone|castle|brick|wallP|stonewall|concrete/i, cells = new Map(), key = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
+  for (const b of L.boxes) for (let x = Math.floor(b.x0 / 4); x <= Math.floor(b.x1 / 4); x++) for (let z = Math.floor(b.z0 / 4); z <= Math.floor(b.z1 / 4); z++) { const k = x + ',' + z; (cells.get(k) || cells.set(k, []).get(k)).push(b); }
+  const caps = []; for (const b of L.boxes) { const w = b.x1 - b.x0, d = b.z1 - b.z0, h = b.y1 - b.y0, t = Math.min(w, d); if (b.noRender || !WM.test(b.m) || h < 2.4 || t > 0.8 || Math.max(w, d) < 0.6) continue;
+    const near = cells.get(key((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)) || [], covered = near.some(o => o !== b && Math.abs(o.y0 - b.y1) < 0.06 && o.x0 < b.x1 - 0.05 && o.x1 > b.x0 + 0.05 && o.z0 < b.z1 - 0.05 && o.z1 > b.z0 + 0.05);
+    if (covered) continue; const ox = w < d ? 0.06 : 0.01, oz = w < d ? 0.01 : 0.06; caps.push({ x0: b.x0 - ox, x1: b.x1 + ox, y0: b.y1 - 0.01, y1: b.y1 + 0.08, z0: b.z0 - oz, z1: b.z1 + oz, m: 'concrete', tint: 0xd8d2c4 }); }
+  for (const c of caps) L.decor.push(c); return caps.length; }
