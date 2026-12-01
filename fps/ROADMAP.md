@@ -57,7 +57,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #47 Grenade viewmodel
 - [x] Throwing arm: pin pull, cook, overhand throw / underhand lob — jointed fingers wrapped round the grenade with a cuffed sleeve, the support hand swings in on cook to hook the ring and yank the pin away, the spoon flips off spinning on release (existing overhand/underhand throw arcs kept)
 ### #48 Furnished interiors
-- [ ] Tables, chairs, shelves, beds, rugs in enterable buildings (visual, position-hashed, never blocks doorways or changes cover)
+- [x] Tables, chairs, shelves, beds, rugs in enterable buildings (visual, position-hashed, never blocks doorways or changes cover) — every two-storey house: rug, sideboard, corner table + two chairs, crates of belongings downstairs; beds with sheets + pillows, chest of drawers, rug upstairs; all low and against walls, clear of doors and the stairwell. Also stopped grass growing through house floors. `fpshot.js MAP= PITCH=`
 ### #49 Bullet penetration
 - [ ] Thin wood / sheet metal / doors let rounds through with reduced damage; concrete and stone stop them (same rule for bots and online)
 ### #50 Lighting

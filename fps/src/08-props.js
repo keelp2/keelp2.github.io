@@ -131,9 +131,10 @@ function buildScenery(L, th, group) {
   if (q > 0) {
     const [x0, z0, x1, z1] = L.bounds, n = Math.round((x1 - x0) * (z1 - z0) * q);
     const inWater = (x, z) => L.water.some(w => x > w[0] && x < w[2] && z > w[1] && z < w[3]);
+    const indoors = (x, z) => (L.flatZones || []).some(f => x > f[0] - 0.1 && x < f[2] + 0.1 && z > f[1] - 0.1 && z < f[3] + 0.1);
     for (let i = 0; i < n; i++) {
       const x = rand(x0 + 0.6, x1 - 0.6), z = rand(z0 + 0.6, z1 - 0.6);
-      if (!world.nav.free(x, z) && Math.random() < 0.85) continue; if (inWater(x, z)) continue;
+      if (!world.nav.free(x, z) && Math.random() < 0.85) continue; if (inWater(x, z)) continue; if (indoors(x, z)) continue; /* no grass through house floors */
       const s = rand(0.45, 0.9), a = rand(0, 3.14), c = tint(L.grassTint || 0xffffff, 0.12);
       const gy = TH(x, z); push('grassBlade', PG.plane, M4(x, gy + s * 0.42, z, 0, a, 0, s * 1.1, s * 0.85, 1), c);
       push('grassBlade', PG.plane, M4(x, gy + s * 0.42, z, 0, a + 1.57, 0, s * 1.1, s * 0.85, 1), c);
@@ -366,7 +367,26 @@ function house2(L, x0, z0, w, d, o = {}) {
     else for (const xx of [x0 - 0.3, x1 + 0.3]) { const o = xx < x0 ? -1 : 1; L.box(Math.min(xx, xx + o * 0.04), ey, z0 - 0.3, Math.max(xx, xx + o * 0.04), ey + 0.2, z1 + 0.3, 'wood', VF); L.box(Math.min(xx + o * 0.04, xx + o * 0.16), ey - 0.06, z0 - 0.3, Math.max(xx + o * 0.04, xx + o * 0.16), ey + 0.06, z1 + 0.3, 'metal', VF);
       for (const pz of [z0 + 0.15, z1 - 0.15]) L.box(Math.min(xx + o * 0.06, xx + o * 0.15), 0.1, pz - 0.05, Math.max(xx + o * 0.06, xx + o * 0.15), ey, pz + 0.05, 'metal', VF); } }
   if (!L.noLamps) for (let c = x0 + 1.6; c < x1 - 1.2; c += 2.6) L.glow(c, y2 + 1.6, z0 - 0.3, 0xffc070, 0.9);
+  furnish(L, x0 + th, z0 + th, x1 - th, sz0 - 0.6, dr, 0, x0 + th, z0 + th, x1 - th, z1 - th, y2);
 }
+/* lived-in rooms (visual only: low pieces against the walls, never in a doorway, the stairwell or a lane, so cover and paths are unchanged).
+   Ground floor: rug, sideboard, a corner table with chairs, crates of belongings. Upper floor: beds, chest, rug. Position-hashed so every client matches */
+function furnish(L, gx0, gz0, gx1, gz1, dr, gy, ux0, uz0, ux1, uz1, uy) { const VF = { col: false }, H = (u, v) => { const t = Math.sin(u * 12.9898 + v * 78.233 + gx0 * 3.7 + gz0 * 1.9) * 43758.5453; return t - Math.floor(t); };
+  const B = (a0, y0, b0, a1, y1, b1, m, tint) => L.box(Math.min(a0, a1), y0, Math.min(b0, b1), Math.max(a0, a1), y1, Math.max(b0, b1), m, tint ? { col: false, tint } : VF);
+  const clearOf = (side, c, w) => !(dr[side] || []).some(d => Math.abs(d - c) < w / 2 + 1.3);
+  const W = gx1 - gx0, D = gz1 - gz0; if (W < 3 || D < 2.5) return;
+  const rugC = [0x8a2c22, 0x2c4a6a, 0x6a5a2a, 0x4a3a5a][Math.floor(H(1, 2) * 4)];
+  B((gx0 + gx1) / 2 - Math.min(1.4, W * 0.25), gy, (gz0 + gz1) / 2 - Math.min(1, D * 0.25), (gx0 + gx1) / 2 + Math.min(1.4, W * 0.25), gy + 0.015, (gz0 + gz1) / 2 + Math.min(1, D * 0.25), 'cloth', rugC); /* rug */
+  { const c = (gz0 + gz1) / 2; if (clearOf('w', c, 1.8)) { B(gx0, gy, c - 0.9, gx0 + 0.45, gy + 0.72, c + 0.9, 'wood'); B(gx0 - 0.01, gy + 0.72, c - 0.92, gx0 + 0.47, gy + 0.75, c + 0.92, 'planks'); for (const k of [-0.45, 0.45]) B(gx0 + 0.45, gy + 0.32, c + k - 0.06, gx0 + 0.46, gy + 0.36, c + k + 0.06, 'metal'); } } /* sideboard */
+  { const tx = gx1 - 0.75, tz = gz0 + 0.75; if (clearOf('e', tz, 2) && clearOf('s', tx, 2)) { B(tx - 0.5, gy + 0.72, tz - 0.4, tx + 0.5, gy + 0.76, tz + 0.4, 'planks'); for (const [a, b] of [[-0.45, -0.35], [0.45, -0.35], [-0.45, 0.35], [0.45, 0.35]]) B(tx + a - 0.03, gy, tz + b - 0.03, tx + a + 0.03, gy + 0.72, tz + b + 0.03, 'wood'); /* corner table */
+      for (const [cx, cz, rot] of [[tx - 0.85, tz, 0], [tx, tz + 0.75, 1]]) { B(cx - 0.21, gy + 0.43, cz - 0.21, cx + 0.21, gy + 0.47, cz + 0.21, 'wood'); for (const [a, b] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) B(cx + a - 0.02, gy, cz + b - 0.02, cx + a + 0.02, gy + 0.43, cz + b + 0.02, 'wood');
+        if (rot) B(cx - 0.2, gy + 0.47, cz + 0.17, cx + 0.2, gy + 0.95, cz + 0.21, 'wood'); else B(cx - 0.21, gy + 0.47, cz - 0.2, cx - 0.17, gy + 0.95, cz + 0.2, 'wood'); } } } /* two chairs */
+  if (H(3, 4) < 0.7) { const cx = gx0 + 0.45, cz = gz0 + 0.45; if (clearOf('s', cx, 1.2) && clearOf('w', cz, 1.2)) { B(cx - 0.3, gy, cz - 0.25, cx + 0.3, gy + 0.42, cz + 0.25, 'crate'); if (H(5, 6) < 0.6) B(cx - 0.22, gy + 0.42, cz - 0.18, cx + 0.2, gy + 0.68, cz + 0.18, 'crate'); } } /* belongings */
+  if (uy === undefined) return; const UW = ux1 - ux0, UD = uz1 - uz0, sheet = [0xd8d0c0, 0x9aa4ac, 0xb8a888][Math.floor(H(7, 8) * 3)];
+  for (let k = 0, n = UW > 6.5 ? 2 : 1; k < n; k++) { const bx = ux0 + 0.6 + k * (UW - 2.2), bz = uz0; /* beds against the south wall, head to the wall */
+    B(bx - 0.48, uy, bz, bx + 0.48, uy + 0.32, bz + 1.95, 'wood'); B(bx - 0.45, uy + 0.32, bz + 0.03, bx + 0.45, uy + 0.5, bz + 1.92, 'cloth', sheet); B(bx - 0.32, uy + 0.5, bz + 0.08, bx + 0.32, uy + 0.6, bz + 0.45, 'cloth', 0xece6da); B(bx - 0.5, uy, bz, bx + 0.5, uy + 0.7, bz + 0.06, 'wood'); } /* frame, mattress, pillow, headboard */
+  B(ux1 - 0.5, uy, uz0 + 0.3, ux1, uy + 0.6, uz0 + 1.3, 'wood'); B(ux1 - 0.52, uy + 0.6, uz0 + 0.28, ux1, uy + 0.64, uz0 + 1.32, 'planks'); /* chest of drawers */
+  B((ux0 + ux1) / 2 - 1, uy, uz0 + 2.3, (ux0 + ux1) / 2 + 1, uy + 0.015, uz0 + 3.4, 'cloth', rugC); }
 // stair tower with belfry (three levels)
 function stairTower(L, x0, z0, s, m) {
   (L.flatZones || (L.flatZones = [])).push([x0, z0, x0 + s, z0 + s]);
