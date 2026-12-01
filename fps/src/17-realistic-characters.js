@@ -181,11 +181,11 @@ function makeTroopChar(kind, opt, gl, tid, faction) {
   if (!bodyMat) root.traverse(o => { if (!bodyMat && o.isMesh) { o.material = o.material.clone(); bodyMat = o.material; } });
   if (!bodyMat.emissive) bodyMat.emissive = new THREE.Color(0);
   // everyone stands the same height (fairness: no smaller target), and the hitbox never depends on the model
-  root.updateMatrixWorld(true); const hb = bones.HeadTop_End || bones.Head; let h = 1.8; if (hb) { const v = new V3(); hb.getWorldPosition(v); h = v.y + (bones.HeadTop_End ? 0.02 : 0.12); }
-  inner.scale.setScalar((1.8 / Math.max(1.2, h)) * (opt.scale || (CHAR[kind] && CHAR[kind].scale) || 1));
   const mixer = new THREE.AnimationMixer(root), act = {};
   for (const c of gl.animations) { const n = c.name, nm = /crouch.*walk/i.test(n) ? 'CrouchWalk' : /crouch/i.test(n) ? 'CrouchIdle' : /strafe left/i.test(n) ? 'StrafeL' : /strafe right/i.test(n) ? 'StrafeR' : /walk back/i.test(n) ? 'Back' : /sprint/i.test(n) ? 'Sprint' : /idle/i.test(n) ? 'Idle' : /run/i.test(n) ? 'Run' : /walk/i.test(n) ? 'Walk' : n; act[nm] = mixer.clipAction(c); }
-  (act.Idle || Object.values(act)[0]).play(); g.updateMatrixWorld(true);
+  (act.Idle || Object.values(act)[0]).play(); mixer.update(0); /* measure standing height in the idle pose: some rigs' default (bind) pose isn't upright */
+  root.updateMatrixWorld(true); const hb = bones.HeadTop_End || bones.Head; let h = 1.8; if (hb) { const v = new V3(); hb.getWorldPosition(v); h = v.y + (bones.HeadTop_End ? 0.02 : 0.12); }
+  inner.scale.setScalar((1.8 / Math.max(1.2, h)) * (opt.scale || (CHAR[kind] && CHAR[kind].scale) || 1)); g.updateMatrixWorld(true);
   const rp = new V3(); if (bones.RightArm) { bones.RightArm.getWorldPosition(rp); inner.worldToLocal(rp); }
   const out = { group: g, inner, bodyMat, mixer, act, bones, animState: 'Idle', legL: null, legR: null, skinned: true, rsign: rp.x >= 0 ? 1 : -1, wings: null, troop: tid, look: { faction, female: tid === 'c3' } };
   out.headAcc = new THREE.Group(); out.chestAcc = new THREE.Group(); inner.add(out.headAcc, out.chestAcc);
