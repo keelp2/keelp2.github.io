@@ -19,21 +19,71 @@ const STREAKS = () => ksPicked().map(id => [id, KS_DEFS[id].n, KS_DEFS[id].name,
 
 // ---- shared bits: moving FX objects (planes, bombs, missile, gunship) ticked from supportTick
 const KSFX = [];
-function ksFxTick(dt) { for (let i = KSFX.length - 1; i >= 0; i--) if (KSFX[i](dt) === false) KSFX.splice(i, 1); }
+function ksFxTick(dt) { try { uavTick(dt); } catch (e) {} for (let i = KSFX.length - 1; i >= 0; i--) if (KSFX[i](dt) === false) KSFX.splice(i, 1); }
 const ksMat = (c, r = 0.55, m = 0.4) => MAT({ color: c, roughness: r, metalness: m });
-function makeJet(big) { /* low-poly fighter (or a heavy bomber): grey, swept wings, glowing exhaust */
-  const g = new THREE.Group(), body = ksMat(big ? 0x3a3f3a : 0x6f777e), dark = ksMat(0x25292c), s = big ? 2.3 : 1;
-  const fus = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * s, 0.75 * s, 11 * s, 10), body); fus.rotation.x = Math.PI / 2; g.add(fus);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.55 * s, 2.6 * s, 10), body); nose.rotation.x = Math.PI / 2; nose.position.z = 6.8 * s; g.add(nose);
-  const wing = new THREE.Mesh(new THREE.BoxGeometry((big ? 26 : 9) * s / (big ? 2.3 : 1), 0.16 * s, (big ? 3.2 : 3.6) * s), body); wing.position.z = big ? 0.5 : -0.6; if (!big) wing.rotation.y = 0; g.add(wing);
-  if (!big) for (const sd of [-1, 1]) { const sw = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 1.6), body); sw.position.set(sd * 2.6, 0, -1.6); sw.rotation.y = sd * 0.5; g.add(sw); }
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 2.2 * s, 2.0 * s), body); fin.position.set(0, 1.2 * s, -4.6 * s); g.add(fin);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(4.6 * s, 0.12 * s, 1.4 * s), body); tail.position.set(0, 0.2 * s, -4.8 * s); g.add(tail);
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(0.5 * s, 10, 8), ksMat(0x101820, 0.1, 0.8)); glass.scale.set(1, 0.7, 2); glass.position.set(0, 0.55 * s, 3.4 * s); g.add(glass);
-  if (big) for (const x of [-7, -3.6, 3.6, 7]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.6, 8), dark); e.rotation.x = Math.PI / 2; e.position.set(x, -0.7, 1.2); g.add(e); }
-  const ex = new THREE.Mesh(new THREE.SphereGeometry(0.42 * s, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa040 })); ex.position.z = -5.6 * s; g.add(ex);
-  g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g;
+// ---- aircraft: lathe-turned fuselages, extruded planforms, panel-lined paint, glowing afterburners, contrail ribbons
+let _panTex = null;
+function panelTex() { if (_panTex) return _panTex; const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(9191);
+  g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, N, N); for (let i = 0; i < 2600; i++) { const v = 185 + R() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v},0.25)`; g.fillRect(R() * N, R() * N, 2 + R() * 30, 1 + R() * 3); } /* paint wear */
+  g.strokeStyle = 'rgba(60,60,60,0.55)'; g.lineWidth = 1.2; for (let y = 0; y < N; y += 64) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(N, y + 0.5); g.stroke(); } for (let row = 0; row < 8; row++) for (let x = (row % 2) * 48; x < N; x += 96) { g.beginPath(); g.moveTo(x + 0.5, row * 64); g.lineTo(x + 0.5, row * 64 + 64); g.stroke(); }
+  g.fillStyle = 'rgba(70,70,70,0.5)'; for (let y = 4; y < N; y += 64) for (let x = 0; x < N; x += 8) g.fillRect(x, y, 1.5, 1.5); /* rivet rows */
+  for (let i = 0; i < 30; i++) { const x = R() * N, y = R() * N, gr = g.createRadialGradient(x, y, 0, x, y, 30 + R() * 60); gr.addColorStop(0, 'rgba(40,36,30,0.18)'); gr.addColorStop(1, 'rgba(40,36,30,0)'); g.fillStyle = gr; g.fillRect(x - 90, y - 90, 180, 180); } /* exhaust and oil streaks */
+  _panTex = new THREE.CanvasTexture(c); _panTex.colorSpace = THREE.SRGBColorSpace; _panTex.wrapS = _panTex.wrapT = THREE.RepeatWrapping; _panTex.anisotropy = 4; return _panTex; }
+const acMat = (c, r = 0.55, m = 0.35) => { const t = MAT({ color: c, roughness: r, metalness: m, map: panelTex() }); return t; };
+const _lathe = (pts, seg = 16) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.rotateX(Math.PI / 2); return g; }; /* lathe axis Y → nose along +Z */
+const _uvs = (g, k) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * k, u.getY(i) * k); return g; }; /* extrude UVs are in metres: one texture tile ≈ 4 m of skin */
+const _plan = (pts, th) => { const sh = new THREE.Shape(); pts.forEach(([x, z], i) => i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)); const g = _uvs(new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: true, bevelThickness: th * 0.3, bevelSize: th * 0.4, bevelSegments: 1 }), 0.25); g.rotateX(-Math.PI / 2); g.translate(0, -th / 2, 0); return g; }; /* flat planform in XZ */
+const _fin = (pts, th) => { const sh = new THREE.Shape(); pts.forEach(([y, z], i) => i ? sh.lineTo(z, y) : sh.moveTo(z, y)); const g = _uvs(new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: false }), 0.25); g.rotateY(-Math.PI / 2); g.translate(th / 2, 0, 0); return g; }; /* vertical fin in YZ */
+function burnerMat() { const c = document.createElement('canvas'); c.width = 32; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,250,230,1)'); gr.addColorStop(0.25, 'rgba(255,170,70,0.9)'); gr.addColorStop(0.7, 'rgba(255,90,30,0.35)'); gr.addColorStop(1, 'rgba(255,60,20,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 128); const t = new THREE.CanvasTexture(c); return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); }
+/* a fading ribbon that follows a point: two crossed strips, so it reads from any angle (contrails, missile smoke) */
+function trailRibbon(n, w, col, op) { const pos = new Float32Array(n * 4 * 3), cl = new Float32Array(n * 4 * 4), idx = []; for (let i = 0; i < n - 1; i++) for (const o of [0, 2]) { const a = i * 4 + o, b = a + 1, c2 = a + 4, d = a + 5; idx.push(a, c2, b, b, c2, d); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cl, 4)); geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true })); m.frustumCulled = false; const pts = [];
+  return { mesh: m, push(p) { pts.unshift(p.clone()); if (pts.length > n) pts.pop(); for (let i = 0; i < n; i++) { const q = pts[Math.min(i, pts.length - 1)] || p, k = i / (n - 1), ww = w * (0.4 + k * 1.6), a = i < pts.length ? op * (1 - k) * Math.min(1, i / 2) : 0;
+      const o = i * 12; pos[o] = q.x - ww; pos[o + 1] = q.y; pos[o + 2] = q.z; pos[o + 3] = q.x + ww; pos[o + 4] = q.y; pos[o + 5] = q.z; pos[o + 6] = q.x; pos[o + 7] = q.y - ww; pos[o + 8] = q.z; pos[o + 9] = q.x; pos[o + 10] = q.y + ww; pos[o + 11] = q.z;
+      for (let v = 0; v < 4; v++) { const c4 = (i * 4 + v) * 4; cl[c4] = col[0]; cl[c4 + 1] = col[1]; cl[c4 + 2] = col[2]; cl[c4 + 3] = a; } }
+    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; } }; }
+function makeJet(big) { /* F-16-style fighter, or a B-52-style heavy bomber for carpet bombing */
+  const g = new THREE.Group(), dark = ksMat(0x25292c, 0.45, 0.6), glassM = MAT({ color: big ? 0x10161c : 0x4a3e22, roughness: 0.04, metalness: 0.95 }), noz = ksMat(0x3a3530, 0.4, 0.8), burns = [];
+  const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  if (!big) { const body = acMat(0x7d858c);
+    add(_lathe([[0, -7.9], [0.5, -7.6], [0.62, -6.6], [0.78, -4], [0.82, -1], [0.78, 1.8], [0.62, 3.8], [0.45, 5.4], [0.22, 6.9], [0.02, 7.9]]), body).scale.set(0.95, 0.85, 1);
+    add(new THREE.SphereGeometry(1, 16, 10), glassM, 0, 0.55, 3.9).scale.set(0.4, 0.42, 1.5);
+    add(new THREE.BoxGeometry(1.0, 0.62, 2.6), body, 0, -0.62, 1.6); add(new THREE.BoxGeometry(0.86, 0.5, 0.06), dark, 0, -0.62, 2.92); /* chin intake */
+    for (const sd of [-1, 1]) { const w = add(_plan([[0, 1.4], [0, -3.4], [4.9, -3.0], [4.9, -2.3]].map(([x, z]) => [x * sd, z]), 0.12), body, sd * 0.55, -0.05, 0);
+      add(_plan([[0, 4.2], [0, 1.3], [0.45, 1.3]].map(([x, z]) => [x * sd, z]), 0.08), body, sd * 0.6, 0.05, 0); /* leading-edge strake */
+      add(_plan([[0, -5.8], [0, -7.5], [2.4, -7.6], [2.4, -7.0]].map(([x, z]) => [x * sd, z]), 0.08), body, sd * 0.5, -0.1, 0);
+      const aim = add(new THREE.CylinderGeometry(0.07, 0.07, 2.8, 8), ksMat(0xdadcd8, 0.4, 0.3), sd * 5.45, -0.02, -2.4); aim.rotation.x = Math.PI / 2; /* wingtip missiles */
+      for (const px of [2.2, 3.4]) { add(new THREE.BoxGeometry(0.08, 0.32, 1.4), dark, sd * px, -0.3, -1.5); const bm = add(_lathe([[0, -1.4], [0.18, -1.2], [0.24, -0.4], [0.24, 0.5], [0.16, 1.1], [0, 1.4]], 10), ksMat(0x4a5040, 0.6, 0.3), sd * px, -0.62, -1.4); } } /* pylons + Mk-84s */
+    add(_fin([[0.5, -4.6], [3.0, -7.0], [3.0, -7.8], [0.5, -7.6]], 0.1), body);
+    const n1 = add(new THREE.CylinderGeometry(0.5, 0.58, 0.9, 14, 1, true), noz, 0, 0, -8.2); n1.rotation.x = Math.PI / 2;
+    const ab = add(new THREE.ConeGeometry(0.46, 4.2, 14, 1, true), burnerMat(), 0, 0, -10.6); ab.rotation.x = -Math.PI / 2; burns.push(ab);
+    const core = add(new THREE.ConeGeometry(0.25, 2, 10, 1, true), burnerMat(), 0, 0, -9.6); core.rotation.x = -Math.PI / 2; burns.push(core);
+    g.userData.tips = [new V3(5.45, 0, -3.6), new V3(-5.45, 0, -3.6)]; g.userData.tail = new V3(0, 0, -9);
+  } else { const body = acMat(0x5a6052, 0.6, 0.3);
+    add(_lathe([[0, -16], [0.8, -15.4], [1.4, -12], [1.6, -4], [1.6, 6], [1.45, 11], [1.1, 13.6], [0.5, 15.2], [0, 15.8]], 18), body).scale.set(0.9, 1.15, 1);
+    add(new THREE.BoxGeometry(1.8, 0.5, 2.2), glassM, 0, 1.25, 12.6);
+    for (const sd of [-1, 1]) { add(_plan([[0, 5.5], [0, -2.5], [19, -11.5], [19, -9]].map(([x, z]) => [x * sd, z]), 0.4), body, sd * 1.2, 1.2, 0);
+      for (const [px, pz] of [[5.2, 1.5], [10.6, -1.3]]) { add(new THREE.BoxGeometry(0.25, 1.1, 2.2), body, sd * px, 0.4, pz); for (const o of [-0.55, 0.55]) { const e = add(_lathe([[0.35, -2], [0.55, -1.6], [0.58, 1.2], [0.48, 1.8], [0.4, 1.9]], 12), dark, sd * px + o, -0.3, pz + 0.4); const ex = add(new THREE.CircleGeometry(0.38, 12), new THREE.MeshBasicMaterial({ color: 0x1a1410 }), sd * px + o, -0.3, pz - 1.62); ex.rotation.y = Math.PI; } }
+      add(_plan([[0, -11], [0, -15], [7, -16.5], [7, -14.6]].map(([x, z]) => [x * sd, z]), 0.25), body, sd * 0.8, 0.6, 0); }
+    add(_fin([[1.2, -9.5], [9, -13.8], [9, -16.2], [1.2, -16]], 0.3), body);
+    g.userData.tips = [new V3(19.5, 1.2, -11), new V3(-19.5, 1.2, -11)]; g.userData.tail = new V3(0, 0, -16);
+  }
+  g.userData.burns = burns; g.traverse(m => { if (m.isMesh && !m.material.blending) m.castShadow = true; }); return g;
 }
+// UAV: MQ-1-style, slender, long straight wings, inverted-V tail, pusher prop — it circles high over the map while yours is up
+function makeUAV() { const g = new THREE.Group(), body = acMat(0x9aa0a4, 0.5, 0.3), dark = ksMat(0x2a2c2e, 0.5, 0.4); const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  add(_lathe([[0, -4.2], [0.25, -4], [0.4, -2.5], [0.45, 0], [0.48, 2.2], [0.38, 3.2], [0.1, 3.8], [0, 3.85]], 12), body).scale.set(0.9, 1, 1);
+  add(new THREE.SphereGeometry(0.28, 10, 8), MAT({ color: 0x15181a, roughness: 0.05, metalness: 0.8 }), 0, -0.35, 2.4);
+  for (const sd of [-1, 1]) { add(_plan([[0, 0.7], [0, -0.3], [7.4, -0.15], [7.4, 0.35]].map(([x, z]) => [x * sd, z]), 0.08), body, sd * 0.4, 0.15, 0); const t = add(_plan([[0, -2.9], [0, -3.9], [2.2, -3.95], [2.2, -3.4]].map(([x, z]) => [x * sd, z]), 0.05), body, sd * 0.2, -0.1, 0); t.rotation.z = sd * -0.75; }
+  const prop = new THREE.Group(); prop.position.z = -4.3; for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.04), dark); b.rotation.z = i * Math.PI / 2; prop.add(b); } g.add(prop);
+  const lt = add(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff2a20 }), 0, -0.5, 0); g.userData = { prop, lt }; return g; }
+const UAVFLY = { g: null, a: 0 };
+function uavTick(dt) { const on = game.uavT > 0 && world && game.state === 'play';
+  if (on && !UAVFLY.g) { UAVFLY.g = makeUAV(); UAVFLY.g.scale.setScalar(1.6); scene.add(UAVFLY.g); UAVFLY.a = Math.random() * 6.28; } if (!UAVFLY.g) return; if (!on) { scene.remove(UAVFLY.g); UAVFLY.g = null; return; }
+  const [x0, z0, x1, z1] = world.L.bounds, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, R = Math.max(40, Math.min(x1 - x0, z1 - z0) * 0.45), g = UAVFLY.g; UAVFLY.a += dt * 14 / R;
+  g.position.set(cx + Math.cos(UAVFLY.a) * R, 95, cz + Math.sin(UAVFLY.a) * R); g.rotation.set(0, Math.atan2(-Math.sin(UAVFLY.a), Math.cos(UAVFLY.a)), 0); g.rotateZ(0.22); g.userData.prop.rotation.z += dt * 60; g.userData.lt.visible = (game.time % 1.2) < 0.12; }
 function makeBomb(big) { const g = new THREE.Group(), m = ksMat(0x2f3529), s = big ? 1.4 : 0.9;
   const b = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.22 * s, 1.1 * s, 4, 8) : new THREE.CylinderGeometry(0.22 * s, 0.22 * s, 1.5 * s, 8), m); g.add(b);
   for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.4 * s, 0.32 * s), m); f.rotation.y = i * Math.PI / 2; f.position.set(Math.cos(i * Math.PI / 2) * 0.16 * s, 0.75 * s, Math.sin(i * Math.PI / 2) * 0.16 * s); g.add(f); }
@@ -41,8 +91,11 @@ function makeBomb(big) { const g = new THREE.Group(), m = ksMat(0x2f3529), s = b
 /* a plane that crosses `over` at time tCross (s from now), heading `dir`, at altitude `alt` */
 function flyover(over, dir, tCross, alt, speed, big, side = 0) {
   const g = makeJet(big), d = dir.clone().normalize(), lat = new V3(-d.z, 0, d.x), base = over.clone().addScaledVector(lat, side); base.y = Math.max(over.y, TH(over.x, over.z)) + alt;
-  g.lookAt(d.x, 0, d.z); scene.add(g); let t = -tCross; const life = 260 / speed;
-  KSFX.push(dt => { t += dt; if (t > life) { scene.remove(g); return false; } g.position.copy(base).addScaledVector(d, t * speed); g.rotation.set(0, Math.atan2(d.x, d.z), big ? 0 : Math.sin(t * 2) * 0.06); return true; });
+  g.lookAt(d.x, 0, d.z); scene.add(g); let t = -tCross; const life = 260 / speed, U = g.userData, trails = [];
+  if (U.tips) for (const tp of U.tips) trails.push([tp, trailRibbon(48, big ? 0.6 : 0.22, [1, 1, 1], big ? 0.55 : 0.45)]); if (U.tail) trails.push([U.tail, trailRibbon(40, big ? 1.4 : 0.7, [0.55, 0.53, 0.5], big ? 0.35 : 0.22)]); for (const [, r] of trails) scene.add(r.mesh); let tk = 0; const wp = new V3();
+  KSFX.push(dt => { t += dt; if (t > life) { scene.remove(g); for (const [, r] of trails) { scene.remove(r.mesh); r.mesh.geometry.dispose(); } return false; } g.position.copy(base).addScaledVector(d, t * speed); g.rotation.set(0, Math.atan2(d.x, d.z), big ? 0 : Math.sin(t * 2) * 0.06);
+    if (U.burns) for (const b of U.burns) { const f = 0.85 + Math.random() * 0.3; b.scale.set(f, 0.9 + Math.random() * 0.25, f); }
+    tk -= dt; if (tk <= 0) { tk = 0.04; g.updateMatrixWorld(); for (const [lp, r] of trails) r.push(wp.copy(lp).applyMatrix4(g.matrixWorld)); } return true; });
   setTimeout(() => { const sp = spatial(over); sfx.boom(sp.dist + 40, sp.pan, 0.12, sp.pos); }, Math.max(0, tCross * 1000 - 300)); }
 /* a bomb that falls onto p, landing exactly at tImpact (s from now) */
 function dropBomb(p, tImpact, big, drift) { const g = makeBomb(big), fall = Math.min(1.6, tImpact), h0 = 9.81 * fall * fall / 2 + 2; let t = 0, born = false; const t0 = tImpact - fall;
@@ -108,17 +161,32 @@ function predTick(dt) {
 
 // ---- Attack helicopter: circles the map, picks visible enemies, fires minigun bursts. Online it streams its position.
 const HELI = { on: false, ghosts: {} };
-function makeHeli() { const g = new THREE.Group(), body = ksMat(0x3c4434, 0.6, 0.3), dark = ksMat(0x1c1f1c, 0.5, 0.5);
-  const cab = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), body); cab.scale.set(1, 0.9, 1.9); g.add(cab);
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 8), ksMat(0x0c1418, 0.1, 0.8)); glass.scale.set(0.9, 0.7, 1); glass.position.set(0, 0.3, 1.7); g.add(glass);
-  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.45, 6, 8), body); boom.rotation.x = Math.PI / 2; boom.position.set(0, 0.4, -4.4); g.add(boom);
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 0.9), body); fin.position.set(0, 1.1, -7.2); g.add(fin);
-  for (const sd of [-1, 1]) { const sk = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 3.6), dark); sk.position.set(sd * 1.1, -1.5, 0); g.add(sk); const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.5, 8), dark); pod.rotation.x = Math.PI / 2; pod.position.set(sd * 1.7, -0.4, 0.6); g.add(pod); }
-  const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.2, 6), dark); gun.rotation.x = Math.PI / 2; gun.position.set(0, -1.1, 2.4); g.add(gun);
-  const rotor = new THREE.Group(); rotor.position.y = 1.6; for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 6.4), dark); b.rotation.y = i * Math.PI / 4 * 2; b.position.set(0, 0, 0); rotor.add(b); }
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(6.4, 28), new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })); disc.rotation.x = -Math.PI / 2; rotor.add(disc); g.add(rotor);
-  const tr = new THREE.Group(); tr.position.set(0.25, 1.2, -7.2); for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.4, 0.12), dark); b.rotation.x = i * Math.PI / 2; tr.add(b); } g.add(tr);
-  g.userData = { rotor, tr }; g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g; }
+function rotorBlurTex() { if (HELI.blurTex) return HELI.blurTex; const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  for (let b = 0; b < 4; b++) { const a0 = b * Math.PI / 2; for (let k = 0; k < 24; k++) { g.strokeStyle = `rgba(30,32,30,${0.05 * (1 - k / 24)})`; g.lineWidth = N * 0.5; g.beginPath(); g.arc(N / 2, N / 2, N * 0.25, a0 - k * 0.05, a0 - k * 0.05 - 0.04, true); g.stroke(); } }
+  g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(N / 2, N / 2, N * 0.05, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(40,40,36,0.25)'; g.lineWidth = 2; g.beginPath(); g.arc(N / 2, N / 2, N / 2 - 3, 0, 7); g.stroke(); /* blade-tip ring */
+  return (HELI.blurTex = new THREE.CanvasTexture(c)); }
+function makeHeli() { /* AH-64-style attack helicopter: narrow fuselage, stepped tandem canopy, engine nacelles, stub wings with rockets + Hellfires, chin gun */
+  const g = new THREE.Group(), body = acMat(0x4a5240, 0.65, 0.25), dark = ksMat(0x1c1f1c, 0.5, 0.5), glassM = MAT({ color: 0x1a242a, roughness: 0.05, metalness: 0.85, flatShading: true });
+  const add = (geo, m, x = 0, y = 0, z = 0, par = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); par.add(o); return o; };
+  add(_lathe([[0, -1.8], [0.55, -1.6], [0.8, -0.8], [0.85, 0.6], [0.75, 2], [0.55, 3.2], [0.3, 4], [0, 4.3]], 12), body).scale.set(0.62, 1, 1);
+  add(new THREE.SphereGeometry(1, 6, 5), glassM, 0, 0.55, 2.5).scale.set(0.42, 0.5, 0.75); add(new THREE.SphereGeometry(1, 6, 5), glassM, 0, 0.85, 1.25).scale.set(0.44, 0.55, 0.8);
+  add(_lathe([[0.55, -7.4], [0.25, -6.8], [0.32, -3], [0.55, -1.6]], 10), body, 0, 0.35, 0).scale.set(0.8, 1, 1); /* tail boom */
+  add(_fin([[0, -6.6], [1.9, -7.5], [1.9, -8.0], [-0.2, -7.6]], 0.12), body, 0, 0.45, 0);
+  for (const sd of [-1, 1]) { const nac = add(_lathe([[0.2, -1.6], [0.42, -1.3], [0.45, 0.6], [0.36, 1.1], [0.3, 1.15]], 12), body, sd * 0.68, 0.75, -0.2); /* engines */
+    add(new THREE.CircleGeometry(0.3, 12), new THREE.MeshBasicMaterial({ color: 0x0c0c0c }), sd * 0.68, 0.75, 0.96);
+    add(_plan([[0, 0.55], [0, -0.45], [1.6, -0.35], [1.6, 0.4]].map(([x, z]) => [x * sd, z]), 0.1), body, sd * 0.45, 0.1, 0.2);
+    const pod = add(new THREE.CylinderGeometry(0.24, 0.24, 1.6, 12), dark, sd * 1.75, -0.28, 0.25); pod.rotation.x = Math.PI / 2; add(new THREE.CircleGeometry(0.22, 12), ksMat(0x0a0a0a, 0.9, 0), sd * 1.75, -0.28, 1.06);
+    for (const [hx, hy] of [[-0.1, -0.12], [0.1, -0.12], [-0.1, -0.38], [0.1, -0.38]]) { const h = add(_lathe([[0, -0.8], [0.08, -0.7], [0.08, 0.6], [0, 0.8]], 8), ksMat(0x3a3e34, 0.5, 0.4), sd * 1.05 + hx, hy - 0.08, 0.3); } /* Hellfire rack */
+    add(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 12), dark, sd * 0.85, -1.25, 1.4).rotation.z = Math.PI / 2; add(new THREE.BoxGeometry(0.08, 0.7, 0.12), dark, sd * 0.75, -0.9, 1.4); /* wheels */
+    add(_plan([[0, -6.9], [0, -7.5], [1.2, -7.5], [1.2, -7.1]].map(([x, z]) => [x * sd, z]), 0.06), body, sd * 0.2, 0.25, 0); }
+  add(new THREE.SphereGeometry(0.24, 10, 8), dark, 0, -0.68, 2.9); const gun = add(new THREE.CylinderGeometry(0.05, 0.06, 1.3, 8), dark, 0, -0.72, 3.5); gun.rotation.x = Math.PI / 2;
+  const rotor = new THREE.Group(); rotor.position.y = 1.75; add(new THREE.CylinderGeometry(0.12, 0.16, 0.6, 10), dark, 0, 1.45, 0); add(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 10), dark, 0, 0, 0, rotor);
+  const bladeM = ksMat(0x1c1e1c, 0.5, 0.4); bladeM.transparent = true; bladeM.opacity = 0.55;
+  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 7.2), bladeM); b.geometry.translate(0, 0, 3.6); b.rotation.y = i * Math.PI / 2; rotor.add(b); }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(7.3, 40), new THREE.MeshBasicMaterial({ map: rotorBlurTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide })); disc.rotation.x = -Math.PI / 2; rotor.add(disc); g.add(rotor);
+  const tr = new THREE.Group(); tr.position.set(0.24, 1.75, -7.6); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.5, 0.16), bladeM); b.rotation.x = i * Math.PI / 4; tr.add(b); }
+  const td = new THREE.Mesh(new THREE.CircleGeometry(0.78, 24), new THREE.MeshBasicMaterial({ map: rotorBlurTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide })); td.rotation.y = Math.PI / 2; tr.add(td); g.add(tr);
+  g.userData = { rotor, tr }; g.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = true; }); return g; }
 function heliStart() {
   SURV.support.shift(); const [x0, z0, x1, z1] = world.L.bounds, c = new V3((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const g = makeHeli(); scene.add(g); Object.assign(HELI, { on: true, g, c, r: Math.max(18, Math.min(x1 - x0, z1 - z0) * 0.32), ang: Math.atan2(player.pos.z - c.z, player.pos.x - c.x), t: 60, hp: 1800, burst: 0, cd: 1.5, tgt: null, look: 0, send: 0, snd: 0, pos: new V3(), st: { shots: 0, hits: 0, seen: 0, blind: 0 }, aa: new Map() });
