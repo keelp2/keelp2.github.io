@@ -4070,10 +4070,12 @@ const SURF = { planks: 'wood', wood: 'wood', crate: 'wood', logwall: 'wood', sta
   concrete: 'concrete', pavement: 'concrete', wallP1: 'concrete', wallP2: 'concrete', wallP3: 'concrete', shutter: 'metal', acunit: 'metal', metalwall: 'metal', hull: 'metal', crane: 'metal', fuel: 'metal', forklift: 'metal', canvas: 'dirt', plasterA: 'concrete', plasterB: 'concrete', floor: 'concrete', hesco: 'sand', sandbag: 'sand', hay: 'dirt', thatch: 'dirt', leaf: 'grass' };
 /* bullet penetration (same rule for you, bots and online players): thin wood and sheet metal let a round through, weakened; concrete, stone,
    brick and anything thick stop it. Returns the exit distance along the ray and the damage left, or null */
-const PEN = { wood: [0.32, 0.55], metal: [0.12, 0.45] };
-function penetrate(box, o, d, tHit) { if (!box || box.barrel || box.board || box.dead) return null; const k = SURF[box.m], P = PEN[k]; if (!P) return null;
+const PEN = { wood: [0.32, 0.55], metal: [0.12, 0.45], concrete: [0.14, 0.35, 1.8], stone: [0.12, 0.3, 1.8], sand: [0.3, 0.3, 2] }; /* [max thickness at power 1, damage kept, min power] */
+/* calibre power (CoD FMJ feel): heavy rounds punch through more and keep more damage; .50 goes through thin concrete */
+function wPower(W) { if (!W) return 1; if (W.id === 'fifty') return 2.2; if (W.pierce) return 1.8; return { SNIPER: 1.6, LMG: 1.4, MARKSMAN: 1.4, AR: 1, SHOTGUN: 0.5, SMG: 0.75, PISTOL: 0.7 }[W.cat] || 1; }
+function penetrate(box, o, d, tHit, pw = 1) { if (!box || box.barrel || box.board || box.dead) return null; const k = SURF[box.m], P = PEN[k]; if (!P || (P[2] && pw < P[2])) return null;
   let tx = Infinity; for (const [dd, oo, a0, a1] of [[d.x, o.x, box.x0, box.x1], [d.y, o.y, box.y0, box.y1], [d.z, o.z, box.z0, box.z1]]) if (Math.abs(dd) > 1e-6) tx = Math.min(tx, ((dd > 0 ? a1 : a0) - oo) / dd);
-  const thick = tx - tHit; return thick > 0 && thick <= P[0] ? { exitT: tx + 0.02, mul: P[1], kind: k } : null; }
+  const thick = tx - tHit, lim = P[0] * (P[2] ? pw / P[2] : pw); return thick > 0 && thick <= lim ? { exitT: tx + 0.02, mul: P[1] * (1 - 0.5 * thick / lim) * Math.min(1.15, pw), kind: k } : null; } /* thicker = less damage left */
 const GROUNDSURF = { dirtroad: 'dirt', grassMud: 'grass', cobble: 'stone', asphalt: 'concrete', sand: 'sand', swampMud: 'dirt', mud: 'dirt' };
 function surfaceAt(x, y, z) {
   if (!world || !world.nav) return 'concrete'; let best = null, by = -1e9;
@@ -4402,7 +4404,7 @@ class Enemy {
       }
       const range = pt >= 0 ? pt : hit.t, [r0, r1, rmin] = W.range, fall = range <= r0 ? 1 : range >= r1 ? rmin : lerp(1, rmin, (range - r0) / (r1 - r0));
       if (!end) end = o.clone().addScaledVector(d, Math.min(range, 120));
-      if (pt < 0 && hit.box && player.alive && (!MP.active || this.netId) && (this.bot || this.target === PLAYER_T) && !isAlly(this, PLAYER_T)) { const pen = penetrate(hit.box, o, d, hit.t);
+      if (pt < 0 && hit.box && player.alive && (!MP.active || this.netId) && (this.bot || this.target === PLAYER_T) && !isAlly(this, PLAYER_T)) { const pen = penetrate(hit.box, o, d, hit.t, wPower(this.W));
         if (pen) { const eo = _eo.copy(o).addScaledVector(d, pen.exitT), h2 = raycast(eo, d, 300, false, this, true), lim = pen.exitT + h2.t, P = player.pos, hh = player.h + 0.07;
           const th = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.2, P.y + hh * 0.8, P.z - 0.2, P.x + 0.2, P.y + hh * 1.02, P.z + 0.2, lim), tb = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.33, P.y, P.z - 0.33, P.x + 0.33, P.y + hh * 0.8, P.z + 0.33, lim);
           const tt = th >= 0 ? th : tb; if (tt > pen.exitT - 0.05) { const f2 = tt <= W.range[0] ? 1 : tt >= W.range[1] ? W.range[2] : lerp(1, W.range[2], (tt - W.range[0]) / (W.range[1] - W.range[0])); hitP = true; headP = headP || th >= 0; dmgP += W.dmg * f2 * (th >= 0 ? 1.6 : 1) * this.dmgMul * pen.mul; } } } /* shot through thin cover */
@@ -6026,7 +6028,7 @@ function fire() {
         if (hit.box.barrel) hit.box.barrel.hit(w.dmg);
         else if (hit.box.board) { hitPane(hit.box.board, w.dmg * (w.pellets ? 1.5 : 1), true); impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); }
         else if (hit.t < 300) { addDecal(_hp, hit.nx, hit.ny, hit.nz, hit.box); if (i < 4) impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); if (i < 3 && Math.random() < 0.6) debris.burst(_hp.x, _hp.y, _hp.z, 2, 2, 0.35, 0.33, 0.3, 0.6, 1, hit.nx, hit.ny, hit.nz);
-          const pen = walls < (w.pierce ? 2 : 1) && penetrate(hit.box, origin, _d, hit.t); /* thin wood / sheet metal: the round punches through, weakened */
+          const pen = walls < (w.pierce ? 2 : 1) && penetrate(hit.box, origin, _d, hit.t, wPower(w)); /* thin wood / sheet metal (and thin concrete for heavy calibres): the round punches through, weakened */
           if (pen) { walls++; const ex = origin.clone().addScaledVector(_d, pen.exitT); if (i < 3) impactFx(ex, _d.x, _d.y, _d.z, hit.box, false); travelled += pen.exitT; origin = ex; dmgMul *= pen.mul * (w.pellets ? 0.7 : 1); ignore = null; pierce++; continue; } }
       }
       break;
