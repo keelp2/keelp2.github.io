@@ -6,8 +6,8 @@ const POTG = { on: false, t: 0, acc: 0, frames: [], ev: [], actors: {}, names: {
 function potgReset() { const on = game.mode === 'botdm' || (MP.active && MP.mode !== 'surv'); Object.assign(POTG, { on, t: 0, acc: 0, frames: [], ev: [], actors: {}, names: {}, nid: 0 }); }
 function potgActor(id, info) { if (!POTG.actors[id]) { POTG.actors[id] = info; for (const n of info.names) POTG.names[n] = id; } }
 function potgRecord(dt) {
-  if (!POTG.on || game.outro || game.introT > 0) return; POTG.t += dt; POTG.acc += dt; if (POTG.acc < 1 / 30) return; POTG.acc -= 1 / 30; if (POTG.acc > 0.1) POTG.acc = 0; /* 30 Hz: smooth enough to replay a flick */
-  if (POTG.frames.length > 30 * 900) POTG.frames.splice(0, 30 * 60); // keep at most 15 minutes
+  if (!POTG.on || game.outro || game.introT > 0) return; POTG.t += dt; POTG.acc += dt; if (POTG.acc < 1 / 60) return; POTG.acc -= 1 / 60; if (POTG.acc > 0.1) POTG.acc = 0; /* 60 Hz, like the screen: replays move exactly like play */
+  if (POTG.frames.length > 60 * 600) POTG.frames.splice(0, 60 * 60); // keep at most 10 minutes
   const a = [], myTeam = MP.active && MP.mode === 'tdm' ? mpTeamOf(PLAYER_T) : 0;
   potgActor('me', { names: ['You', cleanName(settings.name)], name: cleanName(settings.name) + '#' + PROFILE.tag, kind: cls().model, faction: myTeam, seed: PROFILE.id, human: true });
   a.push(['me', player.pos.x, player.pos.y, player.pos.z, player.yaw + Math.PI, player.pitch || 0, player.alive ? 1 : 0, WEAPONS[wst.cur].id, Math.round(wst.ads * 10) / 10, Math.round((player.crouch || 0) * 10) / 10, player.sliding ? 1 : 0]);
@@ -78,7 +78,7 @@ function updatePotg(dt) {
     if (id === G.B.id) { G.hero = { x, y, z, yaw, pitch, snap: lin, ads: lerp(a0[8] || 0, a1[8] || 0, k), crouch: lerp(a0[9] || 0, a1[9] || 0, k), slide: G.slK = damp(G.slK || 0, a0[10] ? 1 : 0, 10, dt) }; G.spd = sp; if (G.vmId !== a0[7] && a0[7]) potgViewmodel(G, a0[7], ((POTG.actors[id] || {}).att || {})[a0[7]]); } }
   for (; G.ei >= 0 && G.ei < POTG.ev.length && POTG.ev[G.ei].t <= G.t; G.ei++) { const e = POTG.ev[G.ei]; if (e.t < G.B.t0) continue; const cp = camera.position;
     if (e.type === 'tr') { const mine = G.hero && Math.hypot(e.a[0] - G.hero.x, e.a[2] - G.hero.z) < 1.6; if (mine) { G.lastTr = { t: e.t, b: e.b }; G.kick = 1; if (G.vm && G.vm.userData.flash) { G.vm.userData.flash.visible = true; setTimeout(() => { if (G.vm) G.vm.userData.flash.visible = false; }, 50); } }
-      spawnTracer(mine && G.vm ? G.vm.localToWorld(new V3(0, 0.03, -0.75)) : new V3(...e.a), new V3(...e.b), 0xffd890, 700, 0.016); const d = Math.hypot(e.a[0] - cp.x, e.a[2] - cp.z); sfx.gun(e.g || 'rifle', { dist: d, pos: { x: e.a[0], y: e.a[1], z: e.a[2] }, vol: 0.9 }); }
+      spawnTracer(mine && G.vm ? camera.localToWorld(G.vm.localToWorld(new V3(0, 0.03, -0.75))) : new V3(...e.a), new V3(...e.b), 0xffd890, 700, 0.016); const d = Math.hypot(e.a[0] - cp.x, e.a[2] - cp.z); sfx.gun(e.g || 'rifle', { dist: d, pos: { x: e.a[0], y: e.a[1], z: e.a[2] }, vol: 0.9 }); }
     else if (e.type === 'blood') { bloodHit(new V3(...e.p), new V3(...e.d), !!e.h); const L = G.lastTr; if (L && e.t - L.t < 0.15 && Math.hypot(e.p[0] - L.b[0], e.p[1] - L.b[1], e.p[2] - L.b[2]) < 1.6) { hitMarker(false, !!e.h); G.lastTr = null; } }
     else if (e.type === 'imp') impactFx(new V3(...e.p), e.n[0], e.n[1], e.n[2], e.b, false);
     else if (e.type === 'ks') { const pts = e.pts.map(q => new V3(q[0], q[1], q[2])), dir = new V3(e.h[0], 0, e.h[1]), mid = pts[Math.floor(pts.length / 2)], carpet = e.k === 'air3';
@@ -91,10 +91,10 @@ function updatePotg(dt) {
     for (let j = hi; j < G.kfx.length; j++) G.kfx[j].visible = false; }
   const H = G.hero; if (!H) return; // through the hero's eyes, with their gun in hand
   const eye = new V3(H.x, H.y + 1.62 - 0.55 * H.crouch - 0.2 * (H.slide || 0), H.z), Wp = WEAPONS[widx(G.vmId || 'rifle')] || WEAPONS[0], adsS = G.adsS = damp(G.adsS == null ? H.ads : G.adsS, H.ads, 7, dt), ads = adsS > 0.5 ? 1 : adsS * 2, scoped = !!Wp.scope && adsS > 0.85; /* smoothed: a bot's aim flag flickers, the scope must not pop in and out */ // exactly what they saw: same aim, stance and zoom
-  if (G.eye && !H.snap && G.eye.distanceToSquared(eye) < 4) { const k = 1 - Math.exp(-dt * 26); G.eye.lerp(eye, k); eye.copy(G.eye); } else G.eye = eye.clone(); /* positional filter on top of the spline: no camera buzz from jittery recordings */
+  if (G.eye && !H.snap && G.eye.distanceToSquared(eye) < 4) { const k = 1 - Math.exp(-dt * 45); G.eye.lerp(eye, k); eye.copy(G.eye); } else G.eye = eye.clone(); /* positional filter on top of the spline: no camera buzz from jittery recordings */
   camera.position.copy(eye); camera.lookAt(eye.x + Math.sin(H.yaw) * 20 * Math.cos(H.pitch), eye.y + Math.sin(H.pitch) * 20, eye.z + Math.cos(H.yaw) * 20 * Math.cos(H.pitch));
   if (H.slide > 0.01) camera.rotateZ(0.11 * H.slide);
-  { const q = camera.quaternion; if (!G.cq || H.snap || G.cq.angleTo(q) > 0.9) G.cq = q.clone(); else G.cq.slerp(q, 1 - Math.exp(-dt * 38)); q.copy(G.cq); } /* a light filter on top: takes the edge off steppy aim without visible lag */
+  { const q = camera.quaternion; if (!G.cq || H.snap || G.cq.angleTo(q) > 0.9) G.cq = q.clone(); else G.cq.slerp(q, 1 - Math.exp(-dt * 60)); q.copy(G.cq); } /* a light filter on top: takes the edge off steppy aim without visible lag */
   camera.fov = settings.fov / lerp(1, Wp.zoom || 1.3, ads); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
   const sc = $('potgScope'); if (sc) sc.style.opacity = scoped ? 1 : 0; G.xh = settings.xhair === 'none' ? 0 : Math.max(0, 1 - G.adsS * 1.6) * (G.spd > 5.5 && G.adsS < 0.2 ? 0.3 : 1); $('xh').style.opacity = G.xh; if (!G.killcam) hitTick(dt);
   const hg = G.ghosts[G.B.id]; if (hg) hg.group.visible = false;
@@ -103,16 +103,20 @@ function updatePotg(dt) {
     try { const hid = []; for (const id in G.ghosts) { const g = G.ghosts[id].group; if (!g.visible) { g.visible = true; hid.push(g); } } for (const m of G.kfx || []) if (!m.visible) { m.visible = true; hid.push(m); }
       const hm = makeHeli(), jt = makeJet(false), bm = makeJet(true), bb = makeBomb(true); for (const o of [hm, jt, bm, bb]) { o.position.copy(camera.position).add(new V3(0, -50, 0)); scene.add(o); }
       renderer.compile(scene, camera); for (const o of [hm, jt, bm, bb]) scene.remove(o); for (const g of hid) g.visible = false; } catch (e) {} }
-  if (G.vm) { G.kick = Math.max(0, (G.kick || 0) - dt * 9); const bob = Math.sin(G.real * 9) * 0.004 * Math.min(1, (G.spd || 0) / 3);
-    const hp = Wp.hip || [0.12, -0.13, -0.36], ap = Wp.adsPos || [0, -0.07, -0.3], aa = G.adsS; G.vm.visible = !scoped;
-    G.vm.position.copy(camera.position); G.vm.quaternion.copy(camera.quaternion); G.vm.translateX(lerp(hp[0], ap[0], aa)); G.vm.translateY(lerp(hp[1], ap[1], aa) + bob * (1 - aa) - G.kick * 0.01); G.vm.translateZ(lerp(hp[2], ap[2], aa) + G.kick * 0.05); G.vm.rotateX(G.kick * 0.08 * (1 - 0.6 * aa)); }
+  if (G.vm) { G.kick = Math.max(0, (G.kick || 0) - dt * 9); const bob = Math.sin(G.real * 9) * 0.006 * Math.min(1, (G.spd || 0) / 3), aa = G.adsS;
+    /* drawn exactly like the live viewmodel: in the viewmodel pass, in camera space, with hip/ADS offsets, walk bob, kick and sway from how fast the hero turns */
+    const q = camera.quaternion, pq = G.pq || (G.pq = q.clone()), dq = pq.clone().invert().multiply(q), e = new THREE.Euler().setFromQuaternion(dq, 'YXZ'); pq.copy(q);
+    G.swX = damp(G.swX || 0, clamp(-e.y * 2.2, -0.05, 0.05), 9, dt); G.swY = damp(G.swY || 0, clamp(-e.x * 2.2, -0.04, 0.04), 9, dt); const sw = 1 - aa * 0.9;
+    const hp = Wp.hip || [0.12, -0.13, -0.36], ap0 = Wp.adsPos || [0, -0.07, -0.3], ap = [ap0[0], G.vmParts && G.vmParts.sightY !== undefined ? -G.vmParts.sightY : ap0[1], ap0[2]]; G.vm.visible = !scoped; /* sights on the screen centre for whatever gun the hero holds */
+    G.vm.position.set(lerp(hp[0], ap[0], aa) + G.swX * sw, lerp(hp[1], ap[1], aa) + bob * (1 - aa) - G.kick * 0.01 + G.swY * sw, lerp(hp[2], ap[2], aa) + G.kick * 0.05);
+    G.vm.rotation.set(G.kick * 0.08 * (1 - 0.6 * aa) - G.swY * 1.2 * sw, G.swX * 2 * sw, G.swX * 1.4 * sw + 0.04 * (H.slide || 0)); }
 }
 function potgViewmodel(G, id, att) { // the hero's weapon, held in first person for the replay
-  if (G.vm) { scene.remove(G.vm); G.vm = null; } G.vmId = id; const i = widx(id); if (i < 0) return;
-  try { const gm = buildGun(id, att || {}, true), g = new THREE.Group(); gm.g.traverse(m => { if (m.isMesh) { m.frustumCulled = false; m.renderOrder = 10; } }); g.add(gm.g); g.userData.flash = gm.flash; if (gm.flash) gm.flash.visible = false; scene.add(g); G.vm = g; } catch (e) { G.vm = null; }
+  if (G.vm) { vmScene.remove(G.vm); G.vm = null; } G.vmId = id; const i = widx(id); if (i < 0) return;
+  try { const gm = buildGun(id, att || {}, true), g = new THREE.Group(); gm.g.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); g.add(gm.g); g.userData.flash = gm.flash; if (gm.flash) gm.flash.visible = false; vmScene.add(g); G.vm = g; G.vmParts = gm; } catch (e) { G.vm = null; }
 }
 function endPotg() {
-  const G = game.potg; if (!G) return; if (G.kfx) for (const m of G.kfx) scene.remove(m); game.potg = null; G.unbind && G.unbind(); if (G.vm) scene.remove(G.vm);
+  const G = game.potg; if (!G) return; if (G.kfx) for (const m of G.kfx) scene.remove(m); game.potg = null; G.unbind && G.unbind(); if (G.vm) vmScene.remove(G.vm); vmRoot.visible = true;
   for (const id in G.ghosts) { const g = G.ghosts[id].group; if (g.parent) g.parent.remove(g); } for (const o of G.hidden) o.group.visible = true;
   $('xh').style.opacity = 0; hud.hitT = 0; $('hit').style.opacity = 0;
   const ov = $('potgov'); if (ov) ov.className = ''; $('hud').classList.remove('cine'); $('hud').classList.remove('potgmode'); $('hud').classList.remove('kcmode');
