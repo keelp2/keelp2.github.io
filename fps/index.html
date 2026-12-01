@@ -350,6 +350,36 @@ img.thumb.tall{height:110px;object-fit:cover}
 .ldinfo{position:absolute;left:48px;bottom:120px;max-width:760px}.ldinfo small{letter-spacing:.3em;color:#ffb27a;font-weight:700}.ldinfo h2{margin:6px 0 8px;font-size:68px;letter-spacing:.1em;font-weight:900;line-height:1}.ldinfo p{color:#c8d0da;font-size:15px;line-height:1.5;margin:0}
 .ldtip{position:absolute;left:48px;right:48px;bottom:62px;font-size:13px;color:#dfe5ec}.ldtip b{color:var(--acc);letter-spacing:.2em;margin-right:8px}
 .ldbar{position:absolute;left:48px;right:48px;bottom:40px;height:4px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}.ldbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .5s ease-out}
+/* ---------- CoD-style HUD skin: no panels, dark fades behind text, condensed numerals, bullet ticks ---------- */
+#hud{--hf:"Bahnschrift","DIN Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+#hud .box{background:none;border:0;border-radius:0;backdrop-filter:none}
+#hud #top{top:10px;gap:2px}#hud #top .box{background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.25));padding:4px 18px 5px;min-width:96px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+#hud #top small{font:600 10px var(--hf);letter-spacing:.22em;color:#c9cfb8}#hud #top b{font:700 22px var(--hf);letter-spacing:.04em;text-shadow:0 1px 3px #000}
+#hud #ammo{right:0;bottom:22px;padding:8px 26px 8px 70px;background:linear-gradient(270deg,rgba(0,0,0,.5),rgba(0,0,0,.28) 60%,rgba(0,0,0,0));min-width:300px}
+#hud #ammo .wn{font:600 13px var(--hf);letter-spacing:.16em;color:#e6e8dc;text-shadow:0 1px 2px #000}
+#hud #ammo .mag{font:700 46px var(--hf);letter-spacing:.02em;text-shadow:0 2px 4px rgba(0,0,0,.8);margin-top:-2px}#hud #ammo .mag span{font:600 20px var(--hf);color:#b7bca8}
+#hud #ammo .mag.low{color:#ff5544;animation:lowammo .9s ease-in-out infinite}@keyframes lowammo{50%{opacity:.55}}
+#rounds{display:flex;justify-content:flex-end;align-items:flex-end;gap:2px;height:20px;margin:4px 0 2px}
+#rounds i{display:block;width:4px;height:16px;background:linear-gradient(180deg,#f4e7b8 0,#f4e7b8 28%,#d8b25a 30%,#c39a43 100%);border-radius:2px 2px 0 0;box-shadow:0 0 1px #000}
+#rounds.sm i{width:2px;height:12px}#rounds.sh i{width:7px;height:15px;background:linear-gradient(180deg,#e04030 0,#c02a20 70%,#d8b25a 72%,#b38a3a 100%);border-radius:1px}
+#rounds i.e{background:rgba(255,255,255,.14)}
+#hud #slots div{font:600 11px var(--hf);letter-spacing:.08em;border:0;border-radius:0;background:rgba(0,0,0,.35);color:#9aa092;padding:2px 7px}#hud #slots div.on{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 -2px 0 #e8e2c0}
+#hud #nades{display:flex;justify-content:flex-end;gap:12px;margin-top:6px}
+#nades .eq{display:inline-flex;align-items:center;gap:3px;font:700 14px var(--hf);color:#f0efe4;text-shadow:0 1px 2px #000}#nades .eq svg{width:18px;height:18px;filter:drop-shadow(0 1px 1px #000)}#nades .eq.no{opacity:.32}
+#hud #hp{left:0;bottom:22px;width:262px;padding:6px 60px 8px 12px;background:linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,0))}
+#hud #hp .lbl{font:600 10px var(--hf);letter-spacing:.2em;color:#c9cfb8;padding-left:10px}#hud #hp .num{font:700 26px var(--hf);padding-left:10px;text-shadow:0 1px 3px #000}
+#hud #hpbar{height:4px;margin:4px 0 0 10px;border-radius:0;background:rgba(255,255,255,.14)}
+#hud #abil{left:0;bottom:96px;width:262px;padding:5px 10px 5px 22px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(0,0,0,0))}#hud #abil b{font:700 13px var(--hf);letter-spacing:.14em}#hud #abil small{font:600 11px var(--hf)}
+#hud #abil.ready{box-shadow:inset 3px 0 0 #8fd3ff}
+#hud #feed{top:auto;right:auto;left:22px;bottom:142px;flex-direction:column-reverse;align-items:flex-start;gap:3px;font:600 15px var(--hf)}
+#hud #feed div{background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(0,0,0,0));border:0;border-left:3px solid transparent;border-radius:0;padding:2px 26px 2px 8px;animation:feedInL .18s ease-out}
+#hud #feed div.me{background:linear-gradient(90deg,rgba(120,80,10,.5),rgba(0,0,0,0));border-left-color:#ffcf6b;box-shadow:none}
+#hud #feed .fw{font:700 11px var(--hf);background:none;color:#e8e2c0;padding:0;letter-spacing:.1em}#hud #feed .fw.fks{background:none;border:0}
+@keyframes feedInL{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+#hud #radar{left:22px;top:14px;border:2px solid rgba(220,224,200,.35);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 4px 18px rgba(0,0,0,.45);background:rgba(14,16,12,.62)}
+#hud #cash{font-family:var(--hf)}#hud #armhint,#hud #hint,#hud #protcue{font-family:var(--hf)}
+#hud #mpsb,#hud #invp{border-radius:0;border:0;border-top:2px solid rgba(232,226,192,.5);background:linear-gradient(180deg,rgba(8,10,8,.86),rgba(8,10,8,.7));font-family:var(--hf);box-shadow:0 10px 40px rgba(0,0,0,.5)}#hud #mpsb h4,#hud #invp h4{font-family:var(--hf);color:#e8e2c0}
+@media (max-width:700px){#hud #feed{bottom:120px}#hud #ammo{min-width:0;padding-left:30px}}
 </style>
 </head>
 <body>
@@ -383,6 +413,7 @@ img.thumb.tall{height:110px;object-fit:cover}
   </div>
   <div id="ammo" class="box">
     <div class="wn" id="wname">AR-7 CARBINE</div>
+    <div id="rounds"></div>
     <div class="mag" id="mag">30 <span>/ 180</span></div>
     <div id="slots"></div>
     <div id="nades">GRENADES ●●</div>
@@ -539,7 +570,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=20261201055251"></script>
+<script src="game.js?v=20261201055655"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>

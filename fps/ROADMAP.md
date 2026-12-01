@@ -86,7 +86,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #58 Soldiers
 - [x] Character detail pass: gear (plate carriers, pouches, helmets with NVG mounts), faces/balaclavas, materials matched to the world lighting — uniforms re-tiled at half the blob size with soft edges, 1991 six-colour 'chocolate chip' rocks (Coalition) / speckle (Guard), woven grain + sun-fade mottling on cloth, vest, belt and helmet (built in idle time, cached); goggles + PVS-7 mount on Coalition assault/breacher helmets, radio + whip antenna on assault, canteens; ghillie suits now frayed alpha-tested jute strips (double density); rifle shouldered and angled so the support hand actually reaches the handguard. `fps/tools/troopstudio.js` (ZOOM=1 / head)
 ### #59 HUD and menus
-- [ ] CoD-style HUD polish (ammo counter, minimap frame, killfeed, hit markers, scorestreak icons) and menu screens (loadout, scoreboard) with the same art direction
+- [x] CoD-style HUD polish (ammo counter, minimap frame, killfeed, hit markers, scorestreak icons) and menu screens (loadout, scoreboard) with the same art direction — panels replaced by dark fades that run off the screen edge, condensed numerals, a row of brass bullet ticks (red shells for shotguns, fine ticks for belt-fed) that empty as you fire, low-ammo pulse, white equipment silhouettes with counts, slanted score strip, killfeed moved bottom-left sliding in from the edge, framed minimap, scoreboard/inventory restyled to match
 ### #60 Ground detail
 - [ ] Ground clutter and wear: debris, litter, puddles, cracks, tyre marks, leaves, kerb rubbish, height-blended dirt at wall bases
 ### #61 Killstreak vehicles

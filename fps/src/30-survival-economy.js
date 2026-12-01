@@ -7,6 +7,12 @@ const ARMORY = {
 };
 const survOn = () => game.mode === 'survival' && world && SURV.stations.length;
 const eqKind = slot => (game.mode === 'survival' && SURV.eq[slot]) || getLO()[slot];
+// HUD equipment icons (white silhouettes, CoD style)
+const EQ_ICON = { frag: '<svg viewBox="0 0 24 24" fill="#eee"><ellipse cx="12" cy="14.5" rx="6.5" ry="7.5"/><rect x="9.5" y="3.5" width="5" height="4" rx="1"/><path d="M14 4.5h3.5l2 6-1.2.4L16.6 6H14z"/><circle cx="7" cy="5" r="2" fill="none" stroke="#eee" stroke-width="1.3"/></svg>',
+  semtex: '<svg viewBox="0 0 24 24" fill="#eee"><rect x="4" y="8" width="16" height="11" rx="1.5"/><rect x="10" y="4" width="4" height="5"/><circle cx="16.5" cy="11.5" r="1.4" fill="#ff3a2a"/></svg>',
+  molotov: '<svg viewBox="0 0 24 24" fill="#eee"><path d="M10 9h4v2l2 3v8H8v-8l2-3z"/><rect x="10.5" y="5.5" width="3" height="3.5"/><path d="M12 1c2 2 2.2 3.2 1 4.8h-2C10 4 10.8 2.6 12 1z" fill="#ffa040"/></svg>',
+  smoke: '<svg viewBox="0 0 24 24" fill="#eee"><rect x="7" y="7" width="10" height="14" rx="1.5"/><rect x="9" y="4" width="6" height="3"/><rect x="7" y="11" width="10" height="2" fill="#777"/></svg>',
+  flash: '<svg viewBox="0 0 24 24" fill="#eee"><rect x="8" y="6" width="8" height="15" rx="1.5"/><rect x="10" y="3" width="4" height="3"/><g fill="#333"><circle cx="10.5" cy="10" r=".9"/><circle cx="13.5" cy="10" r=".9"/><circle cx="10.5" cy="13" r=".9"/><circle cx="13.5" cy="13" r=".9"/><circle cx="10.5" cy="16" r=".9"/><circle cx="13.5" cy="16" r=".9"/></g></svg>' };
 function addCash(n, why) { SURV.cash = Math.max(0, SURV.cash + Math.round(n)); if (n > 0 && why) { const el = document.createElement('div'); el.className = 'xppop cashpop'; el.innerHTML = `<b>+$${Math.round(n)}</b> ${why}`; $('hud').appendChild(el); setTimeout(() => el.remove(), 1500); } }
 function labelSprite(text, col) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'), hex = '#' + new THREE.Color(col).getHexString();
@@ -185,7 +191,10 @@ function updateHUD(dt) {
   if (hudCache.arm !== canArm) { hudCache.arm = canArm; $('armhint').style.opacity = canArm ? 1 : 0; $('armhint').textContent = survOn() ? 'BREAK — SPEND YOUR CASH AT AN ARMORY (FOLLOW THE ICONS)' : 'PRESS B — ARMORY (CHANGE WEAPONS)'; }
   if (hud.blood > 0 || hud.bloodOn) { hud.blood = Math.max(0, (hud.blood || 0) - dt * 0.6); const bo = $('bloodov'); if (bo) bo.style.opacity = String(Math.min(0.6, hud.blood)); hud.bloodOn = hud.blood > 0; }
   if (hud.flashT > 0 || hud.flashOn) { hud.flashT = Math.max(0, hud.flashT - dt); const fo = $('flashov'); fo.style.opacity = String(Math.min(1, hud.flashT / 1.3)); hud.flashOn = hud.flashT > 0; }
-  { const lo = { lethal: eqKind('lethal'), tactical: eqKind('tactical') }; setText('nades', EQUIP[lo.lethal].short + ' ' + '●'.repeat(player.grenades) + '○'.repeat(Math.max(0, cls().nadeMax - player.grenades)) + ' · ' + EQUIP[lo.tactical].short + ' ' + '●'.repeat(player.tacticals || 0)); }
+  { const lo = { lethal: eqKind('lethal'), tactical: eqKind('tactical') }, n = player.grenades | 0, t = player.tacticals | 0;
+    setText('nades', `<span class="eq${n ? '' : ' no'}" title="${EQUIP[lo.lethal].short}">${EQ_ICON[lo.lethal] || EQ_ICON.frag}${n}</span><span class="eq${t ? '' : ' no'}" title="${EQUIP[lo.tactical].short}">${EQ_ICON[lo.tactical] || EQ_ICON.flash}${t}</span>`); }
+  { const key = w.melee ? 'm' : w.id + ':' + s.mag; if (hud.rk !== key) { hud.rk = key; const el = $('rounds'); if (el) { if (w.melee) el.innerHTML = ''; else { const n = Math.min(w.mag, 40), per = w.mag / n, full = Math.ceil(s.mag / per - 1e-6);
+      el.className = w.pellets ? 'sh' : n >= 30 && w.mag > 40 ? 'sm' : ''; let h = ''; for (let i = 0; i < n; i++) h += i < n - full ? '<i class="e"></i>' : '<i></i>'; el.innerHTML = h; } } } }
   // crosshair
   const spread = currentSpread(w), px = Math.tan(spread) * (innerHeight / 2) / Math.tan(camera.fov * Math.PI / 360);
   const gap = 4 + px, xh = $('xh');
