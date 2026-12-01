@@ -5619,7 +5619,7 @@ function startInspect() { const w = WEAPONS[wst.cur]; if (settings.inspect === '
 
 /* Scope picture-in-picture (ACOG): the world is rendered a second time through a narrow camera into a small target, shown on the eyepiece
    under an etched chevron reticle. Only while aiming with the optic, and only when the setting allows (Auto = High/Ultra) */
-const PIP_EYE_ZOOM = 1.25, PIP = { rt: null, cam: new THREE.PerspectiveCamera(20, 1, 0.05, 900), mat: null, ret: null };
+const PIP_EYE_ZOOM = 1.9, PIP = { rt: null, cam: new THREE.PerspectiveCamera(20, 1, 0.05, 900), mat: null, ret: null };
 const pipActive = w => !!w && w.scopeStyle === 'acog' && (settings.pip === 'on' || (settings.pip !== 'off' && HQ));
 function pipLensMat() { if (PIP.mat) return PIP.mat; PIP.rt = new THREE.WebGLRenderTarget(384, 384, { type: THREE.HalfFloatType });
   return PIP.mat = new THREE.MeshBasicMaterial({ map: PIP.rt.texture, depthWrite: true }); }
