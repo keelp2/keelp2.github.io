@@ -140,7 +140,7 @@ function handMesh(C, A, P, r, sgn, opt = {}) { // C grip centre, A grip axis, P 
   const m = new THREE.Mesh(mergeParts(L), gloveMat), pm = new THREE.Mesh(mergeParts(pad), _padMat); m.castShadow = pm.castShadow = false; return [m, pm]; }
 
 /* real gun models (CC0, models/guns/): loaded in the background; until one arrives that gun is built procedurally, then the viewmodels are rebuilt */
-const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb' };
+const GUNMDL = {}, GUNMDL_FILES = { m4: 'models/guns/m4a1.glb', lever: 'models/guns/lever.glb' };
 function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunModelsLoad.on = true;
   for (const [k, f] of Object.entries(GUNMDL_FILES)) window.BP_GLTF.load(f + '?v=1', gl => { gl.scene.traverse(o => { if (o.isMesh && o.material) { o.material.envMapIntensity = 1.1; } }); GUNMDL[k] = gl.scene;
     try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) { console.warn('gun model rebuild', e); } }, undefined, e => console.warn('gun model failed', f, e)); }
@@ -260,7 +260,11 @@ function buildGun(id, att = {}, withHands = true) {
       mz = 0.207; my = 0.034; sightY = 0.061; eject = null; break;
     }
     case 'rifle': case 'dmr': { // AR-15 carbine / SR-25 style marksman
-      if (gid === 'rifle' && GUNMDL.m4) { /* the real M4A1 model (CC0): cm units, muzzle toward -z; fitted so its bore, grip and handguard sit where the hands and sights expect */
+      if (id === 'lever' && GUNMDL.lever) { /* the real lever-action model (CC0): muzzle toward -x, long axis x; rotated, scaled to 0.95 m and fitted to the bore, wrist and fore-end */
+        const k = 0.0052, mg = GUNMDL.lever.clone(true); mg.scale.setScalar(k); mg.rotation.y = -Math.PI / 2; mg.position.set(0, 0.022 - 13.2 * k, 0.03 - 40 * k); g.add(mg); mg.traverse(o => { if (o.isMesh) o.castShadow = true; });
+        sightY = O === 'iron' ? 0.0366 : optic(O, 0.03, 0.03); hands([-0.03, -0.052], [0.334, -0.002]);
+        mz = muzzle(att.muzzle, 0.656, 0.022, 0.008, null); my = 0.022; eject = [0.06, 0.03, 0.02]; parts.model = 'lever'; break; }
+      if (gid === 'rifle' && id !== 'lever' && GUNMDL.m4) { /* the real M4A1 model (CC0): cm units, muzzle toward -z; fitted so its bore, grip and handguard sit where the hands and sights expect */
         const mg = GUNMDL.m4.clone(true); mg.scale.setScalar(0.01); mg.position.set(0, -0.044, -0.16); g.add(mg); mg.updateMatrixWorld(true); let magM = null; const hideRear = O !== 'iron';
         mg.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.name === 'Magazine') magM = o; if (hideRear && /^(Sight|Sight_2|Switch1|Switch2)$/.test(o.name)) o.visible = false; });
         if (magM) { const MG = parts.mag = sub(); MG.attach(magM); extMag(MG, 0.0); }

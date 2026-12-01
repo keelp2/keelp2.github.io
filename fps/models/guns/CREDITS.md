@@ -5,5 +5,6 @@ All CC0 (public domain), from OpenGameArt.org. Converted from FBX to binary glTF
 | File | Source | Author |
 |---|---|---|
 | `m4a1.glb` | [M4A1 Assault Rifle](https://opengameart.org/content/m4a1-assault-rifle) | nisu |
+| `lever.glb` | [Hunting Rifle](https://opengameart.org/content/hunting-rifle) | Lucian Pavel |
 
 The game falls back to its procedural guns for anything without a model, and while a model is still loading.
