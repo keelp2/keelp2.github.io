@@ -32,16 +32,18 @@ function surfaceAt(x, y, z) {
   return GROUNDSURF[world.L.ground] || 'dirt';
 }
 const GAIT = { sneak: { radius: 7, vol: 0.18, bots: 0 }, walk: { radius: 24, vol: 0.62, bots: 9 }, sprint: { radius: 38, vol: 1, bots: 16 } };
+const paceK = speed => clamp((speed - 1.2) / 3.6, 0.3, 1); /* a slow walk (half-stick, aiming) lands softer than a full stride: loudness and hearing range scale with pace */
 function gaitOf(speed, crouched, quiet) { return crouched || quiet ? 'sneak' : speed > 6.9 ? 'sprint' : 'walk'; } /* sneaking is a choice (crouch / Alt), not a speed: a strafing or aiming enemy is still heard */
 // called every frame for a bot / remote player; plays their footstep where you can hear it
 function footTick(ent, dt, speed, crouched, onGround, foe, quiet) {
   if (!onGround || speed < 1.2) { ent.stepAcc = Math.min(ent.stepAcc || 0, 1.4); return; }
   const gait = gaitOf(speed, crouched, quiet); ent.stepAcc = (ent.stepAcc || 0) + speed * dt; if (ent.stepAcc < (gait === 'sprint' ? 2.6 : 1.95)) return; ent.stepAcc = 0;
   const G = GAIT[gait];
-  if (G.bots && ent.bot) noise(ent.pos, G.bots * 0.8, ent);
-  const dx = ent.pos.x - camera.position.x, dy = ent.pos.y + 0.1 - camera.position.y, dz = ent.pos.z - camera.position.z, d = Math.hypot(dx, dy, dz); if (d > G.radius) return;
+  const pk = gait === 'walk' ? paceK(speed) : 1, R = G.radius * (0.55 + 0.45 * pk);
+  if (G.bots && ent.bot) noise(ent.pos, G.bots * 0.8 * pk, ent);
+  const dx = ent.pos.x - camera.position.x, dy = ent.pos.y + 0.1 - camera.position.y, dz = ent.pos.z - camera.position.z, d = Math.hypot(dx, dy, dz); if (d > R) return;
   let muffle = 0; if (!los(camera.position.x, camera.position.y, camera.position.z, ent.pos.x, ent.pos.y + 0.4, ent.pos.z)) muffle = 0.55; if (Math.abs(ent.pos.y - player.pos.y) > 2.4) muffle = Math.max(muffle, 0.7);
-  const fall = Math.pow(1 - d / G.radius, 1.6), sp = spatial(ent.pos);
+  const fall = Math.pow(1 - d / R, 1.6) * pk, sp = spatial(ent.pos);
   sfx.step(surfaceAt(ent.pos.x, ent.pos.y, ent.pos.z), { pan: sp.pan, pos: { x: ent.pos.x, y: ent.pos.y + 0.05, z: ent.pos.z }, vol: G.vol * fall * (foe ? 1.1 : 0.7) * (1 - muffle * 0.45), muffle, gait });
 }
 function noise(p, radius, src) { // like CoD: the nearest two or three react (the third swings wide); anyone already in a fight or holding a spot mostly ignores it
