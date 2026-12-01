@@ -175,6 +175,7 @@ function makeTroopChar(kind, opt, gl, tid, faction) {
   const bones = {}; let bodyMat = null;
   root.traverse(o => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o;
     if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (/fatigue|vest|shirt/i.test(o.material.name || '')) { o.material = o.material.clone(); if (!bodyMat || /shirt/i.test(o.material.name)) bodyMat = o.material; } } });
+  root.traverse(o => { if (o.isMesh && /^skin$/i.test(o.material.name || '')) { o.material = troopSkin(o.material); } });
   root.traverse(o => { if (o.isMesh && o.material.map) { const nm = o.material.name || ''; if (/fatigue/i.test(nm)) { o.material.map = troopFabric(o.material.map, faction, 'cloth'); o.material.roughness = 0.95; if (o.material.normalMap) { o.material.normalMap.repeat.set(2, 2); o.material.normalScale.set(0.8, 0.8); } }
       else if (/vest|pouch|belt|helmet/i.test(nm)) { if (!/fatigue|vest|shirt/i.test(nm)) o.material = o.material.clone(); o.material.map = troopFabric(o.material.map, faction, /helmet/i.test(nm) ? 'helm' : 'gear'); } } });
   if (!bodyMat) root.traverse(o => { if (!bodyMat && o.isMesh) { o.material = o.material.clone(); bodyMat = o.material; } });
@@ -199,7 +200,7 @@ function makeTroopChar(kind, opt, gl, tid, faction) {
 function troopKit(o, tid, f) {
   const H = o.headAcc, C = o.chestAcc, Lm = (c, r = 0.85, m = 0) => MAT({ color: c, roughness: r, metalness: m });
   const add = (par, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; par.add(m); return m; };
-  const blk = Lm(0x1a1a1a, 0.55), rub = Lm(0x222222, 0.9), lens = PHONG({ color: 0x4a5a60, specular: 0xffffff, shininess: 90 }), strap = Lm(f ? 0x2e3020 : 0x5a4e3a, 0.95), cls = tid[1];
+  const blk = Lm(0x1a1a1a, 0.55), rub = Lm(0x222222, 0.9), lens = MAT({ color: 0x1c2a30, roughness: 0.12, metalness: 0.7 }), strap = Lm(f ? 0x2e3020 : 0x5a4e3a, 0.95), cls = tid[1];
   if (!f && (cls === 'a' || cls === 'b')) { // goggles on the helmet band
     for (const sd of [-1, 1]) { add(H, CG.cyl, rub, sd * 0.034, 0.104, 0.112, Math.PI / 2 - 0.45, 0, 0, 0.028, 0.02, 0.024); add(H, CG.cyl, lens, sd * 0.034, 0.108, 0.121, Math.PI / 2 - 0.45, 0, 0, 0.022, 0.004, 0.018); }
     add(H, CG.box, rub, 0, 0.104, 0.115, -0.45, 0, 0, 0.02, 0.012, 0.012); }
@@ -208,6 +209,15 @@ function troopKit(o, tid, f) {
     add(C, CG.cyl, blk, 0.085, 0.28, -0.2, 0, 0, -0.08, 0.005, 0.42, 0.005); add(C, CG.cyl, blk, 0.07, 0.07, -0.2, 0, 0, 0, 0.014, 0.03, 0.014); }
   const can = Lm(f ? 0x3a3e2a : 0x4c5236, 0.9); for (const sd of [-1, 1]) if (sd > 0 || cls === 'h') { add(C, CG.cyl, can, sd * 0.17, -0.34, -0.1, 0, 0, 0, 0.045, 0.08, 0.03); add(C, CG.cyl, blk, sd * 0.17, -0.255, -0.1, 0, 0, 0, 0.018, 0.012, 0.018); }
 }
+// Skin: the MakeHuman export is pale and plasticky under game light. Warm it (sun-weathered field skin), soften the specular, and add a
+// faint red bleed in the shadows that stands in for subsurface scattering. One shared clone per source material.
+const SKINMAT = new Map();
+function troopSkin(m) { if (SKINMAT.has(m)) return SKINMAT.get(m); const k = m.clone(); k.color = new THREE.Color(0xf2d6c4); if (k.roughness !== undefined) { k.roughness = 0.62; k.envMapIntensity = 0.45; }
+  if (k.emissive) { k.emissive = new THREE.Color(0x2a0c06); k.emissiveIntensity = 0.35; } SKINMAT.set(m, k); return k; }
+// Eyes: tiny saccades on the rig's eye bones, so they never stare dead-ahead like a doll (no eyelids in the rig, so no blink: squashing the eyeball showed the socket)
+function eyeTick(o, dt) { const L = o.bones.LeftEye, R = o.bones.RightEye; if (!L || !R) return; const E = o._eye || (o._eye = { l: L.quaternion.clone(), r: R.quaternion.clone(), t: 0, b: rand(1, 4), yaw: 0, pit: 0, ty: 0, tp: 0, q: new THREE.Quaternion(), e: new THREE.Euler() });
+  E.t -= dt; if (E.t <= 0) { E.t = rand(0.4, 2.4); E.ty = rand(-0.18, 0.18); E.tp = rand(-0.08, 0.06); } E.yaw = damp(E.yaw, E.ty, 30, dt); E.pit = damp(E.pit, E.tp, 30, dt);
+  E.e.set(E.pit, E.yaw, 0); E.q.setFromEuler(E.e); L.quaternion.copy(E.l).multiply(E.q); R.quaternion.copy(E.r).multiply(E.q); }
 // Uniform fabric: the models ship flat vector camo with big blobs. Re-tile it at half size with softened edges, add the period
 // detail (1991 six-colour 'chocolate chip' rocks on the Coalition, fine speckle on the Guard), a woven grain and wear. Cached per texture.
 const FABRIC = {};
@@ -333,7 +343,7 @@ function animChar(o, dt, speed, pitch = 0) {
     for (const [k, base, lo, hi] of [['Walk', 1.6, 0.6, 1.7], ['Back', 1.4, 0.6, 1.6], ['StrafeL', 1.5, 0.6, 1.7], ['StrafeR', 1.5, 0.6, 1.7], ['CrouchWalk', 1.3, 0.6, 1.6], ['Run', 5, 0.7, 1.4], ['Sprint', 6.5, 0.8, 1.3]]) if (o.act[k]) o.act[k].timeScale = clamp(speed / base, lo, hi);
     if (o._slSave) { for (const [bn, q] of o._slSave) bn.quaternion.copy(q); o._slSave = null; } /* undo last frame's slide pose (the mixer doesn't rewrite every bone every frame) */
     if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } /* undo last frame's flinch */
-    o.mixer.update(dt); applyHitPose(o, dt);
+    o.mixer.update(dt); applyHitPose(o, dt); if (o.troop && dt > 0) eyeTick(o, dt);
     if (dir && o.act.CrouchIdle) { o.inner.position.y = 0; o._ck = damp(o._ck || 0, (o.crouchK || 0) > 0.45 ? 1 : 0, 9, dt); if (o.gunHolder) { o.gunHolder.position.y = 1.24 - 0.5 * o._ck; o.gunHolder.position.z = (o.troop ? 0.17 : 0.24) + 0.06 * o._ck; } } else { /* the crouch clip lowers the body, so the gun comes down with it */ const c = o.crouchK || 0, B = o.bones; o.inner.position.y = -0.5 * c;
       if (c > 0.01) { for (const sd of ['Left', 'Right']) { if (B[sd + 'UpLeg']) B[sd + 'UpLeg'].rotation.x += CROUCH.u * c; if (B[sd + 'Leg']) B[sd + 'Leg'].rotation.x += CROUCH.l * c; if (B[sd + 'Foot']) B[sd + 'Foot'].rotation.x += CROUCH.f * c; } if (B.Spine) B.Spine.rotation.x += CROUCH.s * c; } }
     if (o.slideK > 0.01 && dir) { const k = o.slideK, B = o.bones; /* slide: lead leg out straight, back leg tucked under, torso leaned back, hips near the floor */
