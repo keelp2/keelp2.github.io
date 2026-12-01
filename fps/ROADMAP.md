@@ -67,7 +67,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 
 ## Batch 3 — biggest remaining visual gaps (added 2026-12-01)
 ### #52 Real gun models
-- [ ] CC0 3D gun models (OpenGameArt) replacing the procedural ones where a good model exists; keep hands, reload/inspect animations, attachments; procedural stays as fallback. Only CC0, credited in fps/models/guns/CREDITS.md
+- [x] CC0 3D gun models (OpenGameArt) replacing the procedural ones where a good model exists; keep hands, reload/inspect animations, attachments; procedural stays as fallback. Only CC0, credited in fps/models/guns/CREDITS.md — completed together with #62: every gun in the game is now a real model.
   - Done: M4A1 (AR-pattern rifles), AKM (AK family), Desert Eagle (.50), 1911-style 9mm pistol, .357 revolver, sawn-off double barrel, lever-action (.45-70), Lee-Enfield (light bolt sniper) — all CC0, fitted with hands/sights/attachments, mags/slides/cylinder animate. Converters: three.js FBX→GLB in the browser; Blender 4 (`--disable-autoexec`) for .blend/.gltf/.obj, rigs baked, JPEG textures ≤1024 px.
   - Checked and rejected (flat-shaded/untextured, worse than the procedural guns): OGA weapons pack MP5/Uzi/shotgun/sniper, MachineGun.fbx, semi-auto shotgun OBJ, smallarms Dragunov/G3, Benelli M1, Sten, Soviet sniper, KSR-29 (no texture in the file), high-poly AK OBJ (single grey mesh). Still procedural: SMGs, LMGs, pump/auto shotguns, .338/.50 snipers, RPG — needs better CC0 sources (Poly Haven has no guns)
 ### #53 Recorded footsteps
@@ -92,7 +92,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #61 Killstreak vehicles
 - [x] Better helicopter, jets, predator missile and UAV models and effects (rotor blur, contrails, missile exhaust) — F-16-style fighters (lathe fuselage, extruded wings/strakes/tailplanes, gold canopy, chin intake, wingtip missiles, Mk-84s on pylons, flickering afterburner), B-52-style bomber (swept wing, paired engine pods), AH-64-style gunship (tandem faceted canopy, engine nacelles, stub wings with rocket pods + Hellfires, chin gun, wheels, 4-blade rotor with a streaked blur disc + tail-rotor blur), all in panel-lined paint; wingtip vapour + engine smoke ribbons behind every jet; UAV now an MQ-1-style drone circling high over the map with a blinking beacon while it's up. The Predator is ridden in first person so its body/exhaust are never in view (unchanged). `fps/tools/ksstudio.js`; `check.js` now flies an airstrike, a carpet bombing and the UAV
 ### #62 Remaining gun models
-- [ ] SMGs, LMGs, pump/auto shotguns, .338/.50, RPG — waiting on a source (Sketchfab account, user-supplied models, or keep procedural)
+- [x] SMGs, LMGs, pump/auto shotguns, .338/.50, RPG — waiting on a source (Sketchfab account, user-supplied models, or keep procedural) — DONE via Sketchfab (user chose it): 24 CC-BY models from TastyTony's consistent game-ready series (MP5K, MP5, UMP45, Vector, P90, Mini Uzi, M249, M240B, RPK, Mossberg 590, Saiga-12K, Remington 870, L115A3, Barrett M82A1, Mk14 EBR, FN FAL, SCAR-H, HK416, M16A4, Sig MCX, AUG A1, AN-94, Beretta 93R, RPG-7) in `models/guns/sf/`, credited in `models/guns/CREDITS.md` and the menu footer. `sfNormalise()` orients any model automatically (long axis → barrel, thin end → muzzle, barrel high/grip low → up) and buildGun fits it over the procedural layout, which still supplies hands, sight line, muzzle point and attachments; procedural optics hide where the model has its own scope. Magazines on these models stay put during reloads for now (#90).
 
 ## Batch 5 — closing the gap to CoD (added 2026-12-01)
 ### #63 Colour grading
@@ -163,3 +163,18 @@ Map rules to design and audit against (from the user's level-design notes): thre
 - [ ] CoD-style loading screen per map: full-bleed map art (a real in-engine render of the map), map name + location + mode, a gameplay tip, objective/intel line, a progress bar that reflects real loading, smooth fade into the match intro
 ### #92 Killcam
 - [ ] Killcam from the killer's eyes: first-person view with their weapon model and aim, slow-motion on the final shot, red "KILLCAM" frame, killer name/weapon card, skippable; final killcam at match end like CoD; works for bots and online
+
+## Batch 9 — replace boxes and code with Sketchfab assets (user request 2026-12-01)
+The Sketchfab API token is saved on the environment (proxy-injected for api.sketchfab.com; downloads come from sketchfab-prod-media.s3.amazonaws.com, already allowed). Only take downloadable models licensed CC0 / CC-BY / CC-BY-SA (never NonCommercial / NoDerivatives / "Standard"), credit each in a CREDITS.md next to the files and the menu footer, keep each GLB small (≤ ~1.5 MB, textures ≤ 1024 px, `conv/bl_any.py`-style Blender conversion with --disable-autoexec), keep collision boxes as they are so gameplay and nav never change, and keep the procedural version as the fallback while a model loads. Search: `curl https://api.sketchfab.com/v3/search?type=models&downloadable=true&q=...` (licence in `license.label`); download: `/v3/models/{uid}/download` → `gltf.url`; convert KHR spec-gloss materials to metal-rough before Blender.
+### #93 Magazines and moving parts on the Sketchfab guns
+- [ ] Split each Sketchfab gun's magazine (and bolt/charging handle/pump where separate) into its own part so reloads drop and insert the real magazine and actions cycle
+### #94 Vehicles
+- [ ] Replace the code-built cars, the tank, forklift, helicopter prop with Sketchfab vehicles (sedans, pickup/technical, Humvee-style, BTR/BMP, wrecks), fitted to the existing collision boxes
+### #95 Props and clutter
+- [ ] Crates, barrels, sandbags, HESCO, jersey barriers, market stalls, furniture, AC units, generators, pallets, tyres, bins: Sketchfab models instanced over the existing boxes
+### #96 Architecture
+- [ ] Building kit pieces (doors, window frames, balconies, roof parts, Middle-Eastern facades, shutters) from Sketchfab to dress the procedural buildings without changing their collision
+### #97 First-person arms and animations
+- [ ] Look for downloadable CC-BY FPS arms rigs and weapon animation sets (reload/inspect/sprint) that can drive the viewmodel; retarget to the game's guns
+### #98 Killstreak and world vehicles
+- [ ] Replace the code-built jet, bomber, attack helicopter, UAV and missile with Sketchfab aircraft
