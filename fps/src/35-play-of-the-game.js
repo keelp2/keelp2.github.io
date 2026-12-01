@@ -130,29 +130,44 @@ function startOutro(res, why, done) {
 }
 function updateOutro(dt) {
   const O = game.outro; O.t += dt;
-  if (O.t > 4.4) { game.outro = null; $('outroov').className = ''; const fin = () => { if (document.pointerLockElement) document.exitPointerLock(); O.done(); const sc = document.querySelector('.screen.on .panel'); if (sc) { sc.classList.remove('fadein'); void sc.offsetWidth; sc.classList.add('fadein'); } animateXP(); }; if (POTG.on) startPotg(fin); else fin(); }
+  if (O.t > 4.4) { if (avatar) avatar.outroPose = null; $('hud').classList.remove('cine'); for (const e of O.squad || []) e.outroHold = e.outroPose = null; game.outro = null; $('outroov').className = ''; const fin = () => { if (document.pointerLockElement) document.exitPointerLock(); O.done(); const sc = document.querySelector('.screen.on .panel'); if (sc) { sc.classList.remove('fadein'); void sc.offsetWidth; sc.classList.add('fadein'); } animateXP(); }; if (POTG.on) startPotg(fin); else fin(); }
 }
+function squadForm(n, back) { /* up to n nearest living squadmates line up either side of you (only bots; spots must be clear ground) */
+  if (!(BD.teams || (MP.active && MP.mode === 'tdm'))) return []; const P = player, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), out = [];
+  const mates = enemies.filter(e => !e.dead && e.bot !== false && e.group && isAlly(PLAYER_T, e)).sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos)).slice(0, n);
+  const slots = [[1.25, -back], [-1.25, -back], [2.4, -back * 2.2], [-2.4, -back * 2.2], [3.5, -back * 3.4]]; let si = 0;
+  for (const e of mates) { while (si < slots.length) { const [r, f] = slots[si++], x = P.pos.x + rx * r + fx * f, z = P.pos.z + rz * r + fz * f, y = P.pos.y;
+      if (Math.abs(TH(x, z) - y) < 0.6 && !anyOverlap(x, y + 0.5, z, 0.3, 1.2) && los(P.pos.x, y + 1.2, P.pos.z, x, y + 1.2, z)) { e.outroHold = { p: new V3(x, TH(x, z), z), yaw: P.yaw + Math.PI + (r > 0 ? -0.12 : 0.12) }; out.push(e); break; } } }
+  return out; }
 function outroCam() {
   if (game.nukeEnd && NUKE.gz) return nukeCam(); // after the final moment: cut to a low, slow orbit that pulls back from your operator (no more floating off into the sky)
-  const O = game.outro; if (!O || O.t < 1.4) return; const P = player, k = smooth(1.4, 4.4, O.t), chest = new V3(P.pos.x, P.pos.y + 1.25, P.pos.z), piv = new V3(P.pos.x, P.pos.y + 1.5, P.pos.z);
+  const O = game.outro; if (!O || O.t < 1.4) return; if (!O.posed) { O.posed = true; const pose = O.res === 'win' ? 'win' : 'lose'; if (avatar) avatar.outroPose = pose; O.squad = squadForm(4, 0.5); for (const e of O.squad) e.outroPose = pose; $('hud').classList.add('cine'); } const P = player, k = smooth(1.4, 4.4, O.t), chest = new V3(P.pos.x, P.pos.y + 1.25, P.pos.z), piv = new V3(P.pos.x, P.pos.y + 1.5, P.pos.z);
   if (O.a0 === undefined) { let best = 0, bs = -1; for (let i = 0; i < 10; i++) { const a = P.yaw + (i - 4.5) * 0.45, v = new V3(-Math.sin(a) * 4.6, 0.7, -Math.cos(a) * 4.6), l = v.length(), h = raycast(piv, v.clone().divideScalar(l), l, false), sc = Math.min(1, h.t / l) - Math.abs(i - 4.5) * 0.02; if (sc > bs) { bs = sc; best = a; } } O.a0 = best; } // prefer a view of your front
-  const a = O.a0 + k * 0.6, dist = lerp(2.4, 4.6, k), hgt = lerp(0.2, 0.75, k), dir = new V3(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(dist).add(new V3(0, hgt, 0)), l = dir.length(); dir.divideScalar(l);
+  const a = O.a0 + k * 0.6, dist = lerp(2.4, 4.6, k) + (O.squad && O.squad.length ? 1.2 * k : 0), hgt = lerp(0.2, 0.75, k), dir = new V3(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(dist).add(new V3(0, hgt, 0)), l = dir.length(); dir.divideScalar(l);
   const h = raycast(piv, dir, l + 0.3, false), allow = Math.max(0.8, Math.min(l, h.t - 0.3)); O.boom = O.boom === undefined ? allow : Math.min(allow, damp(O.boom, allow, 3, 1 / 60));
   camera.position.copy(piv).addScaledVector(dir, O.boom); camera.lookAt(chest); camera.rotation.z = 0; sky.position.copy(camera.position);
 }
 function animateXP() { const b = document.querySelector('#mpover .xpres u, #over .xpres u'); if (!b) return; const w = b.dataset.to || '0'; b.style.transition = 'none'; b.style.width = (b.dataset.from || 0) + '%'; requestAnimationFrame(() => { b.style.transition = 'width 1.6s cubic-bezier(.2,.8,.2,1) .4s'; b.style.width = w + '%'; }); }
 function startIntro(mode, obj) {
   if (settings.intro === false) return; const P = player;
-  game.intro = { t: 0, dur: 5.4, glide: 3.0, last: 4, yaw: P.yaw };
-  game.introT = 5.4; $('hud').classList.add('cine'); $('introMap').textContent = world.def.name; $('introMode').textContent = mode; $('introObj').textContent = obj || ''; $('introov').className = 'on'; $('ifade').style.opacity = 1;
+  game.intro = { t: 0, dur: 5.4, glide: 3.0, last: 4, yaw: P.yaw, sq: 0, sqT: 0 };
+  const sq = squadForm(4, 0.7); if (sq.length) { game.intro.sq = 2.6; game.intro.squad = sq; }
+  game.introT = 5.4 + game.intro.sq; $('hud').classList.add('cine'); $('introMap').textContent = world.def.name; $('introMode').textContent = mode; $('introObj').textContent = obj || ''; $('introov').className = 'on'; $('ifade').style.opacity = 1;
 }
 // Cinematic deploy, one continuous move (no cuts): from high above the area the camera swoops down along a smooth curve and
 // settles exactly into your eyes, then 3-2-1-GO in first person. The start point is chosen for a clear line to your operator
 // (indoors it starts just under the ceiling), and collision can only shorten a smoothed distance, so it never pops.
+function introSquadCam(I, dt) { /* the squad shot: a slow low dolly across the faces of your fireteam, lined up with you, before the deploy swoop */
+  const P = player, k = smooth(0, I.sq, I.sqT), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw); I.showAvatar = true;
+  for (const e of I.squad) e.update(dt); const c = new V3(P.pos.x, P.pos.y + 1.35, P.pos.z); for (const e of I.squad) c.add(new V3(e.pos.x, e.pos.y + 1.35, e.pos.z)); c.divideScalar(I.squad.length + 1);
+  const want = c.clone().addScaledVector(new V3(fx, 0, fz), lerp(5.4, 4.2, k)).addScaledVector(new V3(rx, 0, rz), lerp(-1.6, 1.6, k)).add(new V3(0, lerp(-0.25, 0.05, k), 0)), d = want.clone().sub(c), l = d.length(); d.divideScalar(l);
+  const h = raycast(c, d, l + 0.3, false); camera.position.copy(c).addScaledVector(d, Math.max(1.2, Math.min(l, h.t - 0.3))); camera.lookAt(c.clone().add(new V3(0, 0.05, 0))); camera.fov = 40; camera.updateProjectionMatrix(); sky.position.copy(camera.position); }
 const _bz = (a, b, c, d, t) => { const u = 1 - t; return new V3().addScaledVector(a, u * u * u).addScaledVector(b, 3 * u * u * t).addScaledVector(c, 3 * u * t * t).addScaledVector(d, t * t * t); };
 function updateIntro(dt0) {
   const I = game.intro; if (!I) { game.introT = 0; return; }
   const loading = $('loading').classList.contains('on'), dt = loading ? 0 : Math.min(dt0, 1 / 20); // hold until the loading screen is gone
+  for (const e of enemies) if (!e.dead && !e.outroHold && e.mixer && e.group) { e.group.position.copy(e.pos); e.group.rotation.y = e.yaw; animChar(e, dt, 0, 0); } /* the AI is paused during the intro: everyone else idles instead of standing in their bind pose */
+  if (I.sqT < I.sq) { I.sqT += dt; game.introT = I.dur + I.sq - I.sqT; $('ifade').style.opacity = clamp(1 - smooth(0, 0.5, I.sqT), 0, 1).toFixed(3); introSquadCam(I, dt); if (I.sqT >= I.sq) { for (const e of I.squad) e.outroHold = null; I.showAvatar = false; } return; }
   I.t += dt; game.introT = I.dur - I.t; const P = player, fx = -Math.sin(I.yaw), fz = -Math.cos(I.yaw), rx = Math.cos(I.yaw), rz = -Math.sin(I.yaw);
   const eye = new V3(P.pos.x, P.pos.y + P.h - 0.12, P.pos.z), at = (u, f, r) => new V3(P.pos.x + fx * f + rx * r, P.pos.y + u, P.pos.z + fz * f + rz * r);
   $('ifade').style.opacity = clamp(1 - smooth(0, 0.6, I.t), 0, 1).toFixed(3);

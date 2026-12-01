@@ -327,6 +327,9 @@ function charHit(o, from, head, dmg) { if (!o || !o.group) return; const gp = o.
   const fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz, L = Math.hypot(fw, rt) || 1;
   o.hitK = Math.min(1.4, (o.hitK || 0) * 0.5 + 0.55 + Math.min(dmg || 30, 100) / 120); o.hitFw = fw / L; o.hitRt = rt / L; o.hitHead = !!head; o.hitLeg = !head && Math.random() < 0.3; o.hitArm = Math.random() < 0.5 ? 'Left' : 'Right';
   o.stagK = Math.min(1, (o.stagK || 0) + 0.35 + Math.min(dmg || 30, 100) / 150); } /* the body is also knocked a step away from the shot */
+const OUTROP = { win: [['Spine', 0.12], ['Spine1', 0.1], ['Head', 0.25]], lose: [['Spine', -0.1], ['Spine1', -0.16], ['Spine2', -0.08], ['Head', -0.5]] };
+function outroPoseApply(o) { for (const [n, a] of OUTROP[o.outroPose] || []) { const bn = o.bones[n]; if (!bn) continue; (o._hrSave || (o._hrSave = [])).push([bn, bn.quaternion.clone()]); bn.rotation.x += a * (o.outroSign || OUTROP.sign); } }
+OUTROP.sign = 1;
 function applyHitPose(o, dt) { if (!o.hitK || o.hitK < 0.01 || !o.bones) { if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } return; }
   const k = o.hitK, B = o.bones, back = -o.hitFw, side = o.hitRt; o.hitK = Math.max(0, k - dt * 3.0);
   if (o.inner && !o.dead) { o.stagK = Math.max(0, (o.stagK || 0) - dt * 2.6); const sk = Math.sin(Math.min(1, o.stagK) * Math.PI * 0.5) * 0.11; o.inner.position.x = -(o.hitRt || 0) * sk; o.inner.position.z = -(o.hitFw || 0) * sk; } /* stagger: a step back from the hit, then recover */
@@ -347,6 +350,7 @@ function deathPose(o, k) { const B = o.bones, P = DEATHP[o.deathType] || DEATHP.
   for (const [n, e] of Object.entries(P)) for (const sd of n === 'Spine' || n === 'Spine1' || n === 'Head' ? [''] : ['Left', 'Right']) { const bn = B[sd + n]; if (!bn) continue; const q0 = o._dpSnap.get(bn); if (!q0) continue;
     const mir = sd === 'Right' ? -1 : 1, jit = sd === 'Right' ? 0.85 : 1.1; _hrE.set(e[0] * k * jit, e[1] * k * sgn, e[2] * k * mir * (n === 'Head' ? sgn : 1)); bn.quaternion.copy(q0).multiply(_hrQ.setFromEuler(_hrE)); } }
 function animChar(o, dt, speed, pitch = 0) {
+  if (o.outroPose) { speed = 0; pitch = o.outroPose === 'win' ? 1.05 + Math.sin(performance.now() / 260) * 0.12 : -0.75; } /* end of match: rifle thrown up in a cheer, or lowered */
   if (o.gunHolder) o.gunHolder.rotation.x = (o.gun && !o.gun.forePt ? -0.6 : 0) - pitch;
   if (o.mixer) {
     let st = speed < 0.4 ? 'Idle' : speed < 3.4 ? 'Walk' : 'Run'; const dir = !!o.act.StrafeL; // mocap troops: pick the clip from where you move vs where you face
@@ -358,7 +362,7 @@ function animChar(o, dt, speed, pitch = 0) {
     for (const [k, base, lo, hi] of [['Walk', 1.6, 0.6, 1.7], ['Back', 1.4, 0.6, 1.6], ['StrafeL', 1.5, 0.6, 1.7], ['StrafeR', 1.5, 0.6, 1.7], ['CrouchWalk', 1.3, 0.6, 1.6], ['Run', 5, 0.7, 1.4], ['Sprint', 6.5, 0.8, 1.3]]) if (o.act[k]) o.act[k].timeScale = clamp(speed / base, lo, hi);
     if (o._slSave) { for (const [bn, q] of o._slSave) bn.quaternion.copy(q); o._slSave = null; } /* undo last frame's slide pose (the mixer doesn't rewrite every bone every frame) */
     if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } /* undo last frame's flinch */
-    o.mixer.update(dt); applyHitPose(o, dt); if (o.troop && dt > 0) eyeTick(o, dt);
+    o.mixer.update(dt); applyHitPose(o, dt); if (o.outroPose && o.bones) outroPoseApply(o); if (o.troop && dt > 0) eyeTick(o, dt);
     if (dir && o.act.CrouchIdle) { o.inner.position.y = 0; o._ck = damp(o._ck || 0, (o.crouchK || 0) > 0.45 ? 1 : 0, 9, dt); if (o.gunHolder) { o.gunHolder.position.y = 1.24 - 0.5 * o._ck; o.gunHolder.position.z = (o.troop ? 0.17 : 0.24) + 0.06 * o._ck; } } else { /* the crouch clip lowers the body, so the gun comes down with it */ const c = o.crouchK || 0, B = o.bones; o.inner.position.y = -0.5 * c;
       if (c > 0.01) { for (const sd of ['Left', 'Right']) { if (B[sd + 'UpLeg']) B[sd + 'UpLeg'].rotation.x += CROUCH.u * c; if (B[sd + 'Leg']) B[sd + 'Leg'].rotation.x += CROUCH.l * c; if (B[sd + 'Foot']) B[sd + 'Foot'].rotation.x += CROUCH.f * c; } if (B.Spine) B.Spine.rotation.x += CROUCH.s * c; } }
     if (o.slideK > 0.01 && dir) { const k = o.slideK, B = o.bones; /* slide: lead leg out straight, back leg tucked under, torso leaned back, hips near the floor */

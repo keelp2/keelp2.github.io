@@ -244,7 +244,7 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 5d. Search & Destroy online (round state, lives, plant/defuse sync)
 - [x] 6. Progression — every gun levels up from its own kills (levels 1–7 at 5/15/30/50/80/120 kills) and unlocks attachments (red dot + compensator L2, holo + extended mag L3, suppressor L4, 3× optic L5; "Unlock all" still overrides), level-up toast names what unlocked; per-weapon headshots tracked; camo challenges Desert (25 kills), Woodland (50 kills), Arctic (25 headshots), Gold (100 kills + 50 headshots) with unlock toasts; loadout shows a level bar, locked attachments with their level and a camo row with challenge progress; camos coat the viewmodel on every model type (procedural, real GLB, Sketchfab)
 - [x] 7. Killstreaks: care package, counter-UAV, sentry gun, dogs — `30b-killstreaks2.js`: heli-dropped crate (hold F, random streak), Counter-UAV (radar static online, halves bot hearing offline), tripod sentry (40 m, LOS), 3 pathing attack dogs
-- [ ] 8. Match intro squad shot + win/lose outro cutscene
+- [x] 8. Match intro squad shot + win/lose outro cutscene — squad shot (fireteam lined up beside you, slow low dolly) before the deploy swoop in team modes; outro lines up nearby squadmates, cheering with rifles up on a win, heads down on a loss; HUD hidden; idle bots no longer bind-posed during the intro
 - [ ] 9. Audio: distant battle ambience per map, gunfire echo/slap-back by surroundings
 - [ ] 10. Night/weather variants: night maps with flashlights + NVGs, rain/sandstorm
 - [ ] 11. More maps to the 3-lane rules: small Middle-Eastern village, night port
