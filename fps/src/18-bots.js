@@ -16,6 +16,12 @@ const PLAYER_T = { get team() { return MP.active && MP.mode === 'tdm' ? mpTeamOf
 const SURF = { planks: 'wood', wood: 'wood', crate: 'wood', logwall: 'wood', staves: 'wood', bark: 'wood', metal: 'metal', carpaint: 'metal', gold: 'metal', rune: 'metal', pad: 'metal', container: 'metal', grate: 'metal', tire: 'metal',
   castle: 'stone', stone: 'stone', stonewall: 'stone', flag: 'stone', sandstone: 'stone', brickW: 'stone', cliff: 'stone', rock: 'stone', tiles: 'stone', slate: 'stone', roof: 'stone', hutwall: 'stone',
   concrete: 'concrete', pavement: 'concrete', wallP1: 'concrete', wallP2: 'concrete', wallP3: 'concrete', shutter: 'metal', acunit: 'metal', metalwall: 'metal', hull: 'metal', crane: 'metal', fuel: 'metal', forklift: 'metal', canvas: 'dirt', plasterA: 'concrete', plasterB: 'concrete', floor: 'concrete', hesco: 'sand', sandbag: 'sand', hay: 'dirt', thatch: 'dirt', leaf: 'grass' };
+/* bullet penetration (same rule for you, bots and online players): thin wood and sheet metal let a round through, weakened; concrete, stone,
+   brick and anything thick stop it. Returns the exit distance along the ray and the damage left, or null */
+const PEN = { wood: [0.32, 0.55], metal: [0.12, 0.45] };
+function penetrate(box, o, d, tHit) { if (!box || box.barrel || box.board || box.dead) return null; const k = SURF[box.m], P = PEN[k]; if (!P) return null;
+  let tx = Infinity; for (const [dd, oo, a0, a1] of [[d.x, o.x, box.x0, box.x1], [d.y, o.y, box.y0, box.y1], [d.z, o.z, box.z0, box.z1]]) if (Math.abs(dd) > 1e-6) tx = Math.min(tx, ((dd > 0 ? a1 : a0) - oo) / dd);
+  const thick = tx - tHit; return thick > 0 && thick <= P[0] ? { exitT: tx + 0.02, mul: P[1], kind: k } : null; }
 const GROUNDSURF = { dirtroad: 'dirt', grassMud: 'grass', cobble: 'stone', asphalt: 'concrete', sand: 'sand', swampMud: 'dirt', mud: 'dirt' };
 function surfaceAt(x, y, z) {
   if (!world || !world.nav) return 'concrete'; let best = null, by = -1e9;
@@ -331,6 +337,10 @@ class Enemy {
       }
       const range = pt >= 0 ? pt : hit.t, [r0, r1, rmin] = W.range, fall = range <= r0 ? 1 : range >= r1 ? rmin : lerp(1, rmin, (range - r0) / (r1 - r0));
       if (!end) end = o.clone().addScaledVector(d, Math.min(range, 120));
+      if (pt < 0 && hit.box && player.alive && (!MP.active || this.netId) && (this.bot || this.target === PLAYER_T) && !isAlly(this, PLAYER_T)) { const pen = penetrate(hit.box, o, d, hit.t);
+        if (pen) { const eo = _eo.copy(o).addScaledVector(d, pen.exitT), h2 = raycast(eo, d, 300, false, this, true), lim = pen.exitT + h2.t, P = player.pos, hh = player.h + 0.07;
+          const th = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.2, P.y + hh * 0.8, P.z - 0.2, P.x + 0.2, P.y + hh * 1.02, P.z + 0.2, lim), tb = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.33, P.y, P.z - 0.33, P.x + 0.33, P.y + hh * 0.8, P.z + 0.33, lim);
+          const tt = th >= 0 ? th : tb; if (tt > pen.exitT - 0.05) { const f2 = tt <= W.range[0] ? 1 : tt >= W.range[1] ? W.range[2] : lerp(1, W.range[2], (tt - W.range[0]) / (W.range[1] - W.range[0])); hitP = true; headP = headP || th >= 0; dmgP += W.dmg * f2 * (th >= 0 ? 1.6 : 1) * this.dmgMul * pen.mul; } } } /* shot through thin cover */
       if (pt >= 0) { hitP = true; headP = headP || ph; dmgP += W.dmg * fall * (ph ? 1.6 : 1) * this.dmgMul; }
       else if (hit.enemy && !isAlly(this, hit.enemy) && (bloodHit(o.clone().addScaledVector(d, hit.t), d, hit.head), true)) hit.enemy.damage(W.dmg * fall * (hit.head ? W.head : 1) * (this.bot ? BOT_DMG[settings.botDiff || 'normal'] : 1), hit.head, { x: d.x * 1.5, z: d.z * 1.5 }, this);
       else if (hit.box && hit.t < 300 && i < 2) { _eo.copy(o).addScaledVector(d, hit.t); if (hit.box.barrel) hit.box.barrel.hit(W.dmg); else if (hit.box.board) hitPane(hit.box.board, W.dmg); else if (Math.random() < 0.6) { impactFx(_eo, hit.nx, hit.ny, hit.nz, hit.box, false); if (Math.random() < 0.5) addDecal(_eo, hit.nx, hit.ny, hit.nz); } }

@@ -59,7 +59,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #48 Furnished interiors
 - [x] Tables, chairs, shelves, beds, rugs in enterable buildings (visual, position-hashed, never blocks doorways or changes cover) — every two-storey house: rug, sideboard, corner table + two chairs, crates of belongings downstairs; beds with sheets + pillows, chest of drawers, rug upstairs; all low and against walls, clear of doors and the stairwell. Also stopped grass growing through house floors. `fpshot.js MAP= PITCH=`
 ### #49 Bullet penetration
-- [ ] Thin wood / sheet metal / doors let rounds through with reduced damage; concrete and stone stop them (same rule for bots and online)
+- [x] Thin wood / sheet metal / doors let rounds through with reduced damage; concrete and stone stop them (same rule for bots and online) — `penetrate()`: wood up to 0.32 m thick (55% damage left), metal up to 0.12 m (45%), measured along the ray, one wall per round (two for piercing guns), exit puff; your shots, remote players (they're hit by your local rays) and bot shots at you all use it
 ### #50 Lighting
 - [ ] Warm interior light pools, window light, floating dust motes in sun shafts (Settings switch)
 ### #51 Performance

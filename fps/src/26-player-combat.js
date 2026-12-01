@@ -121,7 +121,7 @@ function fire() {
       rr = (ring + rand(-0.06, 0.06)) * Math.tan(spread);
     } else { a = Math.random() * Math.PI * 2; rr = Math.sqrt(Math.random()) * Math.tan(spread); }
     _d.copy(_f).addScaledVector(_r, Math.cos(a) * rr).addScaledVector(_u, Math.sin(a) * rr).normalize();
-    let origin = _o.clone(), ignore = null, pierce = w.pierce ? 2 : 1, dmgMul = 1, travelled = 0;
+    let origin = _o.clone(), ignore = null, pierce = w.pierce ? 2 : 1, dmgMul = 1, travelled = 0, walls = 0;
     while (pierce-- > 0) {
       const hit = raycast(origin, _d, 300, true, ignore, true);
       _hp.copy(origin).addScaledVector(_d, hit.t);
@@ -142,7 +142,9 @@ function fire() {
       } else if (hit.box) {
         if (hit.box.barrel) hit.box.barrel.hit(w.dmg);
         else if (hit.box.board) { hitPane(hit.box.board, w.dmg * (w.pellets ? 1.5 : 1), true); impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); }
-        else if (hit.t < 300) { addDecal(_hp, hit.nx, hit.ny, hit.nz); if (i < 4) impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); if (i < 3 && Math.random() < 0.6) debris.burst(_hp.x, _hp.y, _hp.z, 2, 2, 0.35, 0.33, 0.3, 0.6, 1, hit.nx, hit.ny, hit.nz); }
+        else if (hit.t < 300) { addDecal(_hp, hit.nx, hit.ny, hit.nz); if (i < 4) impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); if (i < 3 && Math.random() < 0.6) debris.burst(_hp.x, _hp.y, _hp.z, 2, 2, 0.35, 0.33, 0.3, 0.6, 1, hit.nx, hit.ny, hit.nz);
+          const pen = walls < (w.pierce ? 2 : 1) && penetrate(hit.box, origin, _d, hit.t); /* thin wood / sheet metal: the round punches through, weakened */
+          if (pen) { walls++; const ex = origin.clone().addScaledVector(_d, pen.exitT); if (i < 3) impactFx(ex, _d.x, _d.y, _d.z, hit.box, false); travelled += pen.exitT; origin = ex; dmgMul *= pen.mul * (w.pellets ? 0.7 : 1); ignore = null; pierce++; continue; } }
       }
       break;
     }
