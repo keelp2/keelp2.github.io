@@ -9,6 +9,7 @@
 07-realistic-procedural-textures.js
 08-props.js
 08a-detail-props.js
+08b-ground-detail.js
 09-geometry-merge.js
 10-nav-grid.js
 11-world-state.js

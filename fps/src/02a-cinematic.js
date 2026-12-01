@@ -62,7 +62,7 @@ function cinBounce() {
         for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const cl = -1 + (i + 0.5) * 2 / N, rw = 1 - (j + 0.5) * 2 / N, k = (j * N + i) * 4; /* same face layout as three's LightProbeGenerator */
           switch (face) { case 0: dir.set(-1, rw, -cl); break; case 1: dir.set(1, rw, cl); break; case 2: dir.set(-cl, 1, -rw); break; case 3: dir.set(-cl, -1, rw); break; case 4: dir.set(-cl, rw, 1); break; default: dir.set(cl, rw, -1); }
           const l2 = dir.lengthSq(), w = 4 / (Math.sqrt(l2) * l2); dir.normalize(); col.setRGB(buf[k] / 255, buf[k + 1] / 255, buf[k + 2] / 255); /* the cube target holds linear colour */
-          const b = THREE.SphericalHarmonics3.getBasisAt(dir, []); for (let q = 0; q < 9; q++) { sh.coefficients[q].x += b[q] * col.r * w; sh.coefficients[q].y += b[q] * col.g * w; sh.coefficients[q].z += b[q] * col.b * w; } wsum += w; } } }
+          const b = []; THREE.SphericalHarmonics3.getBasisAt(dir, b); for (let q = 0; q < 9; q++) { sh.coefficients[q].x += b[q] * col.r * w; sh.coefficients[q].y += b[q] * col.g * w; sh.coefficients[q].z += b[q] * col.b * w; } wsum += w; } } }
     scene.remove(cc); scene.fog = fogWas; for (const g of hid) g.visible = true; rt.dispose();
     const norm = 4 * Math.PI / wsum; for (const c of sh.coefficients) c.multiplyScalar(norm);
     const probe = new THREE.LightProbe(sh, HQ ? 1.6 : 1.3); scene.add(probe); CIN.probe = probe;

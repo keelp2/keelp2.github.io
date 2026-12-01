@@ -88,7 +88,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #59 HUD and menus
 - [x] CoD-style HUD polish (ammo counter, minimap frame, killfeed, hit markers, scorestreak icons) and menu screens (loadout, scoreboard) with the same art direction — panels replaced by dark fades that run off the screen edge, condensed numerals, a row of brass bullet ticks (red shells for shotguns, fine ticks for belt-fed) that empty as you fire, low-ammo pulse, white equipment silhouettes with counts, slanted score strip, killfeed moved bottom-left sliding in from the edge, framed minimap, scoreboard/inventory restyled to match
 ### #60 Ground detail
-- [ ] Ground clutter and wear: debris, litter, puddles, cracks, tyre marks, leaves, kerb rubbish, height-blended dirt at wall bases
+- [x] Ground clutter and wear: debris, litter, puddles, cracks, tyre marks, leaves, kerb rubbish, height-blended dirt at wall bases — new `08b-ground-detail.js`: canvas-painted cracks, oil stains, tyre tracks, rubbish (paper, cans, cardboard, cigarette butts), gravel, wind-blown sand drifts, fallen leaves, damp patches and rain puddles laid as instanced decals (one draw call per kind, ~300–700 per map). Wall bases get rubbish/gravel/drifts turned to the wall; open ground gets cracks/stains/tracks; each kind only goes on surfaces it belongs on (no cracks on wooden decks, tracks only at street level). Settings → Ground detail (Auto: High/Ultra). Also fixed the bounce-light probe, which had silently failed since three r160 (`getBasisAt` no longer returns its array).
 ### #61 Killstreak vehicles
 - [ ] Better helicopter, jets, predator missile and UAV models and effects (rotor blur, contrails, missile exhaust)
 ### #62 Remaining gun models
