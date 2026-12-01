@@ -396,8 +396,8 @@ function updateGrenades(dt) {
 function detonate(g) {
   const p = g.pos.clone(), k = g.kind || 'frag';
   if (g.brew) { clouds.push({ x: p.x, y: p.y - 0.1, z: p.z, r: 4, t: 5, tick: 0, owner: g.owner }); sfx.play('brew', spatial(p)); return; }
-  if (k === 'molotov') { const sp = spatial(p); sfx.boom(sp.dist + 8, sp.pan, 0.35); sfx.play('slide', { vol: 0.6 }); clouds.push({ x: p.x, y: p.y - 0.1, z: p.z, r: 3.6, t: 6.5, tick: 0, owner: g.owner, fire: true }); noise(p, 25, null); return; }
-  if (k === 'smoke') { const sp = spatial(p); sfx.play('slide', Object.assign({ vol: 0.9 }, sp)); makeSmoke(p); return; }
+  if (k === 'molotov') { const sp = spatial(p); sfx.boom(sp.dist + 8, sp.pan, 0.35); sfx.play('glass', Object.assign({ vol: 0.8 }, sp)); sfx.play('slide', { vol: 0.6 }); debris.burst(p.x, p.y + 0.1, p.z, 18, 4, 0.55, 0.75, 0.55, 0.5, 1.4, 0, 1, 0); try { explosionScorch(p, 2.2); } catch (e) {} /* glass shards, a scorch */ clouds.push({ x: p.x, y: p.y - 0.1, z: p.z, r: 3.6, t: 6.5, tick: 0, owner: g.owner, fire: true }); noise(p, 25, null); return; }
+  if (k === 'smoke') { const sp = spatial(p); sfx.play('slide', Object.assign({ vol: 0.9 }, sp)); makeSmoke(p); for (let i = 0; i < 10; i++) setTimeout(() => spawnPuff(new V3(p.x, p.y + 0.15, p.z), new V3(rand(-1.6, 1.6), rand(0.4, 1.4), rand(-1.6, 1.6)), 0.5, 4, rand(4, 6), [0.8, 0.8, 0.8], 0.6, false, 0.15), i * 250); return; } /* billowing out of the can while the screen forms */
   if (k === 'flash') { flashBang(p, g.owner); return; }
   explosion(p, 6.5 * (g.owner === MP.myId && settings.cls === 'witch' ? 1.2 : 1), 160, g.owner);
 }
@@ -422,6 +422,7 @@ function smokeBlocked(ax, ay, az, bx, by, bz) { // does a sight line pass throug
   return false;
 }
 function flashBang(p, owner) {
+  try { boomLight.position.copy(p); boomLight.position.y += 0.5; boomLight.intensity = 420; spawnPuff(p.clone(), new V3(0, 0.3, 0), 0.4, 6, 0.25, [1, 1, 1], 1, true, 0); } catch (e) {} /* the bang: a white-hot burst that lights the room */
   const sp = spatial(p); sfx.boom(sp.dist * 0.6, sp.pan, 0.55); sfx.play('hit', { vol: 1.6 }); noise(p, 40, null);
   sparks.burst ? sparks.burst(p.x, p.y, p.z, 40, 14, 1, 1, 1, 0.4, 0.3) : 0;
   if (player.alive) { aimBasis(); const d = camera.position.distanceTo(p), dir = p.clone().sub(camera.position).normalize(), facing = Math.max(0, dir.dot(_f));

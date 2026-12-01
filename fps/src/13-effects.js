@@ -141,6 +141,7 @@ function spawnBoom(p, r) {
   boomLight.position.copy(p); boomLight.position.y += 1; boomLight.intensity = 260;
   explosionFx(p, r);
 }
+function explosionScorch(p, R) { /* a scorch mark only (molotov) */ const g = TH(p.x, p.z); if (!scorches.length) explosionFx(new V3(p.x, -500, p.z), 0.1); const m = scorches[scorchI]; scorchI = (scorchI + 1) % scorches.length; m.rotation.set(-Math.PI / 2, 0, Math.random() * 6.28); m.position.set(p.x, g + 0.03, p.z); m.scale.setScalar(R * 2.2); m.visible = true; }
 /* the rest of a CoD-style blast: a rolling fireball that cools to black, a smoke column that hangs, a dust ring racing along the ground,
    chunks thrown out, and a scorch mark left behind */
 const scorches = []; let scorchI = 0;

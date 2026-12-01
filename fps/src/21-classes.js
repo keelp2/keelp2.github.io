@@ -24,16 +24,28 @@ function areaDamage(x, y, z, r, dmg, kb, attacker) { // damages enemies / remote
   }
   return n;
 }
+/* molotov fire: flickering flame billboards carpeting the burn area, a dark smoke plume and a flickering fire light that dies down with it */
+let fireLight = null;
+function fireTick(c, dt) { if (!c.fl) { c.fl = []; c.t0 = c.t; const n = 30; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * c.r * 0.85, x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: nadeFlameTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: 0xffd8a0 })); sp.position.set(x, (typeof TH === 'function' ? TH(x, z) : c.y) + 0.7, z); sp.userData = { s: rand(0.9, 1.8), ph: Math.random() * 6.28 }; fx.add(sp); c.fl.push(sp); }
+    if (!fireLight) { fireLight = new THREE.PointLight(0xff8a3a, 0, 14, 1.6); fx.add(fireLight); }
+    { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,150,50,0.9)'); gr.addColorStop(1, 'rgba(255,80,10,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(c.r * 2.4, c.r * 2.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); gl.rotation.x = -Math.PI / 2; gl.position.set(c.x, (typeof TH === 'function' ? TH(c.x, c.z) : c.y) + 0.04, c.z); fx.add(gl); c.fl.push(gl); gl.userData = { glow: true }; } } /* the ground glows under it */
+  const life = clamp(c.t / Math.min(1.5, c.t0), 0, 1) * clamp((c.t0 - c.t) / 0.25, 0, 1), tt = game.time;
+  for (const f of c.fl) { if (f.userData.glow) { f.material.opacity = life * (0.75 + 0.25 * Math.sin(tt * 13)); continue; } const u = f.userData, fl = 0.75 + 0.25 * Math.sin(tt * 17 + u.ph) + 0.1 * Math.sin(tt * 41 + u.ph * 3); f.scale.set(0.8 * u.s * fl * life + 0.001, 1.5 * u.s * (0.85 + 0.3 * fl) * life + 0.001, 1); f.material.opacity = life; }
+  fireLight.position.set(c.x, c.y + 1, c.z); fireLight.intensity = 14 * life * (0.8 + 0.2 * Math.sin(tt * 23)); if (c.t < 0.05) fireLight.intensity = 0;
+  if (Math.random() < dt * 6 * life) spawnPuff(new V3(c.x + rand(-c.r, c.r) * 0.6, c.y + 1.2, c.z + rand(-c.r, c.r) * 0.6), new V3(rand(-0.2, 0.2), rand(0.6, 1.2), rand(-0.2, 0.2)), 0.6, 2.6, rand(2, 3.2), [0.12, 0.11, 0.1], 0.5, false, 1.2); } /* black smoke */
 function updateClouds(dt) {
   for (let i = clouds.length - 1; i >= 0; i--) {
     const c = clouds[i]; c.t -= dt; c.tick -= dt;
+    if (c.fire) { fireTick(c, dt); }
     if (c.fire) { for (let q = 0; q < 3; q++) sparks.emit(c.x + rand(-c.r, c.r) * 0.75, c.y + 0.1, c.z + rand(-c.r, c.r) * 0.75, rand(-0.3, 0.3), rand(1.5, 3.5), rand(-0.3, 0.3), 1, rand(0.35, 0.6), 0.1, rand(0.4, 0.8), -0.2); if (Math.random() < 0.3) debris.emit(c.x + rand(-c.r, c.r) * 0.6, c.y + 1, c.z + rand(-c.r, c.r) * 0.6, 0, 1.2, 0, 0.15, 0.14, 0.13, 2, -0.1); }
     else if (Math.random() < 0.7) debris.emit(c.x + rand(-c.r, c.r) * 0.8, c.y + rand(0, 1.2), c.z + rand(-c.r, c.r) * 0.8, rand(-0.3, 0.3), rand(0.2, 0.8), rand(-0.3, 0.3), 0.35, 0.8, 0.25, 1.4, -0.05);
     if (c.tick <= 0) { c.tick = 0.25;
       if (c.owner === MP.myId || c.owner === 'player' || !MP.active) { const n = areaDamage(c.x, c.y + 0.8, c.z, c.r, (c.fire ? 32 : 25) * 0.25, 0, 'player'); if (n) hitMarker(false, false, c.fire ? 'fire' : 'nade'); }
       if (c.owner !== MP.myId && player.alive && Math.hypot(player.pos.x - c.x, player.pos.z - c.z) < c.r && Math.abs(player.pos.y - c.y) < 2.5) damagePlayer(25 * 0.25 * (c.owner ? 1 : 0), null, c.owner);
     }
-    if (c.t <= 0) clouds.splice(i, 1);
+    if (c.t <= 0) { if (c.fl) for (const f of c.fl) fx.remove(f); clouds.splice(i, 1); }
   }
 }
 if (!CLASSES[settings.cls]) settings.cls = 'assault';
