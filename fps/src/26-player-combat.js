@@ -8,6 +8,7 @@ function damagePlayer(d, from, attacker, head) {
   if (!player.vT || game.time - player.vT > 0.4) { player.vT = game.time; sfx.voice(d > 35 ? 'hurt' : 'pain', { self: true, pitch: settings.vpitch || (settings.vpitch = rand(100, 140)), vol: 0.8 }); }
   rumble(0.6, 0.8, 160); player.hp -= d; player.lastDmgT = 0; if (settings.blood !== false) hud.blood = Math.min(1, (hud.blood || 0) + d / 60); player.regenCap = Math.max(25, Math.ceil(player.hp / 25) * 25);
   hud.vig = Math.min(1, hud.vig + d / 35); game.shake = Math.min(1, game.shake + d / 120);
+  { const fk = Math.min(1, d / 30) * (wst.ads > 0.5 ? 0.6 : 1); player.pitch = clamp(player.pitch + 0.011 * fk, -1.5, 1.5); player.yaw += rand(-0.009, 0.009) * fk; camPunch.v += rand(-1.6, 1.6) * fk; } /* flinch: getting shot knocks your aim, less when aiming down sights */
   sfx.play('hurt', { vol: 0.7 });
   if (from) { const a = Math.atan2(from.x - player.pos.x, from.z - player.pos.z); addDmgDir(a); }
   if (player.hp <= 0 && MP.active && MP.mode === 'surv') { if (!player.downed) goDown(); else { player.bleedT -= d * 0.15; } player.hp = 1; return; }

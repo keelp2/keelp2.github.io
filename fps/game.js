@@ -382,7 +382,8 @@ const sfx = {
     this.musicBus = c.createGain(); this.musicBus.gain.value = settings.music;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.18;
     const tame = c.createBiquadFilter(); tame.type = 'highshelf'; tame.frequency.value = 7500; tame.gain.value = -5; // less hiss and fizz, easier on the ears
-    this.sfxBus.connect(tame); tame.connect(comp); comp.connect(c.destination); { const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 14; lim.attack.value = 0.003; lim.release.value = 0.18; this.musicBus.connect(lim); lim.connect(c.destination); } /* the music gets its own limiter: stacked synth voices used to clip (the grainy sound) */
+    this.deafF = c.createBiquadFilter(); this.deafF.type = 'lowpass'; this.deafF.frequency.value = 22000; this.deafF.Q.value = 0.5; /* shell shock: everything muffles after a close blast */
+    this.sfxBus.connect(this.deafF); this.deafF.connect(tame); tame.connect(comp); comp.connect(c.destination); { const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 14; lim.attack.value = 0.003; lim.release.value = 0.18; this.musicBus.connect(lim); lim.connect(c.destination); } /* the music gets its own limiter: stacked synth voices used to clip (the grainy sound) */
     this.verb = c.createConvolver(); this.verb.buffer = this.impulse(2.4, 2.8); this.verbIn = c.createGain(); this.verbIn.gain.value = 0.55;
     /* two spaces: the long open-air tail outside, a short dense room under a roof; listen() crossfades them as you walk in and out */
     this.room = c.createConvolver(); this.room.buffer = this.impulse(0.75, 2.2, 14); this.gOut = c.createGain(); this.gRoom = c.createGain(); this.gRoom.gain.value = 0;
@@ -498,8 +499,12 @@ const sfx = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + sec); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + sec + 0.1);
     const b = this.sfxBus.gain; b.cancelScheduledValues(t); b.setValueAtTime(settings.volume * 0.15, t + 0.02); b.linearRampToValueAtTime(settings.volume, t + sec);
   },
+  deafen(sec) { if (!this.ok() || !this.deafF) return; const c = this.ctx, t = c.currentTime, f = this.deafF.frequency; /* CoD shell shock: the world goes dull and a high ring fades out */
+    f.cancelScheduledValues(t); f.setValueAtTime(Math.min(f.value, 650), t); f.exponentialRampToValueAtTime(1600, t + sec * 0.6); f.exponentialRampToValueAtTime(22000, t + sec);
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = 3700 + Math.random() * 400; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 * settings.volume, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + sec + 0.1); },
   boom(dist = 0, pan = 0, big = 1, pos = null) {
-    if (!this.ok()) return; const far = clamp(dist / 120, 0, 1);
+    if (!this.ok()) return; if (dist < 9 && typeof player !== 'undefined' && player.alive) this.deafen(clamp((9 - dist) / 9 * 3.2 * Math.min(1.4, big), 0.8, 3.5)); const far = clamp(dist / 120, 0, 1);
     const dest = this.chain(pan, 0.45 + far * 0.5, far > 0.02 ? 6000 - far * 5200 : 0, big / (1 + dist * 0.02), pos), t = this.ctx.currentTime + (dist > 15 ? Math.min(1.2, dist / 343) : 0);
     if (this.sample(far > 0.5 ? 'explosion_far' : 'explosion', dest, t) || this.sample('explosion', dest, t)) return;
     this.nz(dest, { t, dur: 0.05, type: 'highpass', f: 1500, g: 0.9 * (1 - far) });
@@ -5881,6 +5886,7 @@ function damagePlayer(d, from, attacker, head) {
   if (!player.vT || game.time - player.vT > 0.4) { player.vT = game.time; sfx.voice(d > 35 ? 'hurt' : 'pain', { self: true, pitch: settings.vpitch || (settings.vpitch = rand(100, 140)), vol: 0.8 }); }
   rumble(0.6, 0.8, 160); player.hp -= d; player.lastDmgT = 0; if (settings.blood !== false) hud.blood = Math.min(1, (hud.blood || 0) + d / 60); player.regenCap = Math.max(25, Math.ceil(player.hp / 25) * 25);
   hud.vig = Math.min(1, hud.vig + d / 35); game.shake = Math.min(1, game.shake + d / 120);
+  { const fk = Math.min(1, d / 30) * (wst.ads > 0.5 ? 0.6 : 1); player.pitch = clamp(player.pitch + 0.011 * fk, -1.5, 1.5); player.yaw += rand(-0.009, 0.009) * fk; camPunch.v += rand(-1.6, 1.6) * fk; } /* flinch: getting shot knocks your aim, less when aiming down sights */
   sfx.play('hurt', { vol: 0.7 });
   if (from) { const a = Math.atan2(from.x - player.pos.x, from.z - player.pos.z); addDmgDir(a); }
   if (player.hp <= 0 && MP.active && MP.mode === 'surv') { if (!player.downed) goDown(); else { player.bleedT -= d * 0.15; } player.hp = 1; return; }

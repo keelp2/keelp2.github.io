@@ -232,3 +232,17 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] Players react more when shot and when they die, like CoD — done: hits are ~1.5× stronger (spine snap + twist away from the shot, headshot whip, a random arm jerks, 30% leg-buckle) plus a visible stagger step away from the shooter; deaths now pose the limbs from the last frame as the body goes down — headshot = crumple to the knees then topple, shot from the front = step back and fall back with arms flung, from behind = pitch forward face-down, 22% spin-outs, explosions throw the body in a tumbling arc (stopped by walls, ~3 m) using the real blast centre. Replays use the same death poses. Checked with staged deaths filmed side-on.
 - [x] M4 moving parts: the BarcodeGames pack turned out unusable (clip timings off by ~10×, bare-skin arms of its own, rig axes unlike ours) — instead the game's own M4A1 model's separate parts are driven: the bolt face cycles in the ejection port on every shot and locks back on empty, the dust cover flips open on the first shot and stays open, the trigger moves, and the charging handle racks on empty reloads (checked on port close-ups)
 - [x] Online players die with the same CoD reactions as bots (crumple on headshots, fall back/forward from the shot direction, spin-outs, limb collapse) instead of the old stiff tip-over
+
+### #107 Next batch (user: "add them all to the list and as always keep going down the list")
+- [x] 1. Player hit feedback — aim flinch on every hit (pitch kick + yaw jitter scaled by damage, 40% less when aiming down sights) on top of the existing blood edges, damage-direction arrows and shake; explosions within 9 m muffle all game sound through a lowpass that opens back up over 0.8–3.5 s with a fading high ring (CoD shell shock)
+- [ ] 2. Bodies slump off ledges/stairs (no floating bodies on edges; fall settles to the ground under the body)
+- [ ] 3. Bullet penetration for all guns through thin walls/wood/doors/glass with per-material resistance (+ impact FX on exit)
+- [ ] 4. Weapon handling: ADS move speed, sprint-out ready delay, post-sprint sway, sniper hold-breath (Shift while scoped)
+- [ ] 5. Modes: Domination (3 flags), Kill Confirmed (dog tags), Search & Destroy (bomb, one life) — Bot Deathmatch + online
+- [ ] 6. Progression: weapon levels unlock attachments by use; camo challenges
+- [ ] 7. Killstreaks: care package, counter-UAV, sentry gun, dogs
+- [ ] 8. Match intro squad shot + win/lose outro cutscene
+- [ ] 9. Audio: distant battle ambience per map, gunfire echo/slap-back by surroundings
+- [ ] 10. Night/weather variants: night maps with flashlights + NVGs, rain/sandstorm
+- [ ] 11. More maps to the 3-lane rules: small Middle-Eastern village, night port
+- [ ] 12. Performance pass on the busiest maps (batch props, draw distance on Medium, profile Bazaar/Crossroads)
