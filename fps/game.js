@@ -7818,9 +7818,13 @@ class Remote {
     this.yaw = a.yaw + angDiff(a.yaw, b.yaw) * Math.min(k, 1); this.h = (b.h / 1.75) * 1.82 * this.s;
     const alive = b.alive;
     if (alive && this.dead) { this.dead = false; this.group.rotation.x = 0; this.bodyMat.color.setHex(this.baseColor); }
-    if (!alive && !this.dead) { this.dead = true; this.deadT = 0; this.fallDir = Math.random() < 0.5 ? 1 : -1; this.bodyMat.color.multiplyScalar(0.5); }
+    if (!alive && !this.dead) { this.dead = true; this.deadT = 0; this.fallDir = Math.random() < 0.5 ? 1 : -1; this.bodyMat.color.multiplyScalar(0.5); this._dpSnap = null; this.deathSide = Math.random() < 0.5 ? 1 : -1; this.deathYaw0 = this.group.rotation.y; this.spinDir = Math.random() < 0.5 ? 1 : -1;
+      const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const fw = Math.sin(yaw) * (f.x - gp.x) + Math.cos(yaw) * (f.z - gp.z); this.fallDir = fw > 0 ? 1 : -1; } /* same death reactions as bots */
+      this.deathType = this.hitHead ? (Math.random() < 0.75 ? 'crumple' : 'back') : Math.random() < 0.22 ? 'spin' : this.fallDir > 0 ? 'back' : 'front'; }
     this.group.visible = alive || this.deadT < 2.5;
-    if (this.dead) { this.deadT += dt; this.group.rotation.x = -this.fallDir * Math.min(1, this.deadT / 0.5) * 1.45; }
+    if (this.dead) { this.deadT += dt; const t = this.deadT, ty = this.deathType, buck = ty === 'crumple' ? 0.32 : ty === 'back' ? 0.08 : 0.16, fall = ty === 'crumple' ? 0.75 : 0.5, k = smooth(buck, buck + fall, t);
+      this.group.rotation.x = -this.fallDir * k * (ty === 'crumple' ? 1.25 : 1.5); if (ty === 'spin') this.group.rotation.y = this.deathYaw0 + this.spinDir * smooth(0, 0.6, t) * 2.2;
+      if (this.inner) this.inner.position.y = -smooth(0, buck + 0.25, t) * (ty === 'crumple' ? 0.55 : 0.35) * (1 - k * 0.6); if (this.bones) deathPose(this, smooth(0, ty === 'crumple' ? 0.35 : 0.5, t)); }
     else { this.downed = !!b.dn; this.dnK = damp(this.dnK || 0, this.downed ? 1 : 0, 5, dt); this.group.rotation.x = this.dnK * 1.2; if (this.downed) this.crouchK = 1; } // downed: on the ground, propped on an elbow
     const sp = Math.hypot(this.pos.x - px, this.pos.z - pz) / Math.max(dt, 1e-3);
     this.spS = lerp(this.spS || 0, Math.min(sp, 10), Math.min(1, dt * 8)); if (alive) footTick(this, dt, this.spS, b.h < 1.45, Math.abs(this.pos.y - (this.lastY === undefined ? this.pos.y : this.lastY)) < 0.08 || this.spS > 0, true, this.spS < 4 && !(this.lastAd > 0.5)); /* remotes don't send Alt: slow and not aiming reads as a quiet walk */ this.lastY = this.pos.y;
@@ -7837,7 +7841,7 @@ class Remote {
   damage(d, head, impulse, attacker) {
     if (this.dead) return false;
     if (attacker && attacker.netId) { netSend({ t: 'hit', to: this.id, dmg: Math.round(d), head: !!head, w: attacker.W ? attacker.W.id : 'rifle', by: attacker.netId }); return false; }
-    netSend({ t: 'hit', to: this.id, dmg: Math.round(d), head: !!head, w: game.ksKind ? game.ksKind : game.nadeDmg ? 'nade' : WEAPONS[wst.cur].id }); this.flashT = 0.12; charHit(this, camera.position, head, d);
+    netSend({ t: 'hit', to: this.id, dmg: Math.round(d), head: !!head, w: game.ksKind ? game.ksKind : game.nadeDmg ? 'nade' : WEAPONS[wst.cur].id }); this.flashT = 0.12; charHit(this, camera.position, head, d); this.lastHitFrom = camera.position.clone();
     if (!this.vT || game.time - this.vT > 0.45) { this.vT = game.time; const sp = spatial(this.pos); sfx.voice('pain', { pos: sp.pos, vol: sp.vol * 1.6, pitch: 95 + (hashStr(String(this.id)) % 60) }); } return false;
   }
 }
