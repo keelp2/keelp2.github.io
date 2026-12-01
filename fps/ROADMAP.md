@@ -68,6 +68,7 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ## Batch 3 — biggest remaining visual gaps (added 2026-12-01)
 ### #52 Real gun models
 - [ ] CC0 3D gun models (OpenGameArt) replacing the procedural ones where a good model exists; keep hands, reload/inspect animations, attachments; procedural stays as fallback. Only CC0, credited in fps/models/guns/CREDITS.md
+  - Done so far: M4A1 (AR-pattern rifles), AKM (AK family, mag split for reloads), Desert Eagle (.50 pistol, rig baked, slide + mag animate), lever-action (.45-70), Lee-Enfield (light bolt sniper). Converters: three.js FBX→GLB in the browser, Blender 4 (`--disable-autoexec`) for .blend. Still procedural: SMGs, LMGs, shotguns, .338/.50 snipers, 9mm pistol, revolver — the OGA SMG/shotgun files were untextured/low quality; next look for textured CC0 ones
 ### #53 Recorded footsteps
 - [ ] CC0 footstep recordings per surface (concrete, wood, dirt/grass, metal) through the existing step system
 ### #54 Viewmodel lighting
