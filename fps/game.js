@@ -1197,6 +1197,13 @@ const PG = {
   trunk: (() => { const g = new THREE.CylinderGeometry(0.62, 1, 1, 16, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 5 + y * 3) * 0.06 + Math.sin(a * 11 - y * 7) * 0.03; p.setXYZ(i, x * k + Math.sin(y * 4) * 0.04, y, z * k); } g.computeVertexNormals(); return g; })(), /* fluted, slightly crooked bark trunk */
 };
 /* boulders: low-frequency lumps + a few flat fracture faces + a flattened, buried base, so they read as weathered stone, not shards */
+/* car body shells: a side profile (bonnet, windscreen rake, roof, boot) extruded across the width with rounded edges; the glasshouse inset */
+const CARG = (() => { const prof = [[-2.2, 0.32], [2.2, 0.32], [2.24, 0.62], [2.12, 0.8], [0.95, 0.88], [0.55, 0.9], [-1.35, 0.92], [-2.1, 0.86], [-2.24, 0.62]];
+  const sh = new THREE.Shape(); prof.forEach(([z, y], i) => i ? sh.lineTo(z, y) : sh.moveTo(z, y));
+  const body = new THREE.ExtrudeGeometry(sh, { depth: 1.66, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 3, curveSegments: 4 }); body.translate(0, 0, -0.83); body.rotateY(-Math.PI / 2); /* profile x → world z */
+  const gp = [[0.85, 0.9], [-1.25, 0.92], [-1.0, 1.4], [0.2, 1.42]], gs = new THREE.Shape(); gp.forEach(([z, y], i) => i ? gs.lineTo(z, y) : gs.moveTo(z, y));
+  const glass = new THREE.ExtrudeGeometry(gs, { depth: 1.42, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2 }); glass.translate(0, 0, -0.71); glass.rotateY(-Math.PI / 2);
+  const arch = new THREE.TorusGeometry(0.4, 0.05, 6, 16, Math.PI); arch.rotateY(Math.PI / 2); return { body, glass, arch }; })();
 const ROCKS = [0, 1, 2].map(j => { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, R = seeded(31 + j * 17), f = [0, 1, 2].map(() => new V3(R() - 0.5, R() * 0.6, R() - 0.5).normalize()), ph = [R() * 6, R() * 6, R() * 6];
   for (let i = 0; i < p.count; i++) { const v = new V3(p.getX(i), p.getY(i), p.getZ(i)); let k = 1 + 0.16 * Math.sin(v.x * 2.1 + ph[0]) * Math.sin(v.z * 1.7 + ph[1]) + 0.08 * Math.sin(v.y * 4.3 + ph[2]) + 0.03 * Math.sin(v.x * 9 + v.z * 7);
     v.multiplyScalar(k); for (const n of f) { const d = v.dot(n) - 0.72; if (d > 0) v.addScaledVector(n, -d); } if (v.y < -0.35) v.y = -0.35 + (v.y + 0.35) * 0.2; p.setXYZ(i, v.x, v.y, v.z); }
@@ -1289,10 +1296,13 @@ const PROPT = {
     const nf = 11 + Math.floor(rand(0, 4)); for (let i = 0; i < nf; i++) { const a = i / nf * 6.283 + rand(-0.2, 0.2); frond(a, rand(0.15, 0.55), rand(3.2, 4.2), rand(0.85, 1.1), tint(lc, 0.12), rand(0.55, 0.85)); }
     for (let i = 0; i < 4; i++) frond(rand(0, 6.283), -1.1, 2.6, 0.7, tint(0x8a6a3a, 0.12), 0.15); /* dead fronds hanging against the trunk */
     return out; },
-  car: p => { const c = new THREE.Color(p.c || 0x6a1c1c), out = [['carpaint', PG.box, M4(0, 0.62, 0, 0, 0, 0, 1.85, 0.62, 4.3), c], ['carpaint', PG.box, M4(0, 1.18, -0.2, 0, 0, 0, 1.6, 0.52, 2.1), c],
-      [p.burnt ? 'burnt' : 'carglass', PG.box, M4(0, 1.2, -0.2, 0, 0, 0, 1.62, 0.36, 1.7)], ['metal', PG.box, M4(0, 0.42, 2.17, 0, 0, 0, 1.8, 0.22, 0.08)], ['metal', PG.box, M4(0, 0.42, -2.17, 0, 0, 0, 1.8, 0.22, 0.08)]];
-    for (const [x, z] of [[-0.85, 1.35], [0.85, 1.35], [-0.85, -1.35], [0.85, -1.35]]) out.push(['tire', PG.cyl, M4(x, 0.34, z, 0, 0, Math.PI / 2, 0.34, 0.24, 0.34)]);
-    if (p.burnt) out.push(['burnt', PG.box, M4(0, 0.95, 1.4, 0.15, 0, 0.1, 1.7, 0.05, 1.2)]);
+  car: p => { const c = new THREE.Color(p.c || 0x6a1c1c), bt = !!p.burnt, paint = bt ? 'burnt' : 'carpaint', out = [['carpaint', CARG.body, M4(0, 0, 0), bt ? new THREE.Color(0x3a2a22) : c], [bt ? 'burnt' : 'carglass', CARG.glass, M4(0, 0, 0)]];
+    for (const z of [2.18, -2.18]) out.push(['metal', PG.box, M4(0, 0.46, z, 0, 0, 0, 1.78, 0.16, 0.1), new THREE.Color(bt ? 0x2a2622 : 0x2a2a2a)]); /* bumpers */
+    if (!bt) for (const sd of [-1, 1]) { out.push(['metal', PG.box, M4(sd * 0.62, 0.68, 2.2, 0, 0, 0, 0.32, 0.12, 0.04), new THREE.Color(0xd8d8d0)]); out.push(['metal', PG.box, M4(sd * 0.66, 0.7, -2.2, 0, 0, 0, 0.28, 0.12, 0.04), new THREE.Color(0x8a1a12)]); } /* head / tail lights */
+    out.push(['metal', PG.box, M4(0, 0.6, 2.21, 0, 0, 0, 0.7, 0.16, 0.03), new THREE.Color(0x1a1a1a)]); /* grille */
+    for (const [x, z] of [[-0.8, 1.35], [0.8, 1.35], [-0.8, -1.35], [0.8, -1.35]]) { out.push(['tire', PG.cyl, M4(x, 0.33, z, 0, 0, Math.PI / 2, 0.33, 0.22, 0.33)]); out.push(['metal', PG.cyl, M4(x * 1.15, 0.33, z, 0, 0, Math.PI / 2, 0.18, 0.02, 0.18), new THREE.Color(bt ? 0x3a2a20 : 0x9a9a96)]);
+      out.push([paint, CARG.arch, M4(x > 0 ? 0.86 : -0.86, 0.33, z, 0, x > 0 ? 0 : Math.PI, 0), bt ? new THREE.Color(0x2a2220) : c]); } /* tyres, hubs, wheel-arch flares */
+    if (bt) { out.push(['burnt', PG.box, M4(0, 0.98, 1.4, 0.18, 0, 0.12, 1.6, 0.04, 1.1)]); for (let i = 0; i < 6; i++) out.push(['rock', pick(ROCKS), M4(rand(-1.2, 1.2), 0.03, rand(-2.4, 2.4), 0, rand(0, 6), 0, rand(0.05, 0.12), 0.04, rand(0.05, 0.12)), new THREE.Color(0x2a2a2a)]); } /* buckled bonnet, debris */
     return out; },
   sandbags: p => { const out = [], n = Math.max(2, Math.round(p.len / 0.62)); for (let r = 0; r < 3; r++) for (let i = 0; i < n - (r % 2); i++) { const x = -p.len / 2 + 0.31 + i * (p.len - 0.62) / (n - 1) + (r % 2) * 0.31;
       out.push(['sandbag', PG.blob, M4(x, 0.17 + r * 0.31, rand(-0.04, 0.04), 0, rand(-0.2, 0.2), 0, 0.33, 0.17, 0.42), tint(0xffffff, 0.08)]); } return out; },

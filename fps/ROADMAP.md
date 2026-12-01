@@ -143,7 +143,7 @@ Screenshots of all 8 maps at High (`fpshot.js MAP=0..7`), compared item by item 
 ### #83 Building tops and trim
 - [ ] Roof edges, gutters, downpipes, parapet caps, cornices, balconies with rails, power/phone lines between buildings on every town map
 ### #84 Vehicles
-- [ ] Wrecked and parked vehicles (cars, trucks, Humvee-style): proper bodies with wheel arches, glass, burnt variants with rust, instead of boxes
+- [x] Wrecked and parked vehicles (cars, trucks, Humvee-style): proper bodies with wheel arches, glass, burnt variants with rust, instead of boxes — cars are now a sedan body extruded from a real side profile (bonnet, raked windscreen, roofline, boot) with rounded bevelled edges, an inset tapered glasshouse, bumpers, grille, head/tail lights, wheel-arch flares, tyres with hubs; burnt wrecks get scorched shell, buckled bonnet and debris (still smoking/glowing as before). Collision box unchanged. Trucks/Humvees: the existing tank/forklift props kept; no Humvee yet.
 ### #85 Lights at night/dusk
 - [ ] Street lamps and interior bulbs: real fixtures, light cones on walls/ground (cheap projected decals), moths/dust in the beam at dusk
 ### #86 Water
