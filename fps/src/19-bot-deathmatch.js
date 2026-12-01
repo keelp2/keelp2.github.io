@@ -54,7 +54,7 @@ function spawnBot(st) {
 }
 function startBotMatch() {
   sfx.init(); music.stop(); resize();
-  if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
+  if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows || (vehReady() && !world.vehOK)) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
   resetRun(); game.mode = 'botdm'; game.phase = 'dm'; potgReset();
   BD.startT = game.time; BD.time = settings.botTime === undefined ? 600 : +settings.botTime; BD.matchT = BD.time || 1e9; BD.respawn = [];
   const n = clamp(settings.bots || 5, 1, 11), teams = BD.teams = settings.botMode === 'tdm'; BD.teamKills = [0, 0];

@@ -644,7 +644,8 @@ function buildOldQuarter(L) {
 function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function car(L, x, z, rot, burnt) { // rot: 0 = along z, 1 = along x
   const w = 1.9, l = 4.4; L.B(x, z, rot ? l : w, rot ? w : l, 1.45, 0, 'carpaint').noRender = true;
-  L.prop('car', x, 0, z, 1, { ry: (rot ? Math.PI / 2 : 0) + (Math.random() - 0.5) * 0.25, c: burnt ? 0x2a2725 : pick([0x6a1c1c, 0x2c3e5a, 0xb8b4a8, 0x3a4a32, 0x1c1c1e, 0x8a7a52]), burnt });
+  if (vehReady()) (L.vehicles || (L.vehicles = [])).push({ kind: burnt ? 'burnt' : pick(['sedan', 'sedan2', 'pickup']), x, z, ry: (rot ? Math.PI / 2 : 0) + (Math.random() - 0.5) * 0.25 + (Math.random() < 0.5 ? Math.PI : 0), len: l, w });
+  else L.prop('car', x, 0, z, 1, { ry: (rot ? Math.PI / 2 : 0) + (Math.random() - 0.5) * 0.25, c: burnt ? 0x2a2725 : pick([0x6a1c1c, 0x2c3e5a, 0xb8b4a8, 0x3a4a32, 0x1c1c1e, 0x8a7a52]), burnt });
   if (burnt) { L.glow(x + rand(-0.4, 0.4), 1.4, z + rand(-0.4, 0.4), 0xff7a20, 1.6, true); L.smoke.push([x, 1.6, z]); }
 }
 function sandbags(L, x, z, len, axis) { // waist-high cover
@@ -735,6 +736,16 @@ function buildCrossroads(L) {
   L.barrels = [[-6, 24], [6, -24], [-24, 6], [24, -6], [-52, 16], [52, -16], [16, 44], [-16, -44]];
 }
 
+// ---------------------------------------------------------------- real vehicles (Sketchfab, CC-BY — models/vehicles/CREDITS.md)
+// Loaded at boot; a map built after they arrive places them over the same collision boxes the code-built cars/tanks used.
+const VEH = { models: {}, ids: ['sedan', 'sedan2', 'pickup', 'burnt', 'humvee', 'btr'] };
+function vehLoad() { if (VEH.loading || !window.BP_GLTF) return; VEH.loading = true; for (const id of VEH.ids) window.BP_GLTF.load('models/vehicles/' + id + '.glb?v=1', gl => { gl.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 0.8; } }); VEH.models[id] = gl.scene; }, undefined, e => console.warn('vehicle failed', id, e)); }
+addEventListener('bp-gltf', vehLoad); setTimeout(vehLoad, 0);
+const vehReady = () => settings.quality !== 'low' && VEH.ids.every(k => VEH.models[k]);
+function vehBuild(L, group) { for (const v of L.vehicles || []) { const M = VEH.models[v.kind]; if (!M) continue; const m = M.clone(true), w = new THREE.Group(); w.add(m);
+    m.updateMatrixWorld(true); let bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new V3()); if (sz.x > sz.z) { m.rotation.y = Math.PI / 2; m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m); sz = bb.getSize(new V3()); } /* long axis along z */
+    const k = v.len / sz.z; m.scale.multiplyScalar(k); m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m); const c = bb.getCenter(new V3()); m.position.sub(new V3(c.x, bb.min.y, c.z));
+    w.position.set(v.x, TH(v.x, v.z) - 0.02, v.z); w.rotation.y = v.ry; group.add(w); } }
 // ---------------------------------------------------------------- shared military props
 function container(L, x, z, len, axis, stack = 1, col, y0 = 0, solid = true) { // ISO shipping container(s): 12.2 / 6.1 x 2.44 x 2.6 m
   const c = col !== undefined ? col : pick([0xa8382a, 0x2f5f8a, 0x3f7a4a, 0xc08a2a, 0x8a8f94, 0x6a3a6a, 0xb85a20]);
@@ -943,7 +954,7 @@ function buildOasis(L) {
   watchtower(L, -40, 12, 'nx'); watchtower(L, 40, -12, 'px'); // flank-lane overwatch, each countered from the caravanserai towers & village roofs
   for (let i = 0; i < 12; i++) { const x = 52 + R() * 16, z = -40 + R() * 80, w = 3 + R() * 6, d = 3 + R() * 6, h = 1.2 + R() * 4; if (Math.abs(z - 11) < 8 && x < 63) continue; L.box(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, 'cliff', { tint: 0xd8b48c }); L.prop('rock', x, h, z, 1 + R(), { sy: 0.5 }); }
   for (const [x, z, a] of [[-30, 4, 'z'], [30, -4, 'z'], [-20, 14, 'x'], [22, 12, 'x'], [-44, -8, 'x'], [44, 22, 'z']]) sandbags(L, x, z, 4, a);
-  for (const [x, z, ry] of [[-30, 26, 0.8], [34, 40, 2.4]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); }
+  for (const [x, z, ry] of [[-30, 26, 0.8], [34, 40, 2.4]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; if (vehReady()) (L.vehicles || (L.vehicles = [])).push({ kind: 'btr', x, z, ry: k * (Math.PI / 2), len: 7, w: 3.2 }); else L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); }
   for (let i = 0; i < 30; i++) { const x = (R() - 0.5) * 130, z = (R() - 0.5) * 100; if (Math.hypot(x, z) < 16 || (Math.abs(x) < 18 && z > 18 && z < 48)) continue; L.prop('rock', x, 0, z, 0.6 + R(), { sy: 0.4 + R() * 0.5, c: 0xc8a882 }); }
   for (const [x, z] of [[-24, 4], [24, -6], [0, 16], [-8, -14]]) L.prop('palm', x, 0, z, 1.1), L.B(x, z, 0.5, 0.5, 4, 0, 'bark').noRender = true;
   L.spawn = { x: -64, y: 0, z: 0, yaw: -Math.PI / 2 };
@@ -989,7 +1000,7 @@ function buildFirebase(L) {
   bunker(L, 66, -6, 10, 8, { w: [-2], s: [70] }, 'sandstone');
   watchtower(L, -58, -56, 'pz'); watchtower(L, 58, 56, 'nz'); // desert lane overwatch towers (counter: compound towers, wrecks)
   // ---- open desert: wrecks, berms and nests
-  for (const [x, z, ry] of [[-24, -58, 0.4], [30, 60, 2.1], [52, -50, 1.2], [-46, 62, 2.8], [12, -74, 0.2]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); if (R() < 0.6) { L.glow(x, 2.6, z, 0xff7a20, 1.6, true); L.smoke.push([x, 2.8, z]); } }
+  for (const [x, z, ry] of [[-24, -58, 0.4], [30, 60, 2.1], [52, -50, 1.2], [-46, 62, 2.8], [12, -74, 0.2]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; if (vehReady()) (L.vehicles || (L.vehicles = [])).push({ kind: 'btr', x, z, ry: k * (Math.PI / 2), len: 7, w: 3.2 }); else L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); if (R() < 0.6) { L.glow(x, 2.6, z, 0xff7a20, 1.6, true); L.smoke.push([x, 2.8, z]); } }
   for (const [x, z, a] of [[0, -50, 'x'], [0, 50, 'x'], [-30, -44, 'x'], [30, 44, 'x'], [44, -20, 'z'], [-46, 20, 'z'], [40, -64, 'x'], [-36, 72, 'x']]) sandbags(L, x, z, 5, a);
   for (const [x, z, w, d] of [[-14, -66, 14, 1.6], [18, 70, 14, 1.6], [46, 40, 1.6, 12], [-50, -34, 1.6, 12]]) L.B(x, z, w, d, 1.3, 0, 'hesco');
   for (let i = 0; i < 30; i++) { const x = (R() - 0.5) * 180, z = (R() - 0.5) * 160; if (Math.abs(x) < 44 && Math.abs(z) < 38) continue; L.prop('rock', x, 0, z, rand(0.6, 1.6), { sy: rand(0.4, 0.9), c: 0xc8ac88 }); }

@@ -207,7 +207,7 @@ function loadMap(i) {
   world.nav.markSafe(L.spawn.x, L.spawn.y, L.spawn.z);
   const dCrates = dpropClaim(L); /* detailed props: crates handed to the real models skip the merge */
   buildLevelMeshes(L, th, world.group); if (dCrates) try { dpropBuild(L, dCrates, world.group); } catch (e) { console.warn('detailed props failed', e); }
-  world.anim = {}; buildScenery(L, th, world.group); buildEnvironment(L, th, world.group, world.anim); try { groundDetail(L, world.group); } catch (e) { console.warn('ground detail failed', e); } try { contactShadows(L, world.group); } catch (e) { console.warn('contact shadows failed', e); }
+  world.anim = {}; buildScenery(L, th, world.group); buildEnvironment(L, th, world.group, world.anim); try { groundDetail(L, world.group); } catch (e) { console.warn('ground detail failed', e); } try { contactShadows(L, world.group); } catch (e) { console.warn('contact shadows failed', e); } try { vehBuild(L, world.group); } catch (e) { console.warn('vehicles failed', e); } world.vehOK = vehReady();
   for (const pk of L.pickups) if (!world.nav.freeAt(pk[1], pk[2], pk[3]) && !world.nav.freeAt(pk[1], TH(pk[1], pk[3]), pk[3])) { const k = world.nav.nearestFree(pk[1], pk[3], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); pk[1] = cx; pk[2] = TH(cx, cz); pk[3] = cz; } }
   for (const br of L.barrels) if (!world.nav.freeAt(br[0], 0, br[1])) { const k = world.nav.nearestFree(br[0], br[1], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); br[0] = cx; br[1] = cz; } }
   for (const [x, z] of L.barrels) { const b = new Barrel(x, z); barrels.push(b); if (dCrates) try { dpropBarrel(b); } catch (e) {} }

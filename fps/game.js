@@ -1827,7 +1827,8 @@ function buildOldQuarter(L) {
 function seeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function car(L, x, z, rot, burnt) { // rot: 0 = along z, 1 = along x
   const w = 1.9, l = 4.4; L.B(x, z, rot ? l : w, rot ? w : l, 1.45, 0, 'carpaint').noRender = true;
-  L.prop('car', x, 0, z, 1, { ry: (rot ? Math.PI / 2 : 0) + (Math.random() - 0.5) * 0.25, c: burnt ? 0x2a2725 : pick([0x6a1c1c, 0x2c3e5a, 0xb8b4a8, 0x3a4a32, 0x1c1c1e, 0x8a7a52]), burnt });
+  if (vehReady()) (L.vehicles || (L.vehicles = [])).push({ kind: burnt ? 'burnt' : pick(['sedan', 'sedan2', 'pickup']), x, z, ry: (rot ? Math.PI / 2 : 0) + (Math.random() - 0.5) * 0.25 + (Math.random() < 0.5 ? Math.PI : 0), len: l, w });
+  else L.prop('car', x, 0, z, 1, { ry: (rot ? Math.PI / 2 : 0) + (Math.random() - 0.5) * 0.25, c: burnt ? 0x2a2725 : pick([0x6a1c1c, 0x2c3e5a, 0xb8b4a8, 0x3a4a32, 0x1c1c1e, 0x8a7a52]), burnt });
   if (burnt) { L.glow(x + rand(-0.4, 0.4), 1.4, z + rand(-0.4, 0.4), 0xff7a20, 1.6, true); L.smoke.push([x, 1.6, z]); }
 }
 function sandbags(L, x, z, len, axis) { // waist-high cover
@@ -1918,6 +1919,16 @@ function buildCrossroads(L) {
   L.barrels = [[-6, 24], [6, -24], [-24, 6], [24, -6], [-52, 16], [52, -16], [16, 44], [-16, -44]];
 }
 
+// ---------------------------------------------------------------- real vehicles (Sketchfab, CC-BY — models/vehicles/CREDITS.md)
+// Loaded at boot; a map built after they arrive places them over the same collision boxes the code-built cars/tanks used.
+const VEH = { models: {}, ids: ['sedan', 'sedan2', 'pickup', 'burnt', 'humvee', 'btr'] };
+function vehLoad() { if (VEH.loading || !window.BP_GLTF) return; VEH.loading = true; for (const id of VEH.ids) window.BP_GLTF.load('models/vehicles/' + id + '.glb?v=1', gl => { gl.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 0.8; } }); VEH.models[id] = gl.scene; }, undefined, e => console.warn('vehicle failed', id, e)); }
+addEventListener('bp-gltf', vehLoad); setTimeout(vehLoad, 0);
+const vehReady = () => settings.quality !== 'low' && VEH.ids.every(k => VEH.models[k]);
+function vehBuild(L, group) { for (const v of L.vehicles || []) { const M = VEH.models[v.kind]; if (!M) continue; const m = M.clone(true), w = new THREE.Group(); w.add(m);
+    m.updateMatrixWorld(true); let bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new V3()); if (sz.x > sz.z) { m.rotation.y = Math.PI / 2; m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m); sz = bb.getSize(new V3()); } /* long axis along z */
+    const k = v.len / sz.z; m.scale.multiplyScalar(k); m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m); const c = bb.getCenter(new V3()); m.position.sub(new V3(c.x, bb.min.y, c.z));
+    w.position.set(v.x, TH(v.x, v.z) - 0.02, v.z); w.rotation.y = v.ry; group.add(w); } }
 // ---------------------------------------------------------------- shared military props
 function container(L, x, z, len, axis, stack = 1, col, y0 = 0, solid = true) { // ISO shipping container(s): 12.2 / 6.1 x 2.44 x 2.6 m
   const c = col !== undefined ? col : pick([0xa8382a, 0x2f5f8a, 0x3f7a4a, 0xc08a2a, 0x8a8f94, 0x6a3a6a, 0xb85a20]);
@@ -2126,7 +2137,7 @@ function buildOasis(L) {
   watchtower(L, -40, 12, 'nx'); watchtower(L, 40, -12, 'px'); // flank-lane overwatch, each countered from the caravanserai towers & village roofs
   for (let i = 0; i < 12; i++) { const x = 52 + R() * 16, z = -40 + R() * 80, w = 3 + R() * 6, d = 3 + R() * 6, h = 1.2 + R() * 4; if (Math.abs(z - 11) < 8 && x < 63) continue; L.box(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, 'cliff', { tint: 0xd8b48c }); L.prop('rock', x, h, z, 1 + R(), { sy: 0.5 }); }
   for (const [x, z, a] of [[-30, 4, 'z'], [30, -4, 'z'], [-20, 14, 'x'], [22, 12, 'x'], [-44, -8, 'x'], [44, 22, 'z']]) sandbags(L, x, z, 4, a);
-  for (const [x, z, ry] of [[-30, 26, 0.8], [34, 40, 2.4]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); }
+  for (const [x, z, ry] of [[-30, 26, 0.8], [34, 40, 2.4]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; if (vehReady()) (L.vehicles || (L.vehicles = [])).push({ kind: 'btr', x, z, ry: k * (Math.PI / 2), len: 7, w: 3.2 }); else L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); }
   for (let i = 0; i < 30; i++) { const x = (R() - 0.5) * 130, z = (R() - 0.5) * 100; if (Math.hypot(x, z) < 16 || (Math.abs(x) < 18 && z > 18 && z < 48)) continue; L.prop('rock', x, 0, z, 0.6 + R(), { sy: 0.4 + R() * 0.5, c: 0xc8a882 }); }
   for (const [x, z] of [[-24, 4], [24, -6], [0, 16], [-8, -14]]) L.prop('palm', x, 0, z, 1.1), L.B(x, z, 0.5, 0.5, 4, 0, 'bark').noRender = true;
   L.spawn = { x: -64, y: 0, z: 0, yaw: -Math.PI / 2 };
@@ -2172,7 +2183,7 @@ function buildFirebase(L) {
   bunker(L, 66, -6, 10, 8, { w: [-2], s: [70] }, 'sandstone');
   watchtower(L, -58, -56, 'pz'); watchtower(L, 58, 56, 'nz'); // desert lane overwatch towers (counter: compound towers, wrecks)
   // ---- open desert: wrecks, berms and nests
-  for (const [x, z, ry] of [[-24, -58, 0.4], [30, 60, 2.1], [52, -50, 1.2], [-46, 62, 2.8], [12, -74, 0.2]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); if (R() < 0.6) { L.glow(x, 2.6, z, 0xff7a20, 1.6, true); L.smoke.push([x, 2.8, z]); } }
+  for (const [x, z, ry] of [[-24, -58, 0.4], [30, 60, 2.1], [52, -50, 1.2], [-46, 62, 2.8], [12, -74, 0.2]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; if (vehReady()) (L.vehicles || (L.vehicles = [])).push({ kind: 'btr', x, z, ry: k * (Math.PI / 2), len: 7, w: 3.2 }); else L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); if (R() < 0.6) { L.glow(x, 2.6, z, 0xff7a20, 1.6, true); L.smoke.push([x, 2.8, z]); } }
   for (const [x, z, a] of [[0, -50, 'x'], [0, 50, 'x'], [-30, -44, 'x'], [30, 44, 'x'], [44, -20, 'z'], [-46, 20, 'z'], [40, -64, 'x'], [-36, 72, 'x']]) sandbags(L, x, z, 5, a);
   for (const [x, z, w, d] of [[-14, -66, 14, 1.6], [18, 70, 14, 1.6], [46, 40, 1.6, 12], [-50, -34, 1.6, 12]]) L.B(x, z, w, d, 1.3, 0, 'hesco');
   for (let i = 0; i < 30; i++) { const x = (R() - 0.5) * 180, z = (R() - 0.5) * 160; if (Math.abs(x) < 44 && Math.abs(z) < 38) continue; L.prop('rock', x, 0, z, rand(0.6, 1.6), { sy: rand(0.4, 0.9), c: 0xc8ac88 }); }
@@ -4231,7 +4242,7 @@ function spawnBot(st) {
 }
 function startBotMatch() {
   sfx.init(); music.stop(); resize();
-  if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
+  if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows || (vehReady() && !world.vehOK)) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
   resetRun(); game.mode = 'botdm'; game.phase = 'dm'; potgReset();
   BD.startT = game.time; BD.time = settings.botTime === undefined ? 600 : +settings.botTime; BD.matchT = BD.time || 1e9; BD.respawn = [];
   const n = clamp(settings.bots || 5, 1, 11), teams = BD.teams = settings.botMode === 'tdm'; BD.teamKills = [0, 0];
@@ -4570,8 +4581,8 @@ function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunM
 /* Sketchfab gun models (CC-BY, credited in models/guns/CREDITS.md): normalised once at load — barrel along z with the muzzle at -z, up = +y,
    length 1, bore at y = 0 — so buildGun can drop any of them over the procedural layout (which still supplies hands, sights and muzzle point). */
 const SFGUN = {}, SFGUN_IDS = ['smg', 'mp5', 'ump', 'vector', 'p90', 'mini', 'lmg', 'mg', 'rpk', 'shotgun', 'autoshotgun', 'slug', 'sniper', 'fifty', 'dmr', 'semi', 'scar', 'grau', 'burst', 'blackout', 'bullpup', 'krig', 'mpistol', 'rpg'];
-const SF_OWN_OPTIC = { sniper: 1 }; /* models that come with their own scope: the procedural one stays hidden */
-function sfNormalise(root) {
+const SF_OWN_OPTIC = {}, SF_OPTIC_NAMES = { krig: /^Cube_Material0/ }; /* sight parts the geometric test can't separate */ /* models that come with their own scope: the procedural one stays hidden */
+function sfNormalise(root, sfid) { root.userData.sfid = sfid;
   root.updateMatrixWorld(true); const pts = [], v = new V3(); root.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 4000)); for (let i = 0; i < P.count; i += st) pts.push(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone()); });
   const bb = new THREE.Box3().setFromPoints(pts), sz = bb.getSize(new V3()), ax = [0, 1, 2].sort((a, b) => sz.getComponent(b) - sz.getComponent(a)), unit = i => new V3(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0);
   let eL = unit(ax[0]), eV = unit(ax[1]), eS = new V3().crossVectors(eV, eL); /* right-handed: side × ... */
@@ -4579,16 +4590,33 @@ function sfNormalise(root) {
   let P2 = pts.map(p => p.clone().sub(c).applyMatrix4(toLocal)); const ends = sgn => { const zs = P2.map(p => p.z), zmin = Math.min(...zs), zmax = Math.max(...zs), L = zmax - zmin, sel = P2.filter(p => sgn < 0 ? p.z < zmin + L * 0.07 : p.z > zmax - L * 0.07), ys = sel.map(p => p.y); return { h: Math.max(...ys) - Math.min(...ys), y: ys.reduce((a, b) => a + b, 0) / Math.max(1, ys.length) }; };
   let flipZ = ends(1).h < ends(-1).h; /* the muzzle end is the thin one */ if (flipZ) P2 = P2.map(p => new V3(-p.x, p.y, -p.z));
   const ys = P2.map(p => p.y), yc = (Math.max(...ys) + Math.min(...ys)) / 2, flipY = ends(-1).y < yc; if (flipY) P2 = P2.map(p => new V3(-p.x, -p.y, p.z)); /* barrel sits high, grip and magazine hang low */
-  const zs = P2.map(p => p.z), zmin = Math.min(...zs), zmax = Math.max(...zs), L = zmax - zmin, bore = ends(-1).y, xs = P2.map(p => p.x), xc = (Math.max(...xs) + Math.min(...xs)) / 2;
+  const zs = P2.map(p => p.z), zmin = Math.min(...zs), zmax = Math.max(...zs), L = zmax - zmin, bore = ends(-1).y, fr = P2.filter(p => p.z < zmin + L * 0.06), xc = fr.reduce((a, p) => a + p.x, 0) / Math.max(1, fr.length); /* centre on the barrel, not the bounding box: belts, bipods and charging handles stick out sideways */
   const top = Math.max(...P2.filter(p => p.z > zmin + L * 0.25 && p.z < zmin + L * 0.75).map(p => p.y)); /* highest point over the middle of the gun: the sight line */
   const T = new THREE.Matrix4().makeScale(1 / L, 1 / L, 1 / L).multiply(new THREE.Matrix4().makeTranslation(-xc, -bore, -(zmin + zmax) / 2)).multiply(new THREE.Matrix4().makeScale(flipZ !== flipY ? -1 : 1, flipY ? -1 : 1, flipZ ? -1 : 1)).multiply(toLocal).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
-  const g = new THREE.Group(), inner = new THREE.Group(); inner.matrixAutoUpdate = false; inner.matrix.copy(T); inner.add(root); g.add(inner); g.userData.sightTop = (top - bore) / L; return g; }
+  const g = new THREE.Group(), inner = new THREE.Group(); inner.matrixAutoUpdate = false; inner.matrix.copy(T); inner.add(root); g.add(inner); g.updateMatrixWorld(true);
+  /* strip built-in optics (red dots, scopes): separate parts sitting wholly above the receiver and short along the gun. Our own see-through
+     attachments take their place, so every gun works the same with the optic add-ons and ADS is never blocked by an opaque scope body */
+  const topProfile = () => { const vp = [], w = new V3(); g.updateMatrixWorld(true); g.traverse(o => { if (!o.isMesh) return; const Pa = o.geometry.attributes.position, st = Math.max(1, Math.floor(Pa.count / 3000)); for (let i = 0; i < Pa.count; i += st) vp.push(w.fromBufferAttribute(Pa, i).applyMatrix4(o.matrixWorld).clone()); });
+    const sl = {}; for (const q of vp) { const k = Math.round(q.z * 50); if (Math.abs(q.x) < 0.03) sl[k] = Math.max(sl[k] === undefined ? -9 : sl[k], q.y); } return (z0, z1) => Object.keys(sl).filter(k => k / 50 >= z0 && k / 50 <= z1).map(k => sl[k]).sort((a, b) => a - b); };
+  const pre = topProfile()(-0.15, 0.25), rail0 = pre.length ? pre[Math.floor(pre.length * 0.3)] : 0.04; /* receiver top, before stripping: low percentile so optics don't lift it */
+  let hasOptic = false; const kill = [], zone = new THREE.Box3(), extra = SF_OPTIC_NAMES[root.userData.sfid];
+  g.traverse(o => { if (!o.isMesh) return; const b = new THREE.Box3().setFromObject(o), zx = b.max.z - b.min.z, xx = b.max.x - b.min.x, yy = b.max.y - b.min.y;
+    if ((zx < 0.35 && xx > 0.022 && yy > 0.02 && b.max.y > rail0 + 0.028 && b.min.y > rail0 - 0.02) || (extra && extra.test(o.name))) { kill.push(o); zone.union(b); } }); /* bulky sight bodies; thin iron-sight posts stay */
+  if (kill.length) { zone.expandByScalar(0.006); g.traverse(o => { if (o.isMesh && !kill.includes(o)) { const b = new THREE.Box3().setFromObject(o); if (zone.containsBox(b)) kill.push(o); } }); } /* bits of the same sight (lens rings, knobs) */
+  for (const o of kill) { o.parent.remove(o); hasOptic = true; }
+  const vp = [], w = new V3(); g.updateMatrixWorld(true); g.traverse(o => { if (!o.isMesh) return; const Pa = o.geometry.attributes.position, st = Math.max(1, Math.floor(Pa.count / 3000)); for (let i = 0; i < Pa.count; i += st) vp.push(w.fromBufferAttribute(Pa, i).applyMatrix4(o.matrixWorld).clone()); });
+  const slices = {}; for (const q of vp) { const k = Math.round(q.z * 50); if (Math.abs(q.x) < 0.03) slices[k] = Math.max(slices[k] === undefined ? -9 : slices[k], q.y); } /* top profile along the centreline */
+  const prof = (z0, z1) => Object.keys(slices).filter(k => k / 50 >= z0 && k / 50 <= z1).map(k => slices[k]).sort((a, b) => a - b);
+  const rp = prof(-0.12, 0.22), fp = prof(-0.45, -0.12);
+  g.userData.rail = rp.length ? rp[Math.floor(rp.length * 0.5)] : 0.05; /* median top of receiver/rail: ignores narrow sight posts */
+  const sp = prof(-0.45, 0.3); g.userData.front = Math.max(fp.length ? fp[fp.length - 1] : g.userData.rail, sp.length ? sp[sp.length - 1] : 0); /* top of the sights, front post or rear aperture, whichever stands taller: the eye sits on it, never inside a sight */
+  g.userData.hasOptic = hasOptic; g.userData.sightTop = Math.max(g.userData.front, g.userData.rail); return g; }
 function gunMatTreat(scene) { scene.traverse(o => { if (o.isMesh && o.material) { const m = o.material; m.envMapIntensity = 1.35; o.castShadow = true;
     if (m.isMeshStandardMaterial && !m.transparent) { const hsl = {}; m.color.getHSL(hsl); const lum = m.map ? 0.3 : hsl.l, metalLike = (m.metalness || 0) > 0.3 || lum < 0.18;
       if (!m.normalMap) { m.normalMap = GTEX.nor; m.normalScale = new THREE.Vector2(0.14, 0.14); } if (metalLike) { m.metalness = Math.max(m.metalness || 0, 0.55); m.roughness = clamp(m.roughness !== undefined ? m.roughness : 0.5, 0.32, 0.6); if (!m.roughnessMap) m.roughnessMap = GTEX.rough; }
       if (!m.onBeforeCompile || m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) gunWear(m, metalLike ? 0x9a9ea4 : 0x8a7a60, metalLike ? 0.55 : 0.35, metalLike ? 1 : 0); } } }); }
 function sfGunsLoad() { if (!window.BP_GLTF || sfGunsLoad.on) return; sfGunsLoad.on = true; let pending = 0, t = null;
-  for (const id of SFGUN_IDS) window.BP_GLTF.load('models/guns/sf/' + id + '.glb?v=1', gl => { try { gunMatTreat(gl.scene); SFGUN[id] = sfNormalise(gl.scene); } catch (e) { console.warn('sf gun', id, e); }
+  for (const id of SFGUN_IDS) window.BP_GLTF.load('models/guns/sf/' + id + '.glb?v=1', gl => { try { gunMatTreat(gl.scene); SFGUN[id] = sfNormalise(gl.scene, id); } catch (e) { console.warn('sf gun', id, e); }
     clearTimeout(t); t = setTimeout(() => { try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) {} }, 300); }, undefined, e => console.warn('sf gun failed', id, e)); }
 addEventListener('bp-gltf', gunModelsLoad); setTimeout(gunModelsLoad, 0); addEventListener('bp-gltf', sfGunsLoad); setTimeout(sfGunsLoad, 0);
 // Build a weapon. Coordinates: x = forward along the bore (metres), y = up. Converted to three.js (-z forward).
@@ -4597,7 +4625,7 @@ const RIFLEV = { semi: { hgE: 0.5, bE: 0.76, hg: 'round', stock: 'a2', mag: 'str
   blackout: { hgE: 0.3, bE: 0.36, can: 1, stock: 'pdw' }, bullpup: { hgE: 0.34, bE: 0.46, hg: 'quad', stock: 'pdw', mag: 'drum' } };
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
-  let keepD = 0; const add = (m, par = g) => { if (keepD) m.userData.keep = 1; par.add(m); return m; }; /* hands / optics / attachments survive when a real model replaces the body */
+  let keepD = 0, optD = 0; const add = (m, par = g) => { if (keepD) m.userData.keep = 1; if (optD) m.userData.optic = 1; par.add(m); return m; }; /* hands / optics / attachments survive when a real model replaces the body */
   const P = (pts, w, mat, par = g, holes, s = 0) => {
     const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]); sh.closePath();
     if (holes) for (const hp of holes) { const h = new THREE.Path(); h.moveTo(hp[0][0], hp[0][1]); for (let i = 1; i < hp.length; i++) h.lineTo(hp[i][0], hp[i][1]); h.closePath(); sh.holes.push(h); }
@@ -4634,7 +4662,7 @@ function buildGun(id, att = {}, withHands = true) {
         const face = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 14), M.black); face.quaternion.setFromUnitVectors(_hY, new V3(-0.2, -1, 0.05).normalize()); face.position.copy(w).add(new V3(-0.006, -0.037, 0)); add(face, LH); } } /* wristwatch */
   };
   const rail = (x0, x1, y, w = 0.021) => { X(x0, x1, y - 0.006, y, w, M.black); for (let x = x0 + 0.003; x < x1 - 0.004; x += 0.011) X(x, x + 0.005, y, y + 0.0035, w, M.black); return y + 0.0035; };
-  const optic = (...a) => { if (SFGUN[id] && SF_OWN_OPTIC[id]) return opticRaw(...a); /* the model's own scope is used instead */ keepD++; try { return opticRaw(...a); } finally { keepD--; } };
+  const optic = (...a) => { if (SFGUN[id] && SF_OWN_OPTIC[id]) return opticRaw(...a); /* the model's own scope is used instead */ keepD++; optD++; try { return opticRaw(...a); } finally { keepD--; optD--; } };
   const opticRaw = (kind, cx, ry) => { // returns sight line height
     if (kind === 'reddot') { X(cx - 0.025, cx + 0.025, ry, ry + 0.016, 0.024, M.black); Cz(0.02, cx - 0.03, cx + 0.03, ry + 0.04, M.black, 18, undefined, g, 0, true);
       const l = add(new THREE.Mesh(new THREE.CircleGeometry(0.019, 16), M.lens)); l.position.set(0, ry + 0.04, -(cx + 0.028)); X(cx + 0.024, cx + 0.025, ry + 0.03945, ry + 0.04055, 0.0011, M.dot); return ry + 0.04; } /* a small, crisp dot */
@@ -4986,7 +5014,11 @@ function buildGun(id, att = {}, withHands = true) {
   if (SFGUN[id] && !parts.model) { /* real model over the procedural layout: hide the procedural body, fit the model to its length, front and bore */
     g.updateMatrixWorld(true); const pb = new THREE.Box3(), hide = [], arm = new Set([sleeveMat, gloveMat, cuffMat]); g.traverse(o => { if (o.isMesh && !o.userData.keep && !arm.has(o.material) && !(o.parent && o.parent.userData.hand)) { hide.push(o); pb.expandByObject(o); } });
     if (!pb.isEmpty()) { const L = pb.max.z - pb.min.z, m = SFGUN[id].clone(true), sc = L * (W0.sfScale || 1); m.scale.setScalar(sc); m.position.set(0, my, pb.min.z + sc / 2); g.add(m); hide.forEach(o => { o.visible = false; });
-      if (O === 'iron' || SF_OWN_OPTIC[id]) sightY = my + SFGUN[id].userData.sightTop * sc + 0.004; parts.model = 'sf-' + id; } }
+      const U = SFGUN[id].userData, rail = my + U.rail * sc; let om = null; g.traverse(o => { if (o.isMesh && o.userData.optic && o.visible) { const b = new THREE.Box3().setFromObject(o); om = om ? om.union(b) : b; } });
+      if (om) { const d = rail - om.min.y; g.traverse(o => { if (o.userData.optic) o.position.y += d; }); sightY += d; } /* seat the attachment optic on the model's real rail */
+      else if (U.hasOptic && gid !== 'pistol' && gid !== 'launcher' && id !== 'rpg') sightY = optic('reddot', 0.04, rail); /* the model came with a dot sight: give it our see-through one */
+      else sightY = my + U.front * sc + 0.0015; /* iron sights: eye on the tip of the model's front post */
+      parts.model = 'sf-' + id; } }
   const fg = new THREE.PlaneGeometry(1, 0.32); fg.translate(0.5, 0, 0); for (const r of [0, Math.PI / 2]) { const q = new THREE.Mesh(fg, fm); q.rotation.set(r, 0, 0); flame.add(q); }
   flame.rotation.y = Math.PI / 2; const fp = new THREE.Group(); fp.add(flame); fp.position.set(0, my, -(mz + 0.01)); fp.visible = false; g.add(fp); parts.flame = fp;
   if (W0.gscale) { g.scale.z = W0.gscale; mz *= W0.gscale; }
@@ -5328,7 +5360,7 @@ function loadMap(i) {
   world.nav.markSafe(L.spawn.x, L.spawn.y, L.spawn.z);
   const dCrates = dpropClaim(L); /* detailed props: crates handed to the real models skip the merge */
   buildLevelMeshes(L, th, world.group); if (dCrates) try { dpropBuild(L, dCrates, world.group); } catch (e) { console.warn('detailed props failed', e); }
-  world.anim = {}; buildScenery(L, th, world.group); buildEnvironment(L, th, world.group, world.anim); try { groundDetail(L, world.group); } catch (e) { console.warn('ground detail failed', e); } try { contactShadows(L, world.group); } catch (e) { console.warn('contact shadows failed', e); }
+  world.anim = {}; buildScenery(L, th, world.group); buildEnvironment(L, th, world.group, world.anim); try { groundDetail(L, world.group); } catch (e) { console.warn('ground detail failed', e); } try { contactShadows(L, world.group); } catch (e) { console.warn('contact shadows failed', e); } try { vehBuild(L, world.group); } catch (e) { console.warn('vehicles failed', e); } world.vehOK = vehReady();
   for (const pk of L.pickups) if (!world.nav.freeAt(pk[1], pk[2], pk[3]) && !world.nav.freeAt(pk[1], TH(pk[1], pk[3]), pk[3])) { const k = world.nav.nearestFree(pk[1], pk[3], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); pk[1] = cx; pk[2] = TH(cx, cz); pk[3] = cz; } }
   for (const br of L.barrels) if (!world.nav.freeAt(br[0], 0, br[1])) { const k = world.nav.nearestFree(br[0], br[1], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); br[0] = cx; br[1] = cz; } }
   for (const [x, z] of L.barrels) { const b = new Barrel(x, z); barrels.push(b); if (dCrates) try { dpropBarrel(b); } catch (e) {} }
@@ -6828,7 +6860,7 @@ function survivalStart() { // MW3-style: pistol + knife, one frag, $500 — ever
 }
 function startGame() {
   sfx.init(); music.stop(); resize(); if (MP.peer) { sayBye(); mpCleanup(); }
-  if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
+  if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows || (vehReady() && !world.vehOK)) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
   resetRun(); survivalStart(); game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock();
   startIntro('SURVIVAL · ' + { easy: 'RECRUIT', normal: 'VETERAN', hard: 'ELITE' }[settings.difficulty], 'Start with a pistol. Earn cash, buy guns and gear at the armories.');
 }
@@ -7401,7 +7433,7 @@ function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · 
   if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id] && (d.players[id].team === 0 || d.players[id].team === 1)) MP.players[id].team = d.players[id].team;
   MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : 'core';
   for (const id in MP.players) { MP.players[id].kills = 0; MP.players[id].deaths = 0; }
-  if (!world || world.def !== MAPS[MP.map]) { loadMap(MP.map); world.shadows = QUALITY[settings.quality].shadows; }
+  if (!world || world.def !== MAPS[MP.map] || (vehReady() && !world.vehOK)) { loadMap(MP.map); world.shadows = QUALITY[settings.quality].shadows; }
   resetRun(); clearRemotes();
   game.mode = MP.mode === 'surv' ? 'survival' : 'dm'; game.phase = MP.mode === 'surv' ? 'inter' : 'dm'; MP.active = true; player.downed = false; MP.beingRev = null; MP.zSeq = 0; MP.zLeft = 0; MP.lastPh = 'inter'; MP.matchT = MP.time; MP.pickPending = -1;
   for (const b of barrels) { b.box.dead = true; b.mesh.visible = false; b.respawn = 1e9; }
@@ -8228,5 +8260,5 @@ for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', 
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
 addEventListener('pointerdown', firstTouch); addEventListener('keydown', firstTouch);
 requestAnimationFrame(frame);
-window.__bp = { addDecal: (...a) => addDecal(...a), gradeU: () => composer && composer.grade && composer.grade.uniforms, gdInfo: () => Object.assign({ cs: GD.cs }, GD.last), fireInfo: () => clouds.filter(c => c.fire).map(c => ({ t: +c.t.toFixed(2), gt: +game.time.toFixed(2), st: game.state, flames: c.fl ? c.fl.length : 0, light: fireLight ? +fireLight.intensity.toFixed(1) : 0 })), detonate: (k, x, y, z) => detonate({ kind: k, pos: new V3(x, y, z), owner: "test" }), vmCamRef: () => vmCam, vmSceneRef: () => vmScene, nadeMesh: k => nadeMesh(k), scorchCount: () => scorches.filter(m => m.visible).length, vmLight: () => ({ k: VML.k, lit: VML.lit, sun: vmSun.intensity }), startBotMatch: () => startBotMatch(), gunModels: () => GUNMDL, penetrate: (...a) => penetrate(...a), boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ makeJet, makeHeli, makeUAV, nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS, applyAttachments }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
+window.__bp = { sfgun: () => SFGUN, veh: () => ({ ready: vehReady(), have: Object.keys(VEH.models), built: world && world.vehOK, n: world && world.L.vehicles ? world.L.vehicles.length : 0 }), addDecal: (...a) => addDecal(...a), gradeU: () => composer && composer.grade && composer.grade.uniforms, gdInfo: () => Object.assign({ cs: GD.cs }, GD.last), fireInfo: () => clouds.filter(c => c.fire).map(c => ({ t: +c.t.toFixed(2), gt: +game.time.toFixed(2), st: game.state, flames: c.fl ? c.fl.length : 0, light: fireLight ? +fireLight.intensity.toFixed(1) : 0 })), detonate: (k, x, y, z) => detonate({ kind: k, pos: new V3(x, y, z), owner: "test" }), vmCamRef: () => vmCam, vmSceneRef: () => vmScene, nadeMesh: k => nadeMesh(k), scorchCount: () => scorches.filter(m => m.visible).length, vmLight: () => ({ k: VML.k, lit: VML.lit, sun: vmSun.intensity }), startBotMatch: () => startBotMatch(), gunModels: () => GUNMDL, penetrate: (...a) => penetrate(...a), boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ makeJet, makeHeli, makeUAV, nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS, applyAttachments }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
 })();

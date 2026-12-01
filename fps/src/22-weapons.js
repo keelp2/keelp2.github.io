@@ -182,8 +182,8 @@ function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunM
 /* Sketchfab gun models (CC-BY, credited in models/guns/CREDITS.md): normalised once at load — barrel along z with the muzzle at -z, up = +y,
    length 1, bore at y = 0 — so buildGun can drop any of them over the procedural layout (which still supplies hands, sights and muzzle point). */
 const SFGUN = {}, SFGUN_IDS = ['smg', 'mp5', 'ump', 'vector', 'p90', 'mini', 'lmg', 'mg', 'rpk', 'shotgun', 'autoshotgun', 'slug', 'sniper', 'fifty', 'dmr', 'semi', 'scar', 'grau', 'burst', 'blackout', 'bullpup', 'krig', 'mpistol', 'rpg'];
-const SF_OWN_OPTIC = { sniper: 1 }; /* models that come with their own scope: the procedural one stays hidden */
-function sfNormalise(root) {
+const SF_OWN_OPTIC = {}, SF_OPTIC_NAMES = { krig: /^Cube_Material0/ }; /* sight parts the geometric test can't separate */ /* models that come with their own scope: the procedural one stays hidden */
+function sfNormalise(root, sfid) { root.userData.sfid = sfid;
   root.updateMatrixWorld(true); const pts = [], v = new V3(); root.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 4000)); for (let i = 0; i < P.count; i += st) pts.push(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone()); });
   const bb = new THREE.Box3().setFromPoints(pts), sz = bb.getSize(new V3()), ax = [0, 1, 2].sort((a, b) => sz.getComponent(b) - sz.getComponent(a)), unit = i => new V3(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0);
   let eL = unit(ax[0]), eV = unit(ax[1]), eS = new V3().crossVectors(eV, eL); /* right-handed: side × ... */
@@ -191,16 +191,33 @@ function sfNormalise(root) {
   let P2 = pts.map(p => p.clone().sub(c).applyMatrix4(toLocal)); const ends = sgn => { const zs = P2.map(p => p.z), zmin = Math.min(...zs), zmax = Math.max(...zs), L = zmax - zmin, sel = P2.filter(p => sgn < 0 ? p.z < zmin + L * 0.07 : p.z > zmax - L * 0.07), ys = sel.map(p => p.y); return { h: Math.max(...ys) - Math.min(...ys), y: ys.reduce((a, b) => a + b, 0) / Math.max(1, ys.length) }; };
   let flipZ = ends(1).h < ends(-1).h; /* the muzzle end is the thin one */ if (flipZ) P2 = P2.map(p => new V3(-p.x, p.y, -p.z));
   const ys = P2.map(p => p.y), yc = (Math.max(...ys) + Math.min(...ys)) / 2, flipY = ends(-1).y < yc; if (flipY) P2 = P2.map(p => new V3(-p.x, -p.y, p.z)); /* barrel sits high, grip and magazine hang low */
-  const zs = P2.map(p => p.z), zmin = Math.min(...zs), zmax = Math.max(...zs), L = zmax - zmin, bore = ends(-1).y, xs = P2.map(p => p.x), xc = (Math.max(...xs) + Math.min(...xs)) / 2;
+  const zs = P2.map(p => p.z), zmin = Math.min(...zs), zmax = Math.max(...zs), L = zmax - zmin, bore = ends(-1).y, fr = P2.filter(p => p.z < zmin + L * 0.06), xc = fr.reduce((a, p) => a + p.x, 0) / Math.max(1, fr.length); /* centre on the barrel, not the bounding box: belts, bipods and charging handles stick out sideways */
   const top = Math.max(...P2.filter(p => p.z > zmin + L * 0.25 && p.z < zmin + L * 0.75).map(p => p.y)); /* highest point over the middle of the gun: the sight line */
   const T = new THREE.Matrix4().makeScale(1 / L, 1 / L, 1 / L).multiply(new THREE.Matrix4().makeTranslation(-xc, -bore, -(zmin + zmax) / 2)).multiply(new THREE.Matrix4().makeScale(flipZ !== flipY ? -1 : 1, flipY ? -1 : 1, flipZ ? -1 : 1)).multiply(toLocal).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
-  const g = new THREE.Group(), inner = new THREE.Group(); inner.matrixAutoUpdate = false; inner.matrix.copy(T); inner.add(root); g.add(inner); g.userData.sightTop = (top - bore) / L; return g; }
+  const g = new THREE.Group(), inner = new THREE.Group(); inner.matrixAutoUpdate = false; inner.matrix.copy(T); inner.add(root); g.add(inner); g.updateMatrixWorld(true);
+  /* strip built-in optics (red dots, scopes): separate parts sitting wholly above the receiver and short along the gun. Our own see-through
+     attachments take their place, so every gun works the same with the optic add-ons and ADS is never blocked by an opaque scope body */
+  const topProfile = () => { const vp = [], w = new V3(); g.updateMatrixWorld(true); g.traverse(o => { if (!o.isMesh) return; const Pa = o.geometry.attributes.position, st = Math.max(1, Math.floor(Pa.count / 3000)); for (let i = 0; i < Pa.count; i += st) vp.push(w.fromBufferAttribute(Pa, i).applyMatrix4(o.matrixWorld).clone()); });
+    const sl = {}; for (const q of vp) { const k = Math.round(q.z * 50); if (Math.abs(q.x) < 0.03) sl[k] = Math.max(sl[k] === undefined ? -9 : sl[k], q.y); } return (z0, z1) => Object.keys(sl).filter(k => k / 50 >= z0 && k / 50 <= z1).map(k => sl[k]).sort((a, b) => a - b); };
+  const pre = topProfile()(-0.15, 0.25), rail0 = pre.length ? pre[Math.floor(pre.length * 0.3)] : 0.04; /* receiver top, before stripping: low percentile so optics don't lift it */
+  let hasOptic = false; const kill = [], zone = new THREE.Box3(), extra = SF_OPTIC_NAMES[root.userData.sfid];
+  g.traverse(o => { if (!o.isMesh) return; const b = new THREE.Box3().setFromObject(o), zx = b.max.z - b.min.z, xx = b.max.x - b.min.x, yy = b.max.y - b.min.y;
+    if ((zx < 0.35 && xx > 0.022 && yy > 0.02 && b.max.y > rail0 + 0.028 && b.min.y > rail0 - 0.02) || (extra && extra.test(o.name))) { kill.push(o); zone.union(b); } }); /* bulky sight bodies; thin iron-sight posts stay */
+  if (kill.length) { zone.expandByScalar(0.006); g.traverse(o => { if (o.isMesh && !kill.includes(o)) { const b = new THREE.Box3().setFromObject(o); if (zone.containsBox(b)) kill.push(o); } }); } /* bits of the same sight (lens rings, knobs) */
+  for (const o of kill) { o.parent.remove(o); hasOptic = true; }
+  const vp = [], w = new V3(); g.updateMatrixWorld(true); g.traverse(o => { if (!o.isMesh) return; const Pa = o.geometry.attributes.position, st = Math.max(1, Math.floor(Pa.count / 3000)); for (let i = 0; i < Pa.count; i += st) vp.push(w.fromBufferAttribute(Pa, i).applyMatrix4(o.matrixWorld).clone()); });
+  const slices = {}; for (const q of vp) { const k = Math.round(q.z * 50); if (Math.abs(q.x) < 0.03) slices[k] = Math.max(slices[k] === undefined ? -9 : slices[k], q.y); } /* top profile along the centreline */
+  const prof = (z0, z1) => Object.keys(slices).filter(k => k / 50 >= z0 && k / 50 <= z1).map(k => slices[k]).sort((a, b) => a - b);
+  const rp = prof(-0.12, 0.22), fp = prof(-0.45, -0.12);
+  g.userData.rail = rp.length ? rp[Math.floor(rp.length * 0.5)] : 0.05; /* median top of receiver/rail: ignores narrow sight posts */
+  const sp = prof(-0.45, 0.3); g.userData.front = Math.max(fp.length ? fp[fp.length - 1] : g.userData.rail, sp.length ? sp[sp.length - 1] : 0); /* top of the sights, front post or rear aperture, whichever stands taller: the eye sits on it, never inside a sight */
+  g.userData.hasOptic = hasOptic; g.userData.sightTop = Math.max(g.userData.front, g.userData.rail); return g; }
 function gunMatTreat(scene) { scene.traverse(o => { if (o.isMesh && o.material) { const m = o.material; m.envMapIntensity = 1.35; o.castShadow = true;
     if (m.isMeshStandardMaterial && !m.transparent) { const hsl = {}; m.color.getHSL(hsl); const lum = m.map ? 0.3 : hsl.l, metalLike = (m.metalness || 0) > 0.3 || lum < 0.18;
       if (!m.normalMap) { m.normalMap = GTEX.nor; m.normalScale = new THREE.Vector2(0.14, 0.14); } if (metalLike) { m.metalness = Math.max(m.metalness || 0, 0.55); m.roughness = clamp(m.roughness !== undefined ? m.roughness : 0.5, 0.32, 0.6); if (!m.roughnessMap) m.roughnessMap = GTEX.rough; }
       if (!m.onBeforeCompile || m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) gunWear(m, metalLike ? 0x9a9ea4 : 0x8a7a60, metalLike ? 0.55 : 0.35, metalLike ? 1 : 0); } } }); }
 function sfGunsLoad() { if (!window.BP_GLTF || sfGunsLoad.on) return; sfGunsLoad.on = true; let pending = 0, t = null;
-  for (const id of SFGUN_IDS) window.BP_GLTF.load('models/guns/sf/' + id + '.glb?v=1', gl => { try { gunMatTreat(gl.scene); SFGUN[id] = sfNormalise(gl.scene); } catch (e) { console.warn('sf gun', id, e); }
+  for (const id of SFGUN_IDS) window.BP_GLTF.load('models/guns/sf/' + id + '.glb?v=1', gl => { try { gunMatTreat(gl.scene); SFGUN[id] = sfNormalise(gl.scene, id); } catch (e) { console.warn('sf gun', id, e); }
     clearTimeout(t); t = setTimeout(() => { try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) {} }, 300); }, undefined, e => console.warn('sf gun failed', id, e)); }
 addEventListener('bp-gltf', gunModelsLoad); setTimeout(gunModelsLoad, 0); addEventListener('bp-gltf', sfGunsLoad); setTimeout(sfGunsLoad, 0);
 // Build a weapon. Coordinates: x = forward along the bore (metres), y = up. Converted to three.js (-z forward).
@@ -209,7 +226,7 @@ const RIFLEV = { semi: { hgE: 0.5, bE: 0.76, hg: 'round', stock: 'a2', mag: 'str
   blackout: { hgE: 0.3, bE: 0.36, can: 1, stock: 'pdw' }, bullpup: { hgE: 0.34, bE: 0.46, hg: 'quad', stock: 'pdw', mag: 'drum' } };
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
-  let keepD = 0; const add = (m, par = g) => { if (keepD) m.userData.keep = 1; par.add(m); return m; }; /* hands / optics / attachments survive when a real model replaces the body */
+  let keepD = 0, optD = 0; const add = (m, par = g) => { if (keepD) m.userData.keep = 1; if (optD) m.userData.optic = 1; par.add(m); return m; }; /* hands / optics / attachments survive when a real model replaces the body */
   const P = (pts, w, mat, par = g, holes, s = 0) => {
     const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]); sh.closePath();
     if (holes) for (const hp of holes) { const h = new THREE.Path(); h.moveTo(hp[0][0], hp[0][1]); for (let i = 1; i < hp.length; i++) h.lineTo(hp[i][0], hp[i][1]); h.closePath(); sh.holes.push(h); }
@@ -246,7 +263,7 @@ function buildGun(id, att = {}, withHands = true) {
         const face = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 14), M.black); face.quaternion.setFromUnitVectors(_hY, new V3(-0.2, -1, 0.05).normalize()); face.position.copy(w).add(new V3(-0.006, -0.037, 0)); add(face, LH); } } /* wristwatch */
   };
   const rail = (x0, x1, y, w = 0.021) => { X(x0, x1, y - 0.006, y, w, M.black); for (let x = x0 + 0.003; x < x1 - 0.004; x += 0.011) X(x, x + 0.005, y, y + 0.0035, w, M.black); return y + 0.0035; };
-  const optic = (...a) => { if (SFGUN[id] && SF_OWN_OPTIC[id]) return opticRaw(...a); /* the model's own scope is used instead */ keepD++; try { return opticRaw(...a); } finally { keepD--; } };
+  const optic = (...a) => { if (SFGUN[id] && SF_OWN_OPTIC[id]) return opticRaw(...a); /* the model's own scope is used instead */ keepD++; optD++; try { return opticRaw(...a); } finally { keepD--; optD--; } };
   const opticRaw = (kind, cx, ry) => { // returns sight line height
     if (kind === 'reddot') { X(cx - 0.025, cx + 0.025, ry, ry + 0.016, 0.024, M.black); Cz(0.02, cx - 0.03, cx + 0.03, ry + 0.04, M.black, 18, undefined, g, 0, true);
       const l = add(new THREE.Mesh(new THREE.CircleGeometry(0.019, 16), M.lens)); l.position.set(0, ry + 0.04, -(cx + 0.028)); X(cx + 0.024, cx + 0.025, ry + 0.03945, ry + 0.04055, 0.0011, M.dot); return ry + 0.04; } /* a small, crisp dot */
@@ -598,7 +615,11 @@ function buildGun(id, att = {}, withHands = true) {
   if (SFGUN[id] && !parts.model) { /* real model over the procedural layout: hide the procedural body, fit the model to its length, front and bore */
     g.updateMatrixWorld(true); const pb = new THREE.Box3(), hide = [], arm = new Set([sleeveMat, gloveMat, cuffMat]); g.traverse(o => { if (o.isMesh && !o.userData.keep && !arm.has(o.material) && !(o.parent && o.parent.userData.hand)) { hide.push(o); pb.expandByObject(o); } });
     if (!pb.isEmpty()) { const L = pb.max.z - pb.min.z, m = SFGUN[id].clone(true), sc = L * (W0.sfScale || 1); m.scale.setScalar(sc); m.position.set(0, my, pb.min.z + sc / 2); g.add(m); hide.forEach(o => { o.visible = false; });
-      if (O === 'iron' || SF_OWN_OPTIC[id]) sightY = my + SFGUN[id].userData.sightTop * sc + 0.004; parts.model = 'sf-' + id; } }
+      const U = SFGUN[id].userData, rail = my + U.rail * sc; let om = null; g.traverse(o => { if (o.isMesh && o.userData.optic && o.visible) { const b = new THREE.Box3().setFromObject(o); om = om ? om.union(b) : b; } });
+      if (om) { const d = rail - om.min.y; g.traverse(o => { if (o.userData.optic) o.position.y += d; }); sightY += d; } /* seat the attachment optic on the model's real rail */
+      else if (U.hasOptic && gid !== 'pistol' && gid !== 'launcher' && id !== 'rpg') sightY = optic('reddot', 0.04, rail); /* the model came with a dot sight: give it our see-through one */
+      else sightY = my + U.front * sc + 0.0015; /* iron sights: eye on the tip of the model's front post */
+      parts.model = 'sf-' + id; } }
   const fg = new THREE.PlaneGeometry(1, 0.32); fg.translate(0.5, 0, 0); for (const r of [0, Math.PI / 2]) { const q = new THREE.Mesh(fg, fm); q.rotation.set(r, 0, 0); flame.add(q); }
   flame.rotation.y = Math.PI / 2; const fp = new THREE.Group(); fp.add(flame); fp.position.set(0, my, -(mz + 0.01)); fp.visible = false; g.add(fp); parts.flame = fp;
   if (W0.gscale) { g.scale.z = W0.gscale; mz *= W0.gscale; }
