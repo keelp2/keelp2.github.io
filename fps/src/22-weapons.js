@@ -116,7 +116,7 @@ const _gBox = (() => { const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), p = g.
 const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2a, roughness: 0.78, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(0.9, 0.9) }), sleeveMat = new THREE.MeshStandardMaterial({ map: (() => { const t = getTex('camo').clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); return t; })(), color: 0xa89a7c, roughness: 0.92, metalness: 0, normalMap: GTEX.nor, normalScale: new THREE.Vector2(1.2, 1.2) }), cuffMat = new THREE.MeshStandardMaterial({ color: 0x6f6650, roughness: 0.95 });
 
 /* First-person hands: a palm, four three-jointed fingers and a thumb that really wrap around a grip axis, merged into one mesh per hand. */
-const _hSph = new THREE.SphereGeometry(1, 8, 6).toNonIndexed(), _hCyl = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).toNonIndexed(), _hBox = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+const _hSph = new THREE.SphereGeometry(1, 14, 10).toNonIndexed(), _hCyl = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).toNonIndexed(), _hBox = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 function mergeParts(list) { let n = 0; for (const [geo] of list) n += geo.attributes.position.count; const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let o = 0; const nm = new THREE.Matrix3(), v = new V3();
   for (const [geo, m] of list) { nm.getNormalMatrix(m); const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;
     for (let i = 0; i < P.count; i++, o++) { v.fromBufferAttribute(P, i).applyMatrix4(m); pos.set([v.x, v.y, v.z], o * 3); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.set([v.x, v.y, v.z], o * 3); uv.set([U.getX(i), U.getY(i)], o * 2); } }
@@ -128,9 +128,10 @@ function handMesh(C, A, P, r, sgn, opt = {}) { // C grip centre, A grip axis, P 
   const sph = (p, rad, out = L) => out.push([_hSph, new THREE.Matrix4().compose(p, _hQ.identity(), new V3(rad, rad, rad))]);
   const seg = (a, b, ra, rb, out = L) => { const d = new V3().subVectors(b, a), len = d.length(); out.push([_hCyl, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(_hY, d.normalize()), new V3((ra + rb) / 2, len, (ra + rb) / 2))]); };
   const box = (c, sx, sy, sz, out = L) => { const m = new THREE.Matrix4().makeBasis(Q, A, P); m.scale(new V3(sx, sy, sz)); m.setPosition(c); out.push([_hBox, m]); };
+  const ell = (c, sx, sy, sz, out = L) => { const m = new THREE.Matrix4().makeBasis(Q, A, P); m.scale(new V3(sx / 2, sy / 2, sz / 2)); m.setPosition(c); out.push([_hSph, m]); }; /* rounded: a box palm read as a hard slab from the eye */
   const fr = 0.0085; /* finger radius at the knuckle */
-  box(at(0, 0, r + 0.012).addScaledVector(Q, -0.012), 0.062, 0.084, 0.024); /* palm */
-  box(at(0, 0, r + 0.0245).addScaledVector(Q, -0.012), 0.05, 0.07, 0.006, pad); /* back-of-hand armour */
+  ell(at(0, 0, r + 0.012).addScaledVector(Q, -0.012), 0.066, 0.09, 0.03); ell(at(0.4, 0.02, r + 0.008), 0.04, 0.05, 0.022); /* palm + heel of the hand, rounded */
+  ell(at(0, 0, r + 0.024).addScaledVector(Q, -0.012), 0.048, 0.066, 0.01, pad); /* back-of-hand armour, moulded */
   const fingers = [[-0.029, 1.0, 1.0], [-0.0095, 1.06, 1.08], [0.0095, 1.02, 1.04], [0.028, 0.86, 0.9]]; /* [along axis, length, curl] index → little */
   fingers.forEach(([al, ln, cu], i) => { const trig = i === 0 && opt.trigger; const rr = r + fr * 0.9, a0 = 0.48, steps = trig ? [0.62, 0.42, 0.3] : [0.95, 0.72, 0.55].map(x => x * cu);
     let th = a0, p = at(th, al, rr), rad = fr; sph(p, rad); sph(p.clone().addScaledVector(P, 0.003), rad * 0.85, pad); /* knuckle */
@@ -205,7 +206,7 @@ function buildGun(id, att = {}, withHands = true) {
       if (big) { const t2 = add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.022, 12), M.black)); t2.rotation.z = Math.PI / 2; t2.position.set(0.024, y, -cx); }
       else X(cx - 0.03, cx + 0.05, y + 0.014, y + 0.018, 0.004, M.red);
       const l = add(new THREE.Mesh(new THREE.CircleGeometry(big ? 0.025 : 0.019, 16), M.lens)); l.position.set(0, y, -(cx + (big ? 0.131 : 0.101)));
-      if (!big) { const e = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipLensMat())); e.position.set(0, y, -(cx - 0.0962)); e.renderOrder = 2; const rt = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipReticleMat())); rt.position.set(0, y, -(cx - 0.0966)); rt.renderOrder = 3; parts.pip = [e, rt]; e.visible = rt.visible = false; } /* the eyepiece: live magnified picture-in-picture */
+      if (!big) { const e = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipLensMat())); e.position.set(0, y, -(cx - 0.0962)); e.renderOrder = 2; const rt = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipReticleMat())); rt.position.set(0, y, -(cx - 0.0966)); rt.renderOrder = 3; parts.pip = [e, rt]; parts.pipEye = cx - 0.0962; e.visible = rt.visible = false; } /* the eyepiece: live magnified picture-in-picture */
       return y; }
     return 0;
   };
