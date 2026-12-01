@@ -41,7 +41,7 @@ function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmo
   const sd = world.sunDir || new V3(0.4, 0.8, 0.3); U.sunDir.value.copy(sd);
   _sunNdc.copy(camera.position).addScaledVector(sd, 500).project(camera); const fwd = camera.getWorldDirection(new V3()).dot(sd);
   U.sunUv.value.set(_sunNdc.x * 0.5 + 0.5, _sunNdc.y * 0.5 + 0.5); U.sunVis.value = _sunNdc.z < 1 && fwd > 0 ? clamp(fwd * 1.4 - 0.25, 0, 1) * (1 - clamp((Math.abs(_sunNdc.x) + Math.abs(_sunNdc.y) - 1.2) / 0.8, 0, 1)) : 0;
-  const th = world.def.theme; if (scene.fog) U.fogCol.value.copy(scene.fog.color); U.sunCol.value.setHex(th.sunLight || 0xfff0d0);
+  const th = world.th || world.def.theme; if (scene.fog) U.fogCol.value.copy(scene.fog.color); U.sunCol.value.setHex(th.sunLight || 0xfff0d0);
   U.density.value = th.hazeDensity || (th.stars ? 0.0035 : 0.0055); U.base.value = (world.L && world.L.groundY) || 0;
   U.shafts.value = settings.cin_shafts === 'off' ? 0 : 1; }
 

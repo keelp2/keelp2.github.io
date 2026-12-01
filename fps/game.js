@@ -13,7 +13,7 @@ const $ = id => document.getElementById(id);
 const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 
 // ============================================================ SETTINGS
-const settings = { inspect: 'i', pip: 'auto', xhair: 'cross', xcolor: '#ffffff', invertY: false, adsToggle: false, view: 'first', sens: 1, fov: 85, quality: 'medium', difficulty: 'normal', map: 0, volume: 0.6, primary: 'rifle', secondary: 'pistol', cls: 'assault', music: 0.5, ambience: true };
+const settings = { inspect: 'i', pip: 'auto', weather: 'clear', xhair: 'cross', xcolor: '#ffffff', invertY: false, adsToggle: false, view: 'first', sens: 1, fov: 85, quality: 'medium', difficulty: 'normal', map: 0, volume: 0.6, primary: 'rifle', secondary: 'pistol', cls: 'assault', music: 0.5, ambience: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('breachpoint') || '{}')); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('breachpoint', JSON.stringify(settings)); } catch (e) {} };
 const QUALITY = { // graphics tiers: each player picks their own (auto-detected the first time)
@@ -151,7 +151,7 @@ function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmo
   const sd = world.sunDir || new V3(0.4, 0.8, 0.3); U.sunDir.value.copy(sd);
   _sunNdc.copy(camera.position).addScaledVector(sd, 500).project(camera); const fwd = camera.getWorldDirection(new V3()).dot(sd);
   U.sunUv.value.set(_sunNdc.x * 0.5 + 0.5, _sunNdc.y * 0.5 + 0.5); U.sunVis.value = _sunNdc.z < 1 && fwd > 0 ? clamp(fwd * 1.4 - 0.25, 0, 1) * (1 - clamp((Math.abs(_sunNdc.x) + Math.abs(_sunNdc.y) - 1.2) / 0.8, 0, 1)) : 0;
-  const th = world.def.theme; if (scene.fog) U.fogCol.value.copy(scene.fog.color); U.sunCol.value.setHex(th.sunLight || 0xfff0d0);
+  const th = world.th || world.def.theme; if (scene.fog) U.fogCol.value.copy(scene.fog.color); U.sunCol.value.setHex(th.sunLight || 0xfff0d0);
   U.density.value = th.hazeDensity || (th.stars ? 0.0035 : 0.0055); U.base.value = (world.L && world.L.groundY) || 0;
   U.shafts.value = settings.cin_shafts === 'off' ? 0 : 1; }
 
@@ -2930,6 +2930,31 @@ function makeStars() {
   return new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false }));
 }
 
+
+// ---------------------------------------------------------------- WEATHER (Settings → Weather: Clear / Rain / Dusk; works on every map)
+/* Rain: overcast sky, thick grey fog, a dim cool sun, wet ground, falling streaks around you and a hiss of rain with the odd roll of thunder.
+   Dusk: a low orange sun with long shadows, a warm dark sky and fog, the lamps standing out. Visual + audio only (online play is unaffected) */
+function weatherTheme(th) { const w = settings.weather || 'clear'; if (w === 'clear') return th; const t = Object.assign({}, th);
+  if (w === 'rain') Object.assign(t, { skyTop: 0x4a525c, skyBottom: 0x8a929a, sunColor: 0x9aa4ae, fog: 0x7c848c, fogNear: Math.min(th.fogNear, 10), fogFar: Math.min(th.fogFar, 140), hemiSky: 0x9aa6b4, hemiGround: 0x3a3c3e, hemi: th.hemi * 0.95, sunLight: 0xc8d2dc, sun: th.sun * 0.32, hazeDensity: 0.012, stars: false });
+  else if (w === 'dusk') { const sd = th.shadowSun || th.sunDir; Object.assign(t, { skyTop: 0x2c3a5c, skyBottom: 0xf08a4a, sunColor: 0xff9a50, fog: 0xa0705a, fogNear: Math.min(th.fogNear, 20), fogFar: Math.min(th.fogFar, 220), hemiSky: 0x8a7aa0, hemiGround: 0x3a2a22, hemi: th.hemi * 0.7, sunLight: 0xffa060, sun: th.sun * 0.75, hazeDensity: 0.008, stars: false,
+      sunDir: [sd[0], 0.16, sd[2]], shadowSun: [sd[0], 0.22, sd[2]] }); }
+  return t; }
+const RAIN = { on: false, mesh: null, snd: null, nextThunder: 0 };
+function weatherStart() { weatherStop(); if ((settings.weather || 'clear') !== 'rain' || !world) return; RAIN.on = true;
+  const N = settings.quality === 'low' ? 600 : 1500, pos = new Float32Array(N * 6); RAIN.v = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const x = rand(-22, 22), y = rand(-2, 18), z = rand(-22, 22); pos.set([x, y, z, x + 0.03, y - 0.55, z + 0.02], i * 6); RAIN.v[i] = rand(16, 22); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  RAIN.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xc8d4e0, transparent: true, opacity: 0.32, depthWrite: false, fog: true })); RAIN.mesh.frustumCulled = false; scene.add(RAIN.mesh);
+  for (const o of [world.group]) o.traverse(m => { if (m.isMesh && m.material && m.material.isMeshStandardMaterial && !m.userData.wet) { m.userData.wet = true; m.material.roughness *= 0.55; m.material.envMapIntensity = (m.material.envMapIntensity || 1) * 1.5; } }); /* everything glistens */
+  try { if (sfx.ok()) { const c = sfx.ctx, n = c.createBufferSource(), bp = c.createBiquadFilter(), g2 = c.createGain(); n.buffer = sfx.nb; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.4; g2.gain.value = 0.07; n.connect(bp); bp.connect(g2); g2.connect(sfx.sfxBus || c.destination); n.start(); RAIN.snd = { n, g2 }; } } catch (e) {}
+  RAIN.nextThunder = game.time + rand(8, 25); }
+function weatherStop() { RAIN.on = false; if (RAIN.mesh) { scene.remove(RAIN.mesh); RAIN.mesh.geometry.dispose(); RAIN.mesh = null; } if (RAIN.snd) { try { RAIN.snd.n.stop(); } catch (e) {} RAIN.snd = null; } }
+function weatherTick(dt) { if (!RAIN.on || !RAIN.mesh) return; const P = RAIN.mesh.geometry.attributes.position, a = P.array, cp = camera.position;
+  RAIN.mesh.position.set(Math.round(cp.x), Math.round(cp.y), Math.round(cp.z));
+  for (let i = 0, n = RAIN.v.length; i < n; i++) { const k = i * 6, dy = RAIN.v[i] * dt; a[k + 1] -= dy; a[k + 4] -= dy; a[k] += dy * 0.06; a[k + 3] += dy * 0.06;
+    if (a[k + 1] < -3) { const x = rand(-22, 22), z = rand(-22, 22), y = rand(14, 18); a[k] = x; a[k + 1] = y; a[k + 2] = z; a[k + 3] = x + 0.03; a[k + 4] = y - 0.55; a[k + 5] = z + 0.02; } }
+  P.needsUpdate = true;
+  if (game.time > RAIN.nextThunder) { RAIN.nextThunder = game.time + rand(15, 40); try { sfx.boom(600 + rand(0, 900), 0, 0.5); } catch (e) {} const h = world.group.children.find(o => o.isHemisphereLight); if (h) { const i0 = h.intensity; h.intensity = i0 * 3.5; setTimeout(() => { h.intensity = i0; }, 90); } } } /* distant thunder with a sheet-lightning flash */
 // ============================================================ BARRELS / PICKUPS
 // ---------------------------------------------------------------- WINDOWS: clear / frosted glass (shatters), boards (splinter), shutters, already-broken
 let panes = []; const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _ps = new V3(), _pp = new V3(), ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -4841,8 +4866,8 @@ function loadMap(i) {
   SURV.support = []; SURV.tgt = null; game.ks = 0; game.uavT = 0; game.nukeWin = null; game.nukeEnd = false; NUKE.camK = 0; $('hud').classList.remove('nukemode'); game.firstBlood = false; game.lifeK = 0; game.nemesis = null; MEDALS.q.length = 0; NUKE.t = 0; NUKE.phase = null; for (const m of [NUKE.mush, NUKE.wave, NUKE.wave2]) if (m) scene.remove(m); NUKE.mush = NUKE.wave = NUKE.wave2 = null; { const no = document.getElementById('nukeov'); if (no) no.classList.remove('on'); } { const tb = document.getElementById('tablet'); if (tb) tb.classList.remove('on'); }
   if (world) { scene.remove(world.group); disposeGroup(world.group); }
   enemies = []; pickups = []; barrels = []; grenades.forEach(g => fx.remove(g.mesh)); grenades = [];
-  const def = MAPS[i], th = def.theme, L = new LevelBuilder(); def.build(L);
-  world = { def, L, boxes: L.boxes, group: new THREE.Group() };
+  const def = MAPS[i], th = weatherTheme(def.theme), L = new LevelBuilder(); def.build(L);
+  world = { def, L, boxes: L.boxes, group: new THREE.Group(), th };
   skyMat.uniforms.top.value.setHex(th.skyTop); skyMat.uniforms.bottom.value.setHex(th.skyBottom);
   skyMat.uniforms.sunColor.value.setHex(th.sunColor); skyMat.uniforms.sunDir.value.set(...th.sunDir).normalize();
   scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
@@ -4894,7 +4919,7 @@ function loadMap(i) {
     g.fillStyle = b.pad ? '#39ff88' : `rgb(${v},${v},${v + 10})`; g.fillRect((b.x0 - x0 + 2) * RS, (b.z0 - z0 + 2) * RS, (b.x1 - b.x0) * RS, (b.z1 - b.z0) * RS);
   }
   radarImg = { c, x0: x0 - 2, z0: z0 - 2, RS };
-  { const w0 = world; setTimeout(() => { if (world === w0) cinBounce(); }, 1500); } try { cinLight(); } catch (e) { console.warn('window light failed', e); } /* after textures arrive, so the bounce picks up real wall colours */
+  { const w0 = world; setTimeout(() => { if (world === w0) cinBounce(); }, 1500); } try { weatherStart(); } catch (e) { console.warn('weather failed', e); } try { cinLight(); } catch (e) { console.warn('window light failed', e); } /* after textures arrive, so the bounce picks up real wall colours */
 }
 
 // sky reflections for physically based materials
@@ -7566,7 +7591,7 @@ function frameStep(now) {
   updateSunShadow(); if (!composer && window.BP_POST) setupPost();
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
   if (!menuFrame) pipRender();
-  if (!menuFrame) cinDustTick(dt);
+  if (!menuFrame) { cinDustTick(dt); weatherTick(dt); }
   if (composer && !menuFrame) { cinTick(); if (composer.grade) composer.grade.uniforms.time.value = (game.time * 7.13) % 1; composer.render(dt); renderer.setRenderTarget(null); }
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;
@@ -7653,7 +7678,7 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['view', 'view', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String]]) {
+for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['view', 'view', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };

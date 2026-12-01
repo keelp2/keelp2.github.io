@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'); const fs = require('fs');
 (async () => { const close = await require('./serve')(8792); const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 960, height: 540 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.addInitScript(q => { localStorage.setItem('breachpoint', JSON.stringify({ intro: false, fullscreen: false, quality: q, qv: 2, hv: 3 })); }, process.env.Q || 'high');
+  await p.addInitScript(([q, wx]) => { localStorage.setItem('breachpoint', JSON.stringify({ intro: false, fullscreen: false, quality: q, qv: 2, hv: 4, weather: wx })); }, [process.env.Q || 'high', process.env.WEATHER || 'clear']);
   if (process.env.MAP) await p.addInitScript(m => { window._map = m; }, +process.env.MAP);
   await p.goto('http://127.0.0.1:8792/index.html'); await p.waitForFunction(() => window.__bp, null, { timeout: 240000 });
   await p.evaluate(() => { const B = __bp; Object.assign(B.settings, { cls: 'assault' }); if (window._map !== undefined) B.settings.map = window._map; B.startGame(); });

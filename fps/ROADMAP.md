@@ -77,4 +77,4 @@ Work in order. Do one piece well per run rather than many pieces badly.
 ### #55 Wall decals
 - [x] Bullet holes and scorch marks on walls/props, not just floors; capped pools — bullet holes already landed on any surface (90-deep pool); explosions now soot every wall within 1.8× their radius (6 waist-height rays, mark sized by distance, oriented to the wall), scorch pool 12 → 24. Test blast in the Old Quarter lane: 1 floor + 2 wall marks
 ### #56 Weather & time of day
-- [ ] Rain variant (wet sheen, streaks, splashes, audio) and a dusk variant for two maps, selectable in match options
+- [x] Rain variant (wet sheen, streaks, splashes, audio) and a dusk variant for two maps, selectable in match options — Settings → Weather (Clear / Rain / Dusk), on every map: rain = overcast sky, thick grey fog, dim cool sun, glistening wet materials, 600–1500 slanted streaks around you, bandpassed rain hiss, distant thunder with sheet lightning; dusk = low orange sun with long shadows, warm dark sky + fog. Visual/audio only so online play is unaffected. `fpshot.js WEATHER=`
