@@ -159,7 +159,7 @@ class Enemy {
     return [wx / wd, wz / wd];
   }
   update(dt) {
-    if (this.outroHold && !this.dead) { const H = this.outroHold; this.pos.copy(H.p); this.vel && this.vel.set(0, 0, 0); this.group.position.copy(H.p); this.yaw = this.aimYaw = H.yaw; this.group.rotation.y = H.yaw; animChar(this, dt, 0, 0); if (!game.outro && !game.intro) this.outroHold = this.outroPose = null; return true; } /* posed for the match intro / outro squad shot */
+    if (this.outroHold && !this.dead) { const H = this.outroHold; this.pos.copy(H.p); this._lp = null; this._vx = this._vz = 0; if (this.spawnT > 0) { this.spawnT = 0; this.group.scale.set(1, 1, 1); } /* the spawn-in grow never ran while held */ this.vel && this.vel.set(0, 0, 0); this.group.position.copy(H.p); this.yaw = this.aimYaw = H.yaw; this.group.rotation.y = H.yaw; animChar(this, dt, 0, 0); if (!game.outro && !game.intro) this.outroHold = this.outroPose = null; return true; } /* posed for the match intro / outro squad shot */
     if (this.dead) {
       this.deadT += dt; const t = this.deadT, ty = this.deathType || 'front';
       if (ty === 'blast' && this.blastV) { /* thrown by the explosion: a ballistic arc with a tumble, then it lies where it lands */ const v = this.blastV, gp = this.group.position, gy = TH(gp.x, gp.z);

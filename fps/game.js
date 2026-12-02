@@ -4191,6 +4191,7 @@ function animChar(o, dt, speed, pitch = 0) {
       st = speed < 0.4 ? (crouch ? 'CrouchIdle' : 'Idle') : crouch ? 'CrouchWalk' : Math.abs(rt) > Math.abs(fw) * 1.25 ? (rt > 0 ? 'StrafeR' : 'StrafeL') : fw < -0.25 ? 'Back' : speed < 3.4 ? 'Walk' : speed < 5.7 || !o.act.Sprint ? 'Run' : 'Sprint'; }
     o.slideK = damp(o.slideK || 0, o.sliding ? 1 : 0, o.sliding ? 14 : 7, dt); if (o.slideK > 0.05 && dir) st = 'Idle'; /* the slide pose is built on the standing clip */
     if (st !== o.animState && o.act[st]) { const from = o.act[o.animState], to = o.act[st]; to.reset(); to.play(); if (from) from.crossFadeTo(to, 0.22, false); o.animState = st; }
+    { const cur = o.act[o.animState]; if (cur && (!cur.isRunning() || cur.getEffectiveWeight() < 0.05) && !Object.values(o.act).some(x => x !== cur && x.isRunning() && x.getEffectiveWeight() > 0.05)) { cur.reset(); cur.setEffectiveWeight(1); cur.play(); } } /* never leave a body with no clip playing (some rigs' rest pose lies flat) */
     for (const [k, base, lo, hi] of [['Walk', 1.6, 0.6, 1.7], ['Back', 1.4, 0.6, 1.6], ['StrafeL', 1.5, 0.6, 1.7], ['StrafeR', 1.5, 0.6, 1.7], ['CrouchWalk', 1.3, 0.6, 1.6], ['Run', 5, 0.7, 1.4], ['Sprint', 6.5, 0.8, 1.3]]) if (o.act[k]) o.act[k].timeScale = clamp(speed / base, lo, hi);
     if (o._slSave) { for (const [bn, q] of o._slSave) bn.quaternion.copy(q); o._slSave = null; } /* undo last frame's slide pose (the mixer doesn't rewrite every bone every frame) */
     if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } /* undo last frame's flinch */
@@ -4382,7 +4383,7 @@ class Enemy {
     return [wx / wd, wz / wd];
   }
   update(dt) {
-    if (this.outroHold && !this.dead) { const H = this.outroHold; this.pos.copy(H.p); this.vel && this.vel.set(0, 0, 0); this.group.position.copy(H.p); this.yaw = this.aimYaw = H.yaw; this.group.rotation.y = H.yaw; animChar(this, dt, 0, 0); if (!game.outro && !game.intro) this.outroHold = this.outroPose = null; return true; } /* posed for the match intro / outro squad shot */
+    if (this.outroHold && !this.dead) { const H = this.outroHold; this.pos.copy(H.p); this._lp = null; this._vx = this._vz = 0; if (this.spawnT > 0) { this.spawnT = 0; this.group.scale.set(1, 1, 1); } /* the spawn-in grow never ran while held */ this.vel && this.vel.set(0, 0, 0); this.group.position.copy(H.p); this.yaw = this.aimYaw = H.yaw; this.group.rotation.y = H.yaw; animChar(this, dt, 0, 0); if (!game.outro && !game.intro) this.outroHold = this.outroPose = null; return true; } /* posed for the match intro / outro squad shot */
     if (this.dead) {
       this.deadT += dt; const t = this.deadT, ty = this.deathType || 'front';
       if (ty === 'blast' && this.blastV) { /* thrown by the explosion: a ballistic arc with a tumble, then it lies where it lands */ const v = this.blastV, gp = this.group.position, gy = TH(gp.x, gp.z);
@@ -8703,7 +8704,7 @@ const _bz = (a, b, c, d, t) => { const u = 1 - t; return new V3().addScaledVecto
 function updateIntro(dt0) {
   const I = game.intro; if (!I) { game.introT = 0; return; }
   const loading = $('loading').classList.contains('on'), dt = loading ? 0 : Math.min(dt0, 1 / 20); // hold until the loading screen is gone
-  for (const e of enemies) if (!e.dead && !e.outroHold && e.mixer && e.group) { e.group.position.copy(e.pos); e.group.rotation.y = e.yaw; animChar(e, dt, 0, 0); } /* the AI is paused during the intro: everyone else idles instead of standing in their bind pose */
+  for (const e of enemies) if (!e.dead && !e.outroHold && e.mixer && e.group) { if (e.spawnT > 0) { e.spawnT = 0; e.group.scale.set(1, 1, 1); } e.group.position.copy(e.pos); e.group.rotation.y = e.yaw; animChar(e, dt, 0, 0); } /* the AI is paused during the intro: everyone else idles instead of standing in their bind pose */
   if (I.sqT < I.sq) { I.sqT += dt; game.introT = I.dur + I.sq - I.sqT; $('ifade').style.opacity = clamp(1 - smooth(0, 0.5, I.sqT), 0, 1).toFixed(3); introSquadCam(I, dt); if (I.sqT >= I.sq) { for (const e of I.squad) e.outroHold = null; I.showAvatar = false; } return; }
   I.t += dt; game.introT = I.dur - I.t; const P = player, fx = -Math.sin(I.yaw), fz = -Math.cos(I.yaw), rx = Math.cos(I.yaw), rz = -Math.sin(I.yaw);
   const eye = new V3(P.pos.x, P.pos.y + P.h - 0.12, P.pos.z), at = (u, f, r) => new V3(P.pos.x + fx * f + rx * r, P.pos.y + u, P.pos.z + fz * f + rz * r);

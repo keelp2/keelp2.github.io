@@ -166,7 +166,7 @@ const _bz = (a, b, c, d, t) => { const u = 1 - t; return new V3().addScaledVecto
 function updateIntro(dt0) {
   const I = game.intro; if (!I) { game.introT = 0; return; }
   const loading = $('loading').classList.contains('on'), dt = loading ? 0 : Math.min(dt0, 1 / 20); // hold until the loading screen is gone
-  for (const e of enemies) if (!e.dead && !e.outroHold && e.mixer && e.group) { e.group.position.copy(e.pos); e.group.rotation.y = e.yaw; animChar(e, dt, 0, 0); } /* the AI is paused during the intro: everyone else idles instead of standing in their bind pose */
+  for (const e of enemies) if (!e.dead && !e.outroHold && e.mixer && e.group) { if (e.spawnT > 0) { e.spawnT = 0; e.group.scale.set(1, 1, 1); } e.group.position.copy(e.pos); e.group.rotation.y = e.yaw; animChar(e, dt, 0, 0); } /* the AI is paused during the intro: everyone else idles instead of standing in their bind pose */
   if (I.sqT < I.sq) { I.sqT += dt; game.introT = I.dur + I.sq - I.sqT; $('ifade').style.opacity = clamp(1 - smooth(0, 0.5, I.sqT), 0, 1).toFixed(3); introSquadCam(I, dt); if (I.sqT >= I.sq) { for (const e of I.squad) e.outroHold = null; I.showAvatar = false; } return; }
   I.t += dt; game.introT = I.dur - I.t; const P = player, fx = -Math.sin(I.yaw), fz = -Math.cos(I.yaw), rx = Math.cos(I.yaw), rz = -Math.sin(I.yaw);
   const eye = new V3(P.pos.x, P.pos.y + P.h - 0.12, P.pos.z), at = (u, f, r) => new V3(P.pos.x + fx * f + rx * r, P.pos.y + u, P.pos.z + fz * f + rz * r);
