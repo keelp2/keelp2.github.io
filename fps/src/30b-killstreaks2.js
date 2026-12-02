@@ -121,3 +121,13 @@ function dogsRelease() { showHint('ATTACK DOGS RELEASED', '#ffcf6b'); sfx.play('
       if (U.act) dogPlay(g, lunge > 0 ? 'bark' : sp ? 'run' : 'idle'); else { gait += dt * (sp ? 16 : 3); U.legs.forEach((L, i) => { L.rotation.x = Math.sin(gait + (i % 2 ? Math.PI : 0) + (i > 1 ? 0.6 : 0)) * (sp ? 0.8 : 0.1); }); }
       if (lunge > 0) { lunge -= dt; if (lunge <= 0 && d < 1.7) { bite = 1.2; ksHit(tgt, 100, 'dogs', new V3(dx / l, 0, dz / l)); } }
       else if (d < 2.4 && bite <= 0) { lunge = 0.35; const s2 = spatial(P); sfx.voice && sfx.voice('pain', { pos: s2.pos, vol: s2.vol * 0.8, pitch: 190 }); } }); } }
+/* ---- bots call killstreaks too (bot matches): a bot on a 4-kill life streak calls a UAV, at 6 an airstrike. An enemy UAV flies over and sends its
+   side after you; an enemy airstrike is aimed where you are; a teammate's UAV lights up your minimap like your own. ---- */
+function botStreak(e) { if (MP.active || game.mode !== 'botdm' || !e || e.dead || BD.mode === 'gun' || BD.mode === 'inf') return; const n = e.lifeK || 0, foe = !isAlly(PLAYER_T, e);
+  if (n === 4) { if (!foe) { game.uavT = Math.max(game.uavT || 0, 30); showHint('FRIENDLY UAV ONLINE · ' + String(e.name || '').toUpperCase(), '#7ac4ff'); return; }
+    showHint('ENEMY UAV SPOTTED', '#ff6b5a'); let t = 30, a = Math.random() * 6.28, sweep = 0; const g = makeUAV(); g.scale.setScalar(1.6); scene.add(g);
+    KSFX.push(function eUavTick(dt) { t -= dt; if (t <= 0 || game.state === 'menu' || !world) { scene.remove(g); return false; } const [x0, z0, x1, z1] = world.L.bounds, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, R = Math.max(40, Math.min(x1 - x0, z1 - z0) * 0.45); a -= dt * 14 / R;
+      g.position.set(cx + Math.cos(a) * R, 92, cz + Math.sin(a) * R); g.rotation.set(0, Math.atan2(Math.sin(a), -Math.cos(a)), 0); g.rotateZ(-0.22); g.userData.prop.rotation.z += dt * 60; g.userData.lt.visible = (game.time % 1.2) < 0.12;
+      if ((sweep -= dt) <= 0) { sweep = 3; if (player.alive) for (const b of enemies) if (!b.dead && !isAlly(PLAYER_T, b) && !(b.visible && b.target) && Math.random() < 0.6) b.investigate = player.pos.clone(); } }); /* every sweep their side learns where you are */
+    return; }
+  if (n === 6 && foe && player.alive) { const at = player.pos.clone().add(new V3(rand(-4, 4), 0, rand(-4, 4))); callAirstrike(at, 'air', e, null, new V3(Math.sin(rand(0, 6.28)), 0, Math.cos(rand(0, 6.28)))); } }

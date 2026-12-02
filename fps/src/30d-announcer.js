@@ -3,7 +3,7 @@
 // Settings › Audio › Radio announcer. It listens to the game's own banners and hints, so every mode gets it without hooks in each one.
 if (settings.announcer === undefined) settings.announcer = true;
 const ANN = { last: 0, q: [], said: {} };
-const ANN_HINT = [[/^UAV ONLINE/, 'UAV online.'], [/^COUNTER-UAV ONLINE/, 'Counter-UAV online.'], [/^ENEMY COUNTER-UAV/, 'Enemy counter-UAV. Our radar is jammed.'], [/^SENTRY GUN DEPLOYED/, 'Sentry gun deployed.'],
+const ANN_HINT = [[/^UAV ONLINE/, 'UAV online.'], [/^COUNTER-UAV ONLINE/, 'Counter-UAV online.'], [/^ENEMY COUNTER-UAV/, 'Enemy counter-UAV. Our radar is jammed.'], [/^ENEMY UAV SPOTTED/, 'Enemy UAV spotted!'], [/^FRIENDLY UAV ONLINE/, 'Friendly UAV online.'], [/^ENEMY AIRSTRIKE/, 'Enemy airstrike inbound!'], [/^JETS INBOUND/, 'Airstrike inbound.'], [/^SENTRY GUN DEPLOYED/, 'Sentry gun deployed.'],
   [/^ATTACK DOGS RELEASED/, 'Attack dogs released.'], [/^CARE PACKAGE INBOUND/, 'Care package inbound.'], [/^PREDATOR MISSILE AWAY/, 'Predator missile away.'], [/^ATTACK HELICOPTER INBOUND/, 'Attack helicopter inbound.'],
   [/^ENEMY ATTACK HELICOPTER/, 'Enemy attack helicopter!'], [/^ATTACK HELICOPTER DESTROYED/, 'Enemy chopper down.'], [/^YOUR ATTACK HELICOPTER WAS SHOT DOWN/, 'Our chopper is down.']];
 const ANN_MSG = [[/^WE HAVE ([A-C])$/, m => "We've taken " + ({ A: 'Alpha', B: 'Bravo', C: 'Charlie' })[m[1]] + '.'], [/^FLAG ([A-C]) CAPTURED$/, m => ({ A: 'Alpha', B: 'Bravo', C: 'Charlie' })[m[1]] + ' secured.'],

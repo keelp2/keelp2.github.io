@@ -89,7 +89,7 @@ function botKilled(victim, killer, head) {
     if (game.time - game.lastKill < 3) game.streak++; else game.streak = 1; game.lastKill = game.time;
     killMedals({ head, dist: victim.pos.distanceTo(player.pos), melee: !!WEAPONS[wst.cur].melee && !game.lastNadeKill && !game.ksKind, back: !!game.lastBackstab, victimKey: victim, victimStreak: victim.lifeK || 0, ks: !!game.ksKind });
     if ((victim.lifeK || 0) >= 5) feedEnded('You', victim.name, victim.lifeK, true); }
-  else if (killer && killer.stat) { killer.stat.kills++; kname = killer.name; killer.lifeK = (killer.lifeK || 0) + 1; feedStreak(killer.name, killer.lifeK, false); if ((victim.lifeK || 0) >= 5) feedEnded(killer.name, victim.name, victim.lifeK, false); game.firstBlood = true; }
+  else if (killer && killer.stat) { killer.stat.kills++; kname = killer.name; killer.lifeK = (killer.lifeK || 0) + 1; feedStreak(killer.name, killer.lifeK, false); try { botStreak(killer); } catch (e) {} if ((victim.lifeK || 0) >= 5) feedEnded(killer.name, victim.name, victim.lifeK, false); game.firstBlood = true; }
   if (BD.mode === 'inf' && vs && killer && (killer === PLAYER_T ? BD.stats[0].team : killer.team) === 1) infTurn(vs);
   ggKill(killer === PLAYER_T ? BD.stats[0] : killer && killer.stat, vs, killer === PLAYER_T ? !!WEAPONS[wst.cur].melee && !game.lastNadeKill && !game.ksKind : !!(killer && killer.W && killer.W.melee));
   victim.lifeK = 0;
@@ -100,7 +100,7 @@ function botKilled(victim, killer, head) {
   checkBotEnd();
 }
 function botPlayerDie() {
-  { const kb = BD.lastAttacker instanceof Enemy ? BD.lastAttacker : null; if (kb) { game.nemesis = kb; kb.lifeK = (kb.lifeK || 0) + 1; feedStreak(kb.name, kb.lifeK, false); if ((game.lifeK || 0) >= 5) feedEnded(kb.name, 'Your', game.lifeK, true); } game.firstBlood = true; }
+  { const kb = BD.lastAttacker instanceof Enemy ? BD.lastAttacker : null; if (kb) { game.nemesis = kb; kb.lifeK = (kb.lifeK || 0) + 1; feedStreak(kb.name, kb.lifeK, false); try { botStreak(kb); } catch (e) {} if ((game.lifeK || 0) >= 5) feedEnded(kb.name, 'Your', game.lifeK, true); } game.firstBlood = true; }
   ksReset(); if (SURV.tgt) supportCancel();
   const k = BD.lastAttacker instanceof Enemy ? BD.lastAttacker : null; BD.stats[0].deaths++;
   if (k && k.stat) k.stat.kills++; if (BD.mode === 'inf' && k && k.team === 1) infTurn(BD.stats[0]); ggKill(k && k.stat, BD.stats[0], !!(k && k.W && k.W.melee)); if (BD.teams && k) { if (BD.mode === 'kc') objDropTag(player.pos, 0, k.team); else if (BD.mode === 'tdm') BD.teamKills[k.team]++; }
