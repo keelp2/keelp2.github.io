@@ -6159,7 +6159,7 @@ function disposeGroup(g) {
   g.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
 }
 let radarImg = null;
-function loadMap(i) {
+function loadMap(i) { game.ksMarks = [];
   SURV.support = []; SURV.tgt = null; game.ks = 0; game.uavT = 0; game.nukeWin = null; game.nukeEnd = false; NUKE.camK = 0; $('hud').classList.remove('nukemode'); game.firstBlood = false; game.lifeK = 0; game.nemesis = null; MEDALS.q.length = 0; NUKE.t = 0; NUKE.phase = null; for (const m of [NUKE.mush, NUKE.wave, NUKE.wave2]) if (m) scene.remove(m); NUKE.mush = NUKE.wave = NUKE.wave2 = null; { const no = document.getElementById('nukeov'); if (no) no.classList.remove('on'); } { const tb = document.getElementById('tablet'); if (tb) tb.classList.remove('on'); }
   if (world) { scene.remove(world.group); disposeGroup(world.group); }
   enemies = []; pickups = []; barrels = []; grenades.forEach(g => fx.remove(g.mesh)); grenades = [];
@@ -7200,8 +7200,22 @@ function drawRadar() {
   const blip = (x, y, r) => { const L = Math.hypot(x, y), M = S / 2 - 9; if (L <= M) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); return; } /* off the radar: pinned to the rim, pointing their way */
     const ux = x / L, uy = y / L, px = ux * M, py = uy * M; g.beginPath(); g.arc(px, py, 4.2, 0, 7); g.fill(); g.beginPath(); g.moveTo(px + ux * 9, py + uy * 9); g.lineTo(px - uy * 4.5 + ux * 3, py + ux * 4.5 + uy * 3); g.lineTo(px + uy * 4.5 + ux * 3, py - ux * 4.5 + uy * 3); g.closePath(); g.fill();
     g.save(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1.2; g.beginPath(); g.arc(px, py, 4.2, 0, 7); g.stroke(); g.restore(); };
+  { /* objectives, always shown (pinned to the rim when off the radar), labels kept upright */
+    const M = S / 2 - 10, hex = c => '#' + new THREE.Color(c).getHexString();
+    const pin = (wx, wz) => { let x = (wx - player.pos.x) * R, y = (wz - player.pos.z) * R; const L = Math.hypot(x, y); if (L > M) { x = x / L * M; y = y / L * M; } return [x, y, L > M]; };
+    const label = (x, y, t, col) => { g.save(); g.translate(x, y); g.rotate(-player.yaw); g.font = 'bold 9px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(t, 0, 0.5); g.fillStyle = col; g.fillText(t, 0, 0.5); g.restore(); };
+    const zone = (wx, wz, rad, col, t, prog, progCol) => { const [x, y, out] = pin(wx, wz), r = out ? 7 : Math.max(7, rad * R); g.save(); g.globalAlpha = 0.22; g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1;
+      if (prog > 0) { g.strokeStyle = progCol; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, -Math.PI / 2 - player.yaw, -Math.PI / 2 - player.yaw + prog * 6.283); g.stroke(); }
+      g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.restore(); label(x, y, t, col); };
+    if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) zone(F.x, F.z, 4, F.contested ? '#ffd040' : hex(objColor(F.owner)), F.name, F.prog || 0, hex(objColor(F.cap)));
+    if (OBJ.hp && (MP.active ? MP.obj === 'hp' : BD.mode === 'hp')) { const H = OBJ.hp, Z = H.zones[H.i]; zone(Z.x, Z.z, 5, H.contested ? '#ffd040' : hex(objColor(H.owner)), 'HP', 0, '#fff'); }
+    if (OBJ.sd && OBJ.sd.sites) { const D = OBJ.sd; for (const st of D.sites) { const live = D.bomb && D.bomb.site === st.name; zone(st.x, st.z, 2.5, live ? '#ff3030' : '#ffb030', st.name, 0, '#fff'); }
+      if (D.bomb && Math.sin(game.time * 10) > -0.2) { const [x, y] = pin(D.bomb.x, D.bomb.z); g.fillStyle = '#ff2020'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } }
+    if (OBJ.tags && OBJ.tags.length) for (const T of OBJ.tags) { const p = T.g.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d * R > M) continue; g.fillStyle = hex(objColor(T.victimTeam)); g.save(); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(Math.PI / 4); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); }
+    for (const c of game.ksMarks || []) { const [x, y] = pin(c.x, c.z); g.fillStyle = c.col; g.fillRect(x - 3.5, y - 3.5, 7, 7); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.strokeRect(x - 3.5, y - 3.5, 7, 7); label(x, y - 9, c.t, c.col); } }
   for (const r of remoteList) {
     if (r.dead) continue; const dx = r.pos.x - player.pos.x, dz = r.pos.z - player.pos.z;
+    if (isAlly(PLAYER_T, r)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; } /* online teammates are always on your radar, like CoD */
     if (game.time - r.lastFired < 2 || (settings.cls === 'wolf' && Math.hypot(dx, dz) < 20) || player.pulseT > 0 || game.uavT > 0) { g.fillStyle = '#ff5a4a'; blip(dx * R, dz * R, 3.5); }
   }
   for (const e of enemies) {
@@ -7858,9 +7872,10 @@ function careDrop(at) { const y0 = TH(at.x, at.z), h = makeHeli(), dir = new V3(
       const strip = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.12, 1.12), new THREE.MeshBasicMaterial({ color: 0xffd040 })); strip.position.y = 0.42; crate.add(strip);
       chute = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 8, 0, 6.29, 0, 1.2), new THREE.MeshStandardMaterial({ color: 0xd8d0b8, side: THREE.DoubleSide, roughness: 1 })); chute.position.y = 3.2; crate.add(chute);
       crate.position.set(at.x, h.position.y - 2, at.z); scene.add(crate); }
+    if (crate && !crate._mk) { crate._mk = { x: at.x, z: at.z, col: '#ffcf6b', t: 'CARE' }; (game.ksMarks || (game.ksMarks = [])).push(crate._mk); }
     if (crate && !landed) { vy = Math.max(-5.5, vy - 9.8 * dt); crate.position.y += vy * dt; if (crate.position.y <= y0) { crate.position.y = y0; landed = true; crate.remove(chute); sfx.play('land', { vol: 0.8 }); showHint('CARE PACKAGE · HOLD F TO OPEN', '#ffcf6b'); } }
     if (landed) { const near = player.alive && Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 2.2; if (near && (keys.KeyF || (gp.held && gp.held[2]))) { hold += dt; if (hold >= 1.2) { const pool = ['uav', 'uav', 'cuav', 'pred', 'pred', 'sentry', 'air', 'dogs', 'heli'], got = pool[Math.floor(Math.random() * pool.length)];
-          SURV.support.unshift(got); showMsg('CARE PACKAGE', KS_DEFS[got].name, 2); sfx.play('levelup'); scene.remove(crate); return false; } } else hold = Math.max(0, hold - dt * 2); if (t > 90) { scene.remove(crate); return false; } }
+          game.ksMarks = (game.ksMarks || []).filter(m => m !== crate._mk); SURV.support.unshift(got); showMsg('CARE PACKAGE', KS_DEFS[got].name, 2); sfx.play('levelup'); scene.remove(crate); return false; } } else hold = Math.max(0, hold - dt * 2); if (t > 90) { game.ksMarks = (game.ksMarks || []).filter(m => m !== crate._mk); scene.remove(crate); return false; } }
     if (t > 120) { if (crate) scene.remove(crate); if (h.parent) scene.remove(h); return false; } }); }
 /* ---- Sentry Gun ---- */
 function sentryPlace(x, y, z) { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x3a3f36, roughness: 0.6, metalness: 0.5 }), steel = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.4, metalness: 0.8 });
@@ -7868,8 +7883,8 @@ function sentryPlace(x, y, z) { const g = new THREE.Group(), dark = new THREE.Me
   const head = new THREE.Group(); head.position.y = 0.95; g.add(head); const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.5), dark); head.add(body); const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.6, 8), steel); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.03, 0.5); head.add(bar);
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.22), dark); box.position.set(0.24, -0.04, 0); head.add(box); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffc060 })); fl.position.set(0, 0.03, 0.85); fl.visible = false; head.add(fl);
   g.position.set(x, y, z); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g); showHint('SENTRY GUN DEPLOYED', '#7ac4ff'); sfx.play('pickup');
-  let t = 90, cd = 0, tgt = null, scanT = 0, yaw = 0; const eye = new V3();
-  KSFX.push(function sentryTick(dt) { t -= dt; if (t <= 0 || game.state === 'menu') { scene.remove(g); return false; } cd -= dt; scanT -= dt; eye.set(x, y + 1.0, z);
+  let t = 90, cd = 0, tgt = null, scanT = 0, yaw = 0; const eye = new V3(), mk = { x, z, col: '#7ac4ff', t: 'SENTRY' }; (game.ksMarks || (game.ksMarks = [])).push(mk);
+  KSFX.push(function sentryTick(dt) { t -= dt; if (t <= 0 || game.state === 'menu') { game.ksMarks = (game.ksMarks || []).filter(m => m !== mk); scene.remove(g); return false; } cd -= dt; scanT -= dt; eye.set(x, y + 1.0, z);
     if (scanT <= 0) { scanT = 0.25; tgt = null; let best = 40; for (const e of ksTargets()) { const d = e.pos.distanceTo(eye); if (d < best && los(eye.x, eye.y, eye.z, e.pos.x, e.pos.y + 1.2, e.pos.z)) { best = d; tgt = e; } } }
     const want = tgt ? Math.atan2(tgt.pos.x - x, tgt.pos.z - z) : yaw + Math.sin(game.time * 0.6) * 0.02; yaw += clamp(angDiff(yaw, want), -dt * 4, dt * 4); head.rotation.y = yaw; fl.visible = false;
     if (tgt && Math.abs(angDiff(yaw, want)) < 0.1 && cd <= 0) { cd = 0.11; fl.visible = true; const to = new V3(tgt.pos.x + rand(-0.2, 0.2), tgt.pos.y + rand(0.9, 1.5), tgt.pos.z + rand(-0.2, 0.2)), from = head.localToWorld(new V3(0, 0.03, 0.85)); spawnTracer(from, to, 0xffd27a, 900, 0.014);

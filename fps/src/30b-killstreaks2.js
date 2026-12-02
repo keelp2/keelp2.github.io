@@ -32,9 +32,10 @@ function careDrop(at) { const y0 = TH(at.x, at.z), h = makeHeli(), dir = new V3(
       const strip = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.12, 1.12), new THREE.MeshBasicMaterial({ color: 0xffd040 })); strip.position.y = 0.42; crate.add(strip);
       chute = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 8, 0, 6.29, 0, 1.2), new THREE.MeshStandardMaterial({ color: 0xd8d0b8, side: THREE.DoubleSide, roughness: 1 })); chute.position.y = 3.2; crate.add(chute);
       crate.position.set(at.x, h.position.y - 2, at.z); scene.add(crate); }
+    if (crate && !crate._mk) { crate._mk = { x: at.x, z: at.z, col: '#ffcf6b', t: 'CARE' }; (game.ksMarks || (game.ksMarks = [])).push(crate._mk); }
     if (crate && !landed) { vy = Math.max(-5.5, vy - 9.8 * dt); crate.position.y += vy * dt; if (crate.position.y <= y0) { crate.position.y = y0; landed = true; crate.remove(chute); sfx.play('land', { vol: 0.8 }); showHint('CARE PACKAGE · HOLD F TO OPEN', '#ffcf6b'); } }
     if (landed) { const near = player.alive && Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 2.2; if (near && (keys.KeyF || (gp.held && gp.held[2]))) { hold += dt; if (hold >= 1.2) { const pool = ['uav', 'uav', 'cuav', 'pred', 'pred', 'sentry', 'air', 'dogs', 'heli'], got = pool[Math.floor(Math.random() * pool.length)];
-          SURV.support.unshift(got); showMsg('CARE PACKAGE', KS_DEFS[got].name, 2); sfx.play('levelup'); scene.remove(crate); return false; } } else hold = Math.max(0, hold - dt * 2); if (t > 90) { scene.remove(crate); return false; } }
+          game.ksMarks = (game.ksMarks || []).filter(m => m !== crate._mk); SURV.support.unshift(got); showMsg('CARE PACKAGE', KS_DEFS[got].name, 2); sfx.play('levelup'); scene.remove(crate); return false; } } else hold = Math.max(0, hold - dt * 2); if (t > 90) { game.ksMarks = (game.ksMarks || []).filter(m => m !== crate._mk); scene.remove(crate); return false; } }
     if (t > 120) { if (crate) scene.remove(crate); if (h.parent) scene.remove(h); return false; } }); }
 /* ---- Sentry Gun ---- */
 function sentryPlace(x, y, z) { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x3a3f36, roughness: 0.6, metalness: 0.5 }), steel = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.4, metalness: 0.8 });
@@ -42,8 +43,8 @@ function sentryPlace(x, y, z) { const g = new THREE.Group(), dark = new THREE.Me
   const head = new THREE.Group(); head.position.y = 0.95; g.add(head); const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.5), dark); head.add(body); const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.6, 8), steel); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.03, 0.5); head.add(bar);
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.22), dark); box.position.set(0.24, -0.04, 0); head.add(box); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffc060 })); fl.position.set(0, 0.03, 0.85); fl.visible = false; head.add(fl);
   g.position.set(x, y, z); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g); showHint('SENTRY GUN DEPLOYED', '#7ac4ff'); sfx.play('pickup');
-  let t = 90, cd = 0, tgt = null, scanT = 0, yaw = 0; const eye = new V3();
-  KSFX.push(function sentryTick(dt) { t -= dt; if (t <= 0 || game.state === 'menu') { scene.remove(g); return false; } cd -= dt; scanT -= dt; eye.set(x, y + 1.0, z);
+  let t = 90, cd = 0, tgt = null, scanT = 0, yaw = 0; const eye = new V3(), mk = { x, z, col: '#7ac4ff', t: 'SENTRY' }; (game.ksMarks || (game.ksMarks = [])).push(mk);
+  KSFX.push(function sentryTick(dt) { t -= dt; if (t <= 0 || game.state === 'menu') { game.ksMarks = (game.ksMarks || []).filter(m => m !== mk); scene.remove(g); return false; } cd -= dt; scanT -= dt; eye.set(x, y + 1.0, z);
     if (scanT <= 0) { scanT = 0.25; tgt = null; let best = 40; for (const e of ksTargets()) { const d = e.pos.distanceTo(eye); if (d < best && los(eye.x, eye.y, eye.z, e.pos.x, e.pos.y + 1.2, e.pos.z)) { best = d; tgt = e; } } }
     const want = tgt ? Math.atan2(tgt.pos.x - x, tgt.pos.z - z) : yaw + Math.sin(game.time * 0.6) * 0.02; yaw += clamp(angDiff(yaw, want), -dt * 4, dt * 4); head.rotation.y = yaw; fl.visible = false;
     if (tgt && Math.abs(angDiff(yaw, want)) < 0.1 && cd <= 0) { cd = 0.11; fl.visible = true; const to = new V3(tgt.pos.x + rand(-0.2, 0.2), tgt.pos.y + rand(0.9, 1.5), tgt.pos.z + rand(-0.2, 0.2)), from = head.localToWorld(new V3(0, 0.03, 0.85)); spawnTracer(from, to, 0xffd27a, 900, 0.014);

@@ -47,8 +47,22 @@ function drawRadar() {
   const blip = (x, y, r) => { const L = Math.hypot(x, y), M = S / 2 - 9; if (L <= M) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); return; } /* off the radar: pinned to the rim, pointing their way */
     const ux = x / L, uy = y / L, px = ux * M, py = uy * M; g.beginPath(); g.arc(px, py, 4.2, 0, 7); g.fill(); g.beginPath(); g.moveTo(px + ux * 9, py + uy * 9); g.lineTo(px - uy * 4.5 + ux * 3, py + ux * 4.5 + uy * 3); g.lineTo(px + uy * 4.5 + ux * 3, py - ux * 4.5 + uy * 3); g.closePath(); g.fill();
     g.save(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1.2; g.beginPath(); g.arc(px, py, 4.2, 0, 7); g.stroke(); g.restore(); };
+  { /* objectives, always shown (pinned to the rim when off the radar), labels kept upright */
+    const M = S / 2 - 10, hex = c => '#' + new THREE.Color(c).getHexString();
+    const pin = (wx, wz) => { let x = (wx - player.pos.x) * R, y = (wz - player.pos.z) * R; const L = Math.hypot(x, y); if (L > M) { x = x / L * M; y = y / L * M; } return [x, y, L > M]; };
+    const label = (x, y, t, col) => { g.save(); g.translate(x, y); g.rotate(-player.yaw); g.font = 'bold 9px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(t, 0, 0.5); g.fillStyle = col; g.fillText(t, 0, 0.5); g.restore(); };
+    const zone = (wx, wz, rad, col, t, prog, progCol) => { const [x, y, out] = pin(wx, wz), r = out ? 7 : Math.max(7, rad * R); g.save(); g.globalAlpha = 0.22; g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1;
+      if (prog > 0) { g.strokeStyle = progCol; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, -Math.PI / 2 - player.yaw, -Math.PI / 2 - player.yaw + prog * 6.283); g.stroke(); }
+      g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.restore(); label(x, y, t, col); };
+    if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) zone(F.x, F.z, 4, F.contested ? '#ffd040' : hex(objColor(F.owner)), F.name, F.prog || 0, hex(objColor(F.cap)));
+    if (OBJ.hp && (MP.active ? MP.obj === 'hp' : BD.mode === 'hp')) { const H = OBJ.hp, Z = H.zones[H.i]; zone(Z.x, Z.z, 5, H.contested ? '#ffd040' : hex(objColor(H.owner)), 'HP', 0, '#fff'); }
+    if (OBJ.sd && OBJ.sd.sites) { const D = OBJ.sd; for (const st of D.sites) { const live = D.bomb && D.bomb.site === st.name; zone(st.x, st.z, 2.5, live ? '#ff3030' : '#ffb030', st.name, 0, '#fff'); }
+      if (D.bomb && Math.sin(game.time * 10) > -0.2) { const [x, y] = pin(D.bomb.x, D.bomb.z); g.fillStyle = '#ff2020'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } }
+    if (OBJ.tags && OBJ.tags.length) for (const T of OBJ.tags) { const p = T.g.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d * R > M) continue; g.fillStyle = hex(objColor(T.victimTeam)); g.save(); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(Math.PI / 4); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); }
+    for (const c of game.ksMarks || []) { const [x, y] = pin(c.x, c.z); g.fillStyle = c.col; g.fillRect(x - 3.5, y - 3.5, 7, 7); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.strokeRect(x - 3.5, y - 3.5, 7, 7); label(x, y - 9, c.t, c.col); } }
   for (const r of remoteList) {
     if (r.dead) continue; const dx = r.pos.x - player.pos.x, dz = r.pos.z - player.pos.z;
+    if (isAlly(PLAYER_T, r)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; } /* online teammates are always on your radar, like CoD */
     if (game.time - r.lastFired < 2 || (settings.cls === 'wolf' && Math.hypot(dx, dz) < 20) || player.pulseT > 0 || game.uavT > 0) { g.fillStyle = '#ff5a4a'; blip(dx * R, dz * R, 3.5); }
   }
   for (const e of enemies) {
