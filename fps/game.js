@@ -4889,7 +4889,7 @@ function objSteer() { const nav = world.nav;
     if (BD.mode === 'dom' && OBJ.flags.length) { if (!e.objF || Math.random() < 0.08) { const want = OBJ.flags.filter(F => F.owner !== e.team), pool = want.length ? want : OBJ.flags; e.objF = pool.slice().sort((a, b) => Math.hypot(a.x - e.pos.x, a.z - e.pos.z) - Math.hypot(b.x - e.pos.x, b.z - e.pos.z))[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * pool.length)]; }
       const F = e.objF, d = Math.hypot(F.x - e.pos.x, F.z - e.pos.z); if (F.owner === e.team && d < 4 && Math.random() < 0.5) continue; if (d > 2.5) { const a = Math.random() * 6.28, k = nav.nearestFree(F.x + Math.cos(a) * 2, F.z + Math.sin(a) * 2, 4); const [x, z] = k >= 0 ? nav.center(k) : [F.x, F.z]; e.roam = new V3(x, F.y, z); e.roamPost = false; e.holdT = F.owner !== e.team ? rand(6, 10) : 0; } } } }
 function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp') hpTick(dt); else if (m === 'hq') hqTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
-function objHud() { const h = $('objhud'); if (!h) return; if (MP.active ? MP.obj === 'hp' : BD.mode === 'hp' || BD.mode === 'hq') return OBJ.hp && OBJ.hp.hq ? hqHud(h) : hpHud(h);
+function objHud() { const h = $('objhud'); if (!h) return; if (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq') return OBJ.hp && OBJ.hp.hq ? hqHud(h) : hpHud(h);
   if (!MP.active && (BD.mode === 'gun' || BD.mode === 'inf')) { let html = '';
     if (BD.mode === 'gun') html = ggHudHtml(BD.stats);
     else html = ''; /* infected: the top score bar carries survivors / infected */
@@ -4932,10 +4932,10 @@ function sdHud() { const h = $('objhud'), S = OBJ.sd; if (!h || !S) return; cons
   if (h._h !== html) { h._h = html; h.innerHTML = html; } }
 /* ---------- objective modes online (Kill Confirmed / Domination ride on team deathmatch: MP.obj). The host runs capture, tag pickups and
    the score; everyone else draws the flags and tags from what it broadcasts ---------- */
-function mpObjOn() { return MP.active && MP.mode === 'tdm' && (MP.obj === 'kc' || MP.obj === 'dom' || MP.obj === 'sd' || MP.obj === 'hp'); }
+function mpObjOn() { return MP.active && MP.mode === 'tdm' && (MP.obj === 'kc' || MP.obj === 'dom' || MP.obj === 'sd' || MP.obj === 'hp' || MP.obj === 'hq'); }
 function mpPosOf(id) { if (id === MP.myId) return player.alive ? player.pos : null; const r = remoteList.find(r => r.id === id && !r.dead); if (r) return r.pos; const e = enemies.find(e => e.netId === id && !e.dead); return e ? e.pos : null; }
 function mpObjReset() { if (OBJ.group && OBJ.group.parent) OBJ.group.parent.remove(OBJ.group); OBJ.group = new THREE.Group(); world.group.add(OBJ.group); OBJ.tags = []; OBJ.flags = []; OBJ.tickT = 0; OBJ.sendT = 0; OBJ.tagSeq = 0; OBJ.sd = null; const h = $('objhud'); if (h) { h.innerHTML = ''; h._h = ''; }
-  if (mpObjOn() && MP.obj === 'dom') objMakeFlags(); if (mpObjOn() && MP.obj === 'sd') mpSdInit(); if (mpObjOn() && MP.obj === 'hp') hpInit(); }
+  if (mpObjOn() && MP.obj === 'dom') objMakeFlags(); if (mpObjOn() && MP.obj === 'sd') mpSdInit(); if (mpObjOn() && (MP.obj === 'hp' || MP.obj === 'hq')) hpInit(); }
 function mpObjDropTag(victimId, killerTeam) { if (!MP.isHost || !mpObjOn() || MP.obj !== 'kc') return false; const v = MP.players[victimId], p = mpPosOf(victimId) || (victimId === MP.myId ? player.pos : null); if (!v || !p) return true;
   const id = 'g' + (OBJ.tagSeq++), m = { t: 'otag', id, p: [p.x, p.y, p.z], vt: v.team, kt: killerTeam }; bcast(m); mpObjOnMsg(m); return true; }
 function mpObjOnMsg(d) { if (!world || !OBJ.group) return; if (d.t === 'otag') { objDropTag({ x: +d.p[0] || 0, y: +d.p[1] || 0, z: +d.p[2] || 0 }, d.vt | 0, d.kt | 0); OBJ.tags[OBJ.tags.length - 1].id = String(d.id); }
@@ -4943,7 +4943,7 @@ function mpObjOnMsg(d) { if (!world || !OBJ.group) return; if (d.t === 'otag') {
   else if (d.t === 'oflags' && Array.isArray(d.f)) { d.f.forEach((a, i) => { const F = OBJ.flags[i]; if (!F || !Array.isArray(a)) return; const was = F.owner; F.owner = a[0] | 0; F.prog = +a[1] || 0; F.cap = a[2] | 0; F.contested = !!a[3]; if (was !== F.owner && F.owner >= 0) { const mine = F.owner === mpTeamOf(PLAYER_T); showMsg(mine ? 'WE HAVE ' + F.name : 'WE LOST ' + F.name, '', 1.4); sfx.play(mine ? 'levelup' : 'wave'); } }); if (Array.isArray(d.ts)) MP.teamScore = [d.ts[0] | 0, d.ts[1] | 0]; } }
 function mpObjWho() { const out = []; if (player.alive) out.push({ id: MP.myId, t: mpTeamOf(PLAYER_T), pos: player.pos }); for (const r of remoteList) if (!r.dead && !r.isEnemyNpc) out.push({ id: r.id, t: mpTeamOf(r), pos: r.pos }); for (const e of enemies) if (!e.dead && e.netId) out.push({ id: e.netId, t: mpTeamOf(e), pos: e.pos }); return out; }
 function mpObjCheckLimit() { if (MP.obj === 'sd') return; for (const t of [0, 1]) if (MP.teamScore[t] >= MP.limit) hostEndMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + MP.limit + (MP.obj === 'dom' ? ' points' : ' confirmed kills')); }
-function mpObjTick(dt) { if (!mpObjOn() || !OBJ.group) return; if (MP.obj === 'sd') return mpSdTick(dt); if (MP.obj === 'hp') return mpHpTick(dt);
+function mpObjTick(dt) { if (!mpObjOn() || !OBJ.group) return; if (MP.obj === 'sd') return mpSdTick(dt); if (MP.obj === 'hp') return mpHpTick(dt); if (MP.obj === 'hq') return mpHqTick(dt);
   for (const T of OBJ.tags) { T.g.rotation.y += dt * 2.5; }
   if (MP.obj === 'dom') { for (const F of OBJ.flags) { const c = objColor(F.owner); F.clothM.color.setHex(c); F.ringM.color.setHex(F.contested ? 0xffd040 : c); F.cloth.rotation.y = Math.sin(game.time * 2 + F.x) * 0.25; } objHud(); }
   if (!MP.isHost) return; const who = mpObjWho();
@@ -5009,7 +5009,7 @@ function hpInit() { const L = world.L, nav = world.nav, ts = L.teamSpawns || [[[
   for (const [f, o] of [[0.5, 0], [0.36, 1], [0.64, -1], [0.5, -1], [0.5, 1]]) { let x = lerp(s0[0], s1[0], f) + px * w * o, z = lerp(s0[1], s1[1], f) + pz * w * o; const k = nav.nearestFree(x, z, 12); if (k >= 0) [x, z] = nav.center(k); zones.push({ x, z, y: TH(x, z) + 0.02 }); }
   const g = new THREE.Group(), ringM = new THREE.MeshBasicMaterial({ color: 0xe8e8e8, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }), ring = new THREE.Mesh(new THREE.RingGeometry(4.7, 5.0, 64), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
   const wallM = new THREE.MeshBasicMaterial({ color: 0xe8e8e8, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }), wall = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 2.2, 48, 1, true), wallM); wall.position.y = 1.1; g.add(wall); OBJ.group.add(g);
-  OBJ.hp = { zones, i: 0, t: 60, g, ringM, wallM, acc: [0, 0], owner: -1, contested: false, warned: false }; if (!MP.active && BD.mode === 'hq') return hqInit(); hpPlace(); showMsg('HARDPOINT ONLINE', '', 2); }
+  OBJ.hp = { zones, i: 0, t: 60, g, ringM, wallM, acc: [0, 0], owner: -1, contested: false, warned: false }; if (MP.active ? MP.obj === 'hq' : BD.mode === 'hq') return hqInit(); hpPlace(); showMsg('HARDPOINT ONLINE', '', 2); }
 function hpPlace() { const H = OBJ.hp, Z = H.zones[H.i]; H.g.position.set(Z.x, Z.y, Z.z); H.t = 60; H.warned = false; H.owner = -1; }
 function hpTick(dt) { const H = OBJ.hp; if (!H) return; H.t -= dt; const Z = H.zones[H.i], n = [0, 0];
   if (player.alive && Math.hypot(player.pos.x - Z.x, player.pos.z - Z.z) < 5 && Math.abs(player.pos.y - Z.y) < 3) n[0]++; for (const e of enemies) if (!e.dead && e.team >= 0 && Math.hypot(e.pos.x - Z.x, e.pos.z - Z.z) < 5 && Math.abs(e.pos.y - Z.y) < 3) n[e.team]++;
@@ -5041,7 +5041,7 @@ function wptTick() { const root = $('wpts') || (() => { const d = document.creat
   const add = (id, x, y, z, t, col, rad) => want[id] = { x, y, z, t, col, rad };
   if (game.state === 'play' && player.alive) {
     if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) add('f' + F.name, F.x, F.y + 2.6, F.z, F.name, F.contested ? '#ffd040' : hex(objColor(F.owner)), 4);
-    if (OBJ.hp && (MP.active ? MP.obj === 'hp' : BD.mode === 'hp' || BD.mode === 'hq') && !(OBJ.hp.gap > 0)) { const Z = OBJ.hp.zones[OBJ.hp.i]; add('hp', Z.x, Z.y + 2.2, Z.z, OBJ.hp.hq ? 'HQ' : 'HP', OBJ.hp.contested ? '#ffd040' : hex(objColor(OBJ.hp.owner)), 5); }
+    if (OBJ.hp && (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq') && !(OBJ.hp.gap > 0)) { const Z = OBJ.hp.zones[OBJ.hp.i]; add('hp', Z.x, Z.y + 2.2, Z.z, OBJ.hp.hq ? 'HQ' : 'HP', OBJ.hp.contested ? '#ffd040' : hex(objColor(OBJ.hp.owner)), 5); }
     try { pingTick(1 / 60, add); } catch (e) {}
     if (OBJ.sd && OBJ.sd.sites) for (const st of OBJ.sd.sites) { const live = OBJ.sd.bomb && OBJ.sd.bomb.site === st.name; if (!OBJ.sd.bomb || live) add('s' + st.name, st.x, st.y + 1.6, st.z, st.name, live ? '#ff3030' : '#ffb030', 2.5); } }
   for (const id in WPT.els) if (!want[id]) { WPT.els[id].remove(); delete WPT.els[id]; }
@@ -5069,7 +5069,7 @@ function pingTick(dt, add) { for (const p of PINGS) { p.t -= dt; if (p.e) { if (
 
 /* ---------- Headquarters (bot matches): one HQ at a time. Stand in it uncaptured for 10 s to take it; the holders score 1 pt/s but their dead don't
    respawn while it stands; enemies inside for 10 s (uncontested) destroy it; 10 s later a new HQ comes up somewhere else. First to 250. ---------- */
-function hqInit() { const H = OBJ.hp; H.hq = true; H.zones.sort(() => Math.random() - 0.5); H.i = 0; hqPlace(); }
+function hqInit() { const H = OBJ.hp; H.hq = true; if (!MP.active) H.zones.sort(() => Math.random() - 0.5); H.i = 0; hqPlace(); } /* online every client keeps the same zone order; the host sends the index */
 function hqPlace() { const H = OBJ.hp, Z = H.zones[H.i]; H.g.position.set(Z.x, Z.y, Z.z); H.g.visible = true; H.owner = -1; H.cap = -1; H.prog = 0; H.gap = 0; H.t = 0; showMsg('HEADQUARTERS ONLINE', '', 2); sfx.play('wave');
   if (!H.box) { const b = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x4a4e3c, roughness: 0.8 }), dk = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.5, metalness: 0.6 });
     const c = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.6), m); c.position.y = 0.3; b.add(c); const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.6, 6), dk); ant.position.set(0.35, 1.4, 0.2); b.add(ant);
@@ -5083,9 +5083,28 @@ function hqTick(dt) { const H = OBJ.hp; if (!H) return; if (H.gap > 0) { H.gap -
     if (n[foe] && !n[T]) { H.prog += dt / 10; if (H.prog >= 1) { H.gap = 10; H.g.visible = false; H.owner = -1; H.prog = 0; showMsg(foe === 0 ? 'HQ DESTROYED' : 'OUR HQ WAS DESTROYED', 'New HQ in 10 seconds', 2); sfx.play(foe === 0 ? 'levelup' : 'wave'); try { explosionFx(new V3(Z.x, Z.y + 0.5, Z.z), 1.2); } catch (e) {} } } else if (!n[foe]) H.prog = Math.max(0, H.prog - dt * 0.2); }
   hpDraw(); }
 function hqHud(h) { const H = OBJ.hp; let html; if (H.gap > 0) html = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px">NEW HQ IN ${Math.ceil(H.gap)}</span>`;
-  else { const st = H.contested ? 'CONTESTED' : H.owner < 0 ? (H.cap >= 0 ? (H.cap === 0 ? 'CAPTURING' : 'ENEMY CAPTURING') : 'NEUTRAL') : H.owner === 0 ? 'OURS · NO RESPAWNS' : 'ENEMY HQ', c = H.contested ? '#ffd040' : '#' + new THREE.Color(objColor(H.owner >= 0 ? H.owner : H.cap)).getHexString();
+  else { const st = H.contested ? 'CONTESTED' : H.owner < 0 ? (H.cap >= 0 ? (H.cap === hqMe() ? 'CAPTURING' : 'ENEMY CAPTURING') : 'NEUTRAL') : H.owner === hqMe() ? 'OURS · NO RESPAWNS' : 'ENEMY HQ', c = H.contested ? '#ffd040' : '#' + new THREE.Color(objColor(H.owner >= 0 ? H.owner : H.cap)).getHexString();
     html = `<span class="of sd${H.contested ? ' con' : ''}" style="width:auto;padding:0 10px;border-radius:8px;border-color:${c};color:${c}">HQ · ${st}${H.prog > 0 ? ' · ' + Math.round(H.prog * 100) + '%' : ''}</span>`; }
   if (h._h !== html) { h._h = html; h.innerHTML = html; } }
+
+/* Headquarters online: the host runs the HQ (capture / hold / destroy / gap) from everyone's positions and sends 'ohq' 4×/s; clients mirror it.
+   While your side holds it, the dead on your side (you, and the host's bots) wait for it to fall. */
+const hqMe = () => MP.active ? mpTeamOf(PLAYER_T) : 0;
+function mpHqTick(dt) { const H = OBJ.hp; if (!H) return;
+  if (MP.isHost) { if (H.gap > 0) { H.gap -= dt; if (H.gap <= 0) { H.i = (H.i + 1) % H.zones.length; hqPlace(); } }
+    else { const Z = H.zones[H.i], n = [0, 0]; for (const w of mpObjWho()) if (w.t >= 0 && Math.hypot(w.pos.x - Z.x, w.pos.z - Z.z) < 5 && Math.abs(w.pos.y - Z.y) < 3) n[w.t]++; H.contested = !!(n[0] && n[1]); const solo = H.contested ? -1 : n[0] ? 0 : n[1] ? 1 : -1;
+      if (H.owner < 0) { if (solo >= 0) { if (H.cap !== solo) { H.cap = solo; H.prog = 0; } H.prog += dt / 10 * Math.min(2, n[solo]); if (H.prog >= 1) { H.owner = solo; H.prog = 0; H.cap = -1; } } else if (!H.contested) H.prog = Math.max(0, H.prog - dt * 0.1); }
+      else { const T = H.owner, foe = 1 - T; H.acc[T] += dt; while (H.acc[T] >= 1) { H.acc[T] -= 1; MP.teamScore[T]++; } if (MP.teamScore[T] >= MP.limit) hostEndMatch((T ? 'The Republican Guard' : 'The Coalition') + ' held their HQ to ' + MP.limit);
+        if (n[foe] && !n[T]) { H.prog += dt / 10; if (H.prog >= 1) { H.gap = 10; H.owner = -1; H.prog = 0; } } else if (!n[foe]) H.prog = Math.max(0, H.prog - dt * 0.2); } }
+    H.sendT = (H.sendT || 0) - dt; if (H.sendT <= 0) { H.sendT = 0.25; const m = { t: 'ohq', i: H.i, o: H.owner, cp: H.cap, pr: +H.prog.toFixed(2), g: +(H.gap || 0).toFixed(1), c: H.contested ? 1 : 0, ts: MP.teamScore }; bcast(m); mpHqOnMsg(m, true); }
+    OBJ.steerT -= dt; if (OBJ.steerT <= 0 && !(H.gap > 0)) { OBJ.steerT = 0.6; const Zc = H.zones[H.i]; for (const e of enemies) { if (e.dead || !e.netId || e.state === 'engage' || (e.visible && e.target)) continue; if (Math.hypot(Zc.x - e.pos.x, Zc.z - e.pos.z) > 3.5 || Math.random() < 0.3) { const a = Math.random() * 6.28, k = world.nav.nearestFree(Zc.x + Math.cos(a) * 2.5, Zc.z + Math.sin(a) * 2.5, 4), [x, z] = k >= 0 ? world.nav.center(k) : [Zc.x, Zc.z]; e.roam = new V3(x, Zc.y, z); e.roamPost = false; } } } }
+  hpDraw(); objHud(); }
+function mpHqOnMsg(d, local) { const H = OBJ.hp; if (!H || !H.hq) return; const me = hqMe(), i = d.i | 0, g = +d.g || 0, o = d.o === 0 || d.o === 1 ? d.o : -1;
+  if (!local) { if (i !== H.i && H.zones[i]) { H.i = i; hqPlace(); } }
+  if (g > 0 && !(H.lastG > 0)) { H.g.visible = false; showMsg(H.lastO === me ? 'OUR HQ WAS DESTROYED' : 'HQ DESTROYED', 'New HQ in 10 seconds', 2); sfx.play(H.lastO === me ? 'wave' : 'levelup'); } else if (g <= 0 && H.lastG > 0 && local) { /* host: hqPlace already announced it */ }
+  if (g <= 0 && !H.g.visible) { H.g.visible = true; } H.lastG = g;
+  if (o !== H.lastO && o >= 0) { showMsg(o === me ? 'HQ CAPTURED' : 'ENEMY HQ ESTABLISHED', o === me ? 'Defend it — your team can\'t respawn while it stands' : 'Destroy it', 2); sfx.play(o === me ? 'levelup' : 'wave'); } H.lastO = o;
+  if (!local) { H.owner = o; H.cap = d.cp === 0 || d.cp === 1 ? d.cp : -1; H.prog = +d.pr || 0; H.gap = g; H.contested = !!d.c; } if (Array.isArray(d.ts)) MP.teamScore = [d.ts[0] | 0, d.ts[1] | 0]; }
 // ============================================================ GUN GAME (bot matches): everyone climbs the same ladder of guns, one kill a rung.
 // A knife kill sends the victim down a rung. The first to get a kill with the last weapon — the knife — wins.
 const GG_LADDER = ['smg', 'vector', 'rifle', 'ak', 'scar', 'bullpup', 'shotgun', 'autoshotgun', 'lmg', 'dmr', 'sniper', 'revolver', 'knife'];
@@ -7462,7 +7481,7 @@ function drawRadar() {
       if (prog > 0) { g.strokeStyle = progCol; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, -Math.PI / 2 - player.yaw, -Math.PI / 2 - player.yaw + prog * 6.283); g.stroke(); }
       g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.restore(); label(x, y, t, col); };
     if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) zone(F.x, F.z, 4, F.contested ? '#ffd040' : hex(objColor(F.owner)), F.name, F.prog || 0, hex(objColor(F.cap)));
-    if (OBJ.hp && (MP.active ? MP.obj === 'hp' : BD.mode === 'hp' || BD.mode === 'hq') && !(OBJ.hp.gap > 0)) { const H = OBJ.hp, Z = H.zones[H.i]; zone(Z.x, Z.z, 5, H.contested ? '#ffd040' : hex(objColor(H.owner)), H.hq ? 'HQ' : 'HP', 0, '#fff'); }
+    if (OBJ.hp && (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq') && !(OBJ.hp.gap > 0)) { const H = OBJ.hp, Z = H.zones[H.i]; zone(Z.x, Z.z, 5, H.contested ? '#ffd040' : hex(objColor(H.owner)), H.hq ? 'HQ' : 'HP', 0, '#fff'); }
     if (OBJ.sd && OBJ.sd.sites) { const D = OBJ.sd; for (const st of D.sites) { const live = D.bomb && D.bomb.site === st.name; zone(st.x, st.z, 2.5, live ? '#ff3030' : '#ffb030', st.name, 0, '#fff'); }
       if (D.bomb && Math.sin(game.time * 10) > -0.2) { const [x, y] = pin(D.bomb.x, D.bomb.z); g.fillStyle = '#ff2020'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } }
     if (OBJ.tags && OBJ.tags.length) for (const T of OBJ.tags) { const p = T.g.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d * R > M) continue; g.fillStyle = hex(objColor(T.victimTeam)); g.save(); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(Math.PI / 4); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); }
@@ -7719,7 +7738,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
     setText('leftl', 'LEADER'); setText('left', lead ? esc(lead.name.slice(0, 10)) + ' ' + lead.kills : '–');
     const gg = bd ? BD.mode === 'gun' : mpGg(), myG = bd ? BD.stats[0].gg || 0 : (MP.players[MP.myId] || {}).gg || 0; setText('scorel', gg ? 'YOUR GUN' : 'YOUR KILLS'); setText('score', gg ? (myG + 1) + ' / ' + ggLadder().length : (bd ? BD.stats[0].kills : game.kills) + ' / ' + (bd ? BD.limit : MP.limit)); }
     if (!player.alive && ((!MP.active && BD.mode === 'sd' && game.mode === 'botdm') || (MP.active && MP.obj === 'sd'))) { if (!game.specOn) $('hint').textContent = 'OUT FOR THE ROUND'; else if (game.specE) $('hint').textContent = 'SPECTATING ' + String(game.specE.name || 'TEAMMATE').toUpperCase() + ' · CLICK: NEXT'; }
-    else if (!player.alive && game.mode === 'botdm' && BD.mode === 'hq' && hqHeld(0) && MP.respawnT <= 0) { $('hint').textContent = 'YOUR HQ STANDS · NO RESPAWN UNTIL IT FALLS'; $('hint').style.color = '#ffcf6b'; hud.hintT = 0.3; }
+    else if (!player.alive && ((game.mode === 'botdm' && BD.mode === 'hq') || (MP.active && MP.obj === 'hq')) && hqHeld(hqMe()) && MP.respawnT <= 0) { $('hint').textContent = 'YOUR HQ STANDS · NO RESPAWN UNTIL IT FALLS'; $('hint').style.color = '#ffcf6b'; hud.hintT = 0.3; }
     else if (!player.alive) { $('hint').textContent = 'RESPAWNING IN ' + Math.max(0, Math.ceil(MP.respawnT)) + (settings.pendingLO !== undefined && settings.pendingLO !== null ? ' WITH ' + customs()[settings.pendingLO].name : '') + (gp.on ? '  ·  Y — CHANGE LOADOUT' : '  ·  C — CHANGE LOADOUT'); $('hint').style.color = '#ffcf6b'; hud.hintT = 0.3; }
   } else { setText('wavel', 'WAVE'); setText('scorel', 'SCORE'); setText('wave', String(game.wave || '–')); }
   if ((MP.active && MP.mode !== 'surv') || game.mode === 'botdm') {} else if (game.phase === 'inter') { setText('leftl', 'NEXT WAVE'); setText('left', Math.ceil(Math.max(0, game.interT)) + 's'); }
@@ -8638,7 +8657,7 @@ function clientRecv(d) {
     case 'full': setMpStatus(d.why ? String(d.why).slice(0, 80) : 'Lobby unavailable.', true); return;
     case 'lobby': {
       const ps = {}; if (d.players && typeof d.players === 'object') for (const id of Object.keys(d.players).slice(0, 8)) { const p = d.players[id] || {}; ps[id] = { name: cleanName(p.name), tag: cleanTag(p.tag), cls: CLASSES[p.cls] ? p.cls : 'assault', kills: num(p.kills) | 0, deaths: num(p.deaths) | 0, color: num(p.color) | 0, ping: num(p.ping) | 0, bot: p.bot === true && /^bot-\d$/.test(id), team: p.team === 0 || p.team === 1 ? p.team : undefined }; }
-      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'inf'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null;
+      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null;
       if (!MP.active && game.state !== 'mpover') { setMpStatus(''); mpView('lobby'); } renderLobby(); return;
     }
     case 'start': startMatch(d); return;
@@ -8646,6 +8665,7 @@ function clientRecv(d) {
     case 'otag': case 'otagx': case 'oflags': if (!MP.isHost) mpObjOnMsg(d); break;
     case 'osd': case 'osdr': case 'osde': if (!MP.isHost) mpSdOnMsg(d); return;
     case 'ohp': if (!MP.isHost) mpHpOnMsg(d); return;
+    case 'ohq': if (!MP.isHost) mpHqOnMsg(d); return;
     case 'oinf': if (!MP.isHost && mpInf()) mpInfOnMsg(d); return;
     case 'score': if (Array.isArray(d.ts)) MP.teamScore = [num(d.ts[0]) | 0, num(d.ts[1]) | 0]; if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id]) { const q = d.players[id], m = MP.players[id]; m.kills = num(q.kills) | 0; m.deaths = num(q.deaths) | 0; m.downs = num(q.downs) | 0; m.revives = num(q.revives) | 0; m.score = num(q.score) | 0; m.gg = clamp(num(q.gg) | 0, 0, 40); if (mpInf() && (q.team === 0 || q.team === 1)) m.team = q.team; } mpGgSync(); mpInfSync(); return;
     case 'zdie': handleZDie(d); return;
@@ -8790,7 +8810,7 @@ function mpBotDied(e, killer, head) {
 function mpBotsTick(dt) { // host: stream bot positions, respawn the fallen
   MP.botSendT = (MP.botSendT || 0) - dt;
   if (MP.botSendT <= 0) { MP.botSendT = 1 / 20; for (const e of enemies) if (e.netId && !(e.dead && e.deadT > 3)) bcast({ t: 'st', id: e.netId, tp: e.etype, ad: e.visible && e.target ? 1 : 0, p: v3a(e.pos), yaw: Math.round((e.yaw + Math.PI) * 1000) / 1000, pt: Math.round((e.aimPitch || 0) * 100) / 100, h: Math.round(e.h / 1.82 / e.s * 1.75 * 100) / 100, alive: !e.dead, w: e.W.id, q: ++e.q }, null, true); }
-  if (MP.botRespawn && MP.obj !== 'sd') for (let i = MP.botRespawn.length - 1; i >= 0; i--) { const r = MP.botRespawn[i]; r.t -= dt; if (r.t <= 0) { MP.botRespawn.splice(i, 1); if (MP.players[r.id] && !enemies.some(e => e.netId === r.id && !e.dead)) mpSpawnBot(r.id); } }
+  if (MP.botRespawn && MP.obj !== 'sd') for (let i = MP.botRespawn.length - 1; i >= 0; i--) { const r = MP.botRespawn[i]; r.t -= dt; if (r.t <= 0 && !(MP.obj === 'hq' && MP.players[r.id] && hqHeld(MP.players[r.id].team))) { MP.botRespawn.splice(i, 1); if (MP.players[r.id] && !enemies.some(e => e.netId === r.id && !e.dead)) mpSpawnBot(r.id); } }
 }
 function hostPick(from, k) {
   k = num(k, -1) | 0; const p = pickups[k];
@@ -8906,7 +8926,7 @@ function hostStartMatch() {
 }
 function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · ' + Object.keys(MP.players || {}).length + ' PLAYERS', () => startMatch(d), clamp(num(d.map, 0), 0, MAPS.length - 1) | 0); }
   sfx.init(); music.stop(); MP.ending = false; if (!MP.isHost && typeof d.hostId === 'string') MP.hostId = d.hostId; if (game.potg) endPotg();
-  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'inf'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
+  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
   if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id] && (d.players[id].team === 0 || d.players[id].team === 1)) MP.players[id].team = d.players[id].team;
   MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : 'core';
   for (const id in MP.players) { MP.players[id].kills = 0; MP.players[id].deaths = 0; }
@@ -8971,7 +8991,7 @@ function updateMP(dt) {
     MP.sendT = 1 / 30;
     netSend({ t: 'st', ds: player.silentP ? 1 : 0, p: v3a(player.pos), yaw: Math.round(player.yaw * 1000) / 1000, pt: Math.round(player.pitch * 100) / 100, h: Math.round(player.h * 100) / 100, alive: player.alive, w: WEAPONS[wst.cur].id, dn: player.downed ? 1 : 0, ad: Math.round(wst.ads * 10) / 10, sl: player.sliding ? 1 : 0, at: attCode(settings.att[WEAPONS[wst.cur].id]) });
   }
-  if (!player.alive) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0 && MP.mode !== 'surv' && MP.obj !== 'sd') mpRespawn(); } /* S&D: one life per round */
+  if (!player.alive) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0 && MP.mode !== 'surv' && MP.obj !== 'sd' && !(MP.obj === 'hq' && hqHeld(mpTeamOf(PLAYER_T)))) mpRespawn(); } /* S&D: one life per round */
   MP.matchT -= dt;
   if (MP.isHost && MP.matchT <= 0) hostEndMatch('Time limit reached');
 }
@@ -9017,7 +9037,7 @@ function initMpUI() {
   $('mpHost').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(false, 0); };
   $('mpHostPub').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(true, 3); };
   $('mpQuick').onclick = quickPlay; $('mpRefresh').onclick = () => refreshPublic();
-  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' || v === 'gun' || v === 'inf' ? v : null; MP.mode = v === 'gun' ? 'ffa' : MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
+  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' || v === 'hq' || v === 'gun' || v === 'inf' ? v : null; MP.mode = v === 'gun' ? 'ffa' : MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
   $('mpBots').onchange = () => { MP.botN = +$('mpBots').value; mpBotDefs(MP.botN); broadcastLobby(); };
   $('mpPublic').onchange = () => { MP.public = $('mpPublic').value === '1'; if (MP.public) pubBeaconStart(); else pubBeaconStop(); };
   $('mpJoinBtn').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); joinLobby($('mpcode').value); };
