@@ -51,7 +51,7 @@ function airLoad() { if (AIRM.loading || !window.BP_GLTF) return; AIRM.loading =
   for (const id in AIRM.ids) window.BP_GLTF.load('models/aircraft/' + id + '.glb?v=1', gl => { const w = new THREE.Group(), m = gl.scene; m.rotation.y = AIRM.ids[id]; w.add(m); m.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.material) o.material.envMapIntensity = 1.2; } }); AIRM.m[id] = w; }); }
 addEventListener('bp-gltf', airLoad); setTimeout(airLoad, 0);
 function airSkin(g, id, keep) {
-  const M = AIRM.m[id]; if (!M || settings.quality === 'low') return g; g.updateMatrixWorld(true);
+  const M = AIRM.m[id]; if (!M) return g; /* the aircraft models are small (0.3–1.5 MB): every quality uses them */ g.updateMatrixWorld(true);
   const isKeep = o => { for (let p = o; p && p !== g; p = p.parent) if (keep.has(p)) return true; return false; }, body = new THREE.Box3();
   g.traverse(o => { if (o.isMesh && !isKeep(o)) { body.expandByObject(o); o.visible = false; } }); if (body.isEmpty()) return g;
   const m = M.clone(true); g.add(m); m.updateMatrixWorld(true); const blades = [];
