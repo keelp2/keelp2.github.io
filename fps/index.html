@@ -390,6 +390,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 #hud #cash{font-family:var(--hf)}#hud #armhint,#hud #hint,#hud #protcue{font-family:var(--hf)}
 #hud #mpsb,#hud #invp{border-radius:0;border:0;border-top:2px solid rgba(232,226,192,.5);background:linear-gradient(180deg,rgba(8,10,8,.86),rgba(8,10,8,.7));font-family:var(--hf);box-shadow:0 10px 40px rgba(0,0,0,.5)}#hud #mpsb h4,#hud #invp h4{font-family:var(--hf);color:#e8e2c0}
 @media (max-width:700px){#hud #feed{bottom:120px}#hud #ammo{min-width:0;padding-left:30px}}
+#mpVote{margin:12px 0 4px}#mpVote .vhd{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--hf);letter-spacing:2px;font-size:13px;margin-bottom:6px}#mpVote .vhd span{color:#ffcf6b}#mpVote .vrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.vcard{position:relative;height:96px;border:1px solid rgba(255,255,255,.18);border-radius:6px;background:#1a1f28 center/cover;color:#fff;text-align:left;padding:8px;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;font:inherit}.vcard b{font-family:var(--hf);letter-spacing:1px;font-size:14px}.vcard span{font-size:10px;letter-spacing:1px;color:#cfd6e0}.vcard em{position:absolute;top:6px;right:8px;font-style:normal;font-family:var(--hf);font-size:18px}.vcard.mine{border-color:#ffcf6b;box-shadow:0 0 0 2px #ffcf6b inset}.vcard.win{border-color:#7dff8a;box-shadow:0 0 0 2px #7dff8a inset}.vcard:hover,.vcard:focus{border-color:#fff}
 </style>
 </head>
 <body>
@@ -544,6 +545,7 @@ img.thumb.tall{height:110px;object-fit:cover}
     <h1 style="font-size:34px" id="mpWinner">MATCH OVER</h1>
     <div class="tag" id="mpWhy"></div>
     <div id="mpBoard"></div>
+    <div id="mpVote" style="display:none"></div>
     <button class="big" id="mpToLobby">BACK TO LOBBY</button>
   </div>
 </div>
@@ -581,7 +583,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=20261202160137"></script>
+<script src="game.js?v=20261202160818"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>

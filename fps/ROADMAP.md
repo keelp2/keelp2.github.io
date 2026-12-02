@@ -282,7 +282,7 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] 17. Hardcore — the 30 HP option now plays like CoD Hardcore: no minimap (it comes back while your UAV is up), crosshair, ammo, health or killfeed (offline and online; not in Survival)
 ### #111 Audit: more CoD staples
 - [x] 1. Claymore (lethal, unlocks at level 4) — planted at your feet facing where you look; arms after 1.2 s, two red tripwire lasers, an enemy inside the 2.6 m ~50° fan with a clear line clicks it and it blasts forward (190 dmg, 4.2 m) 0.25 s later; max 2 out, lasts 2 min; works online (yaw sent with the throw), buyable in the Survival armory — verified headless (lands, arms, kills a bot stepping in front) and on screen
-- [ ] 2. Map & mode vote between bot matches (CoD lobby: two map/mode picks plus random, 10 s timer, then straight into the next match)
+- [x] 2. Map & mode vote between bot matches — the results screen ends with VOTE FOR THE NEXT MATCH: a new map in the same mode, a new map in a new mode, or RANDOM (map thumbnails), bots vote over the 15 s timer, ties are drawn at random, then the winning match loads straight away (BACK TO MENU still leaves); verified headless (vote, tie-break, next match starts in the chosen map/mode) and on screen
 - [ ] 3. Gun Game online (host-run ladder like Hardpoint)
 - [ ] 4. Infected online (host-run)
 - [ ] 5. Verify Hardcore UAV brings the minimap back on screen
