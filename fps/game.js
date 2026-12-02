@@ -4962,7 +4962,9 @@ function mpObjOnMsg(d) { if (!world || !OBJ.group) return; if (d.t === 'otag') {
   else if (d.t === 'otagx') { const i = OBJ.tags.findIndex(T => T.id === String(d.id)); if (i >= 0) { OBJ.group.remove(OBJ.tags[i].g); OBJ.tags.splice(i, 1); } if (d.by === MP.myId) { showMsg(d.ok ? 'KILL CONFIRMED' : 'KILL DENIED', d.ok ? '+1' : '', 1.2); sfx.play('pickup'); if (d.ok && gainXP) gainXP(10); } }
   else if (d.t === 'oflags' && Array.isArray(d.f)) { d.f.forEach((a, i) => { const F = OBJ.flags[i]; if (!F || !Array.isArray(a)) return; const was = F.owner; F.owner = a[0] | 0; F.prog = +a[1] || 0; F.cap = a[2] | 0; F.contested = !!a[3]; if (was !== F.owner && F.owner >= 0) { const mine = F.owner === mpTeamOf(PLAYER_T); showMsg(mine ? 'WE HAVE ' + F.name : 'WE LOST ' + F.name, '', 1.4); sfx.play(mine ? 'levelup' : 'wave'); } }); if (Array.isArray(d.ts)) MP.teamScore = [d.ts[0] | 0, d.ts[1] | 0]; } }
 function mpObjWho() { const out = []; if (player.alive) out.push({ id: MP.myId, t: mpTeamOf(PLAYER_T), pos: player.pos }); for (const r of remoteList) if (!r.dead && !r.isEnemyNpc) out.push({ id: r.id, t: mpTeamOf(r), pos: r.pos }); for (const e of enemies) if (!e.dead && e.netId) out.push({ id: e.netId, t: mpTeamOf(e), pos: e.pos }); return out; }
-function mpObjCheckLimit() { if (MP.obj === 'sd') return; for (const t of [0, 1]) if (MP.teamScore[t] >= MP.limit) hostEndMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + MP.limit + (MP.obj === 'dom' ? ' points' : ' confirmed kills')); }
+/* online score limit per mode (the lobby's number is a kill limit): Hardpoint/HQ 250 like offline, Domination double it (≥100), S&D 4 rounds */
+const mpScoreLimit = () => MP.obj === 'hp' || MP.obj === 'hq' ? 250 : MP.obj === 'dom' ? Math.max(100, 2 * MP.limit) : MP.obj === 'sd' ? 4 : MP.limit;
+function mpObjCheckLimit() { if (MP.obj === 'sd') return; for (const t of [0, 1]) if (MP.teamScore[t] >= mpScoreLimit()) hostEndMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + MP.limit + (MP.obj === 'dom' ? ' points' : ' confirmed kills')); }
 function mpObjTick(dt) { if (!mpObjOn() || !OBJ.group) return; if (MP.obj === 'sd') return mpSdTick(dt); if (MP.obj === 'hp') return mpHpTick(dt); if (MP.obj === 'hq') return mpHqTick(dt);
   for (const T of OBJ.tags) { T.g.rotation.y += dt * 2.5; }
   if (MP.obj === 'dom') { for (const F of OBJ.flags) { const c = objColor(F.owner); F.clothM.color.setHex(c); F.ringM.color.setHex(F.contested ? 0xffd040 : c); F.cloth.rotation.y = Math.sin(game.time * 2 + F.x) * 0.25; } objHud(); }
@@ -5016,7 +5018,9 @@ function mpSdTick(dt) { const S = OBJ.sd; if (!S) return; const me = sdMyT(), at
   const who = mpObjWho(), alive = t => who.filter(w => w.t === t).length;
   if (S.bomb && S.bomb.t <= 0) return mpSdEnd(att, 'The bomb exploded');
   if (!S.bomb && S.roundT <= 0) return mpSdEnd(def, 'Time ran out');
-  if (S.round > 0 && alive(att) === 0 && !S.bomb) return mpSdEnd(def, 'Attackers eliminated'); if (S.round > 0 && alive(def) === 0) return mpSdEnd(att, 'Defenders eliminated');
+  if (!S.seen || S.seen.r !== S.round) S.seen = { r: S.round, t0: game.time, 0: false, 1: false }; if (alive(0)) S.seen[0] = true; if (alive(1)) S.seen[1] = true; /* a side that hasn't loaded / spawned yet can't be 'eliminated' */
+  const ready = game.time - S.seen.t0 > 3;
+  if (ready && S.round > 0 && S.seen[att] && alive(att) === 0 && !S.bomb) return mpSdEnd(def, 'Attackers eliminated'); if (ready && S.round > 0 && S.seen[def] && alive(def) === 0) return mpSdEnd(att, 'Defenders eliminated');
   S.sendT -= dt; if (S.sendT <= 0) { S.sendT = 0.25; bcast({ t: 'osd', r: S.round, a: att, rt: +S.roundT.toFixed(1), b: S.bomb ? [S.bomb.site, +S.bomb.t.toFixed(2)] : null, ws: S.wins }); }
   /* host bots play it like the offline ones */ S.botDef = false; for (const e of enemies) { if (e.dead || !e.netId) continue; const tm = mpTeamOf(e), busy = e.state === 'engage' || (e.visible && e.target);
     if (tm === att && !S.bomb) { if (!e.sdSite) e.sdSite = S.sites[Math.random() < 0.5 ? 0 : 1]; const st = e.sdSite; if (Math.hypot(e.pos.x - st.x, e.pos.z - st.z) < 2.4 && !busy) { e.plantT = (e.plantT || 0) + dt; e.holdT = 2; if (e.plantT >= 4) { e.plantT = 0; mpSdBomb([st.name, 40]); } } else { e.plantT = 0; if (!busy && (!e.roam || Math.hypot(e.roam.x - st.x, e.roam.z - st.z) > 2)) { e.roam = new V3(st.x, st.y, st.z); e.roamPost = false; } } }
@@ -5042,7 +5046,7 @@ function hpDraw() { const H = OBJ.hp, c = H.contested ? 0xffd040 : objColor(H.ow
 function mpHpTick(dt) { const H = OBJ.hp; if (!H) return; const me = mpTeamOf(PLAYER_T);
   if (MP.isHost) { H.t -= dt; const Z = H.zones[H.i], n = [0, 0]; for (const w of mpObjWho()) if (w.t >= 0 && Math.hypot(w.pos.x - Z.x, w.pos.z - Z.z) < 5 && Math.abs(w.pos.y - Z.y) < 3) n[w.t]++;
     H.contested = !!(n[0] && n[1]); const solo = H.contested ? -1 : n[0] ? 0 : n[1] ? 1 : -1; if (!H.contested) H.owner = solo;
-    if (solo >= 0) { H.acc[solo] += dt; while (H.acc[solo] >= 1) { H.acc[solo] -= 1; MP.teamScore[solo]++; } if (MP.teamScore[solo] >= MP.limit) hostEndMatch((solo ? 'The Republican Guard' : 'The Coalition') + ' held the hardpoint to ' + MP.limit); }
+    if (solo >= 0) { H.acc[solo] += dt; while (H.acc[solo] >= 1) { H.acc[solo] -= 1; MP.teamScore[solo]++; } if (MP.teamScore[solo] >= mpScoreLimit()) hostEndMatch((solo ? 'The Republican Guard' : 'The Coalition') + ' held the hardpoint to ' + mpScoreLimit()); }
     if (H.t <= 0) { H.i = (H.i + 1) % H.zones.length; H.t = 60; }
     H.sendT = (H.sendT || 0) - dt; if (H.sendT <= 0) { H.sendT = 0.25; const m = { t: 'ohp', i: H.i, tt: +H.t.toFixed(1), o: H.owner, c: H.contested ? 1 : 0, ts: MP.teamScore }; bcast(m); mpHpOnMsg(m, true); }
     OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; const Zc = H.zones[H.i]; for (const e of enemies) { if (e.dead || !e.netId || e.state === 'engage' || (e.visible && e.target)) continue; if (Math.hypot(Zc.x - e.pos.x, Zc.z - e.pos.z) > 3.5 || Math.random() < 0.3) { const a = Math.random() * 6.28, k = world.nav.nearestFree(Zc.x + Math.cos(a) * 2.5, Zc.z + Math.sin(a) * 2.5, 4), [x, z] = k >= 0 ? world.nav.center(k) : [Zc.x, Zc.z]; e.roam = new V3(x, Zc.y, z); e.roamPost = false; e.holdT = rand(4, 8); } } } }
@@ -5114,7 +5118,7 @@ function mpHqTick(dt) { const H = OBJ.hp; if (!H) return;
   if (MP.isHost) { if (H.gap > 0) { H.gap -= dt; if (H.gap <= 0) { H.i = (H.i + 1) % H.zones.length; hqPlace(); } }
     else { const Z = H.zones[H.i], n = [0, 0]; for (const w of mpObjWho()) if (w.t >= 0 && Math.hypot(w.pos.x - Z.x, w.pos.z - Z.z) < 5 && Math.abs(w.pos.y - Z.y) < 3) n[w.t]++; H.contested = !!(n[0] && n[1]); const solo = H.contested ? -1 : n[0] ? 0 : n[1] ? 1 : -1;
       if (H.owner < 0) { if (solo >= 0) { if (H.cap !== solo) { H.cap = solo; H.prog = 0; } H.prog += dt / 10 * Math.min(2, n[solo]); if (H.prog >= 1) { H.owner = solo; H.prog = 0; H.cap = -1; } } else if (!H.contested) H.prog = Math.max(0, H.prog - dt * 0.1); }
-      else { const T = H.owner, foe = 1 - T; H.acc[T] += dt; while (H.acc[T] >= 1) { H.acc[T] -= 1; MP.teamScore[T]++; } if (MP.teamScore[T] >= MP.limit) hostEndMatch((T ? 'The Republican Guard' : 'The Coalition') + ' held their HQ to ' + MP.limit);
+      else { const T = H.owner, foe = 1 - T; H.acc[T] += dt; while (H.acc[T] >= 1) { H.acc[T] -= 1; MP.teamScore[T]++; } if (MP.teamScore[T] >= mpScoreLimit()) hostEndMatch((T ? 'The Republican Guard' : 'The Coalition') + ' held their HQ to ' + mpScoreLimit());
         if (n[foe] && !n[T]) { H.prog += dt / 10; if (H.prog >= 1) { H.gap = 10; H.owner = -1; H.prog = 0; } } else if (!n[foe]) H.prog = Math.max(0, H.prog - dt * 0.2); } }
     H.sendT = (H.sendT || 0) - dt; if (H.sendT <= 0) { H.sendT = 0.25; const m = { t: 'ohq', i: H.i, o: H.owner, cp: H.cap, pr: +H.prog.toFixed(2), g: +(H.gap || 0).toFixed(1), c: H.contested ? 1 : 0, ts: MP.teamScore }; bcast(m); mpHqOnMsg(m, true); }
     OBJ.steerT -= dt; if (OBJ.steerT <= 0 && !(H.gap > 0)) { OBJ.steerT = 0.6; const Zc = H.zones[H.i]; for (const e of enemies) { if (e.dead || !e.netId || e.state === 'engage' || (e.visible && e.target)) continue; if (Math.hypot(Zc.x - e.pos.x, Zc.z - e.pos.z) > 3.5 || Math.random() < 0.3) { const a = Math.random() * 6.28, k = world.nav.nearestFree(Zc.x + Math.cos(a) * 2.5, Zc.z + Math.sin(a) * 2.5, 4), [x, z] = k >= 0 ? world.nav.center(k) : [Zc.x, Zc.z]; e.roam = new V3(x, Zc.y, z); e.roamPost = false; } } } }
@@ -7750,7 +7754,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   if ((MP.active && MP.mode !== 'surv') || game.mode === 'botdm') {
     const bd = game.mode === 'botdm', t = Math.max(0, Math.ceil(bd ? BD.matchT : MP.matchT)); setText('wavel', 'TIME'); setText('wave', t > 1e8 ? '∞' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
     if (!bd && mpInf()) { const [s0, s1] = MP.teamScore || [0, 0], me = mpTeamOf(PLAYER_T) === 1; setText('leftl', me ? 'INFECTED · YOU' : 'SURVIVORS · YOU'); setText('left', `<span style="color:${me ? '#ff7a7a' : '#7ac4ff'}">${me ? s1 : s0}</span>`); setText('scorel', me ? 'SURVIVORS LEFT' : 'INFECTED'); setText('score', `<span style="color:${me ? '#7ac4ff' : '#ff7a7a'}">${me ? s0 : s1}</span>`); }
-    else if (!bd && MP.mode === 'tdm') { const [b, r] = MP.teamScore || [0, 0], my = mpTeamOf(PLAYER_T); setText('leftl', 'COALITION' + (my === 0 ? ' · YOU' : '')); setText('left', `<span style="color:#7ac4ff">${b}</span> / ${MP.limit}`); setText('scorel', 'REP. GUARD' + (my === 1 ? ' · YOU' : '')); setText('score', `<span style="color:#ff7a7a">${r}</span> / ${MP.limit}`); }
+    else if (!bd && MP.mode === 'tdm') { const [b, r] = MP.teamScore || [0, 0], my = mpTeamOf(PLAYER_T); setText('leftl', 'COALITION' + (my === 0 ? ' · YOU' : '')); setText('left', `<span style="color:#7ac4ff">${b}</span> / ${mpScoreLimit()}`); setText('scorel', 'REP. GUARD' + (my === 1 ? ' · YOU' : '')); setText('score', `<span style="color:#ff7a7a">${r}</span> / ${mpScoreLimit()}`); }
     else if (bd && BD.mode === 'inf') { const me = BD.stats[0].team; setText('leftl', me ? 'INFECTED · YOU' : 'SURVIVORS · YOU'); setText('left', `<span style="color:${me ? '#ff7a7a' : '#7ac4ff'}">${BD.teamKills[me]}</span>`); setText('scorel', me ? 'SURVIVORS LEFT' : 'INFECTED'); setText('score', `<span style="color:${me ? '#7ac4ff' : '#ff7a7a'}">${BD.teamKills[1 - me]}</span>`); }
     else if (bd && BD.teams) { setText('leftl', 'COALITION · YOU'); setText('left', `<span style="color:#7ac4ff">${BD.teamKills[0]}</span> / ${BD.limit}`); setText('scorel', 'REP. GUARD'); setText('score', `<span style="color:#ff7a7a">${BD.teamKills[1]}</span> / ${BD.limit}`); }
     else { let lead = null; const gk = (bd ? BD.mode === 'gun' : mpGg()) ? p => (p.gg || 0) * 1000 + p.kills : p => p.kills; for (const p of bd ? BD.stats : Object.values(MP.players)) if (!lead || gk(p) > gk(lead)) lead = p;
@@ -8753,13 +8757,13 @@ function hostDeath(d) {
   const v = MP.players[d.id]; if (!v || !MP.active) return;
   v.deaths++;
   const k = MP.mode !== 'surv' && typeof d.by === 'string' && d.by !== d.id ? MP.players[d.by] : null; if (k) k.kills++;
-  if (MP.mode === 'tdm' && k && k.team !== v.team && k.team >= 0) { if (MP.obj === 'kc') mpObjDropTag(d.id, k.team); else if (MP.obj !== 'dom' && MP.obj !== 'hp' && MP.obj !== 'sd' && MP.obj !== 'inf') MP.teamScore[k.team]++; }
+  if (MP.mode === 'tdm' && k && k.team !== v.team && k.team >= 0) { if (MP.obj === 'kc') mpObjDropTag(d.id, k.team); else if (MP.obj !== 'dom' && MP.obj !== 'hp' && MP.obj !== 'hq' && MP.obj !== 'sd' && MP.obj !== 'inf') MP.teamScore[k.team]++; }
   const infEnd = mpInf() && mpInfDeath(d, k, v); /* objective modes score elsewhere */
   const ggEnd = mpGg() && mpGgDeath(d, k, v);
   const sc = {}; for (const id in MP.players) { const q = MP.players[id]; sc[id] = { kills: q.kills, deaths: q.deaths, downs: q.downs | 0, revives: q.revives | 0, score: q.score | 0, gg: q.gg | 0, team: q.team }; }
   bcast({ t: 'score', players: sc, ts: MP.teamScore });
   if (mpInf()) { /* ends on the last infection or the clock */ }
-  else if (MP.mode === 'tdm') { for (const t of [0, 1]) if (MP.teamScore[t] >= MP.limit) hostEndMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + MP.limit + ' kills'); }
+  else if (MP.mode === 'tdm') { for (const t of [0, 1]) if (MP.teamScore[t] >= mpScoreLimit()) hostEndMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + mpScoreLimit() + ' kills'); }
   else if (mpGg()) { if (!ggEnd) mpGgSync(); }
   else if (k && k.kills >= MP.limit) hostEndMatch(k.name + ' reached the kill limit');
 }
@@ -8962,7 +8966,7 @@ function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · 
   if (!MP.isHost) connectMesh();
   mpRespawn(); hudCache = {};
   game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock(); $('ping').style.display = 'block';
-  startIntro('MULTIPLAYER DEATHMATCH', `First to ${MP.limit} kills`); if (!game.intro) showMsg('DEATHMATCH', `FIRST TO ${MP.limit} KILLS`, 3); sfx.play('wave');
+  { const MN = { kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED' }[MP.obj] || (MP.mode === 'tdm' ? 'TEAM DEATHMATCH' : 'FREE-FOR-ALL'), goal = MP.obj === 'sd' ? 'First to 4 rounds' : MP.obj === 'gun' ? 'Climb the gun ladder · finish with the knife' : MP.obj === 'inf' ? 'Survivors hold out 4:00' : MP.obj === 'kc' ? `Collect dog tags · first to ${mpScoreLimit()}` : MP.obj ? `First to ${mpScoreLimit()} points` : `First to ${MP.limit} kills`; startIntro(MN, goal); if (!game.intro) showMsg(MN, goal.toUpperCase(), 3); } sfx.play('wave');
 }
 function hostEndMatch(why, nuke) {
   if (!MP.isHost || !MP.active || MP.ending) return; MP.ending = true;

@@ -251,13 +251,13 @@ function hostDeath(d) {
   const v = MP.players[d.id]; if (!v || !MP.active) return;
   v.deaths++;
   const k = MP.mode !== 'surv' && typeof d.by === 'string' && d.by !== d.id ? MP.players[d.by] : null; if (k) k.kills++;
-  if (MP.mode === 'tdm' && k && k.team !== v.team && k.team >= 0) { if (MP.obj === 'kc') mpObjDropTag(d.id, k.team); else if (MP.obj !== 'dom' && MP.obj !== 'hp' && MP.obj !== 'sd' && MP.obj !== 'inf') MP.teamScore[k.team]++; }
+  if (MP.mode === 'tdm' && k && k.team !== v.team && k.team >= 0) { if (MP.obj === 'kc') mpObjDropTag(d.id, k.team); else if (MP.obj !== 'dom' && MP.obj !== 'hp' && MP.obj !== 'hq' && MP.obj !== 'sd' && MP.obj !== 'inf') MP.teamScore[k.team]++; }
   const infEnd = mpInf() && mpInfDeath(d, k, v); /* objective modes score elsewhere */
   const ggEnd = mpGg() && mpGgDeath(d, k, v);
   const sc = {}; for (const id in MP.players) { const q = MP.players[id]; sc[id] = { kills: q.kills, deaths: q.deaths, downs: q.downs | 0, revives: q.revives | 0, score: q.score | 0, gg: q.gg | 0, team: q.team }; }
   bcast({ t: 'score', players: sc, ts: MP.teamScore });
   if (mpInf()) { /* ends on the last infection or the clock */ }
-  else if (MP.mode === 'tdm') { for (const t of [0, 1]) if (MP.teamScore[t] >= MP.limit) hostEndMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + MP.limit + ' kills'); }
+  else if (MP.mode === 'tdm') { for (const t of [0, 1]) if (MP.teamScore[t] >= mpScoreLimit()) hostEndMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + mpScoreLimit() + ' kills'); }
   else if (mpGg()) { if (!ggEnd) mpGgSync(); }
   else if (k && k.kills >= MP.limit) hostEndMatch(k.name + ' reached the kill limit');
 }
@@ -460,7 +460,7 @@ function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · 
   if (!MP.isHost) connectMesh();
   mpRespawn(); hudCache = {};
   game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock(); $('ping').style.display = 'block';
-  startIntro('MULTIPLAYER DEATHMATCH', `First to ${MP.limit} kills`); if (!game.intro) showMsg('DEATHMATCH', `FIRST TO ${MP.limit} KILLS`, 3); sfx.play('wave');
+  { const MN = { kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED' }[MP.obj] || (MP.mode === 'tdm' ? 'TEAM DEATHMATCH' : 'FREE-FOR-ALL'), goal = MP.obj === 'sd' ? 'First to 4 rounds' : MP.obj === 'gun' ? 'Climb the gun ladder · finish with the knife' : MP.obj === 'inf' ? 'Survivors hold out 4:00' : MP.obj === 'kc' ? `Collect dog tags · first to ${mpScoreLimit()}` : MP.obj ? `First to ${mpScoreLimit()} points` : `First to ${MP.limit} kills`; startIntro(MN, goal); if (!game.intro) showMsg(MN, goal.toUpperCase(), 3); } sfx.play('wave');
 }
 function hostEndMatch(why, nuke) {
   if (!MP.isHost || !MP.active || MP.ending) return; MP.ending = true;
