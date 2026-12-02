@@ -1520,4 +1520,6 @@ const MAPS = [
   }
 ];
 if (!MAPS[settings.map]) settings.map = 0;
-
+/* retired maps (user: "I only want good maps"): still in the list so map numbers, thumbnails and saved settings keep lining up, but hidden from every picker */
+const MAP_RETIRED = new Set(['FREIGHT YARD', 'SALVAGE YARD', 'REFINERY']); MAPS.forEach(m => { if (MAP_RETIRED.has(m.name)) m.retired = true; });
+const liveMaps = () => MAPS.map((m, i) => i).filter(i => !MAPS[i].retired);

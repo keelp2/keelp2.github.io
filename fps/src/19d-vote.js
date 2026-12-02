@@ -1,7 +1,7 @@
 /* ===== map & mode vote between bot matches (CoD lobby): two map/mode picks plus RANDOM, bots vote over a 15 s timer, then straight into the next match ===== */
 const VMN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
 let VOTE = { on: false };
-function voteOpts() { const cur = settings.map, mode = VMN[settings.botMode] ? settings.botMode : 'ffa', maps = MAPS.map((_, i) => i).filter(i => i !== cur).sort(() => Math.random() - 0.5);
+function voteOpts() { const cur = settings.map, mode = VMN[settings.botMode] ? settings.botMode : 'ffa', maps = liveMaps().filter(i => i !== cur).sort(() => Math.random() - 0.5);
   return [{ map: maps[0], mode }, { map: maps[1], mode: pick(VMODES.filter(m => m !== mode)) }, { rand: true }]; }
 function voteStart() {
   voteStop(); const el = $('mpVote'); if (!el || game.mode !== 'botdm') return;
@@ -27,7 +27,7 @@ function voteTick() {
 }
 function voteGo() {
   if (game.state !== 'mpover' || game.mode !== 'botdm' || !VOTE.on) return voteStop();
-  let o = VOTE.opts[VOTE.win]; if (o.rand) o = { map: pick(MAPS.map((_, i) => i).filter(i => i !== settings.map)), mode: pick(VMODES) };
+  let o = VOTE.opts[VOTE.win]; if (o.rand) o = { map: pick(liveMaps().filter(i => i !== settings.map)), mode: pick(VMODES) };
   voteStop(); settings.map = o.map; settings.botMode = o.mode; saveSettings(); try { const s = $('botMode'); if (s) s.value = o.mode; } catch (e) {}
   $('botbtn').onclick();
 }

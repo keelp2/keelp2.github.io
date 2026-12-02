@@ -546,7 +546,7 @@ function renderLobby() {
   $('mpWait').style.display = MP.isHost ? 'none' : 'block';
 }
 function initMpUI() {
-  const ms = $('mpMap'); MAPS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = m.name; ms.appendChild(o); });
+  const ms = $('mpMap'); MAPS.forEach((m, i) => { if (m.retired) return; const o = document.createElement('option'); o.value = i; o.textContent = m.name; ms.appendChild(o); });
   ms.onchange = () => { MP.map = +ms.value; broadcastLobby(); };
   $('mpLimit').onchange = () => { MP.limit = +$('mpLimit').value; broadcastLobby(); };
   $('mpTime').onchange = () => { MP.time = +$('mpTime').value; broadcastLobby(); };
