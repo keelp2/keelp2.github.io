@@ -158,7 +158,7 @@ function fire() {
   if (MP.active && firstEnd) netSend({ t: 'shot', a: v3a(muzzleW), b: v3a(firstEnd), w: w.id, s: w.supp ? 1 : 0 });
   // recoil
   const climb = 1 + Math.min(wst.consec, 10) * 0.05;
-  const mk = player.mounted ? 0.45 : 1; /* mounted on a ledge: the gun barely climbs */
+  const mk = (player.mounted ? 0.45 : 1) * (player.prone > 0.5 ? 0.6 : 1); /* mounted on a ledge: the gun barely climbs */
   const kk = w.kick * climb * lerp(1, 0.75, wst.ads) * (player.crouch > 0.5 ? 0.8 : 1) * mk;
   recoil.p += kk * 0.7; player.pitch = clamp(player.pitch + kk * 0.3, -1.5, 1.5);
   const vk = (w.vkick || 1) * (1 - wst.ads * 0.35) * (player.crouch > 0.5 ? 0.85 : 1) * mk; // spring-driven weapon kick: back, up, random roll

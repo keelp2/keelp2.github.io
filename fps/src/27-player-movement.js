@@ -45,17 +45,21 @@ function updatePlayer(dt) {
   if (P.sliding) { P.slideT -= dt; if (!crouchKey || P.slideT <= 0 || speed < 3.5) { P.sliding = false; P.slideCD = 0.5; } }
   P.slideCD -= dt;
   // crouch height
-  const wantCrouch = crouchKey || P.sliding;
+  { /* prone: X toggles (CoD's prone button); jump also gets you up, if there's room */ const px = !!keys.KeyX;
+    if (px && !P.pxPrev) { if (!P.proneOn) { if (P.onGround && !P.sliding && !P.onLadder) { P.proneOn = true; sfx.play('land', { vol: 0.35 }); } } else if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; }
+    if (P.proneOn && P.jumpBuf > 0) { if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; P.jumpBuf = 0; } P.pxPrev = px; if (P.proneOn) P.sprinting = false;
+    P.prone = damp(P.prone || 0, P.proneOn ? 1 : 0, 7, dt); }
+  const wantCrouch = crouchKey || P.sliding || P.proneOn;
   if (wantCrouch) P.crouch = Math.min(1, P.crouch + dt * 8);
   else if (P.crouch > 0) { if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.75)) P.crouch = Math.max(0, P.crouch - dt * 7); }
-  P.h = lerp(1.75, 1.1, P.crouch);
+  P.h = lerp(lerp(1.75, 1.1, P.crouch), 0.55, P.prone || 0);
   // move
   if (P.downed || MP.revT > 0) { P.sprinting = false; P.jumpBuf = 0; }
-  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.crouch > 0.5 ? 3.0 : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1);
+  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? 3.0 : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1);
   max *= lerp(1, 0.62, wst.ads) * cls().speed * (P.stimT > 0 ? 1.3 : 1) * (keys.AltLeft && !P.sprinting ? 0.6 : 1); // Alt = slow, quiet walk
   if (P.onGround) {
     const f = P.sliding ? 0.8 : 7.5;
-    if (speed > 0) { const drop = (P.sliding ? speed : Math.max(speed, 2.5)) * f * dt; const ns = Math.max(speed - drop, 0) / speed; P.vel.x *= ns; P.vel.z *= ns; }
+    if (speed > 0) { const drop = (P.sliding ? speed : Math.max(speed, P.prone > 0.5 ? 0.6 : 2.5)) * f * dt; const ns = Math.max(speed - drop, 0) / speed; P.vel.x *= ns; P.vel.z *= ns; }
     if (!P.sliding && wl > 0) accelerate(wx, wz, max * Math.max(0.35, wmag), 11, max * Math.max(0.35, wmag), dt);
     if (P.sliding && wl > 0) accelerate(wx, wz, 2, 3, 2, dt);
   } else if (wl > 0) accelerate(wx, wz, max, 10, 1.0, dt);
