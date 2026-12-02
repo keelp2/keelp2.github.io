@@ -30,7 +30,7 @@ function updateCamera(dt) {
   if (!P.alive) deathCam(game.state === 'dying' ? 1.6 - game.dieT : (game.deadT || 0));
   if (game.nukeEnd && !game.outro && NUKE.gz) nukeCam(); else outroCam();
   const pipOn = pipActive(w), zoom = lerp(1, w.zoom, wst.ads); /* the view zooms exactly as much as the full-screen scope did; the lens magnifies further */
-  const base = settings.fov + (P.sprinting ? 6 : 0) + (P.sliding ? 8 : 0) + (wst.lock ? 7 : 0); // melee lunge surges the view forward
+  const base = settings.fov + (P.sprinting ? (P.tacT > 0 ? 10 : 6) : 0) + (P.sliding ? 8 : 0) + (wst.lock ? 7 : 0); // melee lunge surges the view forward
   const fovT = 2 * Math.atan(Math.tan(base * Math.PI / 360) / zoom) * 180 / Math.PI;
   camera.fov = damp(camera.fov, fovT, 14, dt); camera.updateProjectionMatrix();
   sky.position.copy(camera.position); if (stars) stars.position.copy(camera.position);
@@ -49,15 +49,15 @@ function updateCamera(dt) {
   vm.kick = damp(vm.kick, 0, 14, dt);
   for (let i = 0; i < 4; i++) { const ac = -260 * spring.x[i] - 20 * spring.v[i]; spring.v[i] += ac * dt; spring.x[i] += spring.v[i] * dt; }
   { const ac = -160 * camPunch.x - 14 * camPunch.v; camPunch.v += ac * dt; camPunch.x += camPunch.v * dt; }
-  vm.sprint = damp(vm.sprint, P.sprinting ? 1 : 0, 10, dt);
+  vm.sprint = damp(vm.sprint, P.sprinting ? 1 : 0, 10, dt); vm.tac = damp(vm.tac || 0, P.tacT > 0 && P.sprinting ? 1 : 0, 9, dt);
   { const M = P.mantle, tgt = M ? Math.sin(Math.min(1, M.t / M.dur) * Math.PI) : 0; vm.mant = damp(vm.mant || 0, tgt, 18, dt); } /* mantle: the gun swings down and out of the way while your free hand plants on the ledge */
   const sw = (1 - a * 0.9);
   const idle = (1 - Math.min(1, bobAmt)) * (1 - a), it = game.time; /* standing still: a slow breathing drift */
   let x = lerp(hip[0], ap[0], a) + vm.swayX * sw + Math.sin(P.bob) * 0.012 * bobAmt * sw + vm.mx * sw + Math.sin(it * 0.9) * 0.0016 * idle;
-  let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05 - vm.mant * 0.11 + vm.vy * sw + Math.sin(it * 1.4) * 0.0012 * idle - Math.abs(vm.adsArc) * 0.06;
+  let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05 + vm.tac * 0.07 - vm.mant * 0.11 + vm.vy * sw + Math.sin(it * 1.4) * 0.0012 * idle - Math.abs(vm.adsArc) * 0.06;
   const vmM = vmModels[wst.cur], pull = pipOn && vmM && vmM.pipEye !== undefined ? Math.max(0, -(ap[2] - vmM.pipEye) - 0.075) : 0; /* ACOG: bring the eyepiece to 7.5 cm from the eye (never past it), so the magnified lens fills much of the screen */
   let z = lerp(hip[2], ap[2] + pull, a) + vm.kick * 0.06 + vm.mz * sw;
-  let rx = vm.kick * 0.12 * (1 - a * 0.6) - vm.sprint * 0.25 - vm.mant * 0.55 - vm.swayY * 1.2 * sw + vm.vy * 1.5 * sw, ry = vm.sprint * 0.55 + vm.swayX * 2 * sw, rz = vm.sprint * 0.25 + vm.mant * 0.7 + P.tilt * 2 + vm.swayX * 1.4 * sw + vm.mx * 2.2 * sw + Math.sin(P.bob * 0.5) * 0.018 * bobAmt * sw + vm.adsArc; /* roll into turns and strafes; a figure-8 walk */
+  let rx = vm.kick * 0.12 * (1 - a * 0.6) - vm.sprint * 0.25 + vm.tac * 1.25 - vm.mant * 0.55 - vm.swayY * 1.2 * sw + vm.vy * 1.5 * sw, ry = vm.sprint * 0.55 + vm.swayX * 2 * sw, rz = vm.sprint * 0.25 + vm.mant * 0.7 + P.tilt * 2 + vm.swayX * 1.4 * sw + vm.mx * 2.2 * sw + Math.sin(P.bob * 0.5) * 0.018 * bobAmt * sw + vm.adsArc; /* roll into turns and strafes; a figure-8 walk */
   { /* per-family sprint carry and fire kick (CoD: pistols held up by the chest, belt-fed slung low across the body, shotguns and snipers thump back, SMGs buzz) */
     const st = rlStyle(w), sp = vm.sprint * (1 - a), K = vm.kick * (1 - a * 0.7);
     if (st === 'pistol') { rx += sp * 0.62; ry -= sp * 0.5; rz -= sp * 0.15; y += sp * 0.06; x -= sp * 0.03; rx += K * 0.1; }
