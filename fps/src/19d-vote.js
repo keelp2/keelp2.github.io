@@ -1,5 +1,5 @@
 /* ===== map & mode vote between bot matches (CoD lobby): two map/mode picks plus RANDOM, bots vote over a 15 s timer, then straight into the next match ===== */
-const VMN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
+const VMN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
 let VOTE = { on: false };
 function voteOpts() { const cur = settings.map, mode = VMN[settings.botMode] ? settings.botMode : 'ffa', maps = MAPS.map((_, i) => i).filter(i => i !== cur).sort(() => Math.random() - 0.5);
   return [{ map: maps[0], mode }, { map: maps[1], mode: pick(VMODES.filter(m => m !== mode)) }, { rand: true }]; }

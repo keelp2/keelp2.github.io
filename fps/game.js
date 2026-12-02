@@ -5130,7 +5130,7 @@ function mpInfDeath(d, k, v) { /* host: a survivor who dies turns; returns true 
 function mpInfOnMsg(d) { if (!d.tm || typeof d.tm !== 'object') return; for (const id in d.tm) if (MP.players[id]) MP.players[id].team = d.tm[id] === 1 ? 1 : 0; mpInfSync(); }
 const mpInfWin = () => (MP.teamScore || [0])[0] > 0 ? 0 : 1; /* survivors win if anyone is left */
 /* ===== map & mode vote between bot matches (CoD lobby): two map/mode picks plus RANDOM, bots vote over a 15 s timer, then straight into the next match ===== */
-const VMN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
+const VMN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
 let VOTE = { on: false };
 function voteOpts() { const cur = settings.map, mode = VMN[settings.botMode] ? settings.botMode : 'ffa', maps = MAPS.map((_, i) => i).filter(i => i !== cur).sort(() => Math.random() - 0.5);
   return [{ map: maps[0], mode }, { map: maps[1], mode: pick(VMODES.filter(m => m !== mode)) }, { rand: true }]; }
@@ -8260,7 +8260,7 @@ const ANN_HINT = [[/^UAV ONLINE/, 'UAV online.'], [/^COUNTER-UAV ONLINE/, 'Count
   [/^ENEMY ATTACK HELICOPTER/, 'Enemy attack helicopter!'], [/^ATTACK HELICOPTER DESTROYED/, 'Enemy chopper down.'], [/^YOUR ATTACK HELICOPTER WAS SHOT DOWN/, 'Our chopper is down.']];
 const ANN_MSG = [[/^WE HAVE ([A-C])$/, m => "We've taken " + ({ A: 'Alpha', B: 'Bravo', C: 'Charlie' })[m[1]] + '.'], [/^FLAG ([A-C]) CAPTURED$/, m => ({ A: 'Alpha', B: 'Bravo', C: 'Charlie' })[m[1]] + ' secured.'],
   [/^WE LOST ([A-C])$/, m => "We've lost " + ({ A: 'Alpha', B: 'Bravo', C: 'Charlie' })[m[1]] + '!'], [/^HARDPOINT MOVING IN 10/, 'Hardpoint moving in ten.'], [/^NEW HARDPOINT ONLINE/, 'New hardpoint online.'],
-  [/^HARDPOINT ONLINE/, 'Hardpoint online.'], [/^BOMB PLANTED/, 'Bomb planted.'], [/^KILL DENIED/, 'Kill denied.'], [/^YOU ARE INFECTED/, "You're infected."], [/^LAST SURVIVOR/, "You're the last survivor."]];
+  [/^HARDPOINT ONLINE/, 'Hardpoint online.'], [/^BOMB PLANTED/, 'Bomb planted.'], [/^HEADQUARTERS ONLINE/, 'Headquarters online.'], [/^HQ CAPTURED/, 'HQ secured. Defend it.'], [/^ENEMY HQ ESTABLISHED/, 'Enemy HQ established. Destroy it!'], [/^HQ DESTROYED/, 'Enemy HQ destroyed.'], [/^OUR HQ WAS DESTROYED/, 'Our HQ is down!'], [/^KILL DENIED/, 'Kill denied.'], [/^YOU ARE INFECTED/, "You're infected."], [/^LAST SURVIVOR/, "You're the last survivor."]];
 function annSquelch(on) { try { if (!sfx.ok()) return; const c = sfx.ctx, t = c.currentTime, n = c.createBufferSource(), b = c.createBuffer(1, Math.floor(c.sampleRate * 0.09), c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); n.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = on ? 1900 : 1400; f.Q.value = 1.4; const g = c.createGain();
     g.gain.value = 0.16 * (settings.volume === undefined ? 1 : settings.volume); n.connect(f).connect(g).connect(c.destination); n.start(t); } catch (e) {} }
