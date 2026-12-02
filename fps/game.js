@@ -5285,6 +5285,17 @@ function sfSplitMag(id, att, parts, g, m, my) {
   m.traverse(o => { const e = byK[idx++]; if (!e) return; o.geometry = e.keep; const mm = new THREE.Mesh(e.mag, o.material); e.rel.decompose(mm.position, mm.quaternion, mm.scale); mm.castShadow = o.castShadow; mm.receiveShadow = o.receiveShadow; MG.add(mm); });
   g.add(MG); parts.mag = MG; parts.sfMag = true;
 }
+/* LMG ammo belt: brass rounds on dark links hanging from the feed tray into the box; it tugs forward every shot and the last rounds run out of it at the end of the box */
+function lmgBelt(parts, g) { if (!parts.mag) return; const mb = new THREE.Box3().setFromObject(parts.mag); if (mb.isEmpty()) return; g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(); mb.applyMatrix4(inv);
+  { const sz = mb.getSize(new V3()); if (sz.x < 0.035 || sz.y > sz.z * 1.9) return; } /* box-fed only: curved stick and drum mags get no belt */
+  const N = 9, brass = new THREE.MeshStandardMaterial({ color: 0xc89a48, metalness: 0.85, roughness: 0.32 }), link = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, metalness: 0.6, roughness: 0.5 }), len = Math.min(0.055, (mb.max.z - mb.min.z) * 0.6);
+  const rg = new THREE.CylinderGeometry(0.0055, 0.0062, len, 8); rg.rotateX(Math.PI / 2); const tg = new THREE.ConeGeometry(0.0055, 0.014, 8); tg.rotateX(-Math.PI / 2); tg.translate(0, 0, -len / 2 - 0.007); const lg = new THREE.BoxGeometry(0.004, 0.012, len * 0.5);
+  const B = new THREE.Group(), rounds = []; for (let i = 0; i < N; i++) { const r = new THREE.Group(); r.add(new THREE.Mesh(rg, brass), new THREE.Mesh(tg, brass)); const l = new THREE.Mesh(lg, link); l.position.x = 0.0065; r.add(l); r.traverse(o => { if (o.isMesh) o.renderOrder = 1; }); B.add(r); rounds.push(r); }
+  const zc = (mb.min.z + mb.max.z) / 2, p0 = new V3(-0.004, mb.max.y + 0.026, zc), p2 = new V3(mb.min.x - 0.012, mb.max.y - 0.004, zc), p1 = new V3(p2.x - 0.004, p0.y + 0.004, zc); /* feed tray → curls out left → down into the box */
+  B.userData = { rounds, curve: new THREE.QuadraticBezierCurve3(p0, p1, p2), step: 0.0125, tug: 0, last: -1 }; g.add(B); parts.belt = B; }
+function beltTick(m, dt, mag) { const B = m.belt, U = B.userData; if (U.last >= 0 && mag < U.last) U.tug = 1; U.last = mag; U.tug = Math.max(0, U.tug - dt * 14);
+  const L = U.curve.getLength(), sway = Math.sin(performance.now() / 260) * 0.002;
+  U.rounds.forEach((r, i) => { const vis = i < mag; r.visible = vis; if (!vis) return; const t = clamp(((i + U.tug) * U.step) / L, 0, 1), p = U.curve.getPointAt(t); r.position.copy(p); r.position.x += sway * i * 0.4; r.rotation.z = -t * 1.2; }); }
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
   let keepD = 0, optD = 0; const add = (m, par = g) => { if (keepD) m.userData.keep = 1; if (optD) m.userData.optic = 1; par.add(m); return m; }; /* hands / optics / attachments survive when a real model replaces the body */
@@ -5678,7 +5689,7 @@ function buildGun(id, att = {}, withHands = true) {
   const flame = new THREE.Group(), fm = new THREE.MeshBasicMaterial({ map: flameTex(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, color: 0xffd9a0 });
   if (SFGUN[id] && !parts.model) { /* real model over the procedural layout: hide the procedural body, fit the model to its length, front and bore */
     g.updateMatrixWorld(true); const pb = new THREE.Box3(), hide = [], arm = new Set([sleeveMat, gloveMat, cuffMat]); g.traverse(o => { if (o.isMesh && !o.userData.keep && !arm.has(o.material) && !(o.parent && o.parent.userData.hand)) { hide.push(o); pb.expandByObject(o); } });
-    if (!pb.isEmpty()) { const L = pb.max.z - pb.min.z, m = SFGUN[id].clone(true), sc = L * (W0.sfScale || 1); m.scale.setScalar(sc); m.position.set(0, my, pb.min.z + sc / 2); g.add(m); sfSplitMag(id, att, parts, g, m, my); hide.forEach(o => { o.visible = false; });
+    if (!pb.isEmpty()) { const L = pb.max.z - pb.min.z, m = SFGUN[id].clone(true), sc = L * (W0.sfScale || 1); m.scale.setScalar(sc); m.position.set(0, my, pb.min.z + sc / 2); g.add(m); sfSplitMag(id, att, parts, g, m, my); if (W0.cat === 'LMG') try { lmgBelt(parts, g); } catch (e) {} hide.forEach(o => { o.visible = false; });
       const U = SFGUN[id].userData, rail = my + U.rail * sc; let om = null; g.traverse(o => { if (o.isMesh && o.userData.optic && o.visible) { const b = new THREE.Box3().setFromObject(o); om = om ? om.union(b) : b; } });
       if (om) { const d = rail - om.min.y; g.traverse(o => { if (o.userData.optic) o.position.y += d; }); sightY += d; } /* seat the attachment optic on the model's real rail */
       else if (U.hasOptic && gid !== 'pistol' && gid !== 'launcher' && id !== 'rpg') sightY = optic('reddot', 0.04, rail); /* the model came with a dot sight: give it our see-through one */
@@ -6928,6 +6939,7 @@ function updateCamera(dt) {
   if (wst.boltT > 0) { const bm = vmModels[wst.cur]; const cyc = 60 / w.rpm, p = 1 - wst.boltT / cyc, k = p > 0.25 && p < 0.75 ? Math.sin((p - 0.25) / 0.5 * Math.PI) : 0;
     if (bm && bm.bolt) bm.bolt.position.z = k * 0.08; rz -= k * 0.25; y -= k * 0.03; }
   vmRoot.position.set(x, y, z); vmRoot.rotation.set(rx, ry, rz);
+  { const bm = vmModels[wst.cur]; if (bm && bm.belt && inv[wst.cur]) beltTick(bm, dt, inv[wst.cur].mag); }
   const m = vmModels[wst.cur];
   if (m.pump) { wst.pumpT = Math.max(0, wst.pumpT - dt); const k = wst.pumpT > 0 ? Math.sin((1 - wst.pumpT / 0.45) * Math.PI) : 0; m.pump.position.z = k * 0.07; }
   m.slideT = Math.max(0, (m.slideT || 0) - dt * 14);
