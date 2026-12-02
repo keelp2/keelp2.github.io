@@ -4460,6 +4460,7 @@ class Enemy {
             if (!this.buddy || this.buddy.dead || !mates.includes(this.buddy)) this.buddy = mates.length ? mates[Math.floor(Math.random() * mates.length)] : null;
             const B = this.buddy; if (B) { const a = Math.random() * 6.28, r = rand(8, 14), n = world.nav.nearestSafe(B.pos.x + Math.cos(a) * r, B.pos.y, B.pos.z + Math.sin(a) * r, 10); if (n >= 0) { const [x, y, z] = world.nav.nodePos(n); this.roam = new V3(x, y, z); this.roamPost = false; this.holdDone = true; } } }
           if (this.holdT > 0 && this.roam && this.pos.distanceTo(this.roam) < 2.5) { this.holdT -= dt; if (this.lookT <= 0) this.lookT = rand(0.8, 1.6); } // holding a room / rooftop
+          else if (this.laneNext && (!this.roam || this.pos.distanceTo(this.roam) < 2)) { this.roam = this.laneNext; this.laneNext = null; this.roamPost = false; }
           else if (!this.roam || this.pos.distanceTo(this.roam) < 2) { const P = navPosts(); if (this.roam && this.roamPost && !this.holdDone) { this.holdT = this.role === 'anchor' ? rand(9, 20) : this.role === 'slayer' ? rand(2, 5) : rand(4, 11); this.holdDone = true; this.lookT = rand(1, 2); } else { this.holdDone = false; this.roamPost = false; this.roam = null;
             const pPost = { anchor: 0.9, slayer: 0.25, flanker: 0.4, support: 0.5 }[this.role] || 0.55, spreadOK = (x, z) => !enemies.some(o => o !== this && !o.dead && o.roam && Math.hypot(o.roam.x - x, o.roam.z - z) < (isAlly(this, o) ? 14 : 6)); // teammates spread out
             if (P.length && Math.random() < pPost) { for (let q = 0; q < 8; q++) { const m = P[Math.floor(Math.random() * P.length)], [x, y, z] = world.nav.nodePos(m); if (!spreadOK(x, z)) continue; this.roam = new V3(x, y, z); this.roamPost = true; break; } } // go use a building / stairs / roof
@@ -4703,7 +4704,9 @@ function spawnBot(st) {
 function laneStart(e) { /* each life opens by pushing one lane (south / mid / north, spread across the team), so all three lanes see fights like CoD */
   const [bx0, bz0, bx1, bz1] = world.L.bounds, w = bz1 - bz0, mates = enemies.filter(o => o !== e && !o.dead && o.team === e.team && o.lane !== undefined), cnt = [0, 0, 0]; for (const o of mates) cnt[o.lane]++;
   e.lane = cnt.indexOf(Math.min(...cnt)); if (Math.random() < 0.2) e.lane = Math.floor(Math.random() * 3);
-  for (let q = 0; q < 10; q++) { const x = (bx0 + bx1) / 2 + rand(-0.12, 0.12) * (bx1 - bx0), z = bz0 + w * (e.lane / 3 + rand(0.08, 0.25)), n = world.nav.nearestSafe(x, 0, z, 6); if (n < 0) continue; const [px, py, pz] = world.nav.nodePos(n); if (Math.abs(pz - z) > w * 0.15) continue; e.roam = new V3(px, py, pz); e.roamPost = false; break; } }
+  const pick = fx => { for (let q = 0; q < 10; q++) { const x = fx + rand(-0.06, 0.06) * (bx1 - bx0), z = bz0 + w * (e.lane / 3 + rand(0.08, 0.25)), n = world.nav.nearestSafe(x, 0, z, 6); if (n < 0) continue; const [px, py, pz] = world.nav.nodePos(n); if (Math.abs(pz - z) > w * 0.15) continue; return new V3(px, py, pz); } return null; };
+  const cx = (bx0 + bx1) / 2, own = cx + (e.pos.x - cx) * 0.55, a = e.lane === 1 ? null : pick(own), b = pick(cx); /* off-mid lanes: first slip into the lane on your own half (out of the mid sightline), then push its centre */
+  e.roam = a || b; e.laneNext = a ? b : null; e.roamPost = false; }
 function startBotMatch() {
   sfx.init(); music.stop(); resize();
   if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows || (vehReady() && !world.vehOK)) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }

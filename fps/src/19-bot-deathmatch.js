@@ -58,7 +58,9 @@ function spawnBot(st) {
 function laneStart(e) { /* each life opens by pushing one lane (south / mid / north, spread across the team), so all three lanes see fights like CoD */
   const [bx0, bz0, bx1, bz1] = world.L.bounds, w = bz1 - bz0, mates = enemies.filter(o => o !== e && !o.dead && o.team === e.team && o.lane !== undefined), cnt = [0, 0, 0]; for (const o of mates) cnt[o.lane]++;
   e.lane = cnt.indexOf(Math.min(...cnt)); if (Math.random() < 0.2) e.lane = Math.floor(Math.random() * 3);
-  for (let q = 0; q < 10; q++) { const x = (bx0 + bx1) / 2 + rand(-0.12, 0.12) * (bx1 - bx0), z = bz0 + w * (e.lane / 3 + rand(0.08, 0.25)), n = world.nav.nearestSafe(x, 0, z, 6); if (n < 0) continue; const [px, py, pz] = world.nav.nodePos(n); if (Math.abs(pz - z) > w * 0.15) continue; e.roam = new V3(px, py, pz); e.roamPost = false; break; } }
+  const pick = fx => { for (let q = 0; q < 10; q++) { const x = fx + rand(-0.06, 0.06) * (bx1 - bx0), z = bz0 + w * (e.lane / 3 + rand(0.08, 0.25)), n = world.nav.nearestSafe(x, 0, z, 6); if (n < 0) continue; const [px, py, pz] = world.nav.nodePos(n); if (Math.abs(pz - z) > w * 0.15) continue; return new V3(px, py, pz); } return null; };
+  const cx = (bx0 + bx1) / 2, own = cx + (e.pos.x - cx) * 0.55, a = e.lane === 1 ? null : pick(own), b = pick(cx); /* off-mid lanes: first slip into the lane on your own half (out of the mid sightline), then push its centre */
+  e.roam = a || b; e.laneNext = a ? b : null; e.roamPost = false; }
 function startBotMatch() {
   sfx.init(); music.stop(); resize();
   if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows || (vehReady() && !world.vehOK)) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
