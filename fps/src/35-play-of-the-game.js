@@ -34,6 +34,11 @@ function potgPick() { // CoD-style scoring: kills, headshots, kill chains, long 
       if (!best || sc > best.sc) best = { id, sc, n, t0: Math.max(win[0].t - 3.0, POTG.frames[0] ? POTG.frames[0].t : 0), t1: Math.min(win[n - 1].t + 1.8, win[0].t - 3 + 12), kills: win }; } }
   return best && POTG.frames.length > 10 ? best : null;
 }
+/* Final Killcam (CoD): a match that ends on a kill replays that kill through the killer's eyes before the victory screen */
+function finalKillcam(then) { try { if (!POTG.on || game.potg || game.finalKC || !POTG.frames.length) return then();
+    const kills = POTG.ev.filter(e => e.type === 'kill' && e.k && POTG.names[e.k] && POTG.names[e.k] !== POTG.names[e.v] && POTG.actors[POTG.names[e.k]]), last = kills[kills.length - 1];
+    if (!last || POTG.t - last.t > 4) return then(); game.finalKC = true; if (document.pointerLockElement) {} const t1 = Math.min(last.t + 1.2, POTG.t);
+    startPotg(() => { game.finalKC = false; then(); }, { id: POTG.names[last.k], sc: 0, n: 1, t0: Math.max(0, last.t - 3.4), t1, kills: [last] }, false, true); if (!game.potg) game.finalKC = false; } catch (e) { game.finalKC = false; then(); } }
 // Killcam: when you die, replay the last few seconds through your killer's eyes while you wait to respawn
 function potgKillcam(id) { if (!(MP.active || game.mode === 'botdm') || !POTG.on || !id || !POTG.actors[id]) return; game.killcamQ = { id, t: POTG.t, at: game.time + 0.8 }; MP.respawnT = Math.max(MP.respawnT, 4.4); } // online and Bot Deathmatch
 function killcamTick(dt) {
@@ -41,18 +46,18 @@ function killcamTick(dt) {
     startPotg(() => {}, { id: Q.id, sc: 0, n: 1, t0: Math.max(0, t1 - 3.4), t1, kills: ev }, true); }
   if (game.potg && game.potg.killcam) { if (player.alive) endPotg(); else updatePotg(dt); }
 }
-function startPotg(done, Bk, killcam) {
-  const B = Bk || potgPick(); if (!killcam) POTG.on = false; if (!B) return done();
+function startPotg(done, Bk, killcam, final) {
+  const B = Bk || potgPick(); if (!killcam && !final) POTG.on = false; if (!B) return done();
   const A = POTG.actors[B.id], fr = POTG.frames.filter(f => f.t >= B.t0 - 0.2 && f.t <= B.t1 + 0.2); if (fr.length < 4) return done();
   const ghosts = {}, hidden = [];
   for (const o of [...enemies, ...remoteList]) if (o.group && o.group.visible) { o.group.visible = false; hidden.push(o); } if (avatar) { avatar.group.visible = false; hidden.push(avatar); }
   const ids = new Set(); for (const f of fr) for (const a of f.a) ids.add(a[0]);
   for (const id of ids) { const I = POTG.actors[id]; if (!I) continue; const ch = makeCharacter(I.kind || 'knight', { weapon: (fr[0].a.find(a => a[0] === id) || [])[7] || 'rifle', faction: I.faction, seed: I.seed, byClass: I.human, troop: I.troop }); ch.group.visible = false; world.group.add(ch.group); ghosts[id] = ch; }
   const ov = $('potgov') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'potgov' }));
-  ov.innerHTML = killcam ? `<div class="ptitle"><small>KILLCAM</small><b>${esc(A.name.toUpperCase())}</b><i>${(() => { const k = B.kills[B.kills.length - 1]; const ha = (fr[fr.length - 1].a.find(x => x[0] === B.id) || [])[7], W = k && (WEAPONS.find(x => x.id === k.w) || (k.w !== 'nade' && !KS_FEED[k.w] && WEAPONS.find(x => x.id === ha)) || WEAPONS.find(x => x.short === k.w)); return k && k.w ? esc(String(W ? W.name : KS_FEED[k.w] || k.w).toUpperCase()) + (k.h ? ' · HEADSHOT' : '') : 'HOW YOU WENT DOWN'; })()}</i></div><div class="pcall" id="potgCall"></div><div class="pscope" id="potgScope"></div><div class="pskip">${gp.on ? 'A' : 'SPACE / CLICK'} — SKIP</div>` : `<div class="ptitle"><small>PLAY OF THE GAME</small><b>${esc(A.name.toUpperCase())}</b><i>${B.n > 1 ? ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'RAMPAGE'][Math.min(5, B.n)] : 'CLUTCH ELIMINATION'}</i></div><div class="pcall" id="potgCall"></div><div class="pscope" id="potgScope"></div><div class="pskip">${gp.on ? 'A' : 'SPACE / CLICK'} — SKIP</div>`;
-  ov.className = 'on' + (killcam ? ' kc' : ''); if (killcam) $('hud').classList.add('kcmode'); else { $('hud').classList.add('potgmode'); $('feed').innerHTML = ''; } $('hint').textContent = ''; hud.hintT = 0; // killcam keeps the score bar up
+  ov.innerHTML = (killcam || final) ? `<div class="ptitle"><small>${final ? 'FINAL KILLCAM' : 'KILLCAM'}</small><b>${esc(A.name.toUpperCase())}</b><i>${(() => { const k = B.kills[B.kills.length - 1]; const ha = (fr[fr.length - 1].a.find(x => x[0] === B.id) || [])[7], W = k && (WEAPONS.find(x => x.id === k.w) || (k.w !== 'nade' && !KS_FEED[k.w] && WEAPONS.find(x => x.id === ha)) || WEAPONS.find(x => x.short === k.w)); return k && k.w ? esc(String(W ? W.name : KS_FEED[k.w] || k.w).toUpperCase()) + (k.h ? ' · HEADSHOT' : '') : 'HOW YOU WENT DOWN'; })()}</i></div><div class="pcall" id="potgCall"></div><div class="pscope" id="potgScope"></div><div class="pskip">${gp.on ? 'A' : 'SPACE / CLICK'} — SKIP</div>` : `<div class="ptitle"><small>PLAY OF THE GAME</small><b>${esc(A.name.toUpperCase())}</b><i>${B.n > 1 ? ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'RAMPAGE'][Math.min(5, B.n)] : 'CLUTCH ELIMINATION'}</i></div><div class="pcall" id="potgCall"></div><div class="pscope" id="potgScope"></div><div class="pskip">${gp.on ? 'A' : 'SPACE / CLICK'} — SKIP</div>`;
+  ov.className = 'on' + (killcam || final ? ' kc' : ''); if (killcam || final) $('hud').classList.add('kcmode'); else { $('hud').classList.add('potgmode'); $('feed').innerHTML = ''; } $('hint').textContent = ''; hud.hintT = 0; // killcam keeps the score bar up
   game.potg = { t: B.t0, B, fr, ghosts, hidden, done, ei: POTG.ev.findIndex(e => e.t >= B.t0), cam: null, kc: 0, skip: false, real: 0, killcam: !!killcam };
-  if (!killcam) { game.state = 'potg'; sfx.play('levelup'); }
+  if (!killcam) { game.state = 'potg'; sfx.play(final ? 'cd' : 'levelup'); }
   const sk = e => { if (game.potg && (e.type !== 'keydown' || e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) game.potg.skip = true; }; addEventListener('keydown', sk); addEventListener('mousedown', sk); game.potg.unbind = () => { removeEventListener('keydown', sk); removeEventListener('mousedown', sk); };
 }
 function updatePotg(dt) {

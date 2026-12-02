@@ -117,9 +117,9 @@ function updateBotMatch(dt) {
   if (!player.alive && BD.mode !== 'sd') { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0) { mpRespawn(); if (ggOn()) ggGive(BD.stats[0]); if (infOn() && BD.stats[0].team === 1) infArm(BD.stats[0]); const myT = BD.mode === 'inf' ? BD.stats[0].team : 0; const [x, y, z] = teamSpawn(myT); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); } }
 }
 function endBotMatch(why) {
-  if (game.outro || (game.state !== 'play' && game.state !== 'paused')) return;
+  if (game.outro || game.finalKC || (game.state !== 'play' && game.state !== 'paused')) return;
   let res; if (game.nukeWin) res = game.nukeWin; else if (BD.teams) { const [b, r] = BD.teamKills; res = b === r ? 'draw' : b > r ? 'win' : 'loss'; } else { const top = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); res = top.me ? 'win' : 'loss'; }
-  startOutro(res, why, () => endBotMatchNow(why));
+  if (game.state === 'paused') { game.state = 'play'; showScreen(null); } finalKillcam(() => startOutro(res, why, () => endBotMatchNow(why)));
 }
 function endBotMatchNow(why) {
   if (game.state !== 'play' && game.state !== 'paused') return;

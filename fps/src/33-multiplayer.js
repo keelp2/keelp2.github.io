@@ -464,7 +464,7 @@ function hostEndMatch(why, nuke) {
   const msg = { t: 'end', why, players: MP.players, nuke: nuke || undefined }; bcast(msg); endMatch(msg);
 }
 function endMatch(d) {
-  if (!MP.active || game.outro) return; const ps = d.players && typeof d.players === 'object' ? d.players : MP.players;
+  if (!MP.active || game.outro) return; if (!d._fk && !game.finalKC && !game.potg) { d._fk = 1; if (game.state === 'paused') { game.state = 'play'; showScreen(null); } return finalKillcam(() => endMatch(d)); } if (game.finalKC) return; const ps = d.players && typeof d.players === 'object' ? d.players : MP.players;
   const top = Object.entries(ps).sort((a, b) => (num(b[1].kills) - num(a[1].kills)))[0];
   if (typeof d.nuke === 'string') return startOutro(d.nuke === MP.myId || isAlly(PLAYER_T, d.nuke) ? 'win' : 'loss', 'Tactical nuke', () => endMatchNow(d));
   if (MP.mode === 'tdm') { const [b, r] = MP.teamScore || [0, 0], my = mpTeamOf(PLAYER_T); return startOutro(MP.obj === 'inf' ? (mpInfWin() === my ? 'win' : 'loss') : b === r ? 'draw' : (b > r ? 0 : 1) === my ? 'win' : 'loss', d.why ? String(d.why).slice(0, 80) : '', () => endMatchNow(d)); }
