@@ -131,7 +131,7 @@ function fire() {
       const dist = travelled + hit.t; if (!firstEnd) firstEnd = _hp.clone();
       if ((i < 3 || n === 1) && (w.pellets || wst.consec % (w.auto ? 3 : 1) === 1 || !w.auto)) spawnTracer(i === 0 ? muzzleW : origin, _hp, 0xffd890, 850, 0.011);
       { const hh = MP.active && heliGhostHit(origin, _d, hit.t); if (hh) { netSend({ t: 'heli', hit: Math.round(w.dmg * (w.pellets ? 0.6 : 1)), to: hh.id }); hitMarker(false, false); const sp = origin.clone().addScaledVector(_d, hh.t); sparks.burst(sp.x, sp.y, sp.z, 4, 4, 1, 0.8, 0.4, 0.25, 1); break; } } /* enemy attack helicopter */
-      if (hit.enemy && isAlly(PLAYER_T, hit.enemy)) break; // teammate: no friendly fire
+      if (hit.enemy && isAlly(PLAYER_T, hit.enemy)) { ignore = hit.enemy; origin = _hp.clone().addScaledVector(_d, 0.05); travelled = dist; pierce++; continue; } // teammate: no friendly fire, and (as in CoD) the round carries on through them
       if (hit.enemy) {
         const [r0, r1, rmin] = w.range; const fall = dist <= r0 ? 1 : dist >= r1 ? rmin : lerp(1, rmin, (dist - r0) / (r1 - r0));
         const dmg = w.dmg * fall * (hit.head ? w.head * cls().headMul : 1) * dmgMul;
