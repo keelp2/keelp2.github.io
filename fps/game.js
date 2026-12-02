@@ -6452,7 +6452,7 @@ function loadMap(i) { game.ksMarks = []; game.deathMarks = [];
   world.nav.markSafe(L.spawn.x, L.spawn.y, L.spawn.z);
   try { wallCoping(L); } catch (e) { console.warn('coping failed', e); }
   const dCrates = dpropClaim(L); /* detailed props: crates handed to the real models skip the merge */
-  buildLevelMeshes(L, th, world.group); try { mashBuild(L, world.group); } catch (e) { console.warn('mashrabiya failed', e); } try { doorsBuild(L, world.group); } catch (e) { console.warn('doors failed', e); } if (dCrates) try { dpropBuild(L, dCrates, world.group); } catch (e) { console.warn('detailed props failed', e); }
+  buildLevelMeshes(L, th, world.group); try { mashBuild(L, world.group); } catch (e) { console.warn('mashrabiya failed', e); } try { doorsBuild(L, world.group); } catch (e) { console.warn('doors failed', e); } game.crateNearT = undefined; game.crateNear = 0; if (dCrates) try { dpropBuild(L, dCrates, world.group); } catch (e) { console.warn('detailed props failed', e); }
   world.anim = {}; buildScenery(L, th, world.group); buildEnvironment(L, th, world.group, world.anim); try { groundDetail(L, world.group); } catch (e) { console.warn('ground detail failed', e); } try { contactShadows(L, world.group); } catch (e) { console.warn('contact shadows failed', e); } try { vehBuild(L, world.group); } catch (e) { console.warn('vehicles failed', e); } world.vehOK = vehReady();
   for (const pk of L.pickups) if (!world.nav.freeAt(pk[1], pk[2], pk[3]) && !world.nav.freeAt(pk[1], TH(pk[1], pk[3]), pk[3])) { const k = world.nav.nearestFree(pk[1], pk[3], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); pk[1] = cx; pk[2] = TH(cx, cz); pk[3] = cz; } }
   for (const br of L.barrels) if (!world.nav.freeAt(br[0], 0, br[1])) { const k = world.nav.nearestFree(br[0], br[1], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); br[0] = cx; br[1] = cz; } }
@@ -6709,8 +6709,9 @@ function aimBasis() {
 function currentSpread(w) {
   const sp = Math.hypot(player.vel.x, player.vel.z);
   const firstShot = !w.pellets && wst.sinceShot > 0.32 && !(w.scope && wst.ads < 0.5) ? 0.35 : 1; // tap-firing is rewarded
-  let s = (w.spread * firstShot + wst.bloom) * lerp(1, w.ads, wst.ads);
-  s += w.move * clamp(sp / 6, 0, 1.4) * lerp(1, 0.5, wst.ads);
+  const ea = w.scope ? smooth(0.5, 0.78, wst.ads) : wst.ads; /* CoD quick-scope: a scoped rifle is dead-on once the scope is (nearly) up, not only at 100% */
+  let s = (w.spread * firstShot + wst.bloom) * lerp(1, w.ads, ea);
+  s += w.move * clamp(sp / 6, 0, 1.4) * lerp(1, w.scope ? 0.08 : 0.5, ea); /* moving while scoped costs sway, not a cone of misses */
   if (!player.onGround) s += w.air;
   if (player.crouch > 0.5 && player.onGround && !player.sliding) s *= 0.75;
   return s;
@@ -7746,7 +7747,7 @@ function hitTick(dt) { /* pops out, snaps in, then fades */
 }
 function cratePrompt(pr) { if (!pr) return; if (!crateNearNow() && typeof wdropPrompt === 'function' && wdropPrompt(pr)) return; const on = crateNearNow(); if (!on) { if (pr._h) { pr._h = ''; pr.style.opacity = 0; } return; } pr.style.opacity = 1; /* beside a landed care package: what to press, and how far the hold has got */
   const h = `HOLD <kbd>${gp.on ? 'X' : 'F'}</kbd> OPEN CARE PACKAGE <i class="cpbar"><b style="width:${Math.round(Math.min(1, game.crateNear) * 100)}%"></b></i>`; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } }
-const crateNearNow = () => game.state === 'play' && game.crateNearT !== undefined && game.time - game.crateNearT < 0.2;
+const crateNearNow = () => game.state === 'play' && game.crateNearT !== undefined && game.time >= game.crateNearT && game.time - game.crateNearT < 0.2; /* the clock restarts every match: a crate from the last one must not count */
 function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active ? MP.health : settings.health) === 'hardcore' && game.mode !== 'survival' && MP.mode !== 'surv', H = $('hud'); if (H.classList.contains('hc') !== hc) H.classList.toggle('hc', hc); const u = hc && game.uavT > 0; if (H.classList.contains('hcuav') !== u) H.classList.toggle('hcuav', u); } /* Hardcore: no minimap (except your UAV), crosshair, ammo or killfeed */
   killedByTick();
   const w = WEAPONS[wst.cur], s = inv[wst.cur];
@@ -8209,7 +8210,7 @@ function makeChute(h) { const g = new THREE.Group(), R = 2.4, top = h + 4.2;
   g.userData.can = can; return g; }
 function careDrop(at) { crateModelLoad(); const y0 = TH(at.x, at.z), h = makeHeli(), dir = new V3(1, 0, 0.2).normalize(), start = at.clone().addScaledVector(dir, -70); start.y = y0 + 28; h.position.copy(start); scene.add(h);
   showHint('CARE PACKAGE INBOUND', '#ffcf6b'); let smokeT = 0, chuteFall = -1, openT = -1, t = 0, dropped = false, crate = null, chute = null, vy = 0, landed = false, hold = 0;
-  KSFX.push(function careTick(dt) { t += dt; if (!(openT >= 0) && (smokeT += dt) > 0.05 && t < 40) { smokeT = 0; spawnPuff(new V3(at.x + 1.3 + rand(-0.05, 0.05), TH(at.x + 1.3, at.z + 0.9) + 0.12, at.z + 0.9 + rand(-0.05, 0.05)), new V3(rand(-0.2, 0.2) + 0.25, rand(1.6, 2.6), rand(-0.2, 0.2)), 0.18, 7, rand(3.5, 5), [0.8, 0.2, 0.15], 0.32, false, 0.9); } /* red smoke marks the drop */ if (h.parent) { h.position.addScaledVector(dir, dt * 22); h.rotation.y = Math.atan2(dir.x, dir.z); if (h.userData.rotor) h.userData.rotor.rotation.y += dt * 30; if (h.userData.tr) h.userData.tr.rotation.x += dt * 40; if (h.position.distanceTo(start) > 140) scene.remove(h); }
+  const W0 = world; KSFX.push(function careTick(dt) { if (world !== W0 || game.state === 'menu' || game.state === 'mpover') { game.ksMarks = (game.ksMarks || []).filter(m => !crate || m !== crate._mk); if (crate) scene.remove(crate); if (h.parent) scene.remove(h); return false; } /* a new match / map clears it */ t += dt; if (!(openT >= 0) && (smokeT += dt) > 0.05 && t < 40) { smokeT = 0; spawnPuff(new V3(at.x + 1.3 + rand(-0.05, 0.05), TH(at.x + 1.3, at.z + 0.9) + 0.12, at.z + 0.9 + rand(-0.05, 0.05)), new V3(rand(-0.2, 0.2) + 0.25, rand(1.6, 2.6), rand(-0.2, 0.2)), 0.18, 7, rand(3.5, 5), [0.8, 0.2, 0.15], 0.32, false, 0.9); } /* red smoke marks the drop */ if (h.parent) { h.position.addScaledVector(dir, dt * 22); h.rotation.y = Math.atan2(dir.x, dir.z); if (h.userData.rotor) h.userData.rotor.rotation.y += dt * 30; if (h.userData.tr) h.userData.tr.rotation.x += dt * 40; if (h.position.distanceTo(start) > 140) scene.remove(h); }
     if (!dropped && h.position.distanceTo(new V3(at.x, h.position.y, at.z)) < 1.5) { dropped = true; crate = makeCrate(); chute = makeChute(crate.userData.h); crate.add(chute); sfx.play('slide', { vol: 0.5 });
       crate.position.set(at.x, h.position.y - 2, at.z); scene.add(crate); }
     if (crate && !crate._mk) { crate._mk = { x: at.x, z: at.z, col: '#ffcf6b', t: 'CARE' }; (game.ksMarks || (game.ksMarks = [])).push(crate._mk); }

@@ -161,7 +161,7 @@ function hitTick(dt) { /* pops out, snaps in, then fades */
 }
 function cratePrompt(pr) { if (!pr) return; if (!crateNearNow() && typeof wdropPrompt === 'function' && wdropPrompt(pr)) return; const on = crateNearNow(); if (!on) { if (pr._h) { pr._h = ''; pr.style.opacity = 0; } return; } pr.style.opacity = 1; /* beside a landed care package: what to press, and how far the hold has got */
   const h = `HOLD <kbd>${gp.on ? 'X' : 'F'}</kbd> OPEN CARE PACKAGE <i class="cpbar"><b style="width:${Math.round(Math.min(1, game.crateNear) * 100)}%"></b></i>`; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } }
-const crateNearNow = () => game.state === 'play' && game.crateNearT !== undefined && game.time - game.crateNearT < 0.2;
+const crateNearNow = () => game.state === 'play' && game.crateNearT !== undefined && game.time >= game.crateNearT && game.time - game.crateNearT < 0.2; /* the clock restarts every match: a crate from the last one must not count */
 function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active ? MP.health : settings.health) === 'hardcore' && game.mode !== 'survival' && MP.mode !== 'surv', H = $('hud'); if (H.classList.contains('hc') !== hc) H.classList.toggle('hc', hc); const u = hc && game.uavT > 0; if (H.classList.contains('hcuav') !== u) H.classList.toggle('hcuav', u); } /* Hardcore: no minimap (except your UAV), crosshair, ammo or killfeed */
   killedByTick();
   const w = WEAPONS[wst.cur], s = inv[wst.cur];
