@@ -91,7 +91,7 @@ function buildTerrain(L, name) {
   const fl = L.hillFlat || 1.2, rp = L.hillRamp || 7, sc = L.hillScale || 26, h = new Float32Array(N); let mx = 0;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i, x = x0 + i * cs, z = z0 + j * cs;
     const f = vn(x / sc, z / sc) * 0.62 + vn(x / (sc * 0.45) + 17, z / (sc * 0.45) + 9) * 0.28 + vn(x / (sc * 0.18) + 41, z / (sc * 0.18) + 3) * 0.1;
-    const edge = smooth(0, 4, Math.min(x - x0, x1 - x, z - z0, z1 - z)), v = amp * Math.pow(f, 1.5) * 1.6 * smooth(fl, rp, d[k]) * edge * (L.hillMask ? L.hillMask(x, z) : 1);
+    const edge = smooth(0, 4, Math.min(x - x0, x1 - x, z - z0, z1 - z)), v = (amp * Math.pow(f, 1.5) * 1.6 * (L.hillMask ? L.hillMask(x, z) : 1) + (L.hillAdd ? L.hillAdd(x, z, f) : 0)) * smooth(fl, rp, d[k]) * edge; /* hillAdd: authored ridges / banks on top of the noise */
     const be = L.edgeBerm ? L.edgeBerm * Math.pow(smooth(L.edgeW || 12, 0, Math.min(x - x0, x1 - x, z - z0, z1 - z)), 1.3) * smooth(2, 7, d[k]) : 0; // rising ground at the map edge
     h[k] = v + be; if (h[k] > mx) mx = h[k]; }
   { const st = Math.tan((L.hillMaxSlope || 28) * Math.PI / 180) * cs, sd = st * Math.SQRT2; // slope limiter: nothing steeper than ~28 deg (walkable, readable hills)

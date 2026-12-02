@@ -2360,15 +2360,33 @@ function buildFirebase(L) {
   for (const [x0, z0, w, d] of [[-86, -48, 14, 11], [-70, -16, 12, 10], [-88, 14, 14, 11], [-72, 40, 12, 10]]) house2(L, x0, z0, w, d, { m: pick(['plasterA', 'plasterB', 'sandstone']), roofM: 'tiles', doors: { n: [x0 + w / 2], s: [x0 + w * 0.3], e: [z0 + d / 2], w: [z0 + d / 2] } });
   for (const [x0, z0, x1, z1] of [[-90, -24, -78, -14], [-66, -42, -54, -30], [-62, 12, -50, 24], [-90, 34, -80, 46], [-66, 58, -52, 70], [-88, -70, -76, -60]]) ruin(L, x0, z0, x1, z1, R);
   for (const [x, z] of [[-60, 0], [-80, 0], [-74, 28], [-78, -36]]) { L.prop('palm', x, 0, z, rand(0.9, 1.2)); L.B(x, z, 0.5, 0.5, 4, 0, 'bark').noRender = true; }
-  // ---- east: rocky ridge with a fighting position
-  for (let i = 0; i < 16; i++) { const x = 56 + R() * 36, z = -70 + R() * 140, w = 3 + R() * 7, d = 3 + R() * 7, h = 1.2 + R() * 5; L.box(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, 'cliff', { tint: 0xd8bc98 }); for (let k = 0; k < 3; k++) L.prop('rock', x + rand(-w, w) * 0.6, 0, z + rand(-d, d) * 0.6, rand(1.2, 2.4), { sy: rand(0.5, 1.1), c: 0xc8ac88 }); }
-  bunker(L, 66, -6, 10, 8, { w: [-2], s: [70] }, 'sandstone');
-  watchtower(L, -58, -56, 'pz'); watchtower(L, 58, 56, 'nz'); // desert lane overwatch towers (counter: compound towers, wrecks)
+  // ---- the valley: authored ridgelines (east sniper ridge, west hills behind the village, low swells by each spawn) and a dry wadi that
+  //      snakes across the map between raised banks — long sightlines over open ground, with real cover routes through the low ground
+  const wadi = [[-104, 34], [-74, 44], [-50, 52], [-30, 48], [-10, 50], [14, 46], [42, 36], [58, 14], [66, -16], [80, -40], [104, -52]];
+  const ridgeE = (x, z) => smooth(46, 64, x) * (7.5 + 3.2 * Math.sin(z * 0.075) + 1.6 * Math.sin(z * 0.21 + 1.3)), ridgeW = (x, z) => smooth(-56, -76, x) * (4.2 + 1.8 * Math.sin(z * 0.09 + 0.6));
+  L.hillAdd = (x, z, f) => { const wd = polyDist(x, z, wadi), bank = smooth(3.2, 6, wd) * smooth(13, 8, wd) * 2.4, inner = smooth(5, 2.5, wd);
+    const swell = 1.4 * (smooth(58, 72, Math.abs(z)) * (1 - smooth(78, 88, Math.abs(z)))) * (0.6 + 0.4 * Math.sin(x * 0.11));
+    return (ridgeE(x, z) + ridgeW(x, z) + swell) * (1 - 0.85 * inner) + bank; };
+  L.hills = 3.2; L.hillScale = 30; L.hillRamp = 6; L.hillMaxSlope = 30;
+  const rockC = [0xc4a684, 0xb89a78, 0xd0b490], outcrop = (x, z, s, n = 4) => { for (let i = 0; i < n; i++) { const a = R() * 6.28, r = R() * s * 0.7, rx = x + Math.cos(a) * r, rz = z + Math.sin(a) * r, rs = s * (0.45 + R() * 0.5);
+      L.prop('rock', rx, 0, rz, rs, { sy: 0.55 + R() * 0.5, c: rockC[i % 3] }); if (rs > 0.9) L.B(rx, rz, rs * 1.1, rs * 1.1, Math.min(2.4, rs * 0.9), 0, 'stone').noRender = true; } }; /* boulders that stop bullets */
+  // east ridge: broken crest of boulders with three sniper nests (low sandbag lips to go prone behind) looking back over the valley
+  for (let z = -76; z <= 76; z += 7 + R() * 5) outcrop(64 + R() * 22, z, 1.6 + R() * 1.6, 3 + Math.floor(R() * 3));
+  for (const [x, z] of [[60, -42], [62, 6], [60, 50]]) { L.B(x - 1.3, z, 0.6, 2.4, 0.75, 0, 'sandbag'); L.B(x, z - 1.3, 2.4, 0.6, 0.75, 0, 'sandbag'); L.B(x, z + 1.3, 2.4, 0.6, 0.75, 0, 'sandbag'); L.prop('rock', x + 1.8, 0, z + 2.2, 1.4, { sy: 0.8, c: rockC[0] }); }
+  bunker(L, 74, -6, 10, 8, { w: [-2], s: [78] }, 'sandstone'); /* a dug-in observation post on the ridge's saddle */
+  // west hills behind the village and outcrops scattered across the open middle for cover between long sightlines
+  for (let z = -80; z <= 80; z += 9 + R() * 6) outcrop(-88 + R() * 10, z, 1.4 + R() * 1.2, 3);
+  for (const [x, z, s] of [[-30, -50, 1.8], [24, -54, 2.2], [-44, 4, 1.6], [46, 8, 1.8], [-8, 64, 1.7], [34, 66, 2], [-58, -70, 2.2], [10, -70, 1.6], [-20, 74, 1.5], [44, -34, 1.6], [-48, 30, 1.5], [20, 34, 1.3]]) outcrop(x, z, s, 4);
+  // the wadi: boulders and dry reeds along its bed, palms where water used to be
+  for (let i = 1; i < wadi.length; i++) { const [ax, az] = wadi[i - 1], [bx, bz] = wadi[i], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 6);
+    for (let k = 0; k < n; k++) { const t = (k + R()) / n, x = lerp(ax, bx, t), z = lerp(az, bz, t); if (Math.abs(x) < 42 && Math.abs(z) < 36) continue; const r = R();
+      if (r < 0.35) L.prop('reeds', x + (R() - 0.5) * 4, 0, z + (R() - 0.5) * 4, 0.7 + R() * 0.5); else if (r < 0.55) outcrop(x + (R() - 0.5) * 3, z + (R() - 0.5) * 3, 1 + R() * 0.8, 2);
+      else if (r < 0.68) { const px = x + (R() < 0.5 ? -1 : 1) * (6 + R() * 3), pz = z + (R() - 0.5) * 4; L.prop('palm', px, 0, pz, 0.8 + R() * 0.4); L.B(px, pz, 0.5, 0.5, 4, 0, 'bark').noRender = true; } } }
+  watchtower(L, -58, -56, 'pz'); watchtower(L, 52, 62, 'nz'); // desert lane overwatch towers (counter: compound towers, wrecks)
   // ---- open desert: wrecks, berms and nests
   for (const [x, z, ry] of [[-24, -58, 0.4], [30, 60, 2.1], [52, -50, 1.2], [-46, 62, 2.8], [12, -74, 0.2]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; if (vehReady()) (L.vehicles || (L.vehicles = [])).push({ kind: 'btr', x, z, ry: k * (Math.PI / 2), len: 7, w: 3.2 }); else L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); if (R() < 0.6) { L.glow(x, 2.6, z, 0xff7a20, 1.6, true); L.smoke.push([x, 2.8, z]); } }
   for (const [x, z, a] of [[0, -50, 'x'], [0, 50, 'x'], [-30, -44, 'x'], [30, 44, 'x'], [44, -20, 'z'], [-46, 20, 'z'], [40, -64, 'x'], [-36, 72, 'x']]) sandbags(L, x, z, 5, a);
   for (const [x, z, w, d] of [[-14, -66, 14, 1.6], [18, 70, 14, 1.6], [46, 40, 1.6, 12], [-50, -34, 1.6, 12]]) L.B(x, z, w, d, 1.3, 0, 'hesco');
-  for (let i = 0; i < 30; i++) { const x = (R() - 0.5) * 180, z = (R() - 0.5) * 160; if (Math.abs(x) < 44 && Math.abs(z) < 38) continue; L.prop('rock', x, 0, z, rand(0.6, 1.6), { sy: rand(0.4, 0.9), c: 0xc8ac88 }); }
   for (const [x, z] of [[-g - 1.5, Z0 - 1], [g + 1.5, Z1 + 1], [X0 - 1, -6], [X1 + 1, 6]]) L.prop('lantern', x, 0, z, 2, { ry: R() * 6 });
   mountains(L, [0xb89a76, 0xa88a68, 0xc8aa84], false);
   L.spawn = { x: 0, y: 0, z: 82, yaw: 0 };
@@ -2655,7 +2673,7 @@ const MAPS = [
     },
   },
   {
-    name: 'FIREBASE', desc: 'Huge desert outpost: HESCO compound with watchtowers, a shelled village, rocky ridges and burning armour.', tag: 'Huge · long range · Battlefield-style', build: buildFirebase,
+    name: 'FIREBASE', desc: 'Desert valley: a HESCO firebase between a boulder-strewn sniper ridge and a shelled village, a dry wadi snaking across open ground.', tag: 'Huge · long range · sniper ridges', build: buildFirebase,
     theme: {
       skyTop: 0x4a82c8, skyBottom: 0xf2dcb4, sunColor: 0xfff2d8, sunDir: [0.3, 0.75, 0.45], fog: 0xe4d4b8, fogNear: 70, fogFar: 280,
       hemiSky: 0xe8f0ff, hemiGround: 0xa08a64, hemi: 1.25, sun: 2.8, sunLight: 0xfff0d8, shadowSun: [0.3, 1, 0.45], farGround: 0xcaac84, clouds: 8, cloudColor: 0xffffff,
@@ -3104,7 +3122,7 @@ function buildTerrain(L, name) {
   const fl = L.hillFlat || 1.2, rp = L.hillRamp || 7, sc = L.hillScale || 26, h = new Float32Array(N); let mx = 0;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i, x = x0 + i * cs, z = z0 + j * cs;
     const f = vn(x / sc, z / sc) * 0.62 + vn(x / (sc * 0.45) + 17, z / (sc * 0.45) + 9) * 0.28 + vn(x / (sc * 0.18) + 41, z / (sc * 0.18) + 3) * 0.1;
-    const edge = smooth(0, 4, Math.min(x - x0, x1 - x, z - z0, z1 - z)), v = amp * Math.pow(f, 1.5) * 1.6 * smooth(fl, rp, d[k]) * edge * (L.hillMask ? L.hillMask(x, z) : 1);
+    const edge = smooth(0, 4, Math.min(x - x0, x1 - x, z - z0, z1 - z)), v = (amp * Math.pow(f, 1.5) * 1.6 * (L.hillMask ? L.hillMask(x, z) : 1) + (L.hillAdd ? L.hillAdd(x, z, f) : 0)) * smooth(fl, rp, d[k]) * edge; /* hillAdd: authored ridges / banks on top of the noise */
     const be = L.edgeBerm ? L.edgeBerm * Math.pow(smooth(L.edgeW || 12, 0, Math.min(x - x0, x1 - x, z - z0, z1 - z)), 1.3) * smooth(2, 7, d[k]) : 0; // rising ground at the map edge
     h[k] = v + be; if (h[k] > mx) mx = h[k]; }
   { const st = Math.tan((L.hillMaxSlope || 28) * Math.PI / 180) * cs, sd = st * Math.SQRT2; // slope limiter: nothing steeper than ~28 deg (walkable, readable hills)
