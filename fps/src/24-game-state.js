@@ -166,7 +166,7 @@ function disposeGroup(g) {
   g.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
 }
 let radarImg = null;
-function loadMap(i) { game.ksMarks = [];
+function loadMap(i) { game.ksMarks = []; game.deathMarks = [];
   SURV.support = []; SURV.tgt = null; game.ks = 0; game.uavT = 0; game.nukeWin = null; game.nukeEnd = false; NUKE.camK = 0; $('hud').classList.remove('nukemode'); game.firstBlood = false; game.lifeK = 0; game.nemesis = null; MEDALS.q.length = 0; NUKE.t = 0; NUKE.phase = null; for (const m of [NUKE.mush, NUKE.wave, NUKE.wave2]) if (m) scene.remove(m); NUKE.mush = NUKE.wave = NUKE.wave2 = null; { const no = document.getElementById('nukeov'); if (no) no.classList.remove('on'); } { const tb = document.getElementById('tablet'); if (tb) tb.classList.remove('on'); }
   if (world) { scene.remove(world.group); disposeGroup(world.group); }
   enemies = []; pickups = []; barrels = []; grenades.forEach(g => fx.remove(g.mesh)); grenades = [];

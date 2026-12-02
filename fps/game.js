@@ -4754,7 +4754,7 @@ function startBotMatch() {
   if (!game.intro) showMsg(teams ? MN : 'BOT DEATHMATCH', teams ? `COALITION (${allies + 1}) vs REPUBLICAN GUARD (${n - allies}) · FIRST TO ${BD.limit}` : `FIRST TO ${BD.limit} KILLS · ${n} BOTS`, 3.5);
 }
 function botKilled(victim, killer, head) {
-  const vs = victim.stat; if (vs) vs.deaths++;
+  const vs = victim.stat; if (vs) vs.deaths++; if (BD.teams && isAlly(PLAYER_T, victim)) (game.deathMarks || (game.deathMarks = [])).push({ x: victim.pos.x, z: victim.pos.z, t: game.time }); /* a teammate fell here: X on the minimap */
   let kname = 'the swamp';
   if (killer === PLAYER_T) { const me = BD.stats[0]; me.kills++; game.kills++; ksKill(); if (head) game.heads++; statKill(head, 'bot'); kname = 'You'; hitMarker(true, head); if (head) sfx.play('head'); /* the HEADSHOT medal says it now */
     if (game.time - game.lastKill < 3) game.streak++; else game.streak = 1; game.lastKill = game.time;
@@ -6178,7 +6178,7 @@ function disposeGroup(g) {
   g.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
 }
 let radarImg = null;
-function loadMap(i) { game.ksMarks = [];
+function loadMap(i) { game.ksMarks = []; game.deathMarks = [];
   SURV.support = []; SURV.tgt = null; game.ks = 0; game.uavT = 0; game.nukeWin = null; game.nukeEnd = false; NUKE.camK = 0; $('hud').classList.remove('nukemode'); game.firstBlood = false; game.lifeK = 0; game.nemesis = null; MEDALS.q.length = 0; NUKE.t = 0; NUKE.phase = null; for (const m of [NUKE.mush, NUKE.wave, NUKE.wave2]) if (m) scene.remove(m); NUKE.mush = NUKE.wave = NUKE.wave2 = null; { const no = document.getElementById('nukeov'); if (no) no.classList.remove('on'); } { const tb = document.getElementById('tablet'); if (tb) tb.classList.remove('on'); }
   if (world) { scene.remove(world.group); disposeGroup(world.group); }
   enemies = []; pickups = []; barrels = []; grenades.forEach(g => fx.remove(g.mesh)); grenades = [];
@@ -7231,6 +7231,7 @@ function drawRadar() {
     if (OBJ.sd && OBJ.sd.sites) { const D = OBJ.sd; for (const st of D.sites) { const live = D.bomb && D.bomb.site === st.name; zone(st.x, st.z, 2.5, live ? '#ff3030' : '#ffb030', st.name, 0, '#fff'); }
       if (D.bomb && Math.sin(game.time * 10) > -0.2) { const [x, y] = pin(D.bomb.x, D.bomb.z); g.fillStyle = '#ff2020'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } }
     if (OBJ.tags && OBJ.tags.length) for (const T of OBJ.tags) { const p = T.g.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d * R > M) continue; g.fillStyle = hex(objColor(T.victimTeam)); g.save(); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(Math.PI / 4); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); }
+    if (game.deathMarks && game.deathMarks.length) { game.deathMarks = game.deathMarks.filter(d => game.time - d.t < 6); for (const d of game.deathMarks) { const x = (d.x - player.pos.x) * R, y = (d.z - player.pos.z) * R; if (Math.hypot(x, y) > M) continue; g.save(); g.translate(x, y); g.globalAlpha = Math.min(1, (6 - (game.time - d.t)) / 2); g.strokeStyle = '#ff4a3a'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-4, -4); g.lineTo(4, 4); g.moveTo(4, -4); g.lineTo(-4, 4); g.stroke(); g.restore(); } }
     for (const c of game.ksMarks || []) { const [x, y] = pin(c.x, c.z); g.fillStyle = c.col; g.fillRect(x - 3.5, y - 3.5, 7, 7); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.strokeRect(x - 3.5, y - 3.5, 7, 7); label(x, y - 9, c.t, c.col); } }
   for (const r of remoteList) {
     if (r.dead) continue; const dx = r.pos.x - player.pos.x, dz = r.pos.z - player.pos.z;
