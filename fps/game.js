@@ -9392,13 +9392,18 @@ function ldAssets() { // real progress: weapon models, Sketchfab guns and vehicl
   try { c(SFGUN_IDS.filter(k => SFGUN[k]).length, SFGUN_IDS.length); } catch (e) {}
   try { if (settings.quality !== 'low') c(VEH.ids.filter(k => VEH.models[k]).length, VEH.ids.length); } catch (e) {}
   return n ? d / n : 1; }
+function ldCard() { /* your loadout, like CoD's pre-match card */ const el = $('ldcard'); if (!el) return; const lo = getLO(), C = cls(), w = id => { const k = widx(id); return k >= 0 ? WEAPONS[k].name : '—'; };
+  const pk = (() => { try { return perksOf(lo).map(id => PERKS.flat().find(p => p.id === id).name).join(' · '); } catch (e) { return '—'; } })();
+  const rows = [['PRIMARY', w(lo.primary)], ['SECONDARY', w(lo.secondary)], ['EQUIPMENT', (EQUIP[lo.lethal] || {}).short + ' · ' + (EQUIP[lo.tactical] || {}).short], ['PERKS', pk], ['ABILITY', C.ability]];
+  el.innerHTML = `<h4>YOUR LOADOUT</h4><div class="cls">${esc(C.name)}</div>` + rows.map(([k, v]) => `<div class="row"><span>${k}</span><b>${esc(String(v))}</b></div>`).join(''); }
 function deploy(label, fn, mi) {
   if (mi === undefined) mi = settings.map; sfx.init(); if (game.state === 'menu') requestLock(); // pointer lock / fullscreen must start inside the click
   const m = MAPS[mi], L = $('loading'), th = MAPIMG(mi);
   $('ldbg').style.backgroundImage = th ? `url(${MAPHD(mi)}), url(${th})` : 'radial-gradient(ellipse at 30% 40%,#3a4456,#0a0c10)'; $('ldmap').textContent = m.name; $('lddesc').textContent = m.desc; $('ldmode').textContent = label;
   $('ldloc').textContent = MAPLOC[m.name] || m.tag || ''; $('ldobj').textContent = ldObjective(label);
   $('ldtip').textContent = pick(TIPS); const fill = $('ldfill'), pct = $('ldpct'); fill.style.transition = 'none'; fill.style.width = '0%'; pct.textContent = ''; L.classList.remove('fade'); L.classList.add('on');
-  const show = f => { fill.style.width = (f * 100).toFixed(1) + '%'; pct.textContent = Math.round(f * 100) + '%'; };
+  const stg = $('ldstage'), show = f => { fill.style.width = (f * 100).toFixed(1) + '%'; pct.textContent = Math.round(f * 100) + '%'; if (stg) stg.textContent = f < 0.3 ? 'Streaming weapon models' : f < 0.6 ? 'Loading operators & vehicles' : f < 0.85 ? 'Building the map' : f < 1 ? 'Compiling shaders' : 'Deploying'; };
+  try { ldCard(); } catch (e) {}
   const t0 = performance.now(), cap = /MULTIPLAYER/.test(label) ? 2500 : 8000; // never hold a match hostage to a slow download
   requestAnimationFrame(() => { fill.style.transition = ''; const wait = () => { const a = ldAssets(); show(0.08 + 0.62 * a);
     if (a < 1 && performance.now() - t0 < cap) return setTimeout(wait, 120);

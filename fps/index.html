@@ -395,6 +395,18 @@ img.thumb.tall{height:110px;object-fit:cover}
 #interact .cpbar{display:inline-block;vertical-align:middle;width:70px;height:5px;margin-left:8px;background:rgba(255,255,255,.2);border-radius:3px;overflow:hidden}#interact .cpbar b{display:block;height:100%;background:#ffcf6b}
 #abov{position:absolute;inset:0;pointer-events:none}#abov.stim{background:radial-gradient(ellipse at center,rgba(60,255,140,0) 55%,rgba(40,220,110,.35) 85%,rgba(20,160,80,.6))}#abov.plate{background:radial-gradient(ellipse at center,rgba(90,180,255,0) 50%,rgba(90,180,255,.35) 85%,rgba(60,140,255,.6))}#abov.scan{background:radial-gradient(ellipse at center,rgba(255,207,107,0) 60%,rgba(255,207,107,.3))}#abov.dash{background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 5deg,rgba(255,255,255,.22) 5.5deg 6deg);-webkit-mask:radial-gradient(ellipse at center,transparent 35%,#000 75%);mask:radial-gradient(ellipse at center,transparent 35%,#000 75%)}
 #chatbox{position:fixed;left:18px;bottom:170px;width:min(420px,60vw);pointer-events:none;font-size:13px;text-shadow:0 1px 2px #000;z-index:20}#chatbox .clog div{padding:1px 0;transition:opacity .5s}#chatbox .clog i{color:#9fd0ff;font-style:normal}#chatbox .cin{display:none;margin-top:4px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:4px 6px;pointer-events:auto;align-items:center;gap:6px}#chatbox.typing .cin{display:flex}#chatbox .cin b{font-size:11px;letter-spacing:1px;color:#ffcf6b}#chatbox .cin input{flex:1;background:none;border:0;color:#fff;font:inherit;outline:none}
+#loading .ldbg{animation:ldkb 14s ease-out forwards}@keyframes ldkb{0%{transform:scale(1.14) translate(1.5%,1%)}100%{transform:scale(1.02) translate(-1%,-.5%)}}
+#loading .ldshade{background:linear-gradient(0deg,rgba(4,6,9,.96) 0%,rgba(4,6,9,.55) 38%,rgba(4,6,9,.15) 62%,rgba(4,6,9,.55) 100%),radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+.ldgrain{position:absolute;inset:-50%;pointer-events:none;opacity:.06;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");animation:ldgr .5s steps(4) infinite}@keyframes ldgr{0%{transform:translate(0,0)}25%{transform:translate(-4%,3%)}50%{transform:translate(3%,-4%)}75%{transform:translate(-2%,-2%)}}
+.ldinfo small{display:inline-block;padding:4px 10px;background:var(--acc);color:#120a04;letter-spacing:.28em;border-radius:2px}
+.ldinfo h2{font-size:clamp(44px,7vw,84px);text-shadow:0 4px 30px rgba(0,0,0,.6)}
+.ldbar{height:3px;background:rgba(255,255,255,.1)}.ldbar i{background:linear-gradient(90deg,var(--acc),#ffd27a);box-shadow:0 0 12px var(--acc)}
+.ldstage{position:absolute;left:48px;bottom:22px;font:600 10px/1 var(--hf,monospace);letter-spacing:.32em;color:#8a97a6;text-transform:uppercase}
+.ldspin{position:absolute;right:48px;top:36px;width:22px;height:22px;border:2px solid rgba(255,255,255,.15);border-top-color:var(--acc);border-radius:50%;animation:ldsp 0.9s linear infinite}@keyframes ldsp{to{transform:rotate(360deg)}}
+.ldcard{position:absolute;right:48px;bottom:120px;width:300px;padding:14px 16px;background:linear-gradient(180deg,rgba(14,17,23,.82),rgba(8,10,14,.9));border:1px solid rgba(255,255,255,.1);border-left:3px solid var(--acc);backdrop-filter:blur(4px)}
+.ldcard h4{margin:0 0 2px;font:700 10px var(--hf,sans-serif);letter-spacing:.3em;color:#8a97a6}.ldcard .cls{font:800 22px var(--hf,sans-serif);letter-spacing:.08em;margin-bottom:10px}
+.ldcard .row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid rgba(255,255,255,.06);font-size:12px}.ldcard .row span{color:#8a97a6;letter-spacing:.18em;font-size:10px;padding-top:2px}.ldcard .row b{text-align:right;letter-spacing:.06em}
+@media (max-width:900px){.ldcard{display:none}}
 </style>
 </head>
 <body>
@@ -499,7 +511,8 @@ img.thumb.tall{height:110px;object-fit:cover}
   <div class="ldtop"><span class="logo">CALL OF <span>DOODIE</span></span></div>
   <div class="ldinfo"><small id="ldmode">SURVIVAL</small><h2 id="ldmap">MAP</h2><em class="ldloc" id="ldloc"></em><p id="lddesc"></p><div class="ldobj"><b>OBJECTIVE</b><span id="ldobj"></span></div></div>
   <div class="ldtip"><b>TIP</b> <span id="ldtip"></span></div>
-  <div class="ldbar"><i id="ldfill"></i></div><div class="ldpct" id="ldpct"></div>
+  <div class="ldbar"><i id="ldfill"></i></div><div class="ldpct" id="ldpct"></div><div class="ldstage" id="ldstage"></div>
+  <div class="ldcard" id="ldcard"></div><div class="ldgrain"></div><div class="ldspin"></div>
 </div>
 
 <div id="armory" class="screen">
@@ -587,7 +600,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=20261202200410"></script>
+<script src="game.js?v=20261202202533"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>
