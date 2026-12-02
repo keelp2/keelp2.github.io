@@ -21,3 +21,5 @@ Converted to GLB (textures 512 px JPEG); geometry unchanged.
 - `shelf.glb` — "Metal Wire Shelf" by Tsawodi, CC-BY-4.0, https://sketchfab.com/3d-models/ef69cb7f369d47ba86e9a873b2401bfd
 - `dish.glb` — "Rusty House Satellite Dish" by TomasKiniulis, CC-BY-4.0, https://sketchfab.com/3d-models/929f056abe02416da19d7b1aa805d235
 - `watertank.glb` — "Overhead Water tank" by Nodeaxis Interactive, CC-BY-4.0, https://sketchfab.com/3d-models/1745c92e50b441c6bf6588e11cdba538
+- `balc_stone.glb` — "Balustrade Balcony" by Esther3d, CC-BY-4.0, https://sketchfab.com/3d-models/83bf8e57aba441de9f2a9ef7442db59d (re-oriented, textures downscaled)
+- `balc_iron.glb` — "Free French balcony iron fence" by svdgwt, CC-BY-4.0, https://sketchfab.com/3d-models/39f735f9523c42589f1c9d8a441d038a (re-oriented, textures downscaled)

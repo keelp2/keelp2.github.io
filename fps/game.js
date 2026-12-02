@@ -1618,6 +1618,9 @@ function house2(L, x0, z0, w, d, o = {}) {
   const y2 = fh + 0.25;
   wallX2(L, x0, x1, z1 - th / 2, th, y2, fh - 0.25, wn(x0, x1), m); wallX2(L, x0, x1, z0 + th / 2, th, y2, fh - 0.25, wn(x0, x1), m);
   wallZ2(L, z0 + th, z1 - th, x1 - th / 2, th, y2, fh - 0.25, wn(z0, z1), m); wallZ2(L, z0 + th, z1 - th, x0 + th / 2, th, y2, fh - 0.25, wn(z0, z1), m);
+  { const hs = v => { const t = Math.sin(v * 12.9898 + x0 * 3.17 + z0 * 1.31) * 43758.5453; return t - Math.floor(t); }, B = L._balc || (L._balc = []), iron = /tudor|brick|wallP/.test(m); /* balconies on some upper windows (models hung by the detail-prop pass) */
+    for (const [side, ws, k] of [['n', wn(x0, x1), 1], ['s', wn(x0, x1), 2], ['e', wn(z0, z1), 3], ['w', wn(z0, z1), 4]]) { if (!ws.length || hs(k) > 0.55) continue; const c = ws[Math.floor(hs(k + 9) * ws.length)].c;
+      B.push(side === 'n' ? { x: c, z: z1, y: y2, yaw: 0, iron } : side === 's' ? { x: c, z: z0, y: y2, yaw: Math.PI, iron } : side === 'e' ? { x: x1, z: c, y: y2, yaw: Math.PI / 2, iron } : { x: x0, z: c, y: y2, yaw: -Math.PI / 2, iron }); } }
   L.box(x0 - 0.08, fh, z0 - 0.08, x1 + 0.08, y2, z0 + 0.02, 'stone', { col: false }); L.box(x0 - 0.08, fh, z1 - 0.02, x1 + 0.08, y2, z1 + 0.08, 'stone', { col: false });
   L.box(x0 - 0.08, fh, z0 + 0.02, x0 + 0.02, y2, z1 - 0.02, 'stone', { col: false }); L.box(x1 - 0.02, fh, z0 + 0.02, x1 + 0.08, y2, z1 - 0.02, 'stone', { col: false });
   // upper floor slab with a stairwell along the north wall
@@ -2723,7 +2726,7 @@ if (!MAPS[settings.map]) settings.map = 0;
 // Crates become real wooden / military crates (instanced, sized to the same collision box, so cover and gameplay don't change),
 // explosive barrels become red steel drums, and kerbside clutter (tyres, sacks, bin bags, gas bottles) is scattered along walls.
 // Models load only when the setting is on; until they arrive a map uses the procedural props, so nothing ever goes missing.
-const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank', 'sf_jersey', 'sf_barrier', 'sf_pallet', 'sf_drum', 'sf_drum2', 'sf_door', 'sf_door2', 'sf_metaldoor', 'sf_acunit', 'sf_hesco', 'sf_sandbags', 'sf_generator', 'sf_stall', 'sf_watertank', 'sf_dish', 'sf_tablechair', 'sf_sofa', 'sf_shelf']; /* sf_*: CC-BY Sketchfab models, see models/props/sf/CREDITS.md */
+const DPROP_IDS = ['wooden_crate_02', 'wooden_military_crate', 'barrel_03', 'old_tyre', 'trashbag', 'cement_bag', 'propane_tank', 'sf_jersey', 'sf_barrier', 'sf_pallet', 'sf_drum', 'sf_drum2', 'sf_door', 'sf_door2', 'sf_metaldoor', 'sf_acunit', 'sf_hesco', 'sf_sandbags', 'sf_generator', 'sf_stall', 'sf_watertank', 'sf_dish', 'sf_tablechair', 'sf_sofa', 'sf_shelf', 'sf_balc_stone', 'sf_balc_iron']; /* sf_*: CC-BY Sketchfab models, see models/props/sf/CREDITS.md */
 const DPROP = { models: {}, loading: false };
 function dpropLoad() { const full = cinOn('props'); if ((!full && settings.quality === 'low') || !window.BP_GLTF) return; /* light Sketchfab props on every tier but Low; heavy photoscans only with Detailed props */
   const req = DPROP.req || (DPROP.req = {}), ids = (full ? DPROP_IDS : DPROP_IDS.filter(k => k.startsWith('sf_'))).filter(k => !req[k]); ids.forEach(k => { req[k] = 1; }); if (!ids.length) return;
@@ -2766,6 +2769,10 @@ function dpropBuild(L, crates, group) {
         const yaw = (along ? (longZ ? Math.PI / 2 : 0) : (longZ ? 0 : Math.PI / 2)) + jit, w = Math.min(lx, lz) * 1.15; J[k].push(new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromAxisAngle(Y, yaw), longZ ? new V3(w, b.y1 - b.y0, seg * 0.97) : new V3(seg * 0.97, b.y1 - b.y0, w))); } }
     for (const b of L._sfPallet || []) { const sx = b.x1 - b.x0, sz = b.z1 - b.z0, h = b.y1 - b.y0, n = Math.max(1, Math.round(h / 0.16)), ph = h / n;
       for (let i = 0; i < n; i++) P.push(new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2 + (R() - 0.5) * 0.06, b.y0 + i * ph, (b.z0 + b.z1) / 2 + (R() - 0.5) * 0.06), new THREE.Quaternion().setFromAxisAngle(Y, (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.08), new V3(sx, ph, sz))); }
+    { const BS = [], BI = [], q = new THREE.Quaternion(); for (const b of L._balc || []) { const out = new V3(Math.sin(b.yaw), 0, Math.cos(b.yaw)); q.setFromAxisAngle(Y, b.yaw);
+        if (b.iron && DPROP.models.sf_balc_iron) BI.push(new THREE.Matrix4().compose(new V3(b.x, b.y + 0.5, b.z).addScaledVector(out, 0.12), q.clone(), new V3(1.95, 0.95, 0.14)));
+        else if (!b.iron && DPROP.models.sf_balc_stone) BS.push(new THREE.Matrix4().compose(new V3(b.x, b.y - 0.16, b.z).addScaledVector(out, 0.62), q.clone(), new V3(2.5, 1.2, 1.25))); }
+      dpropInstance('sf_balc_stone', BS, group); dpropInstance('sf_balc_iron', BI, group); }
     for (const p of L._sfDrum || []) { const c = new THREE.Color(p.c || 0x2244aa), k = c.b > c.r || R() < 0.45 ? 'sf_drum' : 'sf_drum2'; D[k].push(new THREE.Matrix4().compose(new V3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(Y, R() * 6.28), new V3(0.6, 0.9, 0.6))); }
     const DR = { sf_door: [], sf_door2: [], sf_metaldoor: [] }, AC = [], solidAt = (x, y, z) => L.boxes.some(b => !b.noRender && b.m !== 'acunit' && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1);
     for (const b of L._sfDoor || []) { const k = ['sf_door', 'sf_door2', 'sf_metaldoor'][Math.floor(R() * 3)], Mk = DPROP.models[k], longZ = Mk.size.z >= Mk.size.x, alongX = b.x1 - b.x0 > b.z1 - b.z0, yaw = alongX ? (longZ ? Math.PI / 2 : 0) : (longZ ? 0 : Math.PI / 2);
