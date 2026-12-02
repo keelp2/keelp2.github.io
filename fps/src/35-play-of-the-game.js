@@ -133,9 +133,11 @@ function startOutro(res, why, done) {
   $('outroTitle').textContent = res === 'win' ? 'VICTORY' : res === 'draw' ? 'DRAW' : 'DEFEAT'; $('outroWhy').textContent = why || ''; $('outroov').className = 'on ' + res;
   music.stop(); setTimeout(() => music.play(res === 'win' ? 'win' : 'lose'), 250); try { voMatch(res === 'win' ? 'win' : res === 'draw' ? '' : 'loss'); } catch (e) {} sfx.play(res === 'win' ? 'go' : 'cd'); rumble(0.5, 0.5, 400);
 }
+function cutFade(v, ease) { const f = $('cutfade'); if (!f) return; f.style.transition = ease ? 'opacity .5s ease-out' : 'none'; f.style.opacity = v; }
 function updateOutro(dt) {
   const O = game.outro; O.t += dt;
-  if (O.t > 4.4) { if (avatar) avatar.outroPose = null; $('hud').classList.remove('cine'); for (const e of O.squad || []) e.outroHold = e.outroPose = null; game.outro = null; $('outroov').className = ''; const fin = () => { if (document.pointerLockElement) document.exitPointerLock(); O.done(); const sc = document.querySelector('.screen.on .panel'); if (sc) { sc.classList.remove('fadein'); void sc.offsetWidth; sc.classList.add('fadein'); } animateXP(); }; if (POTG.on) startPotg(fin); else fin(); }
+  cutFade(Math.max(clamp(1 - Math.abs(O.t - 1.4) / 0.28, 0, 1), smooth(3.95, 4.4, O.t)).toFixed(3)); /* dip to black over the camera cut, and fade out of the outro (no hard pops) */
+  if (O.t > 4.4) { requestAnimationFrame(() => cutFade(0, true)); if (avatar) avatar.outroPose = null; $('hud').classList.remove('cine'); for (const e of O.squad || []) e.outroHold = e.outroPose = null; game.outro = null; $('outroov').className = ''; const fin = () => { if (document.pointerLockElement) document.exitPointerLock(); O.done(); const sc = document.querySelector('.screen.on .panel'); if (sc) { sc.classList.remove('fadein'); void sc.offsetWidth; sc.classList.add('fadein'); } animateXP(); }; if (POTG.on) startPotg(fin); else fin(); }
 }
 function squadForm(n, back) { /* up to n nearest living squadmates line up either side of you (only bots; spots must be clear ground) */
   if (!(BD.teams || (MP.active && MP.mode === 'tdm'))) return []; const P = player, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), out = [];
@@ -145,13 +147,23 @@ function squadForm(n, back) { /* up to n nearest living squadmates line up eithe
       if (Math.abs(TH(x, z) - y) < 0.6 && !anyOverlap(x, y + 0.5, z, 0.3, 1.2) && los(P.pos.x, y + 1.2, P.pos.z, x, y + 1.2, z)) { e.outroHold = { p: new V3(x, TH(x, z), z), yaw: P.yaw + Math.PI + (r > 0 ? -0.12 : 0.12) }; out.push(e); break; } } }
   return out; }
 function outroCam() {
-  if (game.nukeEnd && NUKE.gz) return nukeCam(); // after the final moment: cut to a low, slow orbit that pulls back from your operator (no more floating off into the sky)
-  const O = game.outro; if (!O || O.t < 1.4) return; if (!O.posed) { O.posed = true; const pose = O.res === 'win' ? 'win' : 'lose'; if (avatar) avatar.outroPose = pose; O.squad = squadForm(4, 0.5); for (const e of O.squad) e.outroPose = pose; $('hud').classList.add('cine'); } const P = player, k = smooth(1.4, 4.4, O.t), chest = new V3(P.pos.x, P.pos.y + 1.25, P.pos.z), piv = new V3(P.pos.x, P.pos.y + 1.5, P.pos.z);
+  const O = game.outro; if (game.nukeEnd && NUKE.gz && (!O || O.t < 1.4)) return nukeCam(); /* the blast: knocked down, looking at the cloud */
+  if (!O || O.t < 1.4) return; if (game.nukeEnd && NUKE.gz) return nukeOutroCam(O); if (!O.posed) { O.posed = true; const pose = O.res === 'win' ? 'win' : 'lose'; if (avatar) avatar.outroPose = pose; O.squad = squadForm(4, 0.5); for (const e of O.squad) e.outroPose = pose; $('hud').classList.add('cine'); } const P = player, k = smooth(1.4, 4.4, O.t), chest = new V3(P.pos.x, P.pos.y + 1.25, P.pos.z), piv = new V3(P.pos.x, P.pos.y + 1.5, P.pos.z);
   if (O.a0 === undefined) { let best = 0, bs = -1; for (let i = 0; i < 10; i++) { const a = P.yaw + (i - 4.5) * 0.45, v = new V3(-Math.sin(a) * 4.6, 0.7, -Math.cos(a) * 4.6), l = v.length(), h = raycast(piv, v.clone().divideScalar(l), l, false), sc = Math.min(1, h.t / l) - Math.abs(i - 4.5) * 0.02; if (sc > bs) { bs = sc; best = a; } } O.a0 = best; } // prefer a view of your front
   const a = O.a0 + k * 0.6, dist = lerp(2.4, 4.6, k) + (O.squad && O.squad.length ? 1.2 * k : 0), hgt = lerp(0.2, 0.75, k), dir = new V3(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(dist).add(new V3(0, hgt, 0)), l = dir.length(); dir.divideScalar(l);
   const h = raycast(piv, dir, l + 0.3, false), allow = Math.max(0.8, Math.min(l, h.t - 0.3)); O.boom = O.boom === undefined ? allow : Math.min(allow, damp(O.boom, allow, 3, 1 / 60));
   camera.position.copy(piv).addScaledVector(dir, O.boom); camera.lookAt(chest); camera.rotation.z = 0; sky.position.copy(camera.position);
 }
+/* after a nuke: (behind a dip to black) a slow crane shot from behind your operator, who stands facing the mushroom cloud — never from inside your own body */
+function nukeOutroCam(O) { const P = player, G = NUKE.gz;
+  if (!O.posed) { O.posed = true; P.yaw = Math.atan2(-(G.x - P.pos.x), -(G.z - P.pos.z)); if (avatar) avatar.outroPose = O.res === 'win' ? 'win' : 'lose'; $('hud').classList.add('cine');
+    const f0 = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), r0 = new V3(Math.cos(P.yaw), 0, -Math.sin(P.yaw)), p0 = new V3(P.pos.x, P.pos.y + 1.5, P.pos.z); let bs = -1; O.side = 1; /* the clearer shoulder */
+    for (const sd of [1, -1]) { const c = p0.clone().addScaledVector(f0, -4.4).addScaledVector(r0, 1.5 * sd).add(new V3(0, 0.8, 0)); let sc = 0; for (const y of [1.5, 1.0, 0.6]) { const a = new V3(P.pos.x, P.pos.y + y, P.pos.z), v = c.clone().sub(a), l = v.length(), h = raycast(a, v.divideScalar(l), l, false); sc += Math.min(1, h.t / l); } if (sc > bs) { bs = sc; O.side = sd; } } } /* a clear line to head, chest and legs */
+  const k = smooth(1.4, 4.4, O.t), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), piv = new V3(P.pos.x, P.pos.y + 1.5, P.pos.z);
+  const want = piv.clone().addScaledVector(new V3(fx, 0, fz), -lerp(2.6, 4.4, k)).addScaledVector(new V3(rx, 0, rz), lerp(0.9, 1.5, k) * O.side).add(new V3(0, lerp(0.35, 0.8, k), 0)), d = want.clone().sub(piv), l = d.length(); d.divideScalar(l);
+  const h = raycast(piv, d, l + 0.3, false), allow = Math.max(0.9, Math.min(l, h.t - 0.3)); O.boom = O.boom === undefined ? allow : Math.min(allow, damp(O.boom, allow, 3, 1 / 60));
+  camera.position.copy(piv).addScaledVector(d, O.boom); const cloud = new V3(G.x, G.y + 22, G.z), look = piv.clone().add(new V3(0, -0.15, 0)).add(cloud.sub(piv).normalize().multiplyScalar(lerp(2.2, 5, k)));
+  camera.lookAt(look); camera.rotation.z = 0; sky.position.copy(camera.position); }
 function animateXP() { const b = document.querySelector('#mpover .xpres u, #over .xpres u'); if (!b) return; const w = b.dataset.to || '0'; b.style.transition = 'none'; b.style.width = (b.dataset.from || 0) + '%'; requestAnimationFrame(() => { b.style.transition = 'width 1.6s cubic-bezier(.2,.8,.2,1) .4s'; b.style.width = w + '%'; }); }
 function startIntro(mode, obj) {
   if (settings.intro === false) return; const P = player;
