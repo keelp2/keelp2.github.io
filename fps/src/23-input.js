@@ -30,7 +30,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit4' && game.state === 'play') { if (ng.on && ng.slot === 'lethal') switchTo(wst.cur); else nadeEquip(false, 'lethal'); }
   if (e.code === 'Digit5' && game.state === 'play') { if (ng.on && ng.slot === 'tactical') switchTo(wst.cur); else nadeEquip(false, 'tactical'); }
   if (e.code === 'KeyF' && !e.repeat && game.state === 'play' && (SURV.open || nearStation())) { if (SURV.open) closeBuy(); else openBuy(nearStation()); return; }
-  if (e.code === 'KeyE' || (e.code === 'KeyF' && !(typeof sdNear === 'function' && sdNear()))) useAbility(); /* F plants / defuses in S&D */
+  if (e.code === 'KeyE' || (e.code === 'KeyF' && !(typeof sdNear === 'function' && sdNear()) && !crateNearNow())) useAbility(); /* F opens a care package you're beside, not your ability */ /* F plants / defuses in S&D */
   if (e.code === 'Space') player.jumpBuf = 0.14;
 });
 addEventListener('keyup', e => { keys[e.code] = false; if ((e.code === 'KeyG' || e.code === 'KeyQ') && ng.quick) nadeRelease(); });

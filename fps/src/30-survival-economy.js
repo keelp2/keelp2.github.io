@@ -147,9 +147,9 @@ function supportTick(dt) {
 function updateSurvival(dt) {
   supportTick(dt);
   if (survOn() && !SURV.tip && game.time > 2.5 && game.state === 'play') { SURV.tip = 1; showHint('KILLS EARN CASH · WALK TO A GLOWING ARMORY · F / X TO BUY', '#ffcf6b'); hud.hintT = 6; }
-  if (!survOn()) { for (const m of SURV.markers) m.style.display = 'none'; return; }
+  if (!survOn()) { for (const m of SURV.markers) m.style.display = 'none'; cratePrompt($('interact')); return; }
   const ns = nearStation(); if (SURV.open && SURV.open !== ns) closeBuy();
-  setText('cash', '$' + SURV.cash); const pr = $('interact'); if (pr) { pr.style.opacity = ns && !SURV.open ? 1 : 0; if (ns) pr.innerHTML = `<kbd>F</kbd> / <kbd>X</kbd> ${ARMORY[ns.kind].name}`; }
+  setText('cash', '$' + SURV.cash); const pr = $('interact'); if (pr) { pr.style.opacity = ns && !SURV.open ? 1 : 0; if (ns) pr.innerHTML = `<kbd>F</kbd> / <kbd>X</kbd> ${ARMORY[ns.kind].name}`; pr._h = ''; if (!ns) cratePrompt(pr); }
   SURV.stations.forEach((st, i) => { st.strip.material.color.setHex(ARMORY[st.kind].col).multiplyScalar(0.7 + 0.3 * Math.sin(game.time * 4 + i)); const m = SURV.markers[i]; if (!m) return; // on-screen waypoint
     const v = new V3(st.x, st.y + 2.6, st.z).project(camera), d = Math.hypot(st.x - player.pos.x, st.z - player.pos.z), behind = v.z > 1;
     let x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight; if (behind) { x = innerWidth - x; y = innerHeight - 40; } x = clamp(x, 40, innerWidth - 40); y = clamp(y, 60, innerHeight - 40);
@@ -159,6 +159,9 @@ function hitTick(dt) { /* pops out, snaps in, then fades */
   hud.hitT -= dt; const hm = $('hit'), k = Math.max(0, hud.hitT) / (hud.hitDur || 0.3), e = k * k * k;
   hm.style.opacity = Math.min(1, k * 3.2); hm.style.setProperty('--g', (4 + e * (hud.hitPop || 3.5)).toFixed(2) + 'px'); hm.style.transform = hud.hitCls === 'kill' ? `scale(${1 + e * 0.25})` : '';
 }
+function cratePrompt(pr) { if (!pr) return; const on = crateNearNow(); if (!on) { if (pr._h) { pr._h = ''; pr.style.opacity = 0; } return; } pr.style.opacity = 1; /* beside a landed care package: what to press, and how far the hold has got */
+  const h = `HOLD <kbd>${gp.on ? 'X' : 'F'}</kbd> OPEN CARE PACKAGE <i class="cpbar"><b style="width:${Math.round(Math.min(1, game.crateNear) * 100)}%"></b></i>`; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } }
+const crateNearNow = () => game.state === 'play' && game.crateNearT !== undefined && game.time - game.crateNearT < 0.2;
 function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active ? MP.health : settings.health) === 'hardcore' && game.mode !== 'survival' && MP.mode !== 'surv', H = $('hud'); if (H.classList.contains('hc') !== hc) H.classList.toggle('hc', hc); const u = hc && game.uavT > 0; if (H.classList.contains('hcuav') !== u) H.classList.toggle('hcuav', u); } /* Hardcore: no minimap (except your UAV), crosshair, ammo or killfeed */
   killedByTick();
   const w = WEAPONS[wst.cur], s = inv[wst.cur];

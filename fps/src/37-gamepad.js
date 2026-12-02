@@ -42,7 +42,7 @@ function pollGamepad(dt) {
     if (gp.slideStand && gp.crouch && !player.sliding && gp.prevSliding) { gp.crouch = false; gp.slideStand = false; } gp.prevSliding = player.sliding;
     if (gp.crouch !== gp.crouchPrev) { keys.KeyC = gp.crouch; gp.crouchPrev = gp.crouch; }
     if (SURV.open) { if (pr(12) || pr(13)) { const n = ARMORY[SURV.open.kind].items().length; SURV.sel = (SURV.sel + (pr(13) ? 1 : n - 1)) % n; renderBuy(); gp.prev[12] = gp.prev[13] = true; } if (pr(0)) { buyItem(SURV.sel); gp.prev[0] = true; } if (pr(1)) { closeBuy(); gp.prev[1] = true; } }
-    if (pr(2) && (SURV.open || nearStation())) { if (SURV.open) closeBuy(); else openBuy(nearStation()); } else if (pr(2)) startReload(); if (pr(3)) { if (!player.alive && (MP.active || game.mode === 'botdm')) pauseGame(); else switchTo(wst.cur === carry[0] ? carry[1] : carry[0]); }
+    if (pr(2) && (SURV.open || nearStation())) { if (SURV.open) closeBuy(); else openBuy(nearStation()); } else if (pr(2) && !crateNearNow()) startReload(); if (pr(3)) { if (!player.alive && (MP.active || game.mode === 'botdm')) pauseGame(); else switchTo(wst.cur === carry[0] ? carry[1] : carry[0]); }
     if (pr(5)) nadeQuickStart('lethal'); if (pr(4)) nadeQuickStart('tactical'); if ((rl(5) || rl(4)) && ng.quick) nadeRelease(); if (pr(11)) quickMelee();
     if (pr(10)) { gp.sprint = !gp.sprint; gp.crouch = false; }
     if (gp.my > -0.35 || gp.ads || gp.fire) gp.sprint = false; // releasing the stick, aiming or firing ends a sprint
