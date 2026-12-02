@@ -4303,7 +4303,7 @@ class Enemy {
     this.state = 'hunt'; this.cover = null; this.coverT = 0; this.strafe = Math.random() < 0.5 ? 1 : -1; this.strafeT = 0; this.jumpCD = rand(1, 3);
     this.flashT = 0; this.mflash = 0; this.dead = false; this.deadT = 0; this.stuckT = 0; this.lastPos = this.pos.clone(); this.lastFired = -99; this.spawnT = 0.5;
     this.lookT = 0; this.lookYaw = 0; this.attacker = null; this.headPref = Math.random() < 0.18 * this.skill;
-    Object.assign(this, makeCharacter(T.model, { scale: T.scale, weapon: this.W.id, sash: opt.sash, faction: opt.faction, seed: opt.name || T.name + ':' + Math.random() }));
+    this._mk = [T.model, { scale: T.scale, weapon: this.W.id, sash: opt.sash, faction: opt.faction, seed: opt.name || T.name + ':' + Math.random() }]; Object.assign(this, makeCharacter(...this._mk));
     this.group.position.copy(this.pos); world.group.add(this.group);
     if (T.sniper) {
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
@@ -4629,6 +4629,13 @@ class Enemy {
   }
 }
 
+
+/* bots (and remote players) built before the soldier models finished loading wore stand-ins: give them their real bodies once the models are in */
+function reskinStandIns() { const swap = o => { if (!o || o.troop || !o._mk || !o.group) return; const old = o.group, par = old.parent; let ch; try { ch = makeCharacter(...o._mk); } catch (e) { return; } if (!ch.troop) return;
+    const keep = old.children.filter(c => c === o.tag); Object.assign(o, ch); o.group.position.copy(old.position); o.group.rotation.copy(old.rotation); for (const c of keep) o.group.add(c); if (par) { par.add(o.group); par.remove(old); }
+    if (o.W && o.W.id && typeof setCharWeapon === 'function') try { setCharWeapon(o, o.W.id); } catch (e) {} };
+  for (const e of enemies) swap(e); for (const r of remoteList) swap(r); }
+addEventListener('bp-troops', () => { try { if (world) reskinStandIns(); } catch (e) { console.warn('reskin failed', e); } });
 // ============================================================ BOT DEATHMATCH
 const BD = { stats: [], limit: 20, time: 480, matchT: 0, respawn: [], lastAttacker: null };
 function botProfile(i) {
@@ -8219,7 +8226,7 @@ class Remote {
   constructor(id, info) {
     this.id = id; this.name = info.name; const color = MP.mode === 'tdm' && (info.team === 0 || info.team === 1) ? TEAMC[info.team] : PCOLORS[info.color % PCOLORS.length];
     const C = CLASSES[info.cls] || CLASSES.assault; this.cls = C;
-    Object.assign(this, makeCharacter(info.model || C.model, { sash: color, weapon: 'rifle', faction: info.model ? 1 : MP.mode === 'tdm' && info.team >= 0 ? info.team : hashStr(info.name || '') & 1, seed: (info.name || '') + (info.tag || ''), byClass: !info.model && !info.bot })); this.isRemote = true; this.isEnemyNpc = !!info.model;
+    this._mk = [info.model || C.model, { sash: color, weapon: 'rifle', faction: info.model ? 1 : MP.mode === 'tdm' && info.team >= 0 ? info.team : hashStr(info.name || '') & 1, seed: (info.name || '') + (info.tag || ''), byClass: !info.model && !info.bot }]; Object.assign(this, makeCharacter(...this._mk)); this.isRemote = true; this.isEnemyNpc = !!info.model;
     this.baseColor = this.bodyMat.color.getHex();
     this.s = CHAR[C.model].scale; this.h = 1.82 * this.s; this.pos = new V3(0, -50, 0); this.dead = true; this.snaps = []; this.yaw = 0; this.walk = 0;
     this.flashT = 0; this.mflash = 0; this.lastFired = -99; this.deadT = 0;

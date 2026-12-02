@@ -254,5 +254,5 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 ### #108 Gaps found while shipping #107
 - [x] 1. Per-class soldier variety: heavy / scout / breacher look different (buh-late's Heavy and City soldiers, retargeted like the others) — Coalition heavy+breacher wear the armoured City Soldier, Guard heavy+breacher the gas-masked Heavy soldier; two others tried and dropped (one mis-skinned, one off-scale)
 - [ ] 2. The flat figures lying beside the squad in the match outro (find what they are; remove or pose them)
-- [ ] 3. Bots built before the troop models finish loading keep the stand-in look: swap them to the real models when the models arrive
+- [x] 3. Bots built before the troop models finish loading keep the stand-in look: swap them to the real models when the models arrive — bots and remote players remember their build options and are rebuilt in place on bp-troops (verified SSSSS → TTTTT)
 - [ ] 4. Night: the first-person gun and arms stay day-lit; dim the viewmodel lights with the map (weapon light still lights it)
