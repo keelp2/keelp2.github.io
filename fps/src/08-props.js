@@ -61,7 +61,9 @@ const PROPT = {
     for (let i = 0; i < 4; i++) { const a = rand(0, 6.28), y = rand(2, 3.6); out.push(['bark', PG.cylT, M4(Math.cos(a) * 0.5, y + 0.4, Math.sin(a) * 0.5, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9, 0.08, rand(1, 1.8), 0.08), tint(0x9a8a7a)]); }
     return out; },
   bush: p => { const out = [], lc = tint(p.leaf || 0x3f6a2f, 0.15); for (let i = 0; i < 3; i++) { const s = rand(0.45, 0.8); out.push(['leaf', PG.blob, M4(rand(-0.5, 0.5), s * 0.6, rand(-0.5, 0.5), 0, rand(0, 3), 0, s, s * 0.8, s), tint(lc, 0.08)]); } return out; },
-  rock: p => [['rock', pick(ROCKS), M4(0, (p.sy || 0.6) * 0.35, 0, rand(0, 3), rand(0, 3), 0, 1, p.sy || 0.6, 1), tint(p.c || 0xa09a90, 0.1)]],
+  rock: p => { if (SCANROCK.ok && !p.proc) { const j = randi(0, 2), sy = p.sy || 0.6; return [['rockscan' + j, SCANROCK.g[j], M4(0, -0.12 * sy, 0, rand(-0.12, 0.12), rand(0, 6.28), rand(-0.12, 0.12), 1, sy / 0.6 * 0.95, 1), scanTint(p.c)]]; } /* photo-scanned boulders */
+    return [['rock', pick(ROCKS), M4(0, (p.sy || 0.6) * 0.35, 0, rand(0, 3), rand(0, 3), 0, 1, p.sy || 0.6, 1), tint(p.c || 0xa09a90, 0.1)]]; },
+  cliff: p => SCANROCK.ok ? [['rockscan3', SCANROCK.g[3], M4(0, -0.25, 0, -0.08, 0, 0, 1, p.sy || 1, 1), scanTint(p.c)]] : [['rock', pick(ROCKS), M4(0, 0.5, 0, 0, 0, 0, 1.6, 1.1, 0.5), tint(p.c || 0xa09a90, 0.1)]], /* a standing rock face (scan) */
   mushrooms: () => { const out = []; for (let i = 0; i < 3; i++) { const sz = rand(0.15, 0.4); out.push(['rock', pick(ROCKS), M4(rand(-0.5, 0.5), sz * 0.3, rand(-0.5, 0.5), rand(0, 3), rand(0, 3), 0, sz, sz * 0.6, sz), tint(0x9a9488, 0.1)]); } return out; }, // small stones
   bigmush: () => [['metal', PG.cyl, M4(0, -0.02, 0, 0, 0, 0, 0.95, 0.3, 0.95)], ['dark', PG.cyl, M4(0, 0.13, 0, 0, 0, 0, 0.8, 0.02, 0.8)], ['gold', PG.cyl, M4(0, 0.125, 0, 0, 0, 0, 0.92, 0.015, 0.92)]], // launch plate
   reeds: () => { const out = [], c = tint(0xb8c088, 0.12); for (let i = 0; i < 5; i++) { const h = rand(1.1, 1.7), a = rand(0, 3.14), x = rand(-0.35, 0.35), z = rand(-0.35, 0.35); /* thin reed blades as crossed alpha cards */
@@ -158,6 +160,16 @@ const PROPT = {
   well: () => [['stonewall', PG.cyl, M4(0, 0.45, 0, 0, 0, 0, 0.9, 0.9, 0.9)], ['dark', PG.cyl, M4(0, 0.91, 0, 0, 0, 0, 0.75, 0.02, 0.75)], ['wood', PG.box, M4(0.8, 1.4, 0, 0, 0, 0, 0.1, 1.9, 0.1)], ['wood', PG.box, M4(-0.8, 1.4, 0, 0, 0, 0, 0.1, 1.9, 0.1)], ['thatch', gableGeo(1.9, 1.4, 0.6, 0.15), M4(0, 2.3, 0, 0, Math.PI / 2, 0)]],
   statue: () => [['stone', PG.box, M4(0, 0.5, 0, 0, 0, 0, 1, 1, 1)], ['stone', PG.cylT, M4(0, 1.5, 0, 0, 0, 0, 0.28, 1.1, 0.28)], ['stone', PG.sph, M4(0, 2.25, 0, 0, 0, 0, 0.2, 0.22, 0.2)], ['stone', PG.cyl8, M4(0.28, 2.0, 0, 0, 0, -0.6, 0.06, 0.7, 0.06)], ['gold', PG.sph, M4(0.5, 2.35, 0, 0, 0, 0, 0.09, 0.09, 0.09)]],
 };
+/* Photo-scanned rocks (Poly Haven, CC0): three Namaqualand boulders + a cliff face, decimated to ~1.2–2.6k tris with 512 px maps.
+   Normalised so a boulder spans about 2 m (like the procedural ones at size 1) with its base at y = 0; the cliff spans ~2.4 m wide. */
+const SCANROCK = { ok: false, req: false, g: [], mat: [] };
+const scanTint = c => { const t = new THREE.Color(c || 0xd0c8bc); return t.lerp(new THREE.Color(0xffffff), 0.15).multiplyScalar(rand(0.88, 1.04)); };
+function scanRockLoad() { if (SCANROCK.req || !window.BP_GLTF) return; SCANROCK.req = true; const names = ['namaqualand_boulder_02', 'namaqualand_boulder_04', 'namaqualand_boulder_05', 'namaqualand_cliff_01']; let n = 0;
+  names.forEach((nm, j) => window.BP_GLTF.load('models/rocks/' + nm + '.glb?v=1', gl => { let mesh = null; gl.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; }); if (!mesh) return; gl.scene.updateMatrixWorld(true);
+    const g = mesh.geometry.clone(); g.applyMatrix4(mesh.matrixWorld); g.computeBoundingBox(); const b = g.boundingBox, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, half = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
+    g.translate(-cx, -b.min.y, -cz); const k = (j === 3 ? 1.2 : 1) / half; g.scale(k, k, k); if (!g.attributes.normal) g.computeVertexNormals(); SCANROCK.g[j] = g;
+    const m0 = mesh.material; SCANROCK.mat[j] = new THREE.MeshStandardMaterial({ map: m0.map, normalMap: m0.normalMap, roughness: 0.92, metalness: 0, vertexColors: true }); { const M = SCANROCK.mat[j]; M.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.4) * vec3(1.42, 1.32, 1.18); }'); }; M.customProgramCacheKey = () => 'rockscan-desat'; } /* the granite scans are lichen-orange: keep their detail, let each map's stone tint set the colour */ if (++n === names.length) SCANROCK.ok = true; }, undefined, e => console.warn('rock scan failed', nm, e))); }
+if (window.BP_GLTF) scanRockLoad(); else window.addEventListener('bp-gltf', scanRockLoad);
 function buildScenery(L, th, group) {
   const parts = {};
   const push = (mk, geo, m, c) => (parts[mk] || (parts[mk] = [])).push({ g: geo, m, c: c || WHITE });
@@ -211,6 +223,7 @@ function buildScenery(L, th, group) {
       mat.onBeforeCompile = sh => { sh.uniforms.uTime = windU; sh.uniforms.uWind = windK; sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float amp = clamp(position.y * 0.014, 0.015, 0.14) * uWind; float gust = 0.6 + 0.4 * sin(uTime * 0.37 + position.x * 0.02); float ph = position.x * 0.35 + position.z * 0.27;\n  transformed.x += (sin(uTime * 1.9 + ph) * 0.7 + sin(uTime * 5.1 + ph * 3.0) * 0.3) * amp * gust; transformed.z += cos(uTime * 1.5 + ph * 1.3) * amp * 0.7 * gust; transformed.y += sin(uTime * 3.7 + ph * 2.3) * amp * 0.35; }'); };
       mat.customProgramCacheKey = () => 'foliage-wind'; 
     } else if (mk === 'flower') mat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    else if (/^rockscan\d$/.test(mk)) mat = SCANROCK.mat[+mk[8]];
     else mat = matFor(mk, th).mat;
     if (mk === 'leaf') { const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey && mat.customProgramCacheKey(); mat = mat.clone(); if (mat.map) { mat.map = mat.map.clone(); mat.map.needsUpdate = true; mat.map.repeat.set(2, 2); }
       /* foliage in the wind: canopies sway more than shrubs (amplitude grows with height), two frequencies + a slow gust so it never looks like a loop */
@@ -1168,6 +1181,9 @@ function buildFirebase(L) {
   bunker(L, 74, -6, 10, 8, { w: [-2], s: [78] }, 'sandstone'); /* a dug-in observation post on the ridge's saddle */
   // west hills behind the village and outcrops scattered across the open middle for cover between long sightlines
   for (let z = -80; z <= 80; z += 9 + R() * 6) outcrop(-88 + R() * 10, z, 1.4 + R() * 1.2, 3);
+  /* broken rock faces (scanned cliff) behind the east ridge crest and along the west hills: a real escarpment edge instead of bare dune */
+  for (const [x0, side] of [[93, 1], [-95, -1]]) for (let z = -78; z <= 78; z += 9 + R() * 7) { const x = x0 + (R() - 0.5) * 4, sc = 2.2 + R() * 1.6, sy = 0.8 + R() * 0.6;
+    L.prop('cliff', x, 0, z, sc, { ry: side * Math.PI / 2 + (R() - 0.5) * 0.5, sy, c: rockC[Math.floor(R() * 3)] }); L.B(x, z, 1.4, sc * 2.1, Math.min(6, sc * 2.4 * sy), 0, 'stone').noRender = true; }
   for (const [x, z, s] of [[-30, -50, 1.8], [24, -54, 2.2], [-44, 4, 1.6], [46, 8, 1.8], [-8, 64, 1.7], [34, 66, 2], [-58, -70, 2.2], [10, -70, 1.6], [-20, 74, 1.5], [44, -34, 1.6], [-48, 30, 1.5], [20, 34, 1.3]]) outcrop(x, z, s, 4);
   // the wadi: boulders and dry reeds along its bed, palms where water used to be
   for (let i = 1; i < wadi.length; i++) { const [ax, az] = wadi[i - 1], [bx, bz] = wadi[i], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 6);
