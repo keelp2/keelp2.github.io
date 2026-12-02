@@ -4863,8 +4863,7 @@ function objSteer() { const nav = world.nav;
 function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp') hpTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
 function objHud() { const h = $('objhud'); if (!h) return; if (MP.active ? MP.obj === 'hp' : BD.mode === 'hp') return hpHud(h);
   if (!MP.active && (BD.mode === 'gun' || BD.mode === 'inf')) { let html = '';
-    if (BD.mode === 'gun') { const L = ggLadder(), me = BD.stats[0], i = Math.min(me.gg || 0, L.length - 1), top = Math.max(...BD.stats.map(s => s.gg || 0)), lead = BD.stats.find(s => (s.gg || 0) === top);
-      html = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px;color:#ffcf6b;border-color:#ffcf6b">GUN ${i + 1}/${L.length} · ${WEAPONS[widx(L[i])].short || WEAPONS[widx(L[i])].name}${i + 1 < L.length ? ' → ' + (WEAPONS[widx(L[i + 1])].short || WEAPONS[widx(L[i + 1])].name) : ''}</span><span class="of sd" style="width:auto;padding:0 10px;border-radius:8px">LEADER ${lead && lead.me ? 'YOU' : (lead ? lead.name : '-').toUpperCase()} · ${top + 1}</span>`; }
+    if (BD.mode === 'gun') html = ggHudHtml(BD.stats);
     else html = ''; /* infected: the top score bar carries survivors / infected */
     if (h._h !== html) { h._h = html; h.innerHTML = html; } return; } if (!(MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) { if (h.innerHTML) h.innerHTML = ''; return; }
   const html = OBJ.flags.map(F => { const c = '#' + new THREE.Color(objColor(F.owner)).getHexString(), near = player.alive && Math.hypot(player.pos.x - F.x, player.pos.z - F.z) < 4; return `<span class="of${near ? ' near' : ''}${F.contested ? ' con' : ''}" style="border-color:${c};color:${c}">${F.name}${F.prog > 0 ? `<i style="width:${Math.round(F.prog * 100)}%;background:#${new THREE.Color(objColor(F.cap)).getHexString()}"></i>` : ''}</span>`; }).join('');
@@ -5037,6 +5036,28 @@ function ggKill(kst, vst, melee) { if (!ggOn()) return; const L = ggLadder();
   if (kst.gg >= L.length) { endBotMatch((kst.me ? 'You' : kst.name) + ' won Gun Game'); return; }
   ggGive(kst); if (kst.me) { showMsg('WEAPON ' + (kst.gg + 1) + ' / ' + L.length, WEAPONS[widx(L[kst.gg])].name, 1.4); sfx.play('levelup'); }
   else if (kst.gg >= L.length - 2) showHint(kst.name.toUpperCase() + ' IS ON ' + (kst.gg === L.length - 1 ? 'THE KNIFE' : 'THE LAST GUN') + '!', '#ff7a7a'); }
+// ---- Gun Game online (lobby Mode: Gun Game = FFA + obj 'gun'): the host keeps everyone's rung in MP.players[id].gg, moves it on each 'die'
+// (a knife kill also sets the victim back) and sends it with the scores; every client arms itself from its own rung, the host arms its bots.
+const mpGg = () => MP.active && MP.mode === 'ffa' && MP.obj === 'gun';
+function mpGgArm(id) { const p = MP.players[id]; if (!p) return; const L = ggLadder(), wid = L[Math.min(p.gg || 0, L.length - 1)];
+  if (id === MP.myId) { if (player.alive) ggGive({ me: true, gg: p.gg || 0 }); return; }
+  if (MP.isHost && p.bot) { p.weapon = wid; const e = enemies.find(o => o.netId === id && !o.dead); if (e) { e.W = WEAPONS[widx(wid)]; e.mag = e.W.mag; e.reloadT = 0; try { setCharWeapon(e, wid); } catch (er) {} } } }
+function mpGgDeath(d, k, v) { /* host: returns true when the kill ended the match */
+  const L = ggLadder(), W = WEAPONS[widx(d.w)];
+  if (k && W && W.melee && (v.gg || 0) > 0) v.gg--;
+  if (k) { k.gg = (k.gg || 0) + 1; if (k.gg >= L.length) { k.gg = L.length - 1; hostEndMatch(k.name + ' won Gun Game'); return true; } }
+  return false; }
+function mpGgSync() { /* apply rung changes (after a 'score' message, or on the host straight after a death) */
+  if (!mpGg()) return; const L = ggLadder();
+  for (const id in MP.players) { const p = MP.players[id], g = p.gg || 0; if (p._gga === g) continue; const prev = p._gga; p._gga = g; mpGgArm(id);
+    if (prev === undefined) continue;
+    if (id === MP.myId) { if (g < prev) { showMsg('SET BACK', 'Knifed: down to ' + WEAPONS[widx(L[g])].name, 1.8); sfx.play('wave'); } else { showMsg('WEAPON ' + (g + 1) + ' / ' + L.length, WEAPONS[widx(L[g])].name, 1.4); sfx.play('levelup'); } }
+    else if (g > prev && g >= L.length - 2) showHint(String(p.name || 'SOMEONE').toUpperCase() + ' IS ON ' + (g === L.length - 1 ? 'THE KNIFE' : 'THE LAST GUN') + '!', '#ff7a7a'); } }
+function mpGgStart() { if (!mpGg()) return; for (const id in MP.players) { MP.players[id].gg = 0; delete MP.players[id]._gga; } mpGgSync(); }
+function ggHudHtml(stats) { const L = ggLadder(), me = stats.find(s => s.me) || { gg: 0 }, i = Math.min(me.gg || 0, L.length - 1), top = Math.max(...stats.map(s => s.gg || 0)), lead = stats.find(s => (s.gg || 0) === top), nm = k => WEAPONS[widx(L[k])].short || WEAPONS[widx(L[k])].name;
+  return `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px;color:#ffcf6b;border-color:#ffcf6b">GUN ${i + 1}/${L.length} · ${nm(i)}${i + 1 < L.length ? ' → ' + nm(i + 1) : ''}</span><span class="of sd" style="width:auto;padding:0 10px;border-radius:8px">LEADER ${lead && lead.me ? 'YOU' : (lead ? lead.name : '-').toUpperCase()} · ${top + 1}</span>`; }
+const mpGgStats = () => Object.keys(MP.players).map(id => ({ name: MP.players[id].name || '', gg: MP.players[id].gg || 0, me: id === MP.myId }));
+function mpGgTick() { if (!mpGg()) return; const h = $('objhud'); if (!h) return; const html = ggHudHtml(mpGgStats()); if (h._h !== html) { h._h = html; h.innerHTML = html; } }
 // ============================================================ INFECTED (bot matches): one infected starts with a knife; every survivor they kill turns.
 // Survivors (team 0) win if anyone is left when the clock (4 min) runs out; the infected (team 1) win when nobody is left to infect.
 const infOn = () => !MP.active && game.mode === 'botdm' && BD.mode === 'inf';
@@ -7531,9 +7552,9 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
     if (!bd && MP.mode === 'tdm') { const [b, r] = MP.teamScore || [0, 0], my = mpTeamOf(PLAYER_T); setText('leftl', 'COALITION' + (my === 0 ? ' · YOU' : '')); setText('left', `<span style="color:#7ac4ff">${b}</span> / ${MP.limit}`); setText('scorel', 'REP. GUARD' + (my === 1 ? ' · YOU' : '')); setText('score', `<span style="color:#ff7a7a">${r}</span> / ${MP.limit}`); }
     else if (bd && BD.mode === 'inf') { const me = BD.stats[0].team; setText('leftl', me ? 'INFECTED · YOU' : 'SURVIVORS · YOU'); setText('left', `<span style="color:${me ? '#ff7a7a' : '#7ac4ff'}">${BD.teamKills[me]}</span>`); setText('scorel', me ? 'SURVIVORS LEFT' : 'INFECTED'); setText('score', `<span style="color:${me ? '#7ac4ff' : '#ff7a7a'}">${BD.teamKills[1 - me]}</span>`); }
     else if (bd && BD.teams) { setText('leftl', 'COALITION · YOU'); setText('left', `<span style="color:#7ac4ff">${BD.teamKills[0]}</span> / ${BD.limit}`); setText('scorel', 'REP. GUARD'); setText('score', `<span style="color:#ff7a7a">${BD.teamKills[1]}</span> / ${BD.limit}`); }
-    else { let lead = null; for (const p of bd ? BD.stats : Object.values(MP.players)) if (!lead || p.kills > lead.kills) lead = p;
+    else { let lead = null; const gk = (bd ? BD.mode === 'gun' : mpGg()) ? p => (p.gg || 0) * 1000 + p.kills : p => p.kills; for (const p of bd ? BD.stats : Object.values(MP.players)) if (!lead || gk(p) > gk(lead)) lead = p;
     setText('leftl', 'LEADER'); setText('left', lead ? esc(lead.name.slice(0, 10)) + ' ' + lead.kills : '–');
-    setText('scorel', bd && BD.mode === 'gun' ? 'YOUR GUN' : 'YOUR KILLS'); setText('score', bd && BD.mode === 'gun' ? ((BD.stats[0].gg || 0) + 1) + ' / ' + BD.limit : (bd ? BD.stats[0].kills : game.kills) + ' / ' + (bd ? BD.limit : MP.limit)); }
+    const gg = bd ? BD.mode === 'gun' : mpGg(), myG = bd ? BD.stats[0].gg || 0 : (MP.players[MP.myId] || {}).gg || 0; setText('scorel', gg ? 'YOUR GUN' : 'YOUR KILLS'); setText('score', gg ? (myG + 1) + ' / ' + ggLadder().length : (bd ? BD.stats[0].kills : game.kills) + ' / ' + (bd ? BD.limit : MP.limit)); }
     if (!player.alive && ((!MP.active && BD.mode === 'sd' && game.mode === 'botdm') || (MP.active && MP.obj === 'sd'))) { if (!game.specOn) $('hint').textContent = 'OUT FOR THE ROUND'; else if (game.specE) $('hint').textContent = 'SPECTATING ' + String(game.specE.name || 'TEAMMATE').toUpperCase() + ' · CLICK: NEXT'; }
     else if (!player.alive) { $('hint').textContent = 'RESPAWNING IN ' + Math.max(0, Math.ceil(MP.respawnT)) + (settings.pendingLO !== undefined && settings.pendingLO !== null ? ' WITH ' + customs()[settings.pendingLO].name : '') + (gp.on ? '  ·  Y — CHANGE LOADOUT' : '  ·  C — CHANGE LOADOUT'); $('hint').style.color = '#ffcf6b'; hud.hintT = 0.3; }
   } else { setText('wavel', 'WAVE'); setText('scorel', 'SCORE'); setText('wave', String(game.wave || '–')); }
@@ -8281,7 +8302,7 @@ function connectMesh() { // each client links directly to every other client (lo
   }
 }
 function mpAssignTeams() { if (MP.mode !== 'tdm') { for (const id in MP.players) delete MP.players[id].team; return; } const ids = Object.keys(MP.players).sort((a, b) => (MP.players[a].bot ? 1 : 0) - (MP.players[b].bot ? 1 : 0)); ids.forEach((id, i) => MP.players[id].team = i % 2); }
-function lobbyMsg() { mpAssignTeams(); return { t: 'lobby', players: MP.players, map: MP.map, limit: MP.limit, time: MP.time, hostId: MP.myId, mode: MP.mode || 'ffa', obj: MP.mode === 'tdm' ? MP.obj || null : null }; }
+function lobbyMsg() { mpAssignTeams(); return { t: 'lobby', players: MP.players, map: MP.map, limit: MP.limit, time: MP.time, hostId: MP.myId, mode: MP.mode || 'ffa', obj: MP.mode === 'tdm' || (MP.mode === 'ffa' && MP.obj === 'gun') ? MP.obj || null : null }; }
 function broadcastLobby() { bcast(lobbyMsg()); renderLobby(); }
 function hostRecv(from, d) {
   if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
@@ -8320,7 +8341,7 @@ function clientRecv(d) {
     case 'full': setMpStatus(d.why ? String(d.why).slice(0, 80) : 'Lobby unavailable.', true); return;
     case 'lobby': {
       const ps = {}; if (d.players && typeof d.players === 'object') for (const id of Object.keys(d.players).slice(0, 8)) { const p = d.players[id] || {}; ps[id] = { name: cleanName(p.name), tag: cleanTag(p.tag), cls: CLASSES[p.cls] ? p.cls : 'assault', kills: num(p.kills) | 0, deaths: num(p.deaths) | 0, color: num(p.color) | 0, ping: num(p.ping) | 0, bot: p.bot === true && /^bot-\d$/.test(id), team: p.team === 0 || p.team === 1 ? p.team : undefined }; }
-      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa';
+      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null;
       if (!MP.active && game.state !== 'mpover') { setMpStatus(''); mpView('lobby'); } renderLobby(); return;
     }
     case 'start': startMatch(d); return;
@@ -8328,7 +8349,7 @@ function clientRecv(d) {
     case 'otag': case 'otagx': case 'oflags': if (!MP.isHost) mpObjOnMsg(d); break;
     case 'osd': case 'osdr': case 'osde': if (!MP.isHost) mpSdOnMsg(d); return;
     case 'ohp': if (!MP.isHost) mpHpOnMsg(d); return;
-    case 'score': if (Array.isArray(d.ts)) MP.teamScore = [num(d.ts[0]) | 0, num(d.ts[1]) | 0]; if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id]) { const q = d.players[id], m = MP.players[id]; m.kills = num(q.kills) | 0; m.deaths = num(q.deaths) | 0; m.downs = num(q.downs) | 0; m.revives = num(q.revives) | 0; m.score = num(q.score) | 0; } return;
+    case 'score': if (Array.isArray(d.ts)) MP.teamScore = [num(d.ts[0]) | 0, num(d.ts[1]) | 0]; if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id]) { const q = d.players[id], m = MP.players[id]; m.kills = num(q.kills) | 0; m.deaths = num(q.deaths) | 0; m.downs = num(q.downs) | 0; m.revives = num(q.revives) | 0; m.score = num(q.score) | 0; m.gg = clamp(num(q.gg) | 0, 0, 40); } mpGgSync(); return;
     case 'zdie': handleZDie(d); return;
     case 'wave': handleWave(d); return;
     case 'down': if (r) r.downed = true; addFeed(esc(pname(d.id)) + ' is down — revive them!'); return;
@@ -8392,9 +8413,11 @@ function hostDeath(d) {
   v.deaths++;
   const k = MP.mode !== 'surv' && typeof d.by === 'string' && d.by !== d.id ? MP.players[d.by] : null; if (k) k.kills++;
   if (MP.mode === 'tdm' && k && k.team !== v.team && k.team >= 0) { if (MP.obj === 'kc') mpObjDropTag(d.id, k.team); else if (MP.obj !== 'dom' && MP.obj !== 'hp' && MP.obj !== 'sd') MP.teamScore[k.team]++; } /* objective modes score elsewhere */
-  const sc = {}; for (const id in MP.players) { const q = MP.players[id]; sc[id] = { kills: q.kills, deaths: q.deaths, downs: q.downs | 0, revives: q.revives | 0, score: q.score | 0 }; }
+  const ggEnd = mpGg() && mpGgDeath(d, k, v);
+  const sc = {}; for (const id in MP.players) { const q = MP.players[id]; sc[id] = { kills: q.kills, deaths: q.deaths, downs: q.downs | 0, revives: q.revives | 0, score: q.score | 0, gg: q.gg | 0 }; }
   bcast({ t: 'score', players: sc, ts: MP.teamScore });
   if (MP.mode === 'tdm') { for (const t of [0, 1]) if (MP.teamScore[t] >= MP.limit) hostEndMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + MP.limit + ' kills'); }
+  else if (mpGg()) { if (!ggEnd) mpGgSync(); }
   else if (k && k.kills >= MP.limit) hostEndMatch(k.name + ' reached the kill limit');
 }
 // ---- bots in online matches: the host runs them as Enemies, everyone else sees them as Remotes
@@ -8454,7 +8477,7 @@ function mpSpawnBot(id) {
   const p = MP.players[id]; if (!p) return; const pr = botProfile(+id.slice(4) + 3); pr.T.weapon = p.weapon || pr.T.weapon; pr.T.name = p.name;
   const avoid = [player.pos].concat(remoteList.filter(r => !r.dead).map(r => r.pos), enemies.filter(e => !e.dead).map(e => e.pos)), [x, , z] = dmSpawnPoint(avoid);
   const k = world.nav.nearestFree(x + rand(-2, 2), z + rand(-2, 2), 6), [cx, cz] = k >= 0 ? world.nav.center(k) : [x, z];
-  const e = new Enemy('bot', cx, cz, 1, { T: pr.T, name: p.name, sash: MP.mode === 'tdm' && p.team >= 0 ? TEAMC[p.team] : PCOLORS[p.color % PCOLORS.length], y: 0, faction: MP.mode === 'tdm' && p.team >= 0 ? p.team : hashStr(p.name || id) & 1 }); e.netId = id; e.protT = game.time + 2.5; if (MP.mode === 'tdm') try { laneStart(e); } catch (er) {} e.team = MP.mode === 'tdm' && p.team >= 0 ? p.team : -1; e.bot = true; e.q = 0; enemies.push(e);
+  const e = new Enemy('bot', cx, cz, 1, { T: pr.T, name: p.name, sash: MP.mode === 'tdm' && p.team >= 0 ? TEAMC[p.team] : PCOLORS[p.color % PCOLORS.length], y: 0, faction: MP.mode === 'tdm' && p.team >= 0 ? p.team : hashStr(p.name || id) & 1 }); e.netId = id; e.protT = game.time + 2.5; if (MP.mode === 'tdm') try { laneStart(e); } catch (er) {} e.team = MP.mode === 'tdm' && p.team >= 0 ? p.team : -1; e.bot = true; e.q = 0; enemies.push(e); if (mpGg()) mpGgArm(id);
 }
 function mpBotDied(e, killer, head) {
   const by = killer === PLAYER_T ? MP.myId : killer && killer.netId ? killer.netId : (e.mpAttacker || e.netId);
@@ -8570,17 +8593,17 @@ function mpRespawn() { if (game.potg && game.potg.killcam) endPotg(); game.killc
   player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.yaw = Math.atan2(x, z); // face the map centre
   inv = WEAPONS.map(w => ({ mag: w.mag, res: w.res })); setGloves();
   wst.cur = carry[0]; wst.reloading = false; wst.switchT = 0.3; vmModels.forEach((m, i) => m.g.visible = i === wst.cur);
-  MP.lastAttacker = null; game.deadT = 0;
+  MP.lastAttacker = null; game.deadT = 0; if (mpGg()) { const me = MP.players[MP.myId]; if (me) ggGive({ me: true, gg: me.gg || 0 }); }
 }
 function hostStartMatch() {
   if (!MP.isHost || Object.keys(MP.players).length < 2) return;
   for (const id in MP.players) { MP.players[id].kills = 0; MP.players[id].deaths = 0; }
-  mpAssignTeams(); const msg = { t: 'start', map: MP.map, limit: MP.limit, time: MP.time, hp: MP.health || settings.health, players: MP.players, hostId: MP.myId, mode: MP.mode || 'ffa', obj: MP.mode === 'tdm' ? MP.obj || null : null };
+  mpAssignTeams(); const msg = { t: 'start', map: MP.map, limit: MP.limit, time: MP.time, hp: MP.health || settings.health, players: MP.players, hostId: MP.myId, mode: MP.mode || 'ffa', obj: MP.mode === 'tdm' || (MP.mode === 'ffa' && MP.obj === 'gun') ? MP.obj || null : null };
   bcast(msg); startMatch(msg);
 }
 function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · ' + Object.keys(MP.players || {}).length + ' PLAYERS', () => startMatch(d), clamp(num(d.map, 0), 0, MAPS.length - 1) | 0); }
   sfx.init(); music.stop(); MP.ending = false; if (!MP.isHost && typeof d.hostId === 'string') MP.hostId = d.hostId; if (game.potg) endPotg();
-  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && (d.obj === 'kc' || d.obj === 'dom' || d.obj === 'sd' || d.obj === 'hp') ? d.obj : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
+  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && (d.obj === 'kc' || d.obj === 'dom' || d.obj === 'sd' || d.obj === 'hp') ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
   if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id] && (d.players[id].team === 0 || d.players[id].team === 1)) MP.players[id].team = d.players[id].team;
   MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : 'core';
   for (const id in MP.players) { MP.players[id].kills = 0; MP.players[id].deaths = 0; }
@@ -8591,7 +8614,7 @@ function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · 
   for (const id in MP.players) if (id !== MP.myId && !(MP.isHost && MP.players[id].bot)) remotes.set(id, new Remote(id, MP.players[id]));
   if (MP.mode === 'surv') { Object.assign(game, { wave: 0, queue: [], spawnT: 0, interT: 12, phase: 'inter', score: 0 }); survivalStart(); MP.matchT = 1e9; for (const id in MP.players) Object.assign(MP.players[id], { downs: 0, revives: 0, score: 0 }); }
   MP.botRespawn = []; MP.botDeaths = 0; if (MP.isHost) for (const id in MP.players) if (MP.players[id].bot) mpSpawnBot(id);
-  remoteList = [...remotes.values()]; mpObjReset();
+  remoteList = [...remotes.values()]; mpObjReset(); mpGgStart();
   if (!MP.isHost) connectMesh();
   mpRespawn(); hudCache = {};
   game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock(); $('ping').style.display = 'block';
@@ -8613,7 +8636,7 @@ function endMatchNow(d) {
   if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id]) { MP.players[id].kills = num(d.players[id].kills) | 0; MP.players[id].deaths = num(d.players[id].deaths) | 0; }
   MP.active = false; $('ping').style.display = 'none'; clearRemotes(); grenades.forEach(g => fx.remove(g.mesh)); grenades = [];
   game.state = 'mpover'; if (document.pointerLockElement) document.exitPointerLock();
-  const rows = Object.entries(MP.players).sort((a, b) => b[1].kills - a[1].kills || a[1].deaths - b[1].deaths);
+  const rows = Object.entries(MP.players).sort((a, b) => (mpGg() ? (b[1].gg | 0) - (a[1].gg | 0) : 0) || b[1].kills - a[1].kills || a[1].deaths - b[1].deaths);
   const tdm = MP.mode === 'tdm', [tb, tr] = MP.teamScore || [0, 0], myT = mpTeamOf(PLAYER_T), tRes = tb === tr ? 'draw' : (tb > tr ? 0 : 1) === myT ? 'win' : 'loss';
   const sv = MP.mode === 'surv'; if (sv) rows.sort((a, b) => (b[1].score | 0) - (a[1].score | 0));
   $('mpWinner').textContent = sv ? `SURVIVED ${Math.max(0, game.wave - 1)} WAVE${game.wave === 2 ? '' : 'S'}` : tdm ? (tb === tr ? 'DRAW' : tb > tr ? 'COALITION VICTORY' : 'REPUBLICAN GUARD VICTORY') : rows.length ? `${rows[0][1].name} WINS` : 'MATCH OVER';
@@ -8639,7 +8662,7 @@ function updateMP(dt) {
   const pc = MP.isHost || !me ? 'g' : me.ping < 80 ? 'g' : me.ping < 160 ? 'y' : 'r';
   if (hudCache.pc !== pc) { hudCache.pc = pc; $('ping').className = 'pg ' + pc; }
   for (const r of remoteList) r.update(dt);
-  if (MP.isHost) mpBotsTick(dt); mpObjTick(dt); if (MP.mode === 'surv') { if (MP.isHost) hostCoopTick(dt); coopTick(dt); for (const r of remoteList) if (r.isEnemyNpc && r.dead && r.deadT > 4) removeRemote(r.id); }
+  if (MP.isHost) mpBotsTick(dt); mpObjTick(dt); mpGgTick(); if (MP.mode === 'surv') { if (MP.isHost) hostCoopTick(dt); coopTick(dt); for (const r of remoteList) if (r.isEnemyNpc && r.dead && r.deadT > 4) removeRemote(r.id); }
   MP.sendT -= dt;
   if (MP.sendT <= 0) {
     MP.sendT = 1 / 30;
@@ -8691,7 +8714,7 @@ function initMpUI() {
   $('mpHost').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(false, 0); };
   $('mpHostPub').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(true, 3); };
   $('mpQuick').onclick = quickPlay; $('mpRefresh').onclick = () => refreshPublic();
-  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' ? v : null; MP.mode = MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
+  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' || v === 'gun' ? v : null; MP.mode = v === 'gun' ? 'ffa' : MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
   $('mpBots').onchange = () => { MP.botN = +$('mpBots').value; mpBotDefs(MP.botN); broadcastLobby(); };
   $('mpPublic').onchange = () => { MP.public = $('mpPublic').value === '1'; if (MP.public) pubBeaconStart(); else pubBeaconStop(); };
   $('mpJoinBtn').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); joinLobby($('mpcode').value); };
@@ -9448,5 +9471,5 @@ for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', 
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
 addEventListener('pointerdown', firstTouch); addEventListener('keydown', firstTouch);
 requestAnimationFrame(frame);
-window.__bp = { radarRef: () => radarImg, air: () => Object.keys(AIRM.m), nadeLab: () => ({ throwGrenade, updateGrenades, grenades: () => grenades, enemies: () => enemies }), spawnLab: () => ({ infTurn, ggKill, ggLadder, perksOf, setPerk, STREAKS, damagePlayer, mpHpTick, updatePlayer, updateBotMatch, mpSdTick, mpSdReq, mpSdOnMsg, updateIntro, startOutro, updateOutro, OUTROP, pickSpawn, teamSpawn, combatants, BD, endBotMatchNow, OBJ, objTick, objDropTag, sdPlant, MP, mpObjReset, mpObjTick, mpObjDropTag }), sfgun: () => SFGUN, veh: () => ({ ready: vehReady(), have: Object.keys(VEH.models), built: world && world.vehOK, n: world && world.L.vehicles ? world.L.vehicles.length : 0 }), addDecal: (...a) => addDecal(...a), gradeU: () => composer && composer.grade && composer.grade.uniforms, gdInfo: () => Object.assign({ cs: GD.cs }, GD.last), fireInfo: () => clouds.filter(c => c.fire).map(c => ({ t: +c.t.toFixed(2), gt: +game.time.toFixed(2), st: game.state, flames: c.fl ? c.fl.length : 0, light: fireLight ? +fireLight.intensity.toFixed(1) : 0 })), detonate: (k, x, y, z) => detonate({ kind: k, pos: new V3(x, y, z), owner: "test" }), vmCamRef: () => vmCam, vmSceneRef: () => vmScene, nadeMesh: k => nadeMesh(k), scorchCount: () => scorches.filter(m => m.visible).length, vmLight: () => ({ k: VML.k, lit: VML.lit, sun: vmSun.intensity }), startBotMatch: () => startBotMatch(), gunModels: () => GUNMDL, penetrate: (...a) => penetrate(...a), boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ makeJet, makeHeli, makeUAV, nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer, SURV, KSFX, tabletConfirm: () => tabletConfirm(), careDrop, sentryPlace, dogsRelease, drawRadar: () => drawRadar() }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS, applyAttachments, armsPose, applyCamo }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, setCharWeapon, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
+window.__bp = { radarRef: () => radarImg, air: () => Object.keys(AIRM.m), mpLab: () => ({ hostDeath, mpGgStart, mpGgSync, mpGgTick, mpGg, wst, WEAPONS, game }), nadeLab: () => ({ throwGrenade, updateGrenades, grenades: () => grenades, enemies: () => enemies }), spawnLab: () => ({ infTurn, ggKill, ggLadder, perksOf, setPerk, STREAKS, damagePlayer, mpHpTick, updatePlayer, updateBotMatch, mpSdTick, mpSdReq, mpSdOnMsg, updateIntro, startOutro, updateOutro, OUTROP, pickSpawn, teamSpawn, combatants, BD, endBotMatchNow, OBJ, objTick, objDropTag, sdPlant, MP, mpObjReset, mpObjTick, mpObjDropTag }), sfgun: () => SFGUN, veh: () => ({ ready: vehReady(), have: Object.keys(VEH.models), built: world && world.vehOK, n: world && world.L.vehicles ? world.L.vehicles.length : 0 }), addDecal: (...a) => addDecal(...a), gradeU: () => composer && composer.grade && composer.grade.uniforms, gdInfo: () => Object.assign({ cs: GD.cs }, GD.last), fireInfo: () => clouds.filter(c => c.fire).map(c => ({ t: +c.t.toFixed(2), gt: +game.time.toFixed(2), st: game.state, flames: c.fl ? c.fl.length : 0, light: fireLight ? +fireLight.intensity.toFixed(1) : 0 })), detonate: (k, x, y, z) => detonate({ kind: k, pos: new V3(x, y, z), owner: "test" }), vmCamRef: () => vmCam, vmSceneRef: () => vmScene, nadeMesh: k => nadeMesh(k), scorchCount: () => scorches.filter(m => m.visible).length, vmLight: () => ({ k: VML.k, lit: VML.lit, sun: vmSun.intensity }), startBotMatch: () => startBotMatch(), gunModels: () => GUNMDL, penetrate: (...a) => penetrate(...a), boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ makeJet, makeHeli, makeUAV, nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer, SURV, KSFX, tabletConfirm: () => tabletConfirm(), careDrop, sentryPlace, dogsRelease, drawRadar: () => drawRadar() }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS, applyAttachments, armsPose, applyCamo }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, setCharWeapon, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
 })();

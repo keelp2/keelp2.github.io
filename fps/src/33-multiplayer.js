@@ -136,7 +136,7 @@ function connectMesh() { // each client links directly to every other client (lo
   }
 }
 function mpAssignTeams() { if (MP.mode !== 'tdm') { for (const id in MP.players) delete MP.players[id].team; return; } const ids = Object.keys(MP.players).sort((a, b) => (MP.players[a].bot ? 1 : 0) - (MP.players[b].bot ? 1 : 0)); ids.forEach((id, i) => MP.players[id].team = i % 2); }
-function lobbyMsg() { mpAssignTeams(); return { t: 'lobby', players: MP.players, map: MP.map, limit: MP.limit, time: MP.time, hostId: MP.myId, mode: MP.mode || 'ffa', obj: MP.mode === 'tdm' ? MP.obj || null : null }; }
+function lobbyMsg() { mpAssignTeams(); return { t: 'lobby', players: MP.players, map: MP.map, limit: MP.limit, time: MP.time, hostId: MP.myId, mode: MP.mode || 'ffa', obj: MP.mode === 'tdm' || (MP.mode === 'ffa' && MP.obj === 'gun') ? MP.obj || null : null }; }
 function broadcastLobby() { bcast(lobbyMsg()); renderLobby(); }
 function hostRecv(from, d) {
   if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
@@ -175,7 +175,7 @@ function clientRecv(d) {
     case 'full': setMpStatus(d.why ? String(d.why).slice(0, 80) : 'Lobby unavailable.', true); return;
     case 'lobby': {
       const ps = {}; if (d.players && typeof d.players === 'object') for (const id of Object.keys(d.players).slice(0, 8)) { const p = d.players[id] || {}; ps[id] = { name: cleanName(p.name), tag: cleanTag(p.tag), cls: CLASSES[p.cls] ? p.cls : 'assault', kills: num(p.kills) | 0, deaths: num(p.deaths) | 0, color: num(p.color) | 0, ping: num(p.ping) | 0, bot: p.bot === true && /^bot-\d$/.test(id), team: p.team === 0 || p.team === 1 ? p.team : undefined }; }
-      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa';
+      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null;
       if (!MP.active && game.state !== 'mpover') { setMpStatus(''); mpView('lobby'); } renderLobby(); return;
     }
     case 'start': startMatch(d); return;
@@ -183,7 +183,7 @@ function clientRecv(d) {
     case 'otag': case 'otagx': case 'oflags': if (!MP.isHost) mpObjOnMsg(d); break;
     case 'osd': case 'osdr': case 'osde': if (!MP.isHost) mpSdOnMsg(d); return;
     case 'ohp': if (!MP.isHost) mpHpOnMsg(d); return;
-    case 'score': if (Array.isArray(d.ts)) MP.teamScore = [num(d.ts[0]) | 0, num(d.ts[1]) | 0]; if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id]) { const q = d.players[id], m = MP.players[id]; m.kills = num(q.kills) | 0; m.deaths = num(q.deaths) | 0; m.downs = num(q.downs) | 0; m.revives = num(q.revives) | 0; m.score = num(q.score) | 0; } return;
+    case 'score': if (Array.isArray(d.ts)) MP.teamScore = [num(d.ts[0]) | 0, num(d.ts[1]) | 0]; if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id]) { const q = d.players[id], m = MP.players[id]; m.kills = num(q.kills) | 0; m.deaths = num(q.deaths) | 0; m.downs = num(q.downs) | 0; m.revives = num(q.revives) | 0; m.score = num(q.score) | 0; m.gg = clamp(num(q.gg) | 0, 0, 40); } mpGgSync(); return;
     case 'zdie': handleZDie(d); return;
     case 'wave': handleWave(d); return;
     case 'down': if (r) r.downed = true; addFeed(esc(pname(d.id)) + ' is down — revive them!'); return;
@@ -247,9 +247,11 @@ function hostDeath(d) {
   v.deaths++;
   const k = MP.mode !== 'surv' && typeof d.by === 'string' && d.by !== d.id ? MP.players[d.by] : null; if (k) k.kills++;
   if (MP.mode === 'tdm' && k && k.team !== v.team && k.team >= 0) { if (MP.obj === 'kc') mpObjDropTag(d.id, k.team); else if (MP.obj !== 'dom' && MP.obj !== 'hp' && MP.obj !== 'sd') MP.teamScore[k.team]++; } /* objective modes score elsewhere */
-  const sc = {}; for (const id in MP.players) { const q = MP.players[id]; sc[id] = { kills: q.kills, deaths: q.deaths, downs: q.downs | 0, revives: q.revives | 0, score: q.score | 0 }; }
+  const ggEnd = mpGg() && mpGgDeath(d, k, v);
+  const sc = {}; for (const id in MP.players) { const q = MP.players[id]; sc[id] = { kills: q.kills, deaths: q.deaths, downs: q.downs | 0, revives: q.revives | 0, score: q.score | 0, gg: q.gg | 0 }; }
   bcast({ t: 'score', players: sc, ts: MP.teamScore });
   if (MP.mode === 'tdm') { for (const t of [0, 1]) if (MP.teamScore[t] >= MP.limit) hostEndMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + MP.limit + ' kills'); }
+  else if (mpGg()) { if (!ggEnd) mpGgSync(); }
   else if (k && k.kills >= MP.limit) hostEndMatch(k.name + ' reached the kill limit');
 }
 // ---- bots in online matches: the host runs them as Enemies, everyone else sees them as Remotes
@@ -309,7 +311,7 @@ function mpSpawnBot(id) {
   const p = MP.players[id]; if (!p) return; const pr = botProfile(+id.slice(4) + 3); pr.T.weapon = p.weapon || pr.T.weapon; pr.T.name = p.name;
   const avoid = [player.pos].concat(remoteList.filter(r => !r.dead).map(r => r.pos), enemies.filter(e => !e.dead).map(e => e.pos)), [x, , z] = dmSpawnPoint(avoid);
   const k = world.nav.nearestFree(x + rand(-2, 2), z + rand(-2, 2), 6), [cx, cz] = k >= 0 ? world.nav.center(k) : [x, z];
-  const e = new Enemy('bot', cx, cz, 1, { T: pr.T, name: p.name, sash: MP.mode === 'tdm' && p.team >= 0 ? TEAMC[p.team] : PCOLORS[p.color % PCOLORS.length], y: 0, faction: MP.mode === 'tdm' && p.team >= 0 ? p.team : hashStr(p.name || id) & 1 }); e.netId = id; e.protT = game.time + 2.5; if (MP.mode === 'tdm') try { laneStart(e); } catch (er) {} e.team = MP.mode === 'tdm' && p.team >= 0 ? p.team : -1; e.bot = true; e.q = 0; enemies.push(e);
+  const e = new Enemy('bot', cx, cz, 1, { T: pr.T, name: p.name, sash: MP.mode === 'tdm' && p.team >= 0 ? TEAMC[p.team] : PCOLORS[p.color % PCOLORS.length], y: 0, faction: MP.mode === 'tdm' && p.team >= 0 ? p.team : hashStr(p.name || id) & 1 }); e.netId = id; e.protT = game.time + 2.5; if (MP.mode === 'tdm') try { laneStart(e); } catch (er) {} e.team = MP.mode === 'tdm' && p.team >= 0 ? p.team : -1; e.bot = true; e.q = 0; enemies.push(e); if (mpGg()) mpGgArm(id);
 }
 function mpBotDied(e, killer, head) {
   const by = killer === PLAYER_T ? MP.myId : killer && killer.netId ? killer.netId : (e.mpAttacker || e.netId);
@@ -425,17 +427,17 @@ function mpRespawn() { if (game.potg && game.potg.killcam) endPotg(); game.killc
   player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.yaw = Math.atan2(x, z); // face the map centre
   inv = WEAPONS.map(w => ({ mag: w.mag, res: w.res })); setGloves();
   wst.cur = carry[0]; wst.reloading = false; wst.switchT = 0.3; vmModels.forEach((m, i) => m.g.visible = i === wst.cur);
-  MP.lastAttacker = null; game.deadT = 0;
+  MP.lastAttacker = null; game.deadT = 0; if (mpGg()) { const me = MP.players[MP.myId]; if (me) ggGive({ me: true, gg: me.gg || 0 }); }
 }
 function hostStartMatch() {
   if (!MP.isHost || Object.keys(MP.players).length < 2) return;
   for (const id in MP.players) { MP.players[id].kills = 0; MP.players[id].deaths = 0; }
-  mpAssignTeams(); const msg = { t: 'start', map: MP.map, limit: MP.limit, time: MP.time, hp: MP.health || settings.health, players: MP.players, hostId: MP.myId, mode: MP.mode || 'ffa', obj: MP.mode === 'tdm' ? MP.obj || null : null };
+  mpAssignTeams(); const msg = { t: 'start', map: MP.map, limit: MP.limit, time: MP.time, hp: MP.health || settings.health, players: MP.players, hostId: MP.myId, mode: MP.mode || 'ffa', obj: MP.mode === 'tdm' || (MP.mode === 'ffa' && MP.obj === 'gun') ? MP.obj || null : null };
   bcast(msg); startMatch(msg);
 }
 function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · ' + Object.keys(MP.players || {}).length + ' PLAYERS', () => startMatch(d), clamp(num(d.map, 0), 0, MAPS.length - 1) | 0); }
   sfx.init(); music.stop(); MP.ending = false; if (!MP.isHost && typeof d.hostId === 'string') MP.hostId = d.hostId; if (game.potg) endPotg();
-  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && (d.obj === 'kc' || d.obj === 'dom' || d.obj === 'sd' || d.obj === 'hp') ? d.obj : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
+  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && (d.obj === 'kc' || d.obj === 'dom' || d.obj === 'sd' || d.obj === 'hp') ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
   if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id] && (d.players[id].team === 0 || d.players[id].team === 1)) MP.players[id].team = d.players[id].team;
   MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : 'core';
   for (const id in MP.players) { MP.players[id].kills = 0; MP.players[id].deaths = 0; }
@@ -446,7 +448,7 @@ function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · 
   for (const id in MP.players) if (id !== MP.myId && !(MP.isHost && MP.players[id].bot)) remotes.set(id, new Remote(id, MP.players[id]));
   if (MP.mode === 'surv') { Object.assign(game, { wave: 0, queue: [], spawnT: 0, interT: 12, phase: 'inter', score: 0 }); survivalStart(); MP.matchT = 1e9; for (const id in MP.players) Object.assign(MP.players[id], { downs: 0, revives: 0, score: 0 }); }
   MP.botRespawn = []; MP.botDeaths = 0; if (MP.isHost) for (const id in MP.players) if (MP.players[id].bot) mpSpawnBot(id);
-  remoteList = [...remotes.values()]; mpObjReset();
+  remoteList = [...remotes.values()]; mpObjReset(); mpGgStart();
   if (!MP.isHost) connectMesh();
   mpRespawn(); hudCache = {};
   game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock(); $('ping').style.display = 'block';
@@ -468,7 +470,7 @@ function endMatchNow(d) {
   if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id]) { MP.players[id].kills = num(d.players[id].kills) | 0; MP.players[id].deaths = num(d.players[id].deaths) | 0; }
   MP.active = false; $('ping').style.display = 'none'; clearRemotes(); grenades.forEach(g => fx.remove(g.mesh)); grenades = [];
   game.state = 'mpover'; if (document.pointerLockElement) document.exitPointerLock();
-  const rows = Object.entries(MP.players).sort((a, b) => b[1].kills - a[1].kills || a[1].deaths - b[1].deaths);
+  const rows = Object.entries(MP.players).sort((a, b) => (mpGg() ? (b[1].gg | 0) - (a[1].gg | 0) : 0) || b[1].kills - a[1].kills || a[1].deaths - b[1].deaths);
   const tdm = MP.mode === 'tdm', [tb, tr] = MP.teamScore || [0, 0], myT = mpTeamOf(PLAYER_T), tRes = tb === tr ? 'draw' : (tb > tr ? 0 : 1) === myT ? 'win' : 'loss';
   const sv = MP.mode === 'surv'; if (sv) rows.sort((a, b) => (b[1].score | 0) - (a[1].score | 0));
   $('mpWinner').textContent = sv ? `SURVIVED ${Math.max(0, game.wave - 1)} WAVE${game.wave === 2 ? '' : 'S'}` : tdm ? (tb === tr ? 'DRAW' : tb > tr ? 'COALITION VICTORY' : 'REPUBLICAN GUARD VICTORY') : rows.length ? `${rows[0][1].name} WINS` : 'MATCH OVER';
@@ -494,7 +496,7 @@ function updateMP(dt) {
   const pc = MP.isHost || !me ? 'g' : me.ping < 80 ? 'g' : me.ping < 160 ? 'y' : 'r';
   if (hudCache.pc !== pc) { hudCache.pc = pc; $('ping').className = 'pg ' + pc; }
   for (const r of remoteList) r.update(dt);
-  if (MP.isHost) mpBotsTick(dt); mpObjTick(dt); if (MP.mode === 'surv') { if (MP.isHost) hostCoopTick(dt); coopTick(dt); for (const r of remoteList) if (r.isEnemyNpc && r.dead && r.deadT > 4) removeRemote(r.id); }
+  if (MP.isHost) mpBotsTick(dt); mpObjTick(dt); mpGgTick(); if (MP.mode === 'surv') { if (MP.isHost) hostCoopTick(dt); coopTick(dt); for (const r of remoteList) if (r.isEnemyNpc && r.dead && r.deadT > 4) removeRemote(r.id); }
   MP.sendT -= dt;
   if (MP.sendT <= 0) {
     MP.sendT = 1 / 30;
@@ -546,7 +548,7 @@ function initMpUI() {
   $('mpHost').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(false, 0); };
   $('mpHostPub').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(true, 3); };
   $('mpQuick').onclick = quickPlay; $('mpRefresh').onclick = () => refreshPublic();
-  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' ? v : null; MP.mode = MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
+  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' || v === 'gun' ? v : null; MP.mode = v === 'gun' ? 'ffa' : MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
   $('mpBots').onchange = () => { MP.botN = +$('mpBots').value; mpBotDefs(MP.botN); broadcastLobby(); };
   $('mpPublic').onchange = () => { MP.public = $('mpPublic').value === '1'; if (MP.public) pubBeaconStart(); else pubBeaconStop(); };
   $('mpJoinBtn').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); joinLobby($('mpcode').value); };

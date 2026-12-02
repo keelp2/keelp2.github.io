@@ -283,6 +283,6 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 ### #111 Audit: more CoD staples
 - [x] 1. Claymore (lethal, unlocks at level 4) — planted at your feet facing where you look; arms after 1.2 s, two red tripwire lasers, an enemy inside the 2.6 m ~50° fan with a clear line clicks it and it blasts forward (190 dmg, 4.2 m) 0.25 s later; max 2 out, lasts 2 min; works online (yaw sent with the throw), buyable in the Survival armory — verified headless (lands, arms, kills a bot stepping in front) and on screen
 - [x] 2. Map & mode vote between bot matches — the results screen ends with VOTE FOR THE NEXT MATCH: a new map in the same mode, a new map in a new mode, or RANDOM (map thumbnails), bots vote over the 15 s timer, ties are drawn at random, then the winning match loads straight away (BACK TO MENU still leaves); verified headless (vote, tie-break, next match starts in the chosen map/mode) and on screen
-- [ ] 3. Gun Game online (host-run ladder like Hardpoint)
+- [x] 3. Gun Game online — lobby Mode picker offers Gun Game (FFA + obj 'gun'); the host moves each player's rung on every death (a knife kill sets the victim back), sends it with the scores, ends the match on a knife kill at the top; each client arms itself from its rung (also on respawn), the host arms its bots; HUD chip, YOUR GUN n/13, leader and results sorted by rung (host path smoke-tested: climb, set back, win)
 - [ ] 4. Infected online (host-run)
 - [ ] 5. Verify Hardcore UAV brings the minimap back on screen
