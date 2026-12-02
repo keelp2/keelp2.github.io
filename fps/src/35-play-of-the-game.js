@@ -131,7 +131,7 @@ function startOutro(res, why, done) {
   if (game.state === 'paused') { game.state = 'play'; showScreen(null); }
   game.outro = { t: 0, res, done, from: null }; mouseL = mouseR = false; for (const k in keys) keys[k] = false; nadeExit && nadeExit();
   $('outroTitle').textContent = res === 'win' ? 'VICTORY' : res === 'draw' ? 'DRAW' : 'DEFEAT'; $('outroWhy').textContent = why || ''; $('outroov').className = 'on ' + res;
-  music.stop(); setTimeout(() => music.play(res === 'win' ? 'win' : 'lose'), 250); sfx.play(res === 'win' ? 'go' : 'cd'); rumble(0.5, 0.5, 400);
+  music.stop(); setTimeout(() => music.play(res === 'win' ? 'win' : 'lose'), 250); try { voMatch(res === 'win' ? 'win' : res === 'draw' ? '' : 'loss'); } catch (e) {} sfx.play(res === 'win' ? 'go' : 'cd'); rumble(0.5, 0.5, 400);
 }
 function updateOutro(dt) {
   const O = game.outro; O.t += dt;

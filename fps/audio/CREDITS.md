@@ -27,3 +27,13 @@ All CC BY (credit required), from OpenGameArt.org. Converted to MP3, loudness-no
 | `deploy.mp3` | [Battle March - Epic Orchestral Music Loop](https://opengameart.org/content/battle-march-epic-orchestral-music-loop) (short version, faded) | PlayOnLoop.com | CC BY |
 | `victory.mp3` | [Dream Raid (Cinematic Action Soundtrack)](https://opengameart.org/content/dream-raid-cinematic-action-soundtrack), Part I — the closing 24 s | Matthew Pablo (www.matthewpablo.com) | CC BY |
 | `defeat.mp3` | [Dream Raid (Cinematic Action Soundtrack)](https://opengameart.org/content/dream-raid-cinematic-action-soundtrack), Part I — the opening 24 s, faded | Matthew Pablo (www.matthewpablo.com) | CC BY |
+
+## Voice lines (`audio/vo/`)
+
+Recorded voice acting by **VoiceBosch** (SoundBiter SFX library), licensed **CC BY-SA 4.0** — these trimmed/normalised clips stay under CC BY-SA 4.0. Source packs on OpenGameArt.org:
+
+| Files | Pack |
+|---|---|
+| `r_*.mp3` (radio announcer: UAV/chopper/care package/air support/objective lines…) | [RADIO SOLDIER - Video Game Announcer](https://opengameart.org/content/radio-soldier-video-game-announcer) |
+| `g_*.mp3` (first blood, revenge, double tap, kill confirmed, victory, mission failed…) | [GRENADIER - Video Game Announcer](https://opengameart.org/content/grenadier-video-game-announcer) |
+| `p_1…22.mp3` (pain / death grunts) | [DAMAGE SOUNDS (Male) - Audio Pack](https://opengameart.org/content/damage-sounds-male-audio-pack) |
