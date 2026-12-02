@@ -248,6 +248,8 @@ const sfx = {
       case 'fallhurt': N({ dur: 0.12, f: 400, f2: 80, g: 0.9 }); N({ dur: 0.05, type: 'bandpass', f: 1600, q: 2, g: 0.6, delay: 0.02 }); T({ type: 'sawtooth', f: 180, f2: 110, dur: 0.28, g: 0.12, delay: 0.05, a: 0.02 }); T({ f: 70, f2: 40, dur: 0.3, g: 0.6 }); break;
       case 'cd': T({ type: 'square', f: 660, dur: 0.12, g: 0.12 }); T({ type: 'sine', f: 110, f2: 70, dur: 0.25, g: 0.35 }); break;
       case 'go': T({ type: 'square', f: 990, dur: 0.35, g: 0.12 }); T({ type: 'sawtooth', f: 220, dur: 0.6, g: 0.12, a: 0.02 }); T({ type: 'sawtooth', f: 330, dur: 0.6, g: 0.1, a: 0.02 }); N({ dur: 0.5, f: 2000, f2: 200, g: 0.4 }); break;
+      case 'cdtick': T({ type: 'sine', f: 150, f2: 95, dur: 0.16, g: 0.32 }); N({ dur: 0.025, type: 'bandpass', f: 1800, q: 3, g: 0.1 }); T({ type: 'sine', f: 55, f2: 42, dur: 0.45, g: 0.38, delay: 0.01 }); break; /* match countdown: a soft, deep clock 'tock' with a sub thud (CoD-style), no beeps */
+      case 'cdhit': T({ type: 'sine', f: 72, f2: 30, dur: 1.6, g: 0.7 }); N({ dur: 0.9, f: 1400, f2: 90, g: 0.45 }); T({ type: 'triangle', f: 98, f2: 49, dur: 1.0, g: 0.16, a: 0.01 }); N({ dur: 0.05, type: 'bandpass', f: 2400, q: 1.2, g: 0.12 }); break; /* GO: one cinematic low impact */
       case 'pin': N({ dur: 0.05, type: 'bandpass', f: 3800, q: 6, g: 0.45 }); T({ type: 'triangle', f: 2400, f2: 1800, dur: 0.08, g: 0.08, delay: 0.03 }); N({ dur: 0.04, type: 'bandpass', f: 2600, q: 5, g: 0.3, delay: 0.12 }); break;
       case 'tick': N({ dur: 0.015, type: 'bandpass', f: 3000, q: 8, g: 0.12 }); break;
       case 'jump': N({ dur: 0.08, f: 900, f2: 300, g: 0.12 }); break;

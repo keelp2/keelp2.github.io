@@ -131,7 +131,7 @@ function startOutro(res, why, done) {
   if (game.state === 'paused') { game.state = 'play'; showScreen(null); }
   game.outro = { t: 0, res, done, from: null }; mouseL = mouseR = false; for (const k in keys) keys[k] = false; nadeExit && nadeExit();
   $('outroTitle').textContent = res === 'win' ? 'VICTORY' : res === 'draw' ? 'DRAW' : 'DEFEAT'; $('outroWhy').textContent = why || ''; $('outroov').className = 'on ' + res;
-  music.stop(); setTimeout(() => music.play(res === 'win' ? 'win' : 'lose'), 250); try { voMatch(res === 'win' ? 'win' : res === 'draw' ? '' : 'loss'); } catch (e) {} sfx.play(res === 'win' ? 'go' : 'cd'); rumble(0.5, 0.5, 400);
+  music.stop(); setTimeout(() => music.play(res === 'win' ? 'win' : 'lose'), 250); try { voMatch(res === 'win' ? 'win' : res === 'draw' ? '' : 'loss'); } catch (e) {} sfx.play('cdhit', { vol: res === 'win' ? 1 : 0.7 }); rumble(0.5, 0.5, 400);
 }
 function cutFade(v, ease) { const f = $('cutfade'); if (!f) return; f.style.transition = ease ? 'opacity .5s ease-out' : 'none'; f.style.opacity = v; }
 function updateOutro(dt) {
@@ -183,6 +183,7 @@ const _bz = (a, b, c, d, t) => { const u = 1 - t; return new V3().addScaledVecto
 function updateIntro(dt0) {
   const I = game.intro; if (!I) { game.introT = 0; return; }
   const loading = $('loading').classList.contains('on'), dt = loading ? 0 : Math.min(dt0, 1 / 20); // hold until the loading screen is gone
+  if (!loading && !I.mus) { I.mus = true; try { music.play('start'); } catch (e) {} } /* CoD: the spawn theme swells as the deploy shot starts and carries through the countdown */
   for (const e of enemies) if (!e.dead && !e.outroHold && e.mixer && e.group) { if (e.spawnT > 0) { e.spawnT = 0; e.group.scale.set(1, 1, 1); } e.group.position.copy(e.pos); e.group.rotation.y = e.yaw; animChar(e, dt, 0, 0); } /* the AI is paused during the intro: everyone else idles instead of standing in their bind pose */
   if (I.sqT < I.sq) { I.sqT += dt; game.introT = I.dur + I.sq - I.sqT; $('ifade').style.opacity = clamp(1 - smooth(0, 0.5, I.sqT), 0, 1).toFixed(3); introSquadCam(I, dt); if (I.sqT >= I.sq) { for (const e of I.squad) e.outroHold = null; I.showAvatar = false; } return; }
   I.t += dt; game.introT = I.dur - I.t; const P = player, fx = -Math.sin(I.yaw), fz = -Math.cos(I.yaw), rx = Math.cos(I.yaw), rz = -Math.sin(I.yaw);
@@ -207,7 +208,7 @@ function updateIntro(dt0) {
     camera.fov = lerp(52, settings.fov, smooth(0.55, 1, k)); I.showAvatar = camera.position.distanceTo(eye) > 1.5;
   } else { I.showAvatar = false; if (camera.fov !== settings.fov) camera.fov = settings.fov; updateCamera(dt); if ($('introov').className !== 'on cd') { $('introov').className = 'on cd'; $('hud').classList.remove('cine'); } }
   camera.updateProjectionMatrix(); sky.position.copy(camera.position);
-  const n = Math.ceil(I.dur - I.t - 0.35); if (I.t > I.glide && n !== I.last && n >= 0 && n <= 3) { I.last = n; const el = $('introCount'); el.textContent = n > 0 ? n : 'GO'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx.play(n > 0 ? 'cd' : 'go'); if (n === 0) rumble(0.4, 0.4, 200); }
+  const n = Math.ceil(I.dur - I.t - 0.35); if (I.t > I.glide && n !== I.last && n >= 0 && n <= 3) { I.last = n; const el = $('introCount'); el.textContent = n > 0 ? n : 'GO'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx.play(n > 0 ? 'cdtick' : 'cdhit', { vol: n > 0 ? 0.8 : 1 }); if (n === 0) rumble(0.4, 0.4, 200); }
   if (I.t >= I.dur) { game.introT = 0; game.intro = null; $('introov').className = ''; $('hud').classList.remove('cine'); $('ifade').style.opacity = 0; }
 }
 const MAPLOC = { 'OLD QUARTER': 'North Africa · old town', BAZAAR: 'Middle East · market district', CROSSROADS: 'Eastern Europe · city centre', 'FREIGHT YARD': 'Black Sea coast · container port', FIREBASE: 'Central Asia · forward operating base', MERIDIAN: 'Mediterranean coast · harbour town', OASIS: 'Arabian Peninsula · caravan route', MILLBROOK: 'Northern Europe · river valley', 'SALVAGE YARD': 'Industrial outskirts · scrapyard', LOCKSIDE: 'Northern Europe · canal district', REFINERY: 'Caspian coast · oil refinery', HAMRA: 'Arabian Peninsula · mountain village', 'SALT DOCKS': 'Persian Gulf · container port, night' };
@@ -231,7 +232,7 @@ function deploy(label, fn, mi) {
   $('ldloc').textContent = MAPLOC[m.name] || m.tag || ''; $('ldobj').textContent = ldObjective(label);
   $('ldtip').textContent = pick(TIPS); const fill = $('ldfill'), pct = $('ldpct'); fill.style.transition = 'none'; fill.style.width = '0%'; pct.textContent = ''; L.classList.remove('fade'); L.classList.add('on');
   const stg = $('ldstage'), show = f => { fill.style.width = (f * 100).toFixed(1) + '%'; pct.textContent = Math.round(f * 100) + '%'; if (stg) stg.textContent = f < 0.3 ? 'Streaming weapon models' : f < 0.6 ? 'Loading operators & vehicles' : f < 0.85 ? 'Building the map' : f < 1 ? 'Compiling shaders' : 'Deploying'; };
-  try { ldCard(); } catch (e) {} try { music.play('start'); } catch (e) {} /* the deploy sting plays over the loading screen */
+  try { ldCard(); } catch (e) {} /* the deploy theme now starts with the deploy cinematic (updateIntro), not over the loading screen */
   const t0 = performance.now(), cap = /MULTIPLAYER/.test(label) ? 2500 : 8000; // never hold a match hostage to a slow download
   requestAnimationFrame(() => { fill.style.transition = ''; const wait = () => { const a = ldAssets(); show(0.08 + 0.62 * a);
     if (a < 1 && performance.now() - t0 < cap) return setTimeout(wait, 120);

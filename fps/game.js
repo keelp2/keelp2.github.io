@@ -573,6 +573,8 @@ const sfx = {
       case 'fallhurt': N({ dur: 0.12, f: 400, f2: 80, g: 0.9 }); N({ dur: 0.05, type: 'bandpass', f: 1600, q: 2, g: 0.6, delay: 0.02 }); T({ type: 'sawtooth', f: 180, f2: 110, dur: 0.28, g: 0.12, delay: 0.05, a: 0.02 }); T({ f: 70, f2: 40, dur: 0.3, g: 0.6 }); break;
       case 'cd': T({ type: 'square', f: 660, dur: 0.12, g: 0.12 }); T({ type: 'sine', f: 110, f2: 70, dur: 0.25, g: 0.35 }); break;
       case 'go': T({ type: 'square', f: 990, dur: 0.35, g: 0.12 }); T({ type: 'sawtooth', f: 220, dur: 0.6, g: 0.12, a: 0.02 }); T({ type: 'sawtooth', f: 330, dur: 0.6, g: 0.1, a: 0.02 }); N({ dur: 0.5, f: 2000, f2: 200, g: 0.4 }); break;
+      case 'cdtick': T({ type: 'sine', f: 150, f2: 95, dur: 0.16, g: 0.32 }); N({ dur: 0.025, type: 'bandpass', f: 1800, q: 3, g: 0.1 }); T({ type: 'sine', f: 55, f2: 42, dur: 0.45, g: 0.38, delay: 0.01 }); break; /* match countdown: a soft, deep clock 'tock' with a sub thud (CoD-style), no beeps */
+      case 'cdhit': T({ type: 'sine', f: 72, f2: 30, dur: 1.6, g: 0.7 }); N({ dur: 0.9, f: 1400, f2: 90, g: 0.45 }); T({ type: 'triangle', f: 98, f2: 49, dur: 1.0, g: 0.16, a: 0.01 }); N({ dur: 0.05, type: 'bandpass', f: 2400, q: 1.2, g: 0.12 }); break; /* GO: one cinematic low impact */
       case 'pin': N({ dur: 0.05, type: 'bandpass', f: 3800, q: 6, g: 0.45 }); T({ type: 'triangle', f: 2400, f2: 1800, dur: 0.08, g: 0.08, delay: 0.03 }); N({ dur: 0.04, type: 'bandpass', f: 2600, q: 5, g: 0.3, delay: 0.12 }); break;
       case 'tick': N({ dur: 0.015, type: 'bandpass', f: 3000, q: 8, g: 0.12 }); break;
       case 'jump': N({ dur: 0.08, f: 900, f2: 300, g: 0.12 }); break;
@@ -7281,7 +7283,7 @@ function updatePlayer(dt) {
   if (P.jumpBuf > 0 && P.coyote > 0) {
     P.vel.y = 7.4 * cls().jump; P.jumpBuf = 0; P.coyote = 0; P.onGround = false;
     if (P.sliding) { P.sliding = false; P.slideCD = 0.3; }
-    sfx.play('jump'); if (Math.random() < 0.3) sfx.voice('effort', { self: true, pitch: settings.vpitch || 120, vol: 0.5 });
+    sfx.play('jump');
   }
   // pads
   if (P.onGround && P.ground && P.ground.pad) {
@@ -8390,7 +8392,7 @@ function announce(line, key, gap = 2.2) { if (!settings.announcer || !line || !w
   if (now - ANN.last < gap && ANN.q.length < 2) { ANN.q.push(line); return; } annSay(line); }
 /* ---- recorded voice lines (VoiceBosch's SoundBiter packs, CC BY-SA 4.0 — audio/CREDITS.md): radio announcer, match calls and pain grunts ---- */
 const VO_FILES = ['r_air_support_inbound', 'r_artillery_strike_inbound', 'r_care_package_inbound', 'r_enemy_chopper_down', 'r_enemy_helicopter_inbound', 'r_enemy_on_the_move', 'r_enemy_uav_overhead', 'r_entering_hostile_territory', 'r_fire_at_will', 'r_good_work_soldier', 'r_hold_your_position', 'r_hostiles_inbound', 'r_mission_accomplished', 'r_objective_lost', 'r_objective_secured', 'r_secure_the_perimeter', 'r_tango_down', 'r_target_neutralized', 'r_were_losing_ground', 'r_were_under_attack',
-  'g_first_blood', 'g_revenge', 'g_double_tap', 'g_kill_streak', 'g_kill_confirmed', 'g_mission_failed', 'g_mission_complete', 'g_enemy_down', 'g_team_deathmatch', 'g_deathmatch', 'g_victory', ...Array.from({ length: 22 }, (_, i) => 'p_' + (i + 1))];
+  ...Array.from({ length: 22 }, (_, i) => 'p_' + (i + 1))];
 const VO = { buf: {}, req: false };
 function voLoad() { if (VO.req || !sfx.ok()) return; VO.req = true; for (const n of VO_FILES) fetch('audio/vo/' + n + '.mp3?v=1').then(r => r.ok ? r.arrayBuffer() : null).then(a => a && sfx.ctx.decodeAudioData(a)).then(b => { if (b) VO.buf[n] = b; }).catch(() => {}); }
 function voPlay(n, o = {}) { voLoad(); const b = VO.buf[n]; if (!b || !sfx.ok()) return false; const c = sfx.ctx, src = c.createBufferSource(), g = c.createGain(); src.buffer = b; src.playbackRate.value = o.rate || 1; let node = src;
@@ -8415,11 +8417,17 @@ function annMatchTick(dt) { annTick(); if (game.state !== 'play') return; const 
   const lead = a > b ? 1 : a < b ? -1 : 0; if (lead && lead !== annBeat.lead && a + b >= 4) announce(lead > 0 ? "We're winning." : "We're losing.", 'lead' + lead); annBeat.lead = lead; }
 
 /* match calls (Grenadier pack) and recorded pain grunts replacing the synthesised ones */
-{ const _medal = medal; medal = function (name, ...a) { const r = _medal(name, ...a); try { if (settings.announcer) { const k = { 'FIRST BLOOD': 'g_first_blood', 'REVENGE': 'g_revenge', 'DOUBLE KILL': 'g_double_tap' }[name]; if (k) voPlay(k, { vol: 0.9, delay: 0.25 }); } } catch (e) {} return r; }; }
-{ const _m2 = showMsg; showMsg = function (h, p, t) { _m2(h, p, t); try { if (settings.announcer && h === 'KILL CONFIRMED') voPlay('g_kill_confirmed', { vol: 0.85 }); } catch (e) {} }; }
-function voMatch(kind) { try { if (!settings.announcer) return; voLoad(); if (kind === 'start') voPlay(pick(['r_entering_hostile_territory', 'r_fire_at_will']), { radio: true, vol: 0.9, delay: 0.6 }); else if (kind === 'win') voPlay(pick(['g_victory', 'g_mission_complete', 'r_mission_accomplished']), { vol: 0.95, delay: 0.4 }); else if (kind === 'loss') voPlay('g_mission_failed', { vol: 0.95, delay: 0.4 }); } catch (e) {} }
-{ const _v = sfx.voice.bind(sfx); sfx.voice = function (kind, o = {}) { if (kind === 'effort' && VO.buf.p_3) { voPlay('p_' + (2 + Math.floor(Math.random() * 4)), { rate: 1.15, vol: (o.vol === undefined ? 1 : o.vol) * 0.35, pos: o.self ? null : o.pos }); return; } /* throws: a short recorded grunt, not the synth */
-  if (kind === 'pain' || kind === 'hurt' || kind === 'death') { voLoad(); const n = 'p_' + (1 + Math.floor(Math.random() * 22)); if (VO.buf[n]) { const rate = clamp((o.pitch || 120) / 120, 0.82, 1.3) * (kind === 'death' ? 0.92 : 1); voPlay(n, { rate, vol: (o.vol === undefined ? 1 : o.vol) * (kind === 'pain' ? 0.75 : 0.95), pos: o.self ? null : o.pos }); return; } } return _v(kind, o); }; }
+/* CoD has no arena announcer shouting medals ("FIRST BLOOD!"): medals and kill-confirms are silent text; only the faction radio operator talks (streaks, match status) */
+function voMatch(kind) { try { if (!settings.announcer) return; voLoad(); if (kind === 'start') voPlay(pick(['r_entering_hostile_territory', 'r_fire_at_will', 'r_secure_the_perimeter']), { radio: true, vol: 0.85, delay: 0.6 }); else if (kind === 'win') voPlay(pick(['r_mission_accomplished', 'r_good_work_soldier']), { radio: true, vol: 0.9, delay: 0.5 }); } catch (e) {} } /* a loss is left to the music, like CoD */
+/* Soldier voices, CoD-restrained: no grunt on every hit or jump. Only the short, low clips are used; pain at most every ~1.6 s per source and only
+   sometimes; deaths are brief and quieter; throws get a quiet exhale. Dogs (high pitch) keep their own synth bark, never a human grunt. */
+const VO_SHORT = ['p_15', 'p_16', 'p_7', 'p_9', 'p_11', 'p_13', 'p_2', 'p_14', 'p_19', 'p_20', 'p_6', 'p_1', 'p_17', 'p_3'], VO_PAINT = new Map();
+{ const _v = sfx.voice.bind(sfx); sfx.voice = function (kind, o = {}) { if ((o.pitch || 120) >= 180) return _v(kind, o);
+  if (kind === 'effort') { if (!o.self || Math.random() < 0.5) { voLoad(); const n = pick(VO_SHORT.slice(0, 7)); if (VO.buf[n]) voPlay(n, { rate: 1.1, vol: (o.vol === undefined ? 1 : o.vol) * 0.2, pos: o.self ? null : o.pos }); } return; }
+  if (kind === 'pain' || kind === 'hurt' || kind === 'death') { voLoad(); const key = o.self ? 'me' : o.pos ? Math.round(o.pos.x) + ',' + Math.round(o.pos.z) : '?', now = performance.now();
+    if (kind !== 'death') { if (now - (VO_PAINT.get(key) || 0) < 1600 || Math.random() < 0.45) return; VO_PAINT.set(key, now); if (VO_PAINT.size > 64) VO_PAINT.clear(); }
+    const n = pick(VO_SHORT); if (VO.buf[n]) { const rate = clamp((o.pitch || 120) / 120, 0.88, 1.15) * (kind === 'death' ? 0.95 : 1); voPlay(n, { rate, vol: (o.vol === undefined ? 1 : o.vol) * (kind === 'death' ? 0.5 : 0.4), pos: o.self ? null : o.pos }); } return; }
+  return _v(kind, o); }; }
 // ============================================================ FLOW
 function showScreen(id) { for (const s of ['menu', 'pause', 'over', 'armory', 'mp', 'mpover']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === null || id === 'pause'); if (id) setTimeout(syncSpins, 0); }
 function survivalStart() { // MW3-style: pistol + knife, one frag, $500 — everything else is bought on the map
@@ -9389,7 +9397,7 @@ function startOutro(res, why, done) {
   if (game.state === 'paused') { game.state = 'play'; showScreen(null); }
   game.outro = { t: 0, res, done, from: null }; mouseL = mouseR = false; for (const k in keys) keys[k] = false; nadeExit && nadeExit();
   $('outroTitle').textContent = res === 'win' ? 'VICTORY' : res === 'draw' ? 'DRAW' : 'DEFEAT'; $('outroWhy').textContent = why || ''; $('outroov').className = 'on ' + res;
-  music.stop(); setTimeout(() => music.play(res === 'win' ? 'win' : 'lose'), 250); try { voMatch(res === 'win' ? 'win' : res === 'draw' ? '' : 'loss'); } catch (e) {} sfx.play(res === 'win' ? 'go' : 'cd'); rumble(0.5, 0.5, 400);
+  music.stop(); setTimeout(() => music.play(res === 'win' ? 'win' : 'lose'), 250); try { voMatch(res === 'win' ? 'win' : res === 'draw' ? '' : 'loss'); } catch (e) {} sfx.play('cdhit', { vol: res === 'win' ? 1 : 0.7 }); rumble(0.5, 0.5, 400);
 }
 function cutFade(v, ease) { const f = $('cutfade'); if (!f) return; f.style.transition = ease ? 'opacity .5s ease-out' : 'none'; f.style.opacity = v; }
 function updateOutro(dt) {
@@ -9441,6 +9449,7 @@ const _bz = (a, b, c, d, t) => { const u = 1 - t; return new V3().addScaledVecto
 function updateIntro(dt0) {
   const I = game.intro; if (!I) { game.introT = 0; return; }
   const loading = $('loading').classList.contains('on'), dt = loading ? 0 : Math.min(dt0, 1 / 20); // hold until the loading screen is gone
+  if (!loading && !I.mus) { I.mus = true; try { music.play('start'); } catch (e) {} } /* CoD: the spawn theme swells as the deploy shot starts and carries through the countdown */
   for (const e of enemies) if (!e.dead && !e.outroHold && e.mixer && e.group) { if (e.spawnT > 0) { e.spawnT = 0; e.group.scale.set(1, 1, 1); } e.group.position.copy(e.pos); e.group.rotation.y = e.yaw; animChar(e, dt, 0, 0); } /* the AI is paused during the intro: everyone else idles instead of standing in their bind pose */
   if (I.sqT < I.sq) { I.sqT += dt; game.introT = I.dur + I.sq - I.sqT; $('ifade').style.opacity = clamp(1 - smooth(0, 0.5, I.sqT), 0, 1).toFixed(3); introSquadCam(I, dt); if (I.sqT >= I.sq) { for (const e of I.squad) e.outroHold = null; I.showAvatar = false; } return; }
   I.t += dt; game.introT = I.dur - I.t; const P = player, fx = -Math.sin(I.yaw), fz = -Math.cos(I.yaw), rx = Math.cos(I.yaw), rz = -Math.sin(I.yaw);
@@ -9465,7 +9474,7 @@ function updateIntro(dt0) {
     camera.fov = lerp(52, settings.fov, smooth(0.55, 1, k)); I.showAvatar = camera.position.distanceTo(eye) > 1.5;
   } else { I.showAvatar = false; if (camera.fov !== settings.fov) camera.fov = settings.fov; updateCamera(dt); if ($('introov').className !== 'on cd') { $('introov').className = 'on cd'; $('hud').classList.remove('cine'); } }
   camera.updateProjectionMatrix(); sky.position.copy(camera.position);
-  const n = Math.ceil(I.dur - I.t - 0.35); if (I.t > I.glide && n !== I.last && n >= 0 && n <= 3) { I.last = n; const el = $('introCount'); el.textContent = n > 0 ? n : 'GO'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx.play(n > 0 ? 'cd' : 'go'); if (n === 0) rumble(0.4, 0.4, 200); }
+  const n = Math.ceil(I.dur - I.t - 0.35); if (I.t > I.glide && n !== I.last && n >= 0 && n <= 3) { I.last = n; const el = $('introCount'); el.textContent = n > 0 ? n : 'GO'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx.play(n > 0 ? 'cdtick' : 'cdhit', { vol: n > 0 ? 0.8 : 1 }); if (n === 0) rumble(0.4, 0.4, 200); }
   if (I.t >= I.dur) { game.introT = 0; game.intro = null; $('introov').className = ''; $('hud').classList.remove('cine'); $('ifade').style.opacity = 0; }
 }
 const MAPLOC = { 'OLD QUARTER': 'North Africa · old town', BAZAAR: 'Middle East · market district', CROSSROADS: 'Eastern Europe · city centre', 'FREIGHT YARD': 'Black Sea coast · container port', FIREBASE: 'Central Asia · forward operating base', MERIDIAN: 'Mediterranean coast · harbour town', OASIS: 'Arabian Peninsula · caravan route', MILLBROOK: 'Northern Europe · river valley', 'SALVAGE YARD': 'Industrial outskirts · scrapyard', LOCKSIDE: 'Northern Europe · canal district', REFINERY: 'Caspian coast · oil refinery', HAMRA: 'Arabian Peninsula · mountain village', 'SALT DOCKS': 'Persian Gulf · container port, night' };
@@ -9489,7 +9498,7 @@ function deploy(label, fn, mi) {
   $('ldloc').textContent = MAPLOC[m.name] || m.tag || ''; $('ldobj').textContent = ldObjective(label);
   $('ldtip').textContent = pick(TIPS); const fill = $('ldfill'), pct = $('ldpct'); fill.style.transition = 'none'; fill.style.width = '0%'; pct.textContent = ''; L.classList.remove('fade'); L.classList.add('on');
   const stg = $('ldstage'), show = f => { fill.style.width = (f * 100).toFixed(1) + '%'; pct.textContent = Math.round(f * 100) + '%'; if (stg) stg.textContent = f < 0.3 ? 'Streaming weapon models' : f < 0.6 ? 'Loading operators & vehicles' : f < 0.85 ? 'Building the map' : f < 1 ? 'Compiling shaders' : 'Deploying'; };
-  try { ldCard(); } catch (e) {} try { music.play('start'); } catch (e) {} /* the deploy sting plays over the loading screen */
+  try { ldCard(); } catch (e) {} /* the deploy theme now starts with the deploy cinematic (updateIntro), not over the loading screen */
   const t0 = performance.now(), cap = /MULTIPLAYER/.test(label) ? 2500 : 8000; // never hold a match hostage to a slow download
   requestAnimationFrame(() => { fill.style.transition = ''; const wait = () => { const a = ldAssets(); show(0.08 + 0.62 * a);
     if (a < 1 && performance.now() - t0 < cap) return setTimeout(wait, 120);

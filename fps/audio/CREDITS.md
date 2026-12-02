@@ -35,5 +35,4 @@ Recorded voice acting by **VoiceBosch** (SoundBiter SFX library), licensed **CC 
 | Files | Pack |
 |---|---|
 | `r_*.mp3` (radio announcer: UAV/chopper/care package/air support/objective lines…) | [RADIO SOLDIER - Video Game Announcer](https://opengameart.org/content/radio-soldier-video-game-announcer) |
-| `g_*.mp3` (first blood, revenge, double tap, kill confirmed, victory, mission failed…) | [GRENADIER - Video Game Announcer](https://opengameart.org/content/grenadier-video-game-announcer) |
 | `p_1…22.mp3` (pain / death grunts) | [DAMAGE SOUNDS (Male) - Audio Pack](https://opengameart.org/content/damage-sounds-male-audio-pack) |

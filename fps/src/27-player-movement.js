@@ -90,7 +90,7 @@ function updatePlayer(dt) {
   if (P.jumpBuf > 0 && P.coyote > 0) {
     P.vel.y = 7.4 * cls().jump; P.jumpBuf = 0; P.coyote = 0; P.onGround = false;
     if (P.sliding) { P.sliding = false; P.slideCD = 0.3; }
-    sfx.play('jump'); if (Math.random() < 0.3) sfx.voice('effort', { self: true, pitch: settings.vpitch || 120, vol: 0.5 });
+    sfx.play('jump');
   }
   // pads
   if (P.onGround && P.ground && P.ground.pad) {
