@@ -496,6 +496,7 @@ function explosion(p, radius, dmg, owner) { game.nadeDmg = game.lastNadeKill = t
 // how much of a body a blast can reach: rays to feet, chest and head. Solid walls stop it almost entirely; partial cover helps
 function blastExposure(p, x, y, z, h) { let n = 0; for (const t of [0.25, 0.55, 0.9]) if (los(p.x, p.y + 0.25, p.z, x, y + h * t, z)) n++; return n === 0 ? 0.08 : 0.4 + 0.6 * n / 3; }
 function explosion0(p, radius, dmg, owner) {
+  try { doorsBlast(p, radius); } catch (e) {}
   potgEvent('boom', { p: [p.x, p.y, p.z] });
   spawnBoom(p, radius * 0.75);
   sparks.burst(p.x, p.y, p.z, 50, 12, 1, 0.6, 0.2, 0.7, 0.6);

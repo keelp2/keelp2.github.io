@@ -103,3 +103,27 @@ function mashBuild(L, group) { const S = (L._balc || []).filter(b => b.mash); if
   const LI = new THREE.InstancedMesh(lat, lm, S.length), WI = new THREE.InstancedMesh(sg, wm, S.length), Y = new V3(0, 1, 0), mtx = new THREE.Matrix4(), q = new THREE.Quaternion();
   S.forEach((b, i) => { q.setFromAxisAngle(Y, b.yaw); mtx.compose(new V3(b.x, b.y + 0.55, b.z), q, new V3(1, 1, 1)); LI.setMatrixAt(i, mtx); WI.setMatrixAt(i, mtx); });
   for (const I of [LI, WI]) { I.castShadow = true; I.receiveShadow = true; I.computeBoundingSphere(); group.add(I); } }
+
+/* ---------- swinging doors (CoD MW style): every door opening gets a planked door hung on its frame. They start ajar or open (so routes stay open)
+   and swing away from whoever walks into them — you, bots, remote players — and blasts throw them wide. Visual only (no collision, bullets pass),
+   all doors in one instanced mesh so they cost a single draw call. ---------- */
+const DOORS = { list: [], mesh: null };
+let _doorTex = null;
+function doorTex() { if (_doorTex) return _doorTex; const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#6b4a2e'; g.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 5; i++) { const x = i * 25.6; g.fillStyle = `hsl(28,${30 + (i * 7) % 12}%,${22 + (i * 13) % 8}%)`; g.fillRect(x + 1, 0, 24, 256); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 0, 1.5, 256); for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x + 2 + Math.random() * 20, Math.random() * 256, 1, 20 + Math.random() * 60); } }
+  g.fillStyle = '#4a3220'; g.fillRect(0, 30, 128, 14); g.fillRect(0, 212, 128, 14); g.fillStyle = '#2a2a2a'; g.fillRect(104, 120, 14, 8); /* braces and the handle */
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return _doorTex = t; }
+function doorsBuild(L, group) { DOORS.list = []; if (DOORS.mesh && DOORS.mesh.parent) DOORS.mesh.parent.remove(DOORS.mesh); DOORS.mesh = null; const D = L._doors || []; if (!D.length) return;
+  const geo = new THREE.BoxGeometry(1, 1, 0.05); geo.translate(0.5, 0.5, 0); const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: doorTex(), roughness: 0.85 }), D.length); m.castShadow = true; m.receiveShadow = true;
+  let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  D.forEach((d, i) => { const w = d.b - d.a - 0.04, h = Math.min(2.2, d.y1 - d.y0 - 0.03), base = d.ax === 'x' ? 0 : -Math.PI / 2, side = R() < 0.5 ? -1 : 1;
+    const hx = d.ax === 'x' ? d.a + 0.02 : d.c, hz = d.ax === 'x' ? d.c : d.a + 0.02; DOORS.list.push({ hx, hy: d.y0 + 0.02, hz, w, h, base, th: side * (1.1 + R() * 0.5), v: 0, i }); }); /* hinge at one jamb; 63–92° open */
+  m.frustumCulled = false; group.add(m); DOORS.mesh = m; doorsWrite(true); }
+const _dM = new THREE.Matrix4(), _dQ = new THREE.Quaternion(), _dS = new THREE.Vector3(), _dP = new THREE.Vector3(), _dY = new THREE.Vector3(0, 1, 0);
+function doorsWrite(all) { const m = DOORS.mesh; if (!m) return; let ch = false; for (const d of DOORS.list) { if (!all && !d.dirty) continue; d.dirty = false; ch = true; _dQ.setFromAxisAngle(_dY, d.base + d.th); _dS.set(d.w, d.h, 1); _dP.set(d.hx, d.hy, d.hz); _dM.compose(_dP, _dQ, _dS); m.setMatrixAt(d.i, _dM); } if (ch) m.instanceMatrix.needsUpdate = true; }
+function doorsTick(dt) { if (!DOORS.mesh || !DOORS.list.length) return; const movers = []; if (player.alive) movers.push(player.pos); for (const e of enemies) if (!e.dead) movers.push(e.pos); for (const r of remoteList) if (!r.dead) movers.push(r.pos);
+  for (const d of DOORS.list) { let push = 0; for (const p of movers) { const dx = p.x - d.hx, dz = p.z - d.hz; if (dx * dx + dz * dz > (d.w + 0.6) ** 2 || Math.abs(p.y - d.hy) > 2) continue;
+      const a = Math.atan2(-dz, dx) - d.base, la = d.th; let diff = Math.atan2(Math.sin(a - la), Math.cos(a - la)); const r = Math.hypot(dx, dz); if (r < d.w + 0.4 && Math.abs(diff) < 0.55) push += (diff > 0 ? -1 : 1) * (0.55 - Math.abs(diff)) * 9; } /* the leaf swings away from whoever is pressing on it */
+    if (push) d.v += push * dt * 6; d.v *= Math.exp(-dt * 5); if (Math.abs(d.v) > 0.002) { d.th = clamp(d.th + d.v * dt, -1.75, 1.75); if (Math.abs(d.th) >= 1.75) d.v *= -0.3; d.dirty = true; } }
+  doorsWrite(false); }
+function doorsBlast(p, r) { for (const d of DOORS.list) { const dx = d.hx - p.x, dz = d.hz - p.z, q = Math.hypot(dx, dz); if (q < r + 1.5) { d.v += (d.th >= 0 ? 1 : -1) * 6 * (1 - q / (r + 1.5)); d.dirty = true; } } }

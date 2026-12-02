@@ -391,7 +391,7 @@ function wallZ2(L, z0, z1, x, th, y0, h, ops, m) {
 }
 const D2 = c => ({ c, w: 1.8, y0: 0, y1: 2.5 }), W2 = c => ({ c, w: 1.8, y0: 0.75, y1: 2.8 }); // windows: 1.95 m tall, sill at hip height: vault straight through standing
 /* a door opening: timber casing with a head trim on both faces and a worn stone threshold (visual only: nothing to trip on) */
-function doorFrame(L, ax, a, b, c, th, y0, y1) { if (b - a > 2.6 || y1 - y0 < 1.8) return; const d = th / 2 + 0.05, VF = { col: false };
+function doorFrame(L, ax, a, b, c, th, y0, y1) { if (b - a > 2.6 || y1 - y0 < 1.8) return; const d = th / 2 + 0.05, VF = { col: false }; (L._doors || (L._doors = [])).push({ ax, a, b, c, y0, y1 }); /* a swinging door hangs in it (08a doorsBuild) */
   const bx = (u0, yy0, u1, yy1, e0, e1, m) => ax === 'x' ? L.box(u0, yy0, c + e0, u1, yy1, c + e1, m, VF) : L.box(c + e0, yy0, u0, c + e1, yy1, u1, m, VF);
   for (const sd of [-1, 1]) { const e0 = sd < 0 ? -d : th / 2, e1 = sd < 0 ? -th / 2 : d; bx(a - 0.11, y0, a, y1 + 0.11, e0, e1, 'wood'); bx(b, y0, b + 0.11, y1 + 0.11, e0, e1, 'wood'); bx(a - 0.16, y1 + 0.11, b + 0.16, y1 + 0.2, sd < 0 ? -d - 0.03 : th / 2, sd < 0 ? -th / 2 : d + 0.03, 'wood'); }
   bx(a - 0.05, y0, b + 0.05, y0 + 0.04, -d - 0.12, d + 0.12, 'stone'); }
