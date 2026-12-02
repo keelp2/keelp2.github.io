@@ -51,10 +51,10 @@ function updateCamera(dt) {
   { const ac = -160 * camPunch.x - 14 * camPunch.v; camPunch.v += ac * dt; camPunch.x += camPunch.v * dt; }
   vm.sprint = damp(vm.sprint, P.sprinting ? 1 : 0, 10, dt); vm.tac = damp(vm.tac || 0, P.tacT > 0 && P.sprinting ? 1 : 0, 9, dt);
   { const M = P.mantle, tgt = M ? Math.sin(Math.min(1, M.t / M.dur) * Math.PI) : 0; vm.mant = damp(vm.mant || 0, tgt, 18, dt); } /* mantle: the gun swings down and out of the way while your free hand plants on the ledge */
-  const sw = (1 - a * 0.9);
+  const sw = (1 - a * 0.9) * (P.mounted ? 0.25 : 1); vm.mnt = damp(vm.mnt || 0, P.mounted ? 1 : 0, 10, dt);
   const idle = (1 - Math.min(1, bobAmt)) * (1 - a), it = game.time; /* standing still: a slow breathing drift */
   let x = lerp(hip[0], ap[0], a) + vm.swayX * sw + Math.sin(P.bob) * 0.012 * bobAmt * sw + vm.mx * sw + Math.sin(it * 0.9) * 0.0016 * idle;
-  let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05 + vm.tac * 0.07 - vm.mant * 0.11 + vm.vy * sw + Math.sin(it * 1.4) * 0.0012 * idle - Math.abs(vm.adsArc) * 0.06;
+  let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05 + vm.tac * 0.07 - vm.mnt * 0.008 - vm.mant * 0.11 + vm.vy * sw + Math.sin(it * 1.4) * 0.0012 * idle - Math.abs(vm.adsArc) * 0.06;
   const vmM = vmModels[wst.cur], pull = pipOn && vmM && vmM.pipEye !== undefined ? Math.max(0, -(ap[2] - vmM.pipEye) - 0.075) : 0; /* ACOG: bring the eyepiece to 7.5 cm from the eye (never past it), so the magnified lens fills much of the screen */
   let z = lerp(hip[2], ap[2] + pull, a) + vm.kick * 0.06 + vm.mz * sw;
   let rx = vm.kick * 0.12 * (1 - a * 0.6) - vm.sprint * 0.25 + vm.tac * 1.25 - vm.mant * 0.55 - vm.swayY * 1.2 * sw + vm.vy * 1.5 * sw, ry = vm.sprint * 0.55 + vm.swayX * 2 * sw, rz = vm.sprint * 0.25 + vm.mant * 0.7 + P.tilt * 2 + vm.swayX * 1.4 * sw + vm.mx * 2.2 * sw + Math.sin(P.bob * 0.5) * 0.018 * bobAmt * sw + vm.adsArc; /* roll into turns and strafes; a figure-8 walk */

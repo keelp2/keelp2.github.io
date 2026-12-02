@@ -265,3 +265,4 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 ### #110 Audit: CoD staples still missing
 - [x] 1. Ladders — `L.ladder()` (rails + rungs) and a climb mechanic: walk into one facing it to grab on, forward/back climbs, jump lets go, at the top you step onto the roof; HAMRA (block roofs over the market and square) and SALT DOCKS (warehouse roof over the south yard). Bots don't use them, so roofs are player routes
 - [x] 2. Tactical sprint — double-tap sprint while running (double-click L3 on a pad): 3 s at 9.4 m/s (sprint is 7.8) with the gun tipped up and a wider FOV, then a 6 s recharge and a 1.5× slower sprint-to-fire
+- [x] 3. Weapon mounting — aiming while still with a ledge at gun height in front (chest-high cover standing, waist-high walls crouched, window sills) mounts the gun: recoil, kick and yaw kick drop to 45%, sway to 25%, the gun settles onto the edge; "MOUNTED" cue

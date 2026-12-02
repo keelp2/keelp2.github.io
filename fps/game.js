@@ -6441,12 +6441,13 @@ function fire() {
   if (MP.active && firstEnd) netSend({ t: 'shot', a: v3a(muzzleW), b: v3a(firstEnd), w: w.id, s: w.supp ? 1 : 0 });
   // recoil
   const climb = 1 + Math.min(wst.consec, 10) * 0.05;
-  const kk = w.kick * climb * lerp(1, 0.75, wst.ads) * (player.crouch > 0.5 ? 0.8 : 1);
+  const mk = player.mounted ? 0.45 : 1; /* mounted on a ledge: the gun barely climbs */
+  const kk = w.kick * climb * lerp(1, 0.75, wst.ads) * (player.crouch > 0.5 ? 0.8 : 1) * mk;
   recoil.p += kk * 0.7; player.pitch = clamp(player.pitch + kk * 0.3, -1.5, 1.5);
-  const vk = (w.vkick || 1) * (1 - wst.ads * 0.35) * (player.crouch > 0.5 ? 0.85 : 1); // spring-driven weapon kick: back, up, random roll
+  const vk = (w.vkick || 1) * (1 - wst.ads * 0.35) * (player.crouch > 0.5 ? 0.85 : 1) * mk; // spring-driven weapon kick: back, up, random roll
   spring.v[0] += 1.5 * vk; spring.v[1] += 10 * vk; spring.v[2] += rand(-2.5, 2.5) * vk; spring.v[3] += rand(-6, 6) * vk; camPunch.v += rand(-0.6, 0.6) * vk;
   if (w.bolt) wst.boltT = 60 / w.rpm;
-  recoil.y += (w.pattern ? w.pattern[(wst.consec - 1) % w.pattern.length] + rand(-0.2, 0.2) : rand(-1, 1)) * w.kickYaw; vm.kick = Math.min(vm.kick + (w.id === 'shotgun' || w.id === 'dmr' ? 1 : 0.55), 1.4);
+  recoil.y += (w.pattern ? w.pattern[(wst.consec - 1) % w.pattern.length] + rand(-0.2, 0.2) : rand(-1, 1)) * w.kickYaw * mk; vm.kick = Math.min(vm.kick + (w.id === 'shotgun' || w.id === 'dmr' ? 1 : 0.55), 1.4);
   wst.bloom = Math.min(w.maxBloom, wst.bloom + w.bloom);
   wst.fireCD += 60 / (w.burst ? w.burstRpm : w.rpm);
   if (w.id === 'shotgun') { wst.pumpT = 0.45; setTimeout(() => sfx.play('pump', { vol: 0.8 }), 280); }
@@ -6476,6 +6477,10 @@ function updateWeapon(dt) {
   if (wst.swingT > 0) { meleeLock(dt); if (wst.hitStop > 0) wst.hitStop -= dt; else wst.swingT -= dt; if (!wst.swingHit && (wst.swingDur || w.swing) - wst.swingT >= (wst.hitAtT || w.hitAt)) { wst.swingHit = true; meleeHit(w); } } // brief hit-stop on contact sells the impact
   if (wst.quick && wst.switchT <= 0) { if (wst.quick === 1 && w.melee) { wst.quick = 2; meleeSwing(); } else if (wst.quick === 2 && wst.swingT <= 0) { wst.quick = false; switchTo(wst.quickFrom); wst.switchT = Math.min(wst.switchT, 0.16); } }
   if (wst.boltT > 0) { const b0 = wst.boltT; wst.boltT -= dt; const m = vmModels[wst.cur]; if (b0 > 0.75 && wst.boltT <= 0.75) sfx.play('bolt'); if (b0 > 0.55 && wst.boltT <= 0.55 && m) ejectCasing(m); }
+  { const P = player; P.mountT = (P.mountT || 0) - dt; if (P.mountT <= 0) { P.mountT = 0.1; const was = P.mounted; P.mounted = false; /* weapon mount: aiming over a ledge, sill or crate edge while standing still */
+      if (wst.ads > 0.75 && P.onGround && !P.sliding && Math.hypot(P.vel.x, P.vel.z) < 0.6 && !w.melee && !w.launcher) { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), f = new V3(fx, 0, fz), e = camera.position, lo = new V3(e.x, e.y - 0.32, e.z), hi = new V3(e.x, e.y + 0.04, e.z);
+        const h1 = raycast(lo, f, 0.9, false), h2 = raycast(hi, f, 1.3, false); P.mounted = h1.t < 0.9 && h2.t >= 1.3; }
+      if (P.mounted && !was) { sfx.play('mtap', { vol: 0.5 }); showHint('MOUNTED', '#cfd8e0'); } } }
   const adsWanted = !w.melee && wst.boltT <= 0.2 && (settings.adsToggle ? wst.adsOn : mouseR) && !player.sprinting && wst.switchT <= 0 && !(wst.reloading && !w.shell) && player.alive;
   wst.ads = damp(wst.ads, adsWanted ? 1 : 0, w.adsSpeed * 1.4, dt);
   if (wst.ads < 0.01 && !adsWanted) wst.ads = 0;
@@ -6913,10 +6918,10 @@ function updateCamera(dt) {
   { const ac = -160 * camPunch.x - 14 * camPunch.v; camPunch.v += ac * dt; camPunch.x += camPunch.v * dt; }
   vm.sprint = damp(vm.sprint, P.sprinting ? 1 : 0, 10, dt); vm.tac = damp(vm.tac || 0, P.tacT > 0 && P.sprinting ? 1 : 0, 9, dt);
   { const M = P.mantle, tgt = M ? Math.sin(Math.min(1, M.t / M.dur) * Math.PI) : 0; vm.mant = damp(vm.mant || 0, tgt, 18, dt); } /* mantle: the gun swings down and out of the way while your free hand plants on the ledge */
-  const sw = (1 - a * 0.9);
+  const sw = (1 - a * 0.9) * (P.mounted ? 0.25 : 1); vm.mnt = damp(vm.mnt || 0, P.mounted ? 1 : 0, 10, dt);
   const idle = (1 - Math.min(1, bobAmt)) * (1 - a), it = game.time; /* standing still: a slow breathing drift */
   let x = lerp(hip[0], ap[0], a) + vm.swayX * sw + Math.sin(P.bob) * 0.012 * bobAmt * sw + vm.mx * sw + Math.sin(it * 0.9) * 0.0016 * idle;
-  let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05 + vm.tac * 0.07 - vm.mant * 0.11 + vm.vy * sw + Math.sin(it * 1.4) * 0.0012 * idle - Math.abs(vm.adsArc) * 0.06;
+  let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05 + vm.tac * 0.07 - vm.mnt * 0.008 - vm.mant * 0.11 + vm.vy * sw + Math.sin(it * 1.4) * 0.0012 * idle - Math.abs(vm.adsArc) * 0.06;
   const vmM = vmModels[wst.cur], pull = pipOn && vmM && vmM.pipEye !== undefined ? Math.max(0, -(ap[2] - vmM.pipEye) - 0.075) : 0; /* ACOG: bring the eyepiece to 7.5 cm from the eye (never past it), so the magnified lens fills much of the screen */
   let z = lerp(hip[2], ap[2] + pull, a) + vm.kick * 0.06 + vm.mz * sw;
   let rx = vm.kick * 0.12 * (1 - a * 0.6) - vm.sprint * 0.25 + vm.tac * 1.25 - vm.mant * 0.55 - vm.swayY * 1.2 * sw + vm.vy * 1.5 * sw, ry = vm.sprint * 0.55 + vm.swayX * 2 * sw, rz = vm.sprint * 0.25 + vm.mant * 0.7 + P.tilt * 2 + vm.swayX * 1.4 * sw + vm.mx * 2.2 * sw + Math.sin(P.bob * 0.5) * 0.018 * bobAmt * sw + vm.adsArc; /* roll into turns and strafes; a figure-8 walk */
