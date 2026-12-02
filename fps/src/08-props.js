@@ -1353,14 +1353,14 @@ function buildHamra(L) {
     // power position: two-storey house on the square (windows over the well, the arch and the orchard edge)
     H2(6, 5, 9, 8, { m: 'plasterA', roofM: 'sandstone', flat: true, doors: { s: [10.5], e: [9] } });
     // blocks between the lanes, cut by cross-alleys at x 15..18 (north) and x 22..26 (south)
-    SO(18, 7, 32, 13, 6, 'sandstone', { roof: false }); SO(8, -13, 22, -8, 5.5, 'plasterB', { roof: false }); SO(26, -13, 34, -8, 6.5, 'sandstone');
+    SO(19, 7, 32, 13, 6, 'sandstone', { roof: false }); SO(8, -13, 22, -8, 5.5, 'plasterB', { roof: false }); SO(26, -13, 34, -8, 6.5, 'sandstone');
     // NORTH lane: market street with stalls both sides and a covered arch passage
     BK(18, 15, 6, 6, { e: [18], w: [18] }, 'sandstone');
     for (const [x, z, ry] of [[9, 16.5, 0], [12, 26.5, Math.PI], [28, 26.5, Math.PI], [31, 16.5, 0], [36, 25, Math.PI]]) { L.prop('stall', mx(x), 0, z, 1, { ry, c: awn[Math.floor(R() * awn.length)] }); L.B(mx(x), z, 2.4, 1.2, 1.0, 0, 'planks').noRender = true; }
     crates(L, mx(14), 22, 1); L.prop('cart', mx(25), 0, 21.5, 1); L.B(mx(25), 21.5, 2.4, 1.3, 1.1, 0, 'planks').noRender = true;
     for (const x of [8, 22, 34]) L.prop('laundry', mx(x), 4.3 + R() * 0.8, 13.2, 1, { ex: mx(1.5), ez: 16.5 });
     // MID lane: the square's edge — low walls, a burnt car, sandbags facing the well
-    sandbags(L, mx(5), -3.5, 3, 'z'); L.B(mx(13), -2.5, 3, 0.6, 1.0, 0, 'stonewall'); car(L, mx(23), -2, 0, true); crates(L, mx(30), 3, 2); L.B(mx(19), 3.5, 0.6, 2.6, 1.0, 0, 'stonewall');
+    sandbags(L, mx(5), -3.5, 3, 'z'); L.B(mx(29), -5.5, 0.6, 2.6, 1.9, 0, 'stonewall'); L.B(mx(17), 1.5, 0.6, 2.4, 1.9, 0, 'stonewall'); crates(L, mx(28), 2.5, 1); L.prop('cart', mx(20), 0, -5.5, 1); L.B(mx(20), -5.5, 2.4, 1.3, 1.1, 0, 'planks').noRender = true; /* head-high walls stagger the square so spawn exits don't duel down it */ L.B(mx(13), -2.5, 3, 0.6, 1.0, 0, 'stonewall'); car(L, mx(23), -2, 0, true); crates(L, mx(30), 3, 2); L.B(mx(19), 3.5, 0.6, 2.6, 1.0, 0, 'stonewall');
     // SOUTH lane: orchard terraces — low walls with gaps, trees, a pump shed
     for (const [x0, x1, z] of [[4, 12, -18], [16, 24, -18], [8, 18, -23], [22, 30, -23], [30, 36, -18]]) { const [a, b] = X(x0, x1); L.box(a, 0, z - 0.3, b, 0.95, z + 0.3, 'stonewall'); }
     for (const [x, z] of [[6, -20.5], [14, -25.5], [20, -20.5], [27, -26], [34, -21]]) L.prop('palm', mx(x), 0, z, 0.75 + R() * 0.25);
