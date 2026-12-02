@@ -202,6 +202,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   if (hud.blood > 0 || hud.bloodOn) { hud.blood = Math.max(0, (hud.blood || 0) - dt * 0.6); const bo = $('bloodov'); if (bo) bo.style.opacity = String(Math.min(0.6, hud.blood)); hud.bloodOn = hud.blood > 0; }
   if (hud.flashT > 0 || hud.flashOn) { hud.flashT = Math.max(0, hud.flashT - dt); const fo = $('flashov'); fo.style.opacity = String(Math.min(1, hud.flashT / 1.3)); hud.flashOn = hud.flashT > 0; }
   try { abilityVMTick(); } catch (e) {}
+  if (!(game.time < hud.ksPosT)) { hud.ksPosT = game.time + 0.5; const kt = $('kstrack'), am = $('ammo'); if (kt && am && am.offsetHeight) { const b = Math.round(am.offsetHeight + 30) + 'px'; if (kt.style.bottom !== b) kt.style.bottom = b; } } /* keep the streak tiles clear of the weapon / ammo block at any size */
   { const F = player.abFx, el = $('abov'); if (F && F.t > 0 && player.alive) { F.t -= dt; const u = Math.max(0, F.t / F.t0); el.className = 'ab ' + F.k; el.style.opacity = String(F.k === 'stim' ? (0.35 + 0.35 * Math.max(0, Math.sin(game.time * 7.5))) * Math.min(1, u * 3) : u); } else if (el.style.opacity !== '0') el.style.opacity = '0'; } /* ability feedback overlay */
   { const k = player.alive ? stunK() : 0; if (k > 0 || hud.stunOn) { $('stunov').style.opacity = String(k * 0.9); hud.stunOn = k > 0; } }
   { const lo = { lethal: eqKind('lethal'), tactical: eqKind('tactical') }, n = player.grenades | 0, t = player.tacticals | 0;
