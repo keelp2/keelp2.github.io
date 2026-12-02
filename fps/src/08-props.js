@@ -1353,7 +1353,7 @@ function buildHamra(L) {
     // power position: two-storey house on the square (windows over the well, the arch and the orchard edge)
     H2(6, 5, 9, 8, { m: 'plasterA', roofM: 'sandstone', flat: true, doors: { s: [10.5], e: [9] } });
     // blocks between the lanes, cut by cross-alleys at x 15..18 (north) and x 22..26 (south)
-    SO(19, 7, 32, 13, 6, 'sandstone', { roof: false }); SO(8, -13, 22, -8, 5.5, 'plasterB', { roof: false }); SO(26, -13, 34, -8, 6.5, 'sandstone');
+    SO(19, 7, 32, 13, 6, 'sandstone', { roof: false }); L.ladder(mx(27), 7, 0, -1, 0, 6); /* a ladder to the block roof: overlooks the market street and the square, open from both */ SO(8, -13, 22, -8, 5.5, 'plasterB', { roof: false }); SO(26, -13, 34, -8, 6.5, 'sandstone');
     // NORTH lane: market street with stalls both sides and a covered arch passage
     BK(18, 15, 6, 6, { e: [18], w: [18] }, 'sandstone');
     for (const [x, z, ry] of [[9, 16.5, 0], [12, 26.5, Math.PI], [28, 26.5, Math.PI], [31, 16.5, 0], [36, 25, Math.PI]]) { L.prop('stall', mx(x), 0, z, 1, { ry, c: awn[Math.floor(R() * awn.length)] }); L.B(mx(x), z, 2.4, 1.2, 1.0, 0, 'planks').noRender = true; }
@@ -1402,7 +1402,7 @@ function buildSaltDocks(L) {
     container(L, mx(33), -8.5, 6.1, 'x', 1, cc()); crates(L, mx(17), -2, 1); sandbags(L, mx(28), -3, 3, 'z');
     for (const [x, z] of [[16, 13], [29, -13], [38, 3]]) L.prop('lantern', mx(x), 0, z, 1);
     // SOUTH lane: two warehouses in a chain, doors lined up, racking inside
-    BK(6, -32, 14, 12, { n: [10, 16], e: [-26], w: [-26] }, 'metalwall'); BK(24, -32, 14, 12, { n: [31], e: [-26], w: [-26] }, 'metalwall');
+    BK(6, -32, 14, 12, { n: [10, 16], e: [-26], w: [-26] }, 'metalwall'); BK(24, -32, 14, 12, { n: [31], e: [-26], w: [-26] }, 'metalwall'); L.ladder(mx(27), -20, 0, 1, 0, 3.5); /* ladder up the warehouse front: a roof over the south yard */
     for (const [x, z] of [[13, -28], [13, -24], [31, -29]]) L.B(mx(x), z, 4, 0.9, 2.4, 0, 'metal'); crates(L, mx(9), -23.5, 1); crates(L, mx(35), -23, 2);
     container(L, mx(16), -16.5, 6.1, 'x', 1, cc()); L.B(mx(40), -12, 1.15, 0.65, 0.9, 0, 'metal').generator = true;
   }

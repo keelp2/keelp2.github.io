@@ -6,6 +6,11 @@ class LevelBuilder {
     (o.col === false ? this.decor : this.boxes).push(b); return b;
   }
   B(cx, cz, w, d, h, y = 0, m = 'wall', o) { return this.box(cx - w / 2, y, cz - d / 2, cx + w / 2, y + h, cz + d / 2, m, o); }
+  ladder(x, z, nx, nz, y0, y1, w = 0.6) { /* a climbable ladder against the wall face at (x,z) whose outward normal is (nx,nz): rails + rungs, visual only; the player climbs it (see ladderTick) */
+    const VF = { col: false }, ox = x + nx * 0.1, oz = z + nz * 0.1, rx = -nz, rz = nx;
+    for (const s of [-1, 1]) { const cx = ox + rx * s * w / 2, cz = oz + rz * s * w / 2; this.box(cx - 0.03, y0, cz - 0.03, cx + 0.03, y1 + 0.9, cz + 0.03, 'metal', VF); }
+    for (let y = y0 + 0.3; y < y1 + 0.05; y += 0.3) { const a = ox - rx * w / 2, b = ox + rx * w / 2, c = oz - rz * w / 2, d = oz + rz * w / 2; this.box(Math.min(a, b) - 0.015, y - 0.015, Math.min(c, d) - 0.015, Math.max(a, b) + 0.015, y + 0.015, Math.max(c, d) + 0.015, 'metal', VF); }
+    (this.ladders || (this.ladders = [])).push({ x, z, nx, nz, y0, y1, w }); }
   stairs(x, z, dir, w, h0, h1, run, m = 'metal', strict = false) {
     { const fx0 = dir === 'px' ? x : dir === 'nx' ? x - run : x - w / 2, fx1 = dir === 'px' ? x + run : dir === 'nx' ? x : x + w / 2, fz0 = dir === 'pz' ? z : dir === 'nz' ? z - run : z - w / 2, fz1 = dir === 'pz' ? z + run : dir === 'nz' ? z : z + w / 2, e = 0.05;
       const hit = b => b.x0 < fx1 - e && b.x1 > fx0 + e && b.z0 < fz1 - e && b.z1 > fz0 + e; // never build a staircase through another one (or, strict, through anything at its foot)

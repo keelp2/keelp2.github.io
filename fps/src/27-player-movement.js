@@ -5,12 +5,25 @@ function accelerate(wx, wz, wishspeed, accel, cap, dt) {
   const a = Math.min(accel * wishspeed * dt, add);
   player.vel.x += a * wx; player.vel.z += a * wz;
 }
+function ladderTick(P, fwd, dt) { /* CoD ladders: walk into one facing it to grab on; forward climbs, back descends, jump lets go; at the top you step onto the roof */
+  const Ls = world && world.L.ladders; if (!Ls || !Ls.length || P.mantle) { P.onLadder = null; return false; } let l = P.onLadder;
+  if (!l) { if (fwd <= 0) return false; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    for (const q of Ls) { const dx = P.pos.x - q.x, dz = P.pos.z - q.z, along = dx * q.nx + dz * q.nz, lat = Math.abs(-dx * q.nz + dz * q.nx); if (along > -0.05 && along < 0.8 && lat < q.w / 2 + 0.15 && P.pos.y > q.y0 - 0.3 && P.pos.y < q.y1 - 0.2 && -(fx * q.nx + fz * q.nz) > 0.35) { l = q; break; } }
+    if (!l) return false; P.onLadder = l; P.ladY = P.pos.y; }
+  if (keys.Space) { P.onLadder = null; P.vel.set(l.nx * 3, 2.5, l.nz * 3); P.onGround = false; return false; }
+  const lat = -(P.pos.x - l.x) * l.nz + (P.pos.z - l.z) * l.nx; P.pos.x = l.x + l.nx * 0.42 - l.nz * lat * 0.9; P.pos.z = l.z + l.nz * 0.42 + l.nx * lat * 0.9;
+  P.vel.set(0, 0, 0); P.sprinting = false; P.sliding = false; P.pos.y += fwd * 2.6 * dt; P.onGround = false;
+  if (Math.abs(P.pos.y - P.ladY) > 0.3) { P.ladY = P.pos.y; try { sfx.step('metal', { near: true, vol: 0.5, gait: 'walk' }); } catch (e) {} }
+  if (P.pos.y <= l.y0) { P.pos.y = l.y0; if (fwd < 0) { P.onLadder = null; P.onGround = true; } return true; }
+  if (P.pos.y >= l.y1 - 0.05) { P.onLadder = null; P.mantle = { a: P.pos.clone(), b: new V3(l.x - l.nx * 0.85, l.y1 + 0.02, l.z - l.nz * 0.85), t: 0, dur: 0.4, peak: l.y1 + 0.35 }; }
+  return true; }
 function updatePlayer(dt) {
   const P = player;
   if (game.outro && P.alive) { P.vel.x *= 0.85; P.vel.z *= 0.85; P.sprinting = false; moveBody(P, dt); return; }
   if (!P.alive) { P.vel.x *= 0.9; P.vel.z *= 0.9; P.stepSmooth = 0; moveBody(P, dt); return; }
   let fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); if (PRED.on || game.nukeEnd) fwd = str = 0; /* your body waits while you fly the missile */
   if (gp.on && (gp.mx || gp.my)) { fwd = -gp.my; str = gp.mx; }
+  if (ladderTick(P, fwd, dt)) return;
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const wmag = Math.min(1, Math.hypot(wx, wz)); const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
   const crouchKey = !!(keys.KeyC || (kbLocked && keys.ControlLeft));
