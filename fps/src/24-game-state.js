@@ -54,7 +54,16 @@ function statEnd(mode, result, deaths) { // result: 'win' | 'loss' | 'draw' | 'r
 }
 const RANKS = ['RECRUIT', 'PRIVATE', 'CORPORAL', 'SERGEANT', 'STAFF SERGEANT', 'LIEUTENANT', 'CAPTAIN', 'MAJOR', 'COLONEL', 'GENERAL'];
 function rankName(l) { return RANKS[Math.min(RANKS.length - 1, Math.floor((l - 1) / 10))]; }
-function emblem(l, size = 44) { // evolves every level: tier colour per 10 levels, chevrons within the tier, stars at the top
+/* Prestige (CoD): from level 30 you can reset to level 1 for a prestige badge (10 in all); you keep every unlock */
+const PRESTIGE_AT = 30, PRESTIGE_MAX = 10, prestigeN = () => Math.min(PRESTIGE_MAX, STATS.prestige | 0);
+function prestigeEmblem(p, size) { const C = [['#3a1010', '#ff5a4a'], ['#3a2a08', '#ffc040'], ['#0a2a3a', '#6ae0ff'], ['#2a0a3a', '#d080ff'], ['#0a3a1a', '#6aff9a'], ['#3a3a3a', '#ffffff']][Math.min(5, Math.floor((p - 1) / 2))];
+  let g = `<circle cx="50" cy="51" r="44" fill="${C[0]}" stroke="${C[1]}" stroke-width="5"/><circle cx="50" cy="51" r="34" fill="none" stroke="${C[1]}" stroke-width="1.5" opacity=".6"/>`;
+  let path = ''; for (let i = 0; i < 5; i++) { const a0 = -Math.PI / 2 + i * 2 * Math.PI / 5, a1 = a0 + Math.PI / 5; path += `${i ? 'L' : 'M'}${(50 + Math.cos(a0) * 26).toFixed(1)} ${(51 + Math.sin(a0) * 26).toFixed(1)} L${(50 + Math.cos(a1) * 11).toFixed(1)} ${(51 + Math.sin(a1) * 11).toFixed(1)} `; }
+  g += `<path d="${path}Z" fill="${C[1]}"/><text x="50" y="98" text-anchor="middle" font-size="22" font-weight="900" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-family="sans-serif">${p}</text>`;
+  return `<svg class="emblem" viewBox="-10 0 120 102" width="${size}" height="${size}">${g}</svg>`; }
+function doPrestige() { const L = lvlOf(STATS.xp); if (L.l < PRESTIGE_AT || prestigeN() >= PRESTIGE_MAX) return; if (!confirm(`Enter Prestige ${prestigeN() + 1}? Your level goes back to 1 (you keep every unlock).`)) return;
+  STATS.prestige = prestigeN() + 1; STATS.xp = 0; saveStats(); try { sfx.play('levelup'); } catch (e) {} renderCareer(); renderRank(); }
+function emblem(l, size = 44) { if (prestigeN() > 0) return prestigeEmblem(prestigeN(), size); // evolves every level: tier colour per 10 levels, chevrons within the tier, stars at the top
   const tier = Math.min(9, Math.floor((l - 1) / 10)), within = (l - 1) % 10, T = [['#7a4a2a', '#c8874a'], ['#6a4026', '#e0a060'], ['#5a6068', '#c8d0d8'], ['#6a7078', '#eef2f6'], ['#7a5a10', '#f0c040'], ['#8a6a10', '#ffe080'], ['#2a6a7a', '#9ae8ff'], ['#6a1a1a', '#ff6a5a'], ['#18181c', '#f0c040'], ['#101014', '#ffffff']][tier];
   const chev = 1 + Math.floor(within / 3.4), stars = tier >= 5 ? tier - 4 : 0, wings = tier >= 7;
   let g = `<path d="M50 4 L92 22 L92 58 Q92 84 50 98 Q8 84 8 58 L8 22 Z" fill="${T[0]}" stroke="${T[1]}" stroke-width="5"/>`;
@@ -63,7 +72,7 @@ function emblem(l, size = 44) { // evolves every level: tier colour per 10 level
   for (let i = 0; i < stars; i++) { const x = 50 + (i - (stars - 1) / 2) * 17, y = 20; g += `<path d="M${x} ${y - 7} L${x + 2.2} ${y - 2} L${x + 7} ${y - 2} L${x + 3} ${y + 1.5} L${x + 4.5} ${y + 7} L${x} ${y + 3.5} L${x - 4.5} ${y + 7} L${x - 3} ${y + 1.5} L${x - 7} ${y - 2} L${x - 2.2} ${y - 2} Z" fill="${T[1]}"/>`; }
   return `<svg class="emblem" viewBox="-10 0 120 102" width="${size}" height="${size}">${g}</svg>`;
 }
-function renderRank() { const L = lvlOf(STATS.xp), el = $('mrank'); if (el) el.innerHTML = `${emblem(L.l, 46)}<div class="rk"><b>${L.l}</b><small>${rankName(L.l)}</small><i><u style="width:${Math.round(L.cur / L.need * 100)}%"></u></i></div>`; }
+function renderRank() { const L = lvlOf(STATS.xp), el = $('mrank'); if (el) el.innerHTML = `${emblem(L.l, 46)}<div class="rk"><b>${prestigeN() ? '<em style="font-style:normal;color:#ffcf6b;font-size:.7em">P' + prestigeN() + '</em> ' : ''}${L.l}</b><small>${rankName(L.l)}</small><i><u style="width:${Math.round(L.cur / L.need * 100)}%"></u></i></div>`; }
 // ---- CLOUD ACCOUNTS (Supabase): optional. Fill fps/cloud-config.js with your project URL + publishable (anon) key.
 var CLOUD = { sb: null, user: null, state: 'off', msg: '', t: 0, busy: false, fromLink: /access_token|[?&]code=|type=magiclink|type=signup/.test(location.hash + location.search) };
 const cloudCfg = () => { const c = window.BP_SUPA; return c && c.url && c.key ? c : null; };
@@ -151,7 +160,7 @@ function renderCareer() {
   const ai = [['Matches vs AI', A.matches], ['Kills / deaths', A.kills + ' / ' + A.deaths], ['K/D vs AI', kd(A)], ['Accuracy vs AI', acc(A)], ['Survival runs', STATS.runs], ['Best wave', STATS.bestWave], ['Best score', STATS.bestScore], ['Time played', tp]];
   const ws = Object.entries(STATS.weapons).filter(([id, w]) => w.kills || w.shots).sort((a, b) => b[1].kills - a[1].kills).slice(0, 8);
   const wname = id => id === 'nade' ? 'GRENADES & EXPLOSIVES' : (WEAPONS.find(w => w.id === id) || { name: id }).name;
-  el.innerHTML = profileCard() + `<div class="xpbar">${emblem(L.l, 60)}<b>LEVEL ${L.l} · ${rankName(L.l)}</b><i><u style="width:${Math.round(L.cur / L.need * 100)}%"></u></i><small>${L.cur} / ${L.need} XP to level ${L.l + 1}</small></div>
+  el.innerHTML = profileCard() + `<div class="xpbar">${emblem(L.l, 60)}<b>${prestigeN() ? 'PRESTIGE ' + prestigeN() + ' · ' : ''}LEVEL ${L.l} · ${rankName(L.l)}</b><i><u style="width:${Math.round(L.cur / L.need * 100)}%"></u></i><small>${L.cur} / ${L.need} XP to level ${L.l + 1}${prestigeN() < PRESTIGE_MAX ? (L.l >= PRESTIGE_AT ? '' : ` · Prestige unlocks at level ${PRESTIGE_AT}`) : ' · Max prestige'}</small>${L.l >= PRESTIGE_AT && prestigeN() < PRESTIGE_MAX ? `<button class="btn2" id="prestigeBtn" onclick="window.__prestige && window.__prestige()">ENTER PRESTIGE ${prestigeN() + 1}</button>` : ''}</div>
     <div class="cbig">${big.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <p class="cnote">K/D, W/L and accuracy above count real multiplayer matches only. Bot matches and survival are tracked separately.</p>
     <div class="ccols"><div><h3>Vs AI</h3><table class="ktab">${ai.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></div>
@@ -303,3 +312,4 @@ function laneCover(L, mapIdx) {
     else { L.B(px, pz, 1.2, 1.2, 1.2, y, 'crate'); if (R() < 0.5) L.B(px + (across === 'x' ? 1.25 : 0), pz + (across === 'x' ? 0 : 1.25), 1.2, 1.2, 1.2, y, 'crate'); }
     n++; }
   return n; }
+window.__prestige = () => doPrestige();
