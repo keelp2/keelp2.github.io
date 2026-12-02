@@ -269,4 +269,4 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] 4. Prone — X toggles (Space also gets you up, if there's headroom): eye at 0.55 m, ~1.5 m/s crawl, no sprint, recoil ×0.6, a smaller target for bots; controls list updated (also lists tactical sprint)
 - [x] 5. Prone on a controller — hold B (crouch) half a second to go prone / get up; controller help updated
 - [x] 6. Hardpoint (offline) — one 5 m zone at a time rotating through 5 spots every 60 s (10 s warning): hold it uncontested for 1 pt/s, contested freezes scoring, first to 250; bots converge on it; HUD shows status + timer
-- [ ] 7. Hardpoint online (host-run zone like Domination's)
+- [x] 7. Hardpoint online (host-run zone like Domination's) — lobby Mode picker offers it; the host scores and rotates the zone and broadcasts 'ohp' 4×/s, clients mirror it; host bots go to the zone (host path smoke-tested: 10 s held = 10 pts, rotation at 60 s)
