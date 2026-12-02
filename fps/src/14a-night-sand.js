@@ -8,7 +8,7 @@ const _wTheme = weatherTheme; weatherTheme = function (th) { const w = settings.
 const NIGHT = { on: false, lamp: null, lampOn: true, nvg: false, pool: [], glows: [] };
 const _wStart = weatherStart, _wStop = weatherStop, _wTick = weatherTick;
 weatherStop = function () { _wStop(); nightStop(); sandStop(); };
-weatherStart = function () { _wStart(); const w = settings.weather || 'clear'; if (!world) return; if (w === 'night') nightStart(); else if (w === 'sand') sandStart(); };
+weatherStart = function () { _wStart(); const w = settings.weather || 'clear'; if (!world) return; if (w === 'night' || (world.th && world.th.night)) nightStart(); else if (w === 'sand') sandStart(); };
 weatherTick = function (dt) { _wTick(dt); if (NIGHT.on) nightTick(dt); if (SAND.on) sandTick(dt); };
 function nightStart() { NIGHT.on = true; NIGHT.nvg = false; NIGHT.lampOn = true;
   const L = new THREE.SpotLight(0xfff0dc, 26, 42, 0.36, 0.55, 1.4); L.position.set(0.18, -0.12, 0); L.target.position.set(0.05, -0.1, -10); camera.add(L, L.target); NIGHT.lamp = L; if (!camera.parent) scene.add(camera);

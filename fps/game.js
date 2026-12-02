@@ -1626,7 +1626,8 @@ function house2(L, x0, z0, w, d, o = {}) {
   L.stairs(sx0, sz0 + sw / 2, 'px', sw, 0, y2, run, 'planks');
   L.box(x0 + th, fh + 0.9, hz - 0.06, sx1 + 0.2, fh + 1.0, hz, 'planks', { col: false });
   L.box(x0 - 0.3, fh * 2, z0 - 0.3, x1 + 0.3, fh * 2 + 0.2, z1 + 0.3, o.roofM === 'thatch' ? 'thatch' : 'roof');
-  L.prop('gable', (x0 + x1) / 2, fh * 2 + 0.2, (z0 + z1) / 2, 1, { w: w + 0.6, d: d + 0.6, h: Math.min(w, d) * 0.45, oh: 0.35, axis: w >= d ? 'x' : 'z', mat: o.roofM || 'tiles' });
+  if (o.flat) { const y = fh * 2 + 0.2, pm = o.m || 'sandstone'; for (const [a, b, c, d] of [[x0 - 0.3, z0 - 0.3, x1 + 0.3, z0], [x0 - 0.3, z1, x1 + 0.3, z1 + 0.3], [x0 - 0.3, z0, x0, z1], [x1, z0, x1 + 0.3, z1]]) L.box(a, y, b, c, y + 0.7, d, pm, { col: false }); } /* flat roof with a parapet (desert villages) */
+  else L.prop('gable', (x0 + x1) / 2, fh * 2 + 0.2, (z0 + z1) / 2, 1, { w: w + 0.6, d: d + 0.6, h: Math.min(w, d) * 0.45, oh: 0.35, axis: w >= d ? 'x' : 'z', mat: o.roofM || 'tiles' });
   L.prop('chimney', x1 - 1.4, fh * 2 + 0.2, z0 + 1.4, 1, { h: Math.min(w, d) * 0.45 + 0.6 });
   { const VF = { col: false }, ey = fh * 2 + 0.02, alongX = w >= d; /* eaves: fascia board, half-round gutter along the low edges, downpipes to the ground */
     if (alongX) for (const zz of [z0 - 0.3, z1 + 0.3]) { const o = zz < z0 ? -1 : 1; L.box(x0 - 0.3, ey, Math.min(zz, zz + o * 0.04), x1 + 0.3, ey + 0.2, Math.max(zz, zz + o * 0.04), 'wood', VF); L.box(x0 - 0.3, ey - 0.06, Math.min(zz + o * 0.04, zz + o * 0.16), x1 + 0.3, ey + 0.06, Math.max(zz + o * 0.04, zz + o * 0.16), 'metal', VF);
@@ -2526,6 +2527,90 @@ function buildBazaar(L) {
   L.barrels = []; for (const a of ALLEYS.slice(1, 6)) { const [x, z, ang] = along(a.p, 0.55); L.barrels.push([x + Math.sin(ang) * (a.w / 2 - 0.6), z - Math.cos(ang) * (a.w / 2 - 0.6)]); }
 }
 
+// ---------------------------------------------------------------- MAP: HAMRA (small mirrored Middle-Eastern village; built to the map-design rules)
+// North: a narrow market street under awnings with a covered arch passage (mid range, close corners). Mid: the well square — the centre of
+// action — overlooked by a two-storey house on each side (power position; countered by the arch alley, the side door and the far house).
+// South: a dry orchard of low stone terraces (the long lane). Cross-alleys join every lane on both sides.
+function buildHamra(L) {
+  L.coverKit = 'town'; L.hills = 0.6; L.backdrop = 'desert'; L.postcard = { hk: 0.44, dk: 1.05 };
+  L.bounds = [-44, -30, 44, 30]; L.ground = 'dirt'; L.groundScale = 4; L.groundTint = 0xa88e68; L.grass = 0.02; L.noLamps = true; L.smoke = [[-30, 6, -2]];
+  L.box(-52, -1, -38, 52, 0, 38, 'floor').noRender = true;
+  const R = seeded(4471), mats = ['sandstone', 'plasterA', 'plasterB', 'sandstone'], awn = [0xb8482e, 0x2f6a8a, 0xd8b048, 0x6a8a3a, 0xc8c0a8];
+  for (const z0 of [30, -34]) for (let x = -48; x < 48; x += 12) solid(L, x, z0, x + 12, z0 + 4, 6 + Math.round(R() * 4), mats[Math.floor(R() * mats.length)], { roof: false });
+  for (const sx of [-1, 1]) solid(L, sx > 0 ? 44 : -48, -30, sx > 0 ? 48 : -44, 30, 8, 'sandstone');
+  // the well square: a ring of stone you can crouch behind, two palms
+  L.prop('well', 0, 0, 0); L.B(0, 0, 2.2, 2.2, 0.95, 0, 'stone').noRender = true;
+  for (const [x, z] of [[-3.5, 5.5], [3.5, -5.5]]) L.prop('palm', x, 0, z, 0.9);
+  for (const sx of [-1, 1]) { // ---- one side; the other is its mirror
+    const X = (a, b) => sx > 0 ? [a, b] : [-b, -a], mx = v => v * sx, dW = d => sx > 0 ? d : { n: (d.n || []).map(mx), s: (d.s || []).map(mx), e: d.w, w: d.e };
+    const H2 = (x0, z0, w, d, o) => { const [a] = X(x0, x0 + w); house2(L, a, z0, w, d, Object.assign({}, o, { doors: dW(o.doors || {}) })); };
+    const BK = (x0, z0, w, d, doors, m) => { const [a] = X(x0, x0 + w); bunker(L, a, z0, w, d, dW(doors), m); };
+    const SO = (x0, z0, x1, z1, h, m, o) => { const [a, b] = X(x0, x1); solid(L, a, z0, b, z1, h, m, o); };
+    // spawn yard behind a wall with two gaps
+    SO(36, 10, 44, 18, 7, 'plasterB', { roof: false }); SO(36, -18, 44, -10, 7, 'sandstone', { roof: false }); crates(L, mx(39), 5, 1); L.prop('cart', mx(40), 0, -5, 1);
+    // power position: two-storey house on the square (windows over the well, the arch and the orchard edge)
+    H2(6, 5, 9, 8, { m: 'plasterA', roofM: 'sandstone', flat: true, doors: { s: [10.5], e: [9] } });
+    // blocks between the lanes, cut by cross-alleys at x 15..18 (north) and x 22..26 (south)
+    SO(18, 7, 32, 13, 6, 'sandstone', { roof: false }); SO(8, -13, 22, -8, 5.5, 'plasterB', { roof: false }); SO(26, -13, 34, -8, 6.5, 'sandstone');
+    // NORTH lane: market street with stalls both sides and a covered arch passage
+    BK(18, 15, 6, 6, { e: [18], w: [18] }, 'sandstone');
+    for (const [x, z, ry] of [[9, 16.5, 0], [12, 26.5, Math.PI], [28, 26.5, Math.PI], [31, 16.5, 0], [36, 25, Math.PI]]) { L.prop('stall', mx(x), 0, z, 1, { ry, c: awn[Math.floor(R() * awn.length)] }); L.B(mx(x), z, 2.4, 1.2, 1.0, 0, 'planks').noRender = true; }
+    crates(L, mx(14), 22, 1); L.prop('cart', mx(25), 0, 21.5, 1); L.B(mx(25), 21.5, 2.4, 1.3, 1.1, 0, 'planks').noRender = true;
+    for (const x of [8, 22, 34]) L.prop('laundry', mx(x), 4.3 + R() * 0.8, 13.2, 1, { ex: mx(1.5), ez: 16.5 });
+    // MID lane: the square's edge — low walls, a burnt car, sandbags facing the well
+    sandbags(L, mx(5), -3.5, 3, 'z'); L.B(mx(13), -2.5, 3, 0.6, 1.0, 0, 'stonewall'); car(L, mx(23), -2, 0, true); crates(L, mx(30), 3, 2); L.B(mx(19), 3.5, 0.6, 2.6, 1.0, 0, 'stonewall');
+    // SOUTH lane: orchard terraces — low walls with gaps, trees, a pump shed
+    for (const [x0, x1, z] of [[4, 12, -18], [16, 24, -18], [8, 18, -23], [22, 30, -23], [30, 36, -18]]) { const [a, b] = X(x0, x1); L.box(a, 0, z - 0.3, b, 0.95, z + 0.3, 'stonewall'); }
+    for (const [x, z] of [[6, -20.5], [14, -25.5], [20, -20.5], [27, -26], [34, -21]]) L.prop('palm', mx(x), 0, z, 0.75 + R() * 0.25);
+    BK(36, -28, 6, 5, { n: [39], w: [-25.5] }, 'plasterA');
+    for (const z of [-6, 8]) L.prop('lantern', mx(3.2), 0, z, 1);
+  }
+  L.spawn = { x: -40, y: 0, z: 0, yaw: -Math.PI / 2 };
+  L.teamSpawns = [[[-40, 0], [-40, -5], [-40, 5], [-38, 8], [-38, -8], [-42, 2]], [[40, 0], [40, 5], [40, -5], [38, -8], [38, 8], [42, -2]]];
+  L.enemySpawns = L.teamSpawns[1].concat(L.teamSpawns[0], [[0, -21], [0, 21], [-20, 0], [20, 0]]);
+  L.pickups = [['health', 0, 0, 3.2], ['ammo', -10.5, 3.5, 9], ['ammo', 10.5, 3.5, 9], ['health', 21, 0, 18], ['health', -21, 0, -18], ['ammo', 0, 0, -20]];
+  L.barrels = [[16, -6], [-16, 6], [30, 20], [-30, -20]];
+}
+// ---------------------------------------------------------------- MAP: SALT DOCKS (mid-size mirrored container port at night; built to the map-design rules)
+// North: the quay along the water — bollards, crane legs and a long sightline. Mid: the container yard; a double stack in the centre with
+// stairs on both ends is the power position, countered from both quay crane bases and the warehouse roof edges. South: two warehouses in a
+// chain (CQB). Sodium lamps light the lanes; the dark corners between stacks are for weapon lights and night vision.
+function buildSaltDocks(L) {
+  L.coverKit = 'yard'; L.hills = 0; L.backdrop = 'coast'; L.postcard = { hk: 0.38, dk: 1.0 };
+  L.bounds = [-52, -34, 52, 30]; L.ground = 'asphalt'; L.groundScale = 5; L.groundTint = 0xa8a8a4; L.grass = 0.01; L.big = true; L.smoke = [];
+  L.box(-60, -1, -42, 60, 0, 30, 'floor').noRender = true; L.water.push([-90, 30, 90, 90, -1.2]);
+  L.box(-60, -1.2, 29.6, 60, 0.15, 30.2, 'concrete'); for (let x = -48; x <= 48; x += 8) L.prop('bollard', x, 0.15, 28.8, 1); /* quay edge */
+  const R = seeded(9313), cc = () => [0xa8382a, 0x2f5f8a, 0x3f7a4a, 0xc08a2a, 0x8a8f94, 0xb85a20][Math.floor(R() * 6)];
+  for (const [a, b, c, d] of [[-53, -35, 53, -34], [-53, -34, -52, 30], [52, -34, 53, 30]]) L.box(a, 0, b, c, 4.5, d, 'metalwall');
+  // centre: the double stack, stairs up each end, waist rail on top
+  container(L, 0, 0, 12.2, 'z', 2, cc()); L.stairs(0, 10.2, 'nz', 2.0, 0, 5.2, 7, 'metal'); L.stairs(0, -10.2, 'pz', 2.0, 0, 5.2, 7, 'metal');
+  for (const x of [-1.25, 1.15]) L.box(x, 5.2, -6, x + 0.1, 6.1, 6, 'metal', { col: false });
+  for (const sx of [-1, 1]) { // ---- one side; the other is its mirror
+    const X = (a, b) => sx > 0 ? [a, b] : [-b, -a], mx = v => v * sx, dW = d => sx > 0 ? d : { n: (d.n || []).map(mx), s: (d.s || []).map(mx), e: d.w, w: d.e };
+    const BK = (x0, z0, w, d, doors, m) => { const [a] = X(x0, x0 + w); bunker(L, a, z0, w, d, dW(doors), m); };
+    const SO = (x0, z0, x1, z1, h, m, o) => { const [a, b] = X(x0, x1); solid(L, a, z0, b, z1, h, m, o); };
+    // spawn: truck bay behind a gatehouse
+    SO(42, 12, 52, 20, 7, 'metalwall', { roof: true }); SO(42, -22, 52, -14, 7, 'concrete', { roof: true }); crates(L, mx(46), 5, 2); L.prop('forklift', mx(45), 0, -7, 1); L.B(mx(45), -7, 1.4, 2.6, 2.1, 0, 'forklift').noRender = true;
+    // NORTH lane: the quay — crane legs, a cable drum, a short container row to break the sightline
+    for (const [x, z] of [[12, 24], [12, 18.5], [20, 24], [20, 18.5]]) L.B(mx(x), z, 1.2, 1.2, 9, 0, 'crane');
+    { const [a, b] = X(11.4, 20.6); L.box(a, 9, 17.9, b, 10.2, 24.6, 'crane'); } L.prop('cranewheel', mx(30), 0, 25, 1); L.B(mx(30), 25, 2.2, 2.2, 1.6, 0, 'metal').noRender = true;
+    container(L, mx(36), 21, 6.1, 'x', 1, cc()); crates(L, mx(26), 19.5, 1); container(L, mx(6), 22.5, 6.1, 'x', 1, cc());
+    // MID lane: the stacks — rows with gaps you can cut through, a single-high row to vault the sightline
+    container(L, mx(9), 9, 12.2, 'x', 2, cc()); container(L, mx(9), -9, 12.2, 'x', 1, cc()); container(L, mx(24), 2, 12.2, 'z', 1, cc()); container(L, mx(34), 9, 6.1, 'x', 2, cc());
+    container(L, mx(33), -8.5, 6.1, 'x', 1, cc()); crates(L, mx(17), -2, 1); sandbags(L, mx(28), -3, 3, 'z');
+    for (const [x, z] of [[16, 13], [29, -13], [38, 3]]) L.prop('lantern', mx(x), 0, z, 1);
+    // SOUTH lane: two warehouses in a chain, doors lined up, racking inside
+    BK(6, -32, 14, 12, { n: [10, 16], e: [-26], w: [-26] }, 'metalwall'); BK(24, -32, 14, 12, { n: [31], e: [-26], w: [-26] }, 'metalwall');
+    for (const [x, z] of [[13, -28], [13, -24], [31, -29]]) L.B(mx(x), z, 4, 0.9, 2.4, 0, 'metal'); crates(L, mx(9), -23.5, 1); crates(L, mx(35), -23, 2);
+    container(L, mx(16), -16.5, 6.1, 'x', 1, cc()); L.B(mx(40), -12, 1.15, 0.65, 0.9, 0, 'metal').generator = true;
+  }
+  L.box(-6, 0, -32, -2, 2.4, -20.5, 'concrete'); L.box(2, 0, -32, 6, 2.4, -20.5, 'concrete'); /* the south lane crosses the centre through a gate */
+  L.spawn = { x: -47, y: 0, z: 0, yaw: -Math.PI / 2 };
+  L.teamSpawns = [[[-47, 0], [-47, -5], [-47, 5], [-45, 9], [-45, -9], [-49, 2]], [[47, 0], [47, 5], [47, -5], [45, -9], [45, 9], [49, -2]]];
+  L.enemySpawns = L.teamSpawns[1].concat(L.teamSpawns[0], [[0, -24], [0, 22], [-20, 0], [20, 0]]);
+  L.pickups = [['health', 0, 5.2, 0], ['ammo', -16, 0, 0], ['ammo', 16, 0, 0], ['health', 26, 0, -26], ['health', -26, 0, -26], ['ammo', 0, 0, 22]];
+  L.barrels = [[20, -14], [-20, 14], [38, 18], [-38, -18]];
+}
 const MAPS = [
   {
     name: 'OLD QUARTER', desc: 'Sun-baked old town: a covered souk, a clock-tower square and a rampart walk over the east street, stitched together by alleys and houses.', tag: 'Three lanes · tower square', build: buildOldQuarter,
@@ -2615,7 +2700,22 @@ const MAPS = [
       mats: {},
     },
   },
-
+  {
+    name: 'HAMRA', desc: 'Small sun-baked village: a market street under awnings and a covered arch to the north, a well square overlooked by a two-storey house on each side in the middle, and orchard terraces with low stone walls to the south.', tag: 'Three lanes · well square', build: buildHamra,
+    theme: {
+      skyTop: 0x4a8ad0, skyBottom: 0xf2dcb4, sunColor: 0xfff0d0, sunDir: [0.45, 0.65, 0.35], fog: 0xe6d4b2, fogNear: 60, fogFar: 220,
+      hemiSky: 0xe8eefa, hemiGround: 0xa88a5e, hemi: 1.3, sun: 2.9, sunLight: 0xfff0d6, shadowSun: [0.45, 1, 0.35], farGround: 0xd2b88a, clouds: 4, cloudColor: 0xffffff,
+      mats: {},
+    },
+  },
+  {
+    name: 'SALT DOCKS', desc: 'Container port at night: the quay and crane legs along the water to the north, a container yard with a climbable double stack in the middle, and two warehouses in a chain to the south. Bring a weapon light.', tag: 'Three lanes · night · container stack', build: buildSaltDocks,
+    theme: {
+      skyTop: 0x04070e, skyBottom: 0x1c2232, sunColor: 0x9ab0d8, sunDir: [-0.4, 0.7, 0.5], fog: 0x0c1018, fogNear: 12, fogFar: 140,
+      hemiSky: 0x506080, hemiGround: 0x101014, hemi: 0.5, sun: 0.6, sunLight: 0xa8bce0, shadowSun: [-0.4, 1, 0.5], farGround: 0x121416, water: 0x0e1a22, clouds: 0, cloudColor: 0x303846, stars: true, night: true,
+      mats: {},
+    },
+  }
 ];
 if (!MAPS[settings.map]) settings.map = 0;
 
@@ -3457,7 +3557,7 @@ const _wTheme = weatherTheme; weatherTheme = function (th) { const w = settings.
 const NIGHT = { on: false, lamp: null, lampOn: true, nvg: false, pool: [], glows: [] };
 const _wStart = weatherStart, _wStop = weatherStop, _wTick = weatherTick;
 weatherStop = function () { _wStop(); nightStop(); sandStop(); };
-weatherStart = function () { _wStart(); const w = settings.weather || 'clear'; if (!world) return; if (w === 'night') nightStart(); else if (w === 'sand') sandStart(); };
+weatherStart = function () { _wStart(); const w = settings.weather || 'clear'; if (!world) return; if (w === 'night' || (world.th && world.th.night)) nightStart(); else if (w === 'sand') sandStart(); };
 weatherTick = function (dt) { _wTick(dt); if (NIGHT.on) nightTick(dt); if (SAND.on) sandTick(dt); };
 function nightStart() { NIGHT.on = true; NIGHT.nvg = false; NIGHT.lampOn = true;
   const L = new THREE.SpotLight(0xfff0dc, 26, 42, 0.36, 0.55, 1.4); L.position.set(0.18, -0.12, 0); L.target.position.set(0.05, -0.1, -10); camera.add(L, L.target); NIGHT.lamp = L; if (!camera.parent) scene.add(camera);
@@ -8613,7 +8713,7 @@ function updateIntro(dt0) {
   const n = Math.ceil(I.dur - I.t - 0.35); if (I.t > I.glide && n !== I.last && n >= 0 && n <= 3) { I.last = n; const el = $('introCount'); el.textContent = n > 0 ? n : 'GO'; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx.play(n > 0 ? 'cd' : 'go'); if (n === 0) rumble(0.4, 0.4, 200); }
   if (I.t >= I.dur) { game.introT = 0; game.intro = null; $('introov').className = ''; $('hud').classList.remove('cine'); $('ifade').style.opacity = 0; }
 }
-const MAPLOC = { 'OLD QUARTER': 'North Africa · old town', BAZAAR: 'Middle East · market district', CROSSROADS: 'Eastern Europe · city centre', 'FREIGHT YARD': 'Black Sea coast · container port', FIREBASE: 'Central Asia · forward operating base', MERIDIAN: 'Mediterranean coast · harbour town', OASIS: 'Arabian Peninsula · caravan route', MILLBROOK: 'Northern Europe · river valley', 'SALVAGE YARD': 'Industrial outskirts · scrapyard', LOCKSIDE: 'Northern Europe · canal district', REFINERY: 'Caspian coast · oil refinery' };
+const MAPLOC = { 'OLD QUARTER': 'North Africa · old town', BAZAAR: 'Middle East · market district', CROSSROADS: 'Eastern Europe · city centre', 'FREIGHT YARD': 'Black Sea coast · container port', FIREBASE: 'Central Asia · forward operating base', MERIDIAN: 'Mediterranean coast · harbour town', OASIS: 'Arabian Peninsula · caravan route', MILLBROOK: 'Northern Europe · river valley', 'SALVAGE YARD': 'Industrial outskirts · scrapyard', LOCKSIDE: 'Northern Europe · canal district', REFINERY: 'Caspian coast · oil refinery', HAMRA: 'Arabian Peninsula · mountain village', 'SALT DOCKS': 'Persian Gulf · container port, night' };
 function ldObjective(label) { const l = label.toUpperCase();
   return /SURVIVAL/.test(l) ? 'Hold the area against endless waves. Earn cash for every kill, buy at the armories and revive your squad.' : /SEARCH/.test(l) ? 'One life per round. Attackers plant the bomb at A or B (hold F), defenders stop them or defuse it. First to 4 rounds.' : /KILL CONFIRMED/.test(l) ? 'Kills drop dog tags. Grab the enemy\'s tags to score, grab your team\'s to deny them.' : /DOMINATION/.test(l) ? 'Capture flags A, B and C by standing in them. Every flag you hold scores until the limit.' : /TEAM/.test(l) ? 'Eliminate the enemy team. The first team to reach the score limit wins.' : /FREE/.test(l) ? 'Every soldier for themselves. Finish in the top three to win.' : 'Win the firefight. Kills earn score, kill streaks earn support.'; }
 function ldAssets() { // real progress: weapon models, Sketchfab guns and vehicles that are still streaming in
@@ -8720,7 +8820,7 @@ function captureMapThumb() {
   try { const c = document.createElement('canvas'); const src = renderer.domElement, W = Math.min(1280, src.width), H = Math.round(W * src.height / src.width); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, W, H); const url = c.toDataURL('image/jpeg', 0.8); // big enough to fill the loading screen sharply
     const key = 'bp_mthumb2_' + world.def.name; try { for (const m of MAPS) localStorage.removeItem('bp_mthumb_' + m.name); localStorage.setItem(key, url); } catch (e) {} applyMapThumbs(); } catch (e) {}
 }
-const MAPIMG = i => `thumbs/${i}.jpg?v=7`, MAPHD = i => `thumbs/${i}_hd.jpg?v=1`; // full-res art for the loading screen (preloaded on hover/select) // baked aerial postcards (see postcard())
+const MAPIMG = i => `thumbs/${i}.jpg?v=8`, MAPHD = i => `thumbs/${i}_hd.jpg?v=1`; // full-res art for the loading screen (preloaded on hover/select) // baked aerial postcards (see postcard())
 function applyMapThumbs() { MAPS.forEach((m, i) => { const u = MAPIMG(i); const card = $('maps').children[i]; if (card && u) { card.style.backgroundImage = `linear-gradient(180deg,rgba(12,14,19,0) 25%,rgba(12,14,19,.55) 60%,rgba(12,14,19,.9)),url(${u})`; card.style.backgroundSize = 'cover'; card.style.backgroundPosition = 'center 68%'; } }); }
 
 // ============================================================ GAMEPAD (Xbox / PlayStation via the Gamepad API)
