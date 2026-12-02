@@ -66,8 +66,8 @@ function startBotMatch() {
   if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows || (vehReady() && !world.vehOK)) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
   resetRun(); game.mode = 'botdm'; game.phase = 'dm'; potgReset();
   BD.startT = game.time; BD.time = settings.botTime === undefined ? 600 : +settings.botTime; BD.matchT = BD.time || 1e9; BD.respawn = [];
-  const n = clamp(settings.bots || 5, 1, 11); BD.mode = ['tdm', 'kc', 'dom', 'sd', 'hp', 'gun', 'inf'].includes(settings.botMode) ? settings.botMode : 'ffa'; const teams = BD.teams = BD.mode !== 'ffa' && BD.mode !== 'gun'; BD.teamKills = [0, 0];
-  BD.limit = BD.mode === 'sd' ? 4 : BD.mode === 'hp' ? 250 : BD.mode === 'dom' ? 2 * +(settings.botLimitT || 50) : +(teams ? settings.botLimitT || 50 : settings.botLimitF || 30);
+  const n = clamp(settings.bots || 5, 1, 11); BD.mode = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gun', 'inf'].includes(settings.botMode) ? settings.botMode : 'ffa'; const teams = BD.teams = BD.mode !== 'ffa' && BD.mode !== 'gun'; BD.teamKills = [0, 0];
+  BD.limit = BD.mode === 'sd' ? 4 : BD.mode === 'hp' || BD.mode === 'hq' ? 250 : BD.mode === 'dom' ? 2 * +(settings.botLimitT || 50) : +(teams ? settings.botLimitT || 50 : settings.botLimitF || 30);
   BD.stats = [{ name: settings.name || 'You', me: true, cls: settings.cls, kills: 0, deaths: 0, color: teams ? TEAMC[0] : PCOLORS[0], team: teams ? 0 : -1 }];
   const allies = teams ? Math.floor(n / 2) : 0;
   for (let i = 0; i < n; i++) { const p = botProfile(i + Math.floor(Math.random() * 6)); p.name = BOT_NAMES[(i * 3 + 5) % BOT_NAMES.length]; p.T.name = p.name; p.kills = 0; p.deaths = 0; p.team = teams ? (i < allies ? 0 : 1) : -1; if (teams) p.color = TEAMC[p.team]; BD.stats.push(p); }
@@ -77,7 +77,7 @@ function startBotMatch() {
   for (const st of BD.stats) if (!st.me && st.team !== 1) spawnBot(st);
   player.yaw = Math.atan2(player.pos.x, player.pos.z); player.protT = game.time + 2.5; objReset();
   game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock(); hudCache = {};
-  const MN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }[BD.mode], obj = BD.mode === 'sd' ? 'one life per round · plant or defuse the bomb at A / B · first to 4 rounds' : BD.mode === 'kc' ? `collect enemy dog tags to score · first side to ${BD.limit}` : BD.mode === 'dom' ? `capture and hold flags A, B and C · first side to ${BD.limit} points` : BD.mode === 'hp' ? `hold the hardpoint to score · it moves every minute · first side to ${BD.limit}` : `first side to ${BD.limit} kills`;
+  const MN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }[BD.mode], obj = BD.mode === 'sd' ? 'one life per round · plant or defuse the bomb at A / B · first to 4 rounds' : BD.mode === 'kc' ? `collect enemy dog tags to score · first side to ${BD.limit}` : BD.mode === 'dom' ? `capture and hold flags A, B and C · first side to ${BD.limit} points` : BD.mode === 'hp' ? `hold the hardpoint to score · it moves every minute · first side to ${BD.limit}` : `first side to ${BD.limit} kills`;
   if (BD.mode === 'gun') ggStart(); if (BD.mode === 'inf') infStart();
   startIntro(MN, teams ? `Coalition (${allies + 1}) vs Republican Guard (${n - allies}) · ${obj}` : (BD.mode === 'gun' ? `${BD.limit} weapons, one kill each · knife kills set them back · ${n} bots` : `First to ${BD.limit} kills · ${n} bots`));
   if (!game.intro) showMsg(teams ? MN : 'BOT DEATHMATCH', teams ? `COALITION (${allies + 1}) vs REPUBLICAN GUARD (${n - allies}) · FIRST TO ${BD.limit}` : `FIRST TO ${BD.limit} KILLS · ${n} BOTS`, 3.5);
@@ -112,9 +112,9 @@ function botPlayerDie() {
 function checkBotEnd() { if (BD.mode === 'gun' || BD.mode === 'inf') return; /* gun game ends on the knife kill */ if (BD.teams) { for (const t of [0, 1]) if (BD.teamKills[t] >= BD.limit) endBotMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + BD.limit + (BD.mode === 'sd' ? ' rounds' : BD.mode === 'dom' ? ' points' : BD.mode === 'kc' ? ' confirmed kills' : ' kills')); return; } const top = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); if (top.kills >= BD.limit) endBotMatch(top.name + ' reached the kill limit'); }
 function updateBotMatch(dt) {
   BD.matchT -= dt; infTick(); if (BD.matchT <= 0) return endBotMatch(BD.mode === 'inf' ? 'The survivors held out' : 'Time limit reached'); objTick(dt);
-  for (let i = BD.respawn.length - 1; i >= 0; i--) { BD.respawn[i].t -= dt; if (BD.respawn[i].t <= 0) { spawnBot(BD.respawn[i].st); BD.respawn.splice(i, 1); } }
+  for (let i = BD.respawn.length - 1; i >= 0; i--) { BD.respawn[i].t -= dt; if (BD.respawn[i].t <= 0 && !(BD.mode === 'hq' && hqHeld(BD.respawn[i].st.team))) { spawnBot(BD.respawn[i].st); BD.respawn.splice(i, 1); } }
   if (!player.alive && BD.mode === 'sd') game.deadT = (game.deadT || 0) + dt;
-  if (!player.alive && BD.mode !== 'sd') { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0) { mpRespawn(); if (ggOn()) ggGive(BD.stats[0]); if (infOn() && BD.stats[0].team === 1) infArm(BD.stats[0]); const myT = BD.mode === 'inf' ? BD.stats[0].team : 0; const [x, y, z] = teamSpawn(myT); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); } }
+  if (!player.alive && BD.mode !== 'sd' && !(BD.mode === 'hq' && hqHeld(0) && MP.respawnT <= 0)) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0) { mpRespawn(); if (ggOn()) ggGive(BD.stats[0]); if (infOn() && BD.stats[0].team === 1) infArm(BD.stats[0]); const myT = BD.mode === 'inf' ? BD.stats[0].team : 0; const [x, y, z] = teamSpawn(myT); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); } }
 }
 function endBotMatch(why) {
   if (game.outro || game.finalKC || (game.state !== 'play' && game.state !== 'paused')) return;
@@ -129,7 +129,7 @@ function endBotMatchNow(why) {
   if (BD.mode === 'inf') { const surv = BD.stats.filter(s => s.team === 0).length; won = surv > 0 ? BD.stats[0].team === 0 : BD.stats[0].team === 1; $('mpWinner').textContent = surv > 0 ? 'SURVIVORS WIN' : 'INFECTED WIN'; $('mpWhy').textContent = why + ' · ' + surv + ' survivor' + (surv === 1 ? '' : 's') + ' left'; }
   else if (BD.teams) { const [b, r] = BD.teamKills; won = b > r; $('mpWinner').textContent = b === r ? 'DRAW' : b > r ? 'COALITION VICTORY' : 'REPUBLICAN GUARD VICTORY'; $('mpWhy').textContent = `${why} · Coalition ${b} – ${r} Rep. Guard`; }
   else { won = rows[0].me; $('mpWinner').textContent = rows[0].me ? 'YOU WIN!' : rows[0].name.toUpperCase() + ' WINS'; $('mpWhy').textContent = why; }
-  $('mpBoard').innerHTML = codBoard() + `<div class="mysum">${statEnd(BD.teams ? ({ kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT' }[BD.mode] || 'TEAM DEATHMATCH') : 'BOT FFA', BD.teams && BD.teamKills[0] === BD.teamKills[1] ? 'draw' : won ? 'win' : 'loss', BD.stats[0].deaths)}</div>`; $('mpToLobby').textContent = 'BACK TO MENU';
+  $('mpBoard').innerHTML = codBoard() + `<div class="mysum">${statEnd(BD.teams ? ({ kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS' }[BD.mode] || 'TEAM DEATHMATCH') : 'BOT FFA', BD.teams && BD.teamKills[0] === BD.teamKills[1] ? 'draw' : won ? 'win' : 'loss', BD.stats[0].deaths)}</div>`; $('mpToLobby').textContent = 'BACK TO MENU';
   showScreen('mpover'); voteStart();
 }
 function codBoard() { /* CoD-style scoreboard: one table per side (or one FFA table), score = 100 per kill, K/D */
@@ -137,7 +137,7 @@ function codBoard() { /* CoD-style scoreboard: one table per side (or one FFA ta
   const head = '<tr><th>#</th><th>PLAYER</th><th>CLASS</th><th>SCORE</th><th>K</th><th>D</th><th>K/D</th></tr>', sort = a => a.slice().sort((x, y) => (BD.mode === 'gun' ? (y.gg || 0) - (x.gg || 0) : 0) || y.kills - x.kills || x.deaths - y.deaths);
   if (!BD.teams) return `<div class="cbh"><b>${BD.mode === 'gun' ? 'GUN GAME' : 'FREE-FOR-ALL'}</b><span>${BD.mode === 'gun' ? BD.limit + ' WEAPONS' : 'FIRST TO ' + BD.limit}</span></div><table class="sb cb">${head}${sort(BD.stats).map(row).join('')}</table>`;
   const side = t => { const ps = sort(BD.stats.filter(p => p.team === t)); return `<div class="cbt t${t}"><div class="cbh"><b>${BD.mode === 'inf' ? (t ? 'INFECTED' : 'SURVIVORS') : t ? 'REPUBLICAN GUARD' : 'COALITION'}</b><span>${BD.teamKills[t]}</span></div><table class="sb cb">${head}${ps.map(row).join('')}</table></div>`; };
-  return `<div class="cbh top"><b>${{ kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', inf: 'INFECTED' }[BD.mode] || 'TEAM DEATHMATCH'}</b><span>${BD.mode === 'inf' ? 'SURVIVE 4:00' : 'FIRST TO ' + BD.limit}</span></div>` + side(0) + side(1); }
+  return `<div class="cbh top"><b>${{ kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', inf: 'INFECTED' }[BD.mode] || 'TEAM DEATHMATCH'}</b><span>${BD.mode === 'inf' ? 'SURVIVE 4:00' : 'FIRST TO ' + BD.limit}</span></div>` + side(0) + side(1); }
 function botTable(rows) {
   return `<table class="sb"><tr><th>#</th><th>PLAYER</th><th>CLASS</th><th>K</th><th>D</th></tr>` + rows.map((p, i) => `<tr class="${p.me ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:#${new THREE.Color(p.color).getHexString()}"></i>${esc(p.name)}${p.me ? '' : ' 🤖'}</td><td>${esc(CLASSES[p.cls] ? CLASSES[p.cls].name : '')}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('') + '</table>';
 }

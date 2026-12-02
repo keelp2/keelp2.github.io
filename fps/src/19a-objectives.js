@@ -5,7 +5,7 @@
 const OBJ = { tags: [], flags: [], tickT: 0, steerT: 0, group: null };
 function objMode() { return game.mode === 'botdm' ? BD.mode : null; }
 function objReset() { if (OBJ.group && OBJ.group.parent) OBJ.group.parent.remove(OBJ.group); OBJ.group = new THREE.Group(); world.group.add(OBJ.group); OBJ.tags = []; OBJ.flags = []; OBJ.tickT = 0; const h = $('objhud'); if (h) h.innerHTML = '';
-  if (BD.mode === 'dom') objMakeFlags(); OBJ.hp = null; if (BD.mode === 'hp') hpInit(); OBJ.sd = null; if (BD.mode === 'sd') sdInit(); }
+  if (BD.mode === 'dom') objMakeFlags(); OBJ.hp = null; if (BD.mode === 'hp' || BD.mode === 'hq') hpInit(); OBJ.sd = null; if (BD.mode === 'sd') sdInit(); }
 const objTeamOf = c => (c === PLAYER_T ? 0 : c && c.team !== undefined ? c.team : -1);
 function objColor(t) { return t === 0 ? 0x3fa7ff : t === 1 ? 0xff5a5a : 0xe8e8e8; }
 /* ---------- Kill Confirmed ---------- */
@@ -42,11 +42,11 @@ function objFlagTick(dt) { const who = [...(player.alive ? [{ t: 0, pos: player.
 function objSteer() { const nav = world.nav;
   for (const e of enemies) { if (e.dead || !e.bot || e.state === 'engage' || (e.visible && e.target)) continue; let goal = null;
     if (BD.mode === 'kc') { let best = 22; for (const T of OBJ.tags) { const d = Math.hypot(T.g.position.x - e.pos.x, T.g.position.z - e.pos.z); if (d < best) { best = d; goal = T.g.position; } } if (goal) { e.investigate = new V3(goal.x, goal.y - 0.9, goal.z); e.repathT = 0; } continue; }
-    if (BD.mode === 'hp' && OBJ.hp) { const Z = OBJ.hp.zones[OBJ.hp.i], d = Math.hypot(Z.x - e.pos.x, Z.z - e.pos.z); if (d > 3.5 || Math.random() < 0.3) { const a = Math.random() * 6.28, k = nav.nearestFree(Z.x + Math.cos(a) * 2.5, Z.z + Math.sin(a) * 2.5, 4); const [x, z] = k >= 0 ? nav.center(k) : [Z.x, Z.z]; e.roam = new V3(x, Z.y, z); e.roamPost = false; e.holdT = rand(4, 8); } continue; }
+    if ((BD.mode === 'hp' || BD.mode === 'hq') && OBJ.hp && !(OBJ.hp.hq && OBJ.hp.gap > 0)) { const Z = OBJ.hp.zones[OBJ.hp.i], d = Math.hypot(Z.x - e.pos.x, Z.z - e.pos.z); if (d > 3.5 || Math.random() < 0.3) { const a = Math.random() * 6.28, k = nav.nearestFree(Z.x + Math.cos(a) * 2.5, Z.z + Math.sin(a) * 2.5, 4); const [x, z] = k >= 0 ? nav.center(k) : [Z.x, Z.z]; e.roam = new V3(x, Z.y, z); e.roamPost = false; e.holdT = rand(4, 8); } continue; }
     if (BD.mode === 'dom' && OBJ.flags.length) { if (!e.objF || Math.random() < 0.08) { const want = OBJ.flags.filter(F => F.owner !== e.team), pool = want.length ? want : OBJ.flags; e.objF = pool.slice().sort((a, b) => Math.hypot(a.x - e.pos.x, a.z - e.pos.z) - Math.hypot(b.x - e.pos.x, b.z - e.pos.z))[Math.random() < 0.7 ? 0 : Math.floor(Math.random() * pool.length)]; }
       const F = e.objF, d = Math.hypot(F.x - e.pos.x, F.z - e.pos.z); if (F.owner === e.team && d < 4 && Math.random() < 0.5) continue; if (d > 2.5) { const a = Math.random() * 6.28, k = nav.nearestFree(F.x + Math.cos(a) * 2, F.z + Math.sin(a) * 2, 4); const [x, z] = k >= 0 ? nav.center(k) : [F.x, F.z]; e.roam = new V3(x, F.y, z); e.roamPost = false; e.holdT = F.owner !== e.team ? rand(6, 10) : 0; } } } }
-function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp') hpTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
-function objHud() { const h = $('objhud'); if (!h) return; if (MP.active ? MP.obj === 'hp' : BD.mode === 'hp') return hpHud(h);
+function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp') hpTick(dt); else if (m === 'hq') hqTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
+function objHud() { const h = $('objhud'); if (!h) return; if (MP.active ? MP.obj === 'hp' : BD.mode === 'hp' || BD.mode === 'hq') return OBJ.hp && OBJ.hp.hq ? hqHud(h) : hpHud(h);
   if (!MP.active && (BD.mode === 'gun' || BD.mode === 'inf')) { let html = '';
     if (BD.mode === 'gun') html = ggHudHtml(BD.stats);
     else html = ''; /* infected: the top score bar carries survivors / infected */
@@ -166,7 +166,7 @@ function hpInit() { const L = world.L, nav = world.nav, ts = L.teamSpawns || [[[
   for (const [f, o] of [[0.5, 0], [0.36, 1], [0.64, -1], [0.5, -1], [0.5, 1]]) { let x = lerp(s0[0], s1[0], f) + px * w * o, z = lerp(s0[1], s1[1], f) + pz * w * o; const k = nav.nearestFree(x, z, 12); if (k >= 0) [x, z] = nav.center(k); zones.push({ x, z, y: TH(x, z) + 0.02 }); }
   const g = new THREE.Group(), ringM = new THREE.MeshBasicMaterial({ color: 0xe8e8e8, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }), ring = new THREE.Mesh(new THREE.RingGeometry(4.7, 5.0, 64), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
   const wallM = new THREE.MeshBasicMaterial({ color: 0xe8e8e8, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }), wall = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 2.2, 48, 1, true), wallM); wall.position.y = 1.1; g.add(wall); OBJ.group.add(g);
-  OBJ.hp = { zones, i: 0, t: 60, g, ringM, wallM, acc: [0, 0], owner: -1, contested: false, warned: false }; hpPlace(); showMsg('HARDPOINT ONLINE', '', 2); }
+  OBJ.hp = { zones, i: 0, t: 60, g, ringM, wallM, acc: [0, 0], owner: -1, contested: false, warned: false }; if (!MP.active && BD.mode === 'hq') return hqInit(); hpPlace(); showMsg('HARDPOINT ONLINE', '', 2); }
 function hpPlace() { const H = OBJ.hp, Z = H.zones[H.i]; H.g.position.set(Z.x, Z.y, Z.z); H.t = 60; H.warned = false; H.owner = -1; }
 function hpTick(dt) { const H = OBJ.hp; if (!H) return; H.t -= dt; const Z = H.zones[H.i], n = [0, 0];
   if (player.alive && Math.hypot(player.pos.x - Z.x, player.pos.z - Z.z) < 5 && Math.abs(player.pos.y - Z.y) < 3) n[0]++; for (const e of enemies) if (!e.dead && e.team >= 0 && Math.hypot(e.pos.x - Z.x, e.pos.z - Z.z) < 5 && Math.abs(e.pos.y - Z.y) < 3) n[e.team]++;
@@ -198,7 +198,7 @@ function wptTick() { const root = $('wpts') || (() => { const d = document.creat
   const add = (id, x, y, z, t, col, rad) => want[id] = { x, y, z, t, col, rad };
   if (game.state === 'play' && player.alive) {
     if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) add('f' + F.name, F.x, F.y + 2.6, F.z, F.name, F.contested ? '#ffd040' : hex(objColor(F.owner)), 4);
-    if (OBJ.hp && (MP.active ? MP.obj === 'hp' : BD.mode === 'hp')) { const Z = OBJ.hp.zones[OBJ.hp.i]; add('hp', Z.x, Z.y + 2.2, Z.z, 'HP', OBJ.hp.contested ? '#ffd040' : hex(objColor(OBJ.hp.owner)), 5); }
+    if (OBJ.hp && (MP.active ? MP.obj === 'hp' : BD.mode === 'hp' || BD.mode === 'hq') && !(OBJ.hp.gap > 0)) { const Z = OBJ.hp.zones[OBJ.hp.i]; add('hp', Z.x, Z.y + 2.2, Z.z, OBJ.hp.hq ? 'HQ' : 'HP', OBJ.hp.contested ? '#ffd040' : hex(objColor(OBJ.hp.owner)), 5); }
     try { pingTick(1 / 60, add); } catch (e) {}
     if (OBJ.sd && OBJ.sd.sites) for (const st of OBJ.sd.sites) { const live = OBJ.sd.bomb && OBJ.sd.bomb.site === st.name; if (!OBJ.sd.bomb || live) add('s' + st.name, st.x, st.y + 1.6, st.z, st.name, live ? '#ff3030' : '#ffb030', 2.5); } }
   for (const id in WPT.els) if (!want[id]) { WPT.els[id].remove(); delete WPT.els[id]; }
@@ -223,3 +223,23 @@ function pingOnMsg(d) { if (!MP.active || MP.mode !== 'tdm' || d.id === MP.myId)
   const e = d.en ? (remoteList.find(r => r.id === d.en || r.netId === d.en) || enemies.find(q => q.netId === d.en)) : null; pingAt(+d.p[0] || 0, +d.p[1] || 0, +d.p[2] || 0, e && !isAlly(PLAYER_T, e) ? e : null, d.id); }
 function pingTick(dt, add) { for (const p of PINGS) { p.t -= dt; if (p.e) { if (p.e.dead) p.t = 0; else { p.x = p.e.pos.x; p.y = p.e.pos.y; p.z = p.e.pos.z; } } } PINGS = PINGS.filter(p => p.t > 0);
   for (const p of PINGS) add('pg' + p.id, p.x, p.y + (p.e ? 2.3 : 0.8), p.z, p.e ? '⚠' : '◆', p.e ? '#ff5a4a' : '#ffcf6b', 0); }
+
+/* ---------- Headquarters (bot matches): one HQ at a time. Stand in it uncaptured for 10 s to take it; the holders score 1 pt/s but their dead don't
+   respawn while it stands; enemies inside for 10 s (uncontested) destroy it; 10 s later a new HQ comes up somewhere else. First to 250. ---------- */
+function hqInit() { const H = OBJ.hp; H.hq = true; H.zones.sort(() => Math.random() - 0.5); H.i = 0; hqPlace(); }
+function hqPlace() { const H = OBJ.hp, Z = H.zones[H.i]; H.g.position.set(Z.x, Z.y, Z.z); H.g.visible = true; H.owner = -1; H.cap = -1; H.prog = 0; H.gap = 0; H.t = 0; showMsg('HEADQUARTERS ONLINE', '', 2); sfx.play('wave');
+  if (!H.box) { const b = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x4a4e3c, roughness: 0.8 }), dk = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.5, metalness: 0.6 });
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.6), m); c.position.y = 0.3; b.add(c); const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.6, 6), dk); ant.position.set(0.35, 1.4, 0.2); b.add(ant);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.28), new THREE.MeshBasicMaterial({ color: 0x40ff90 })); scr.position.set(0, 0.42, 0.301); b.add(scr); b.traverse(o => { if (o.isMesh) o.castShadow = true; }); H.g.add(b); H.box = b; } } /* a field radio set marks it */
+function hqHeld(team) { const H = OBJ.hp; return !!(H && H.hq && !(H.gap > 0) && H.owner === team); }
+function hqTick(dt) { const H = OBJ.hp; if (!H) return; if (H.gap > 0) { H.gap -= dt; if (H.gap <= 0) { H.i = (H.i + 1) % H.zones.length; hqPlace(); } return; }
+  const Z = H.zones[H.i], n = [0, 0]; if (player.alive && Math.hypot(player.pos.x - Z.x, player.pos.z - Z.z) < 5 && Math.abs(player.pos.y - Z.y) < 3) n[0]++; for (const e of enemies) if (!e.dead && e.team >= 0 && Math.hypot(e.pos.x - Z.x, e.pos.z - Z.z) < 5 && Math.abs(e.pos.y - Z.y) < 3) n[e.team]++;
+  H.contested = !!(n[0] && n[1]); const solo = H.contested ? -1 : n[0] ? 0 : n[1] ? 1 : -1;
+  if (H.owner < 0) { if (solo >= 0) { if (H.cap !== solo) { H.cap = solo; H.prog = 0; } H.prog += dt / 10 * Math.min(2, n[solo]); if (H.prog >= 1) { H.owner = solo; H.prog = 0; H.cap = -1; showMsg(solo === 0 ? 'HQ CAPTURED' : 'ENEMY HQ ESTABLISHED', solo === 0 ? 'Defend it — your team can\'t respawn while it stands' : 'Destroy it', 2); sfx.play(solo === 0 ? 'levelup' : 'wave'); } } else if (!H.contested) H.prog = Math.max(0, H.prog - dt * 0.1); }
+  else { const T = H.owner, foe = 1 - T; H.acc[T] += dt; while (H.acc[T] >= 1) { H.acc[T] -= 1; BD.teamKills[T]++; if (T === 0 && n[0] && gainXP) gainXP(1); } checkBotEnd();
+    if (n[foe] && !n[T]) { H.prog += dt / 10; if (H.prog >= 1) { H.gap = 10; H.g.visible = false; H.owner = -1; H.prog = 0; showMsg(foe === 0 ? 'HQ DESTROYED' : 'OUR HQ WAS DESTROYED', 'New HQ in 10 seconds', 2); sfx.play(foe === 0 ? 'levelup' : 'wave'); try { explosionFx(new V3(Z.x, Z.y + 0.5, Z.z), 1.2); } catch (e) {} } } else if (!n[foe]) H.prog = Math.max(0, H.prog - dt * 0.2); }
+  hpDraw(); }
+function hqHud(h) { const H = OBJ.hp; let html; if (H.gap > 0) html = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px">NEW HQ IN ${Math.ceil(H.gap)}</span>`;
+  else { const st = H.contested ? 'CONTESTED' : H.owner < 0 ? (H.cap >= 0 ? (H.cap === 0 ? 'CAPTURING' : 'ENEMY CAPTURING') : 'NEUTRAL') : H.owner === 0 ? 'OURS · NO RESPAWNS' : 'ENEMY HQ', c = H.contested ? '#ffd040' : '#' + new THREE.Color(objColor(H.owner >= 0 ? H.owner : H.cap)).getHexString();
+    html = `<span class="of sd${H.contested ? ' con' : ''}" style="width:auto;padding:0 10px;border-radius:8px;border-color:${c};color:${c}">HQ · ${st}${H.prog > 0 ? ' · ' + Math.round(H.prog * 100) + '%' : ''}</span>`; }
+  if (h._h !== html) { h._h = html; h.innerHTML = html; } }
