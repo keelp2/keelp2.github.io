@@ -278,6 +278,12 @@ function nadeMesh(kind) {
   else if (kind === 'molotov') { add(lathe([[0, 0], [0.034, 0.002], [0.036, 0.01], [0.036, 0.12], [0.03, 0.15], [0.013, 0.175], [0.012, 0.21], [0.014, 0.215], [0, 0.215]]), M.glass, 0, -0.1, 0);
     add(lathe([[0, 0.004], [0.032, 0.006], [0.032, 0.085], [0, 0.085]]), M.fuel, 0, -0.1, 0); add(new THREE.CylinderGeometry(0.016, 0.012, 0.05, 8), M.rag, 0, 0.13, 0, 0.2, 0, 0.15); /* bottle, fuel, rag */
     flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: nadeFlameTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); flame.scale.set(0.07, 0.13, 1); flame.position.set(0.005, 0.2, 0); g.add(flame); }
+  else if (kind === 'claymore') { const shell = new THREE.BoxGeometry(0.22, 0.085, 0.035, 10, 1, 1), sp = shell.attributes.position; for (let i = 0; i < sp.count; i++) sp.setZ(i, sp.getZ(i) - sp.getX(i) ** 2 * 2.4); shell.computeVertexNormals(); add(shell, M.od, 0, 0.055, 0); /* curved, convex face forward (+z) */
+    for (const sx of [-0.07, 0.07]) for (const sz of [-0.006]) { add(new THREE.CylinderGeometry(0.003, 0.003, 0.06, 5), M.dark, sx, 0.0, sz, 0.35, 0, sx > 0 ? -0.3 : 0.3); add(new THREE.CylinderGeometry(0.003, 0.003, 0.06, 5), M.dark, sx, 0.0, sz, -0.35, 0, sx > 0 ? -0.3 : 0.3); } /* scissor legs */
+    add(new THREE.CylinderGeometry(0.007, 0.007, 0.02, 8), M.dark, -0.04, 0.105, -0.01); add(new THREE.CylinderGeometry(0.007, 0.007, 0.02, 8), M.dark, 0.04, 0.105, -0.01); /* det wells */
+    em = new THREE.MeshStandardMaterial({ color: 0x300000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.006, 8, 6), em, 0, 0.1, 0.02);
+    const lz = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending }), lg = new THREE.Group(); lg.name = 'lasers'; g.add(lg); /* tripwire lasers, shown once planted */
+    for (const a of [-0.45, 0.45]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 2, 4, 1, true), lz); l.rotation.set(Math.PI / 2 + 0.03, 0, 0); l.position.set(0, 0.07, 1.0); const pv = new THREE.Group(); pv.rotation.y = a; pv.add(l); lg.add(pv); } }
   else { add(lathe([[0, -0.042], [0.022, -0.038], [0.034, -0.02], [0.036, 0.0], [0.033, 0.02], [0.022, 0.035], [0.012, 0.04], [0, 0.04]]), M.od); add(new THREE.CylinderGeometry(0.011, 0.013, 0.028, 12), M.steel, 0, 0.052, 0); /* M67-style body + fuze */
     add(new THREE.BoxGeometry(0.008, 0.07, 0.004), M.steel, 0.03, 0.022, 0, 0, 0, -0.25); add(new THREE.TorusGeometry(0.011, 0.0018, 6, 16), M.steel, -0.016, 0.062, 0, 0, Math.PI / 2, 0).name = 'ring'; }
   g.scale.setScalar(1.35); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.userData.flame = flame; return { g, em, flame };
@@ -286,9 +292,10 @@ function throwGrenade(fuse = 2.0, under = false, kind = 'frag', slot = 'lethal')
   if (!player.alive || (slot === 'tactical' ? player.tacticals : player.grenades) <= 0) return;
   if (slot === 'tactical') player.tacticals--; else player.grenades--; player.gcd = 0.5; aimBasis();
   const pos = camera.position.clone().addScaledVector(_f, 0.5).addScaledVector(_r, 0.15).add(new V3(0, under ? -0.4 : 0, 0));
-  const vel = nadeVel(under);
-  const nm = nadeMesh(kind); nm.g.position.copy(pos); fx.add(nm.g); grenades.push({ pos, vel, mesh: nm.g, em: nm.em, t: fuse, owner: MP.active ? MP.myId : 'player', kind, spin: new V3(rand(4, 9), rand(-3, 3), rand(-2, 2)) });
-  if (MP.active) netSend({ t: 'nade', p: v3a(pos), v: v3a(vel), f: Math.round(fuse * 100) / 100, k: kind });
+  let vel = nadeVel(under); if (EQUIP[kind] && EQUIP[kind].plant) { /* a claymore is set down just in front, facing where you look */ vel = new V3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)).multiplyScalar(2.6).add(new V3(0, 1.2, 0)); pos.y -= 0.5; }
+  const nm = nadeMesh(kind); nm.g.position.copy(pos); fx.add(nm.g); grenades.push({ pos, vel, mesh: nm.g, em: nm.em, t: fuse, owner: MP.active ? MP.myId : 'player', kind, spin: new V3(rand(4, 9), rand(-3, 3), rand(-2, 2)), yaw: player.yaw + Math.PI });
+  if (kind === 'claymore') clayCap(MP.active ? MP.myId : 'player');
+  if (MP.active) netSend({ t: 'nade', p: v3a(pos), v: v3a(vel), f: Math.round(fuse * 100) / 100, k: kind, y: Math.round((player.yaw + Math.PI) * 100) / 100 });
   sfx.play('throw'); sfx.voice('effort', { self: true, pitch: settings.vpitch || 120, vol: 0.7 }); vm.kick = 0.6; noise(player.pos, 6, PLAYER_T);
 }
 function nadeEquip(quick, slot = 'lethal') {
@@ -386,6 +393,7 @@ function updateGrenades(dt) {
         if (pointInBox(g.pos.x, g.pos.y, g.pos.z, 0.08)) {
           g.pos[a] -= g.vel[a] * dt; hitAny = true;
           if (Math.abs(g.vel[a]) > 2.2) sfx.play('bounce', spatial(g.pos));
+          if (K.plant && a === 'y' && g.vel.y < 0) { g.stuck = true; g.vel.set(0, 0, 0); g.armT = 1.2; sfx.play('bounce', spatial(g.pos)); break; }
           if (K.stick) { g.stuck = true; g.vel.set(0, 0, 0); g.t = Math.min(g.t, K.fuse); sfx.play('bounce', spatial(g.pos)); break; }
           g.vel[a] *= a === 'y' ? -0.3 : -0.42; for (const o of ['x', 'y', 'z']) if (o !== a) g.vel[o] *= a === 'y' ? 0.72 : 0.8; // bounce, lose speed
           if (a === 'y' && Math.abs(g.vel.y) < 1.2) { g.vel.y = 0; g.vel.x *= Math.max(0, 1 - 3.5 * dt); g.vel.z *= Math.max(0, 1 - 3.5 * dt); } // rolls to a stop
@@ -395,7 +403,7 @@ function updateGrenades(dt) {
       if (K.stick && !g.stuck) for (const list of [enemies, remoteList]) for (const e of list) { if (e.dead) continue; const c = new V3(e.pos.x, e.pos.y + e.h * 0.55, e.pos.z); if (c.distanceTo(g.pos) < 0.55) { g.stuck = true; g.att = e; g.off = g.pos.clone().sub(e.pos); g.vel.set(0, 0, 0); if (g.owner === 'player' || g.owner === MP.myId) showHint('STUCK!', '#ff6b5a'); } }
       const sp = g.vel.length(); if (g.spin) { g.mesh.rotation.x += g.spin.x * dt * Math.min(1, sp / 6); g.mesh.rotation.z += g.spin.z * dt * Math.min(1, sp / 6); }
     }
-    g.mesh.position.copy(g.pos);
+    g.mesh.position.copy(g.pos); if (K.plant) { clayTick(g, dt); if (g.t > 0 && g.spin) { g.mesh.rotation.set(0, g.yaw || 0, 0); } }
     if (g.em && K === EQUIP.semtex) { const on = Math.floor(g.t * (g.t < 0.8 ? 12 : 4)) % 2 === 1; g.em.emissive.setRGB(on ? 1.6 : 0.02, 0, 0); if (on && !g._beep && g.stuck) sfx.play('tick', Object.assign({ vol: 0.5 }, spatial(g.pos))); g._beep = on; } /* the semtex LED blinks faster as it's about to go, with a beep */
     if (g.mesh.userData && g.mesh.userData.flame) { const f = g.mesh.userData.flame; f.scale.set(0.07 * rand(0.85, 1.15), 0.13 * rand(0.8, 1.2), 1); }
     if (g.t <= 0) { fx.remove(g.mesh); if (g.mesh.isMesh) { g.mesh.geometry.dispose(); g.mesh.material.dispose(); } grenades.splice(i, 1); detonate(g); }
@@ -408,7 +416,23 @@ function detonate(g) {
   if (k === 'molotov') { const sp = spatial(p); sfx.boom(sp.dist + 8, sp.pan, 0.35); sfx.play('glass', Object.assign({ vol: 0.8 }, sp)); sfx.play('slide', { vol: 0.6 }); debris.burst(p.x, p.y + 0.1, p.z, 18, 4, 0.55, 0.75, 0.55, 0.5, 1.4, 0, 1, 0); try { explosionScorch(p, 2.2); } catch (e) {} /* glass shards, a scorch */ clouds.push({ x: p.x, y: p.y - 0.1, z: p.z, r: 3.6, t: 6.5, tick: 0, owner: g.owner, fire: true }); noise(p, 25, null); return; }
   if (k === 'smoke') { const sp = spatial(p); sfx.play('slide', Object.assign({ vol: 0.9 }, sp)); makeSmoke(p); for (let i = 0; i < 10; i++) setTimeout(() => spawnPuff(new V3(p.x, p.y + 0.15, p.z), new V3(rand(-1.6, 1.6), rand(0.4, 1.4), rand(-1.6, 1.6)), 0.5, 4, rand(4, 6), [0.8, 0.8, 0.8], 0.6, false, 0.15), i * 250); return; } /* billowing out of the can while the screen forms */
   if (k === 'flash') { flashBang(p, g.owner); return; }
+  if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.owner); return; }
   explosion(p, 6.5 * (g.owner === MP.myId && settings.cls === 'witch' ? 1.2 : 1), 160, g.owner);
+}
+/* claymores: arm 1.2 s after landing, then an enemy inside the 2.6 m, ~50° tripwire fan with a clear line sets it off after a 0.25 s click */
+function clayOwnerEnt(o) { return o === 'player' || (MP.active && o === MP.myId) ? PLAYER_T : o instanceof Enemy ? o : typeof o === 'string' ? (remoteList.find(r => r.netId === o || r.id === o) || { netId: o }) : null; }
+function clayCap(owner) { const mine = grenades.filter(g => g.kind === 'claymore' && g.owner === owner && !g.trig); while (mine.length > 2) { const g = mine.shift(); g.t = 0; } }
+function clayTick(g, dt) {
+  const lg = g.mesh.getObjectByName('lasers'); if (lg) lg.children.forEach(pv => pv.children[0].material.opacity = g.stuck && !(g.armT > 0) ? 0.55 + 0.25 * Math.sin(game.time * 9) : 0);
+  if (g.em) g.em.emissive.setRGB(g.stuck && !(g.armT > 0) && (g.trig || Math.floor(game.time * 1.5) % 2) ? 1.5 : 0.02, 0, 0);
+  if (!g.stuck) return; if (g.armT > 0) { g.armT -= dt; return; }
+  if (g.trig) return; const y = g.yaw || 0, fx = Math.sin(y), fz = Math.cos(y), own = clayOwnerEnt(g.owner);
+  const tryHit = (x, py, z, ent) => { const dx = x - g.pos.x, dz = z - g.pos.z, d = Math.hypot(dx, dz); if (d > 2.6 || d < 0.05 || Math.abs(py - g.pos.y) > 2.2) return false; if ((dx * fx + dz * fz) / d < 0.62) return false;
+    if (own && ent && isAlly(own, ent)) return false; return los(g.pos.x, g.pos.y + 0.15, g.pos.z, x, py + 0.5, z); };
+  let hit = false; const mineP = g.owner === 'player' || (MP.active && g.owner === MP.myId);
+  if (!mineP && player.alive && game.state === 'play' && tryHit(player.pos.x, player.pos.y, player.pos.z, PLAYER_T)) hit = true;
+  if (!hit) for (const list of [enemies, remoteList]) { for (const e of list) { if (e.dead || e === own || (e.netId && e.netId === g.owner)) continue; if (tryHit(e.pos.x, e.pos.y, e.pos.z, e)) { hit = true; break; } } if (hit) break; }
+  if (hit) { g.trig = true; g.t = 0.25; sfx.play('tick', Object.assign({ vol: 1 }, spatial(g.pos))); sfx.play('pin', Object.assign({ vol: 0.8 }, spatial(g.pos))); }
 }
 function makeSmoke(p) {
   const n = 110, pos = new Float32Array(n * 3), seed = [];
@@ -443,7 +467,7 @@ function flashBang(p, owner) {
 // CoD-style danger indicator for live grenades near you
 const nadeInd = [...Array(3)].map(() => { const d = document.createElement('div'); d.className = 'nind'; d.innerHTML = '<b>●</b><small>GRENADE</small>'; document.getElementById('hud').appendChild(d); return d; });
 function updateNadeIndicator() {
-  let k = 0; if (player.alive && game.state === 'play') for (const g of grenades) { if (k >= 3) break; const K = EQUIP[g.kind] || EQUIP.frag; if (K.slot === 'tactical' && g.kind !== 'flash') continue; const d = Math.hypot(g.pos.x - player.pos.x, g.pos.z - player.pos.z); if (d > 9 || g.kind === 'molotov') continue;
+  let k = 0; if (player.alive && game.state === 'play') for (const g of grenades) { if (k >= 3) break; const K = EQUIP[g.kind] || EQUIP.frag; if ((K.slot === 'tactical' && g.kind !== 'flash') || (K.plant && !g.trig)) continue; const d = Math.hypot(g.pos.x - player.pos.x, g.pos.z - player.pos.z); if (d > 9 || g.kind === 'molotov') continue;
     const a = Math.atan2(g.pos.x - player.pos.x, g.pos.z - player.pos.z) - Math.atan2(-Math.sin(player.yaw), -Math.cos(player.yaw)), el = nadeInd[k++], r = 110;
     el.style.display = 'block'; el.style.transform = `translate(${Math.sin(-a) * r}px, ${-Math.cos(a) * r}px)`; el.style.opacity = String(0.5 + 0.5 * (1 - d / 9)); }
   for (; k < 3; k++) nadeInd[k].style.display = 'none';

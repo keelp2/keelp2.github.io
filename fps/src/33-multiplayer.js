@@ -230,7 +230,7 @@ function handleGame(d) {
     case 'nade': {
       const p = arrV3(d.p), v = arrV3(d.v); if (!p || !v) break;
       const kind = EQUIP[d.k] ? d.k : 'frag', nm = nadeMesh(kind); nm.g.position.copy(p); fx.add(nm.g);
-      grenades.push({ pos: p, vel: v, mesh: nm.g, em: nm.em, t: d.brew ? 1.3 : d.f !== undefined ? clamp(num(d.f), 0.05, 6) : 2.0, owner: d.id, brew: !!d.brew, kind, spin: new V3(6, 1, 0) });
+      grenades.push({ pos: p, vel: v, mesh: nm.g, em: nm.em, t: d.brew ? 1.3 : d.f !== undefined ? clamp(num(d.f), 0.05, kind === 'claymore' ? 120 : 6) : 2.0, owner: d.id, brew: !!d.brew, kind, spin: new V3(6, 1, 0), yaw: num(d.y) || 0 });
       break;
     }
   }
