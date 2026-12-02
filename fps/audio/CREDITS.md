@@ -16,3 +16,14 @@ peak-normalised and faded for the game; nothing else was changed. Attribution is
 
 Everything else in the game's audio (suppressed shots, mag-out, charging handles, wood and grass footsteps, explosions, UI)
 is synthesised at runtime in `src/04-audio.js`; guns without a recording also fall back to the synthesiser.
+
+## Music (`audio/music/`)
+
+All CC BY (credit required), from OpenGameArt.org. Converted to MP3, loudness-normalised; excerpts as noted.
+
+| File | Track | Author | Licence |
+|---|---|---|---|
+| `menu.mp3` | [Ashbringer (Epic Main Menu Theme)](https://opengameart.org/content/ashbringer-epic-main-menu-theme) | William Hector | CC BY |
+| `deploy.mp3` | [Battle March - Epic Orchestral Music Loop](https://opengameart.org/content/battle-march-epic-orchestral-music-loop) (short version, faded) | PlayOnLoop.com | CC BY |
+| `victory.mp3` | [Dream Raid (Cinematic Action Soundtrack)](https://opengameart.org/content/dream-raid-cinematic-action-soundtrack), Part I — the closing 24 s | Matthew Pablo (www.matthewpablo.com) | CC BY |
+| `defeat.mp3` | [Dream Raid (Cinematic Action Soundtrack)](https://opengameart.org/content/dream-raid-cinematic-action-soundtrack), Part I — the opening 24 s, faded | Matthew Pablo (www.matthewpablo.com) | CC BY |
