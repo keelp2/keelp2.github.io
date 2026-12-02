@@ -273,6 +273,7 @@ function nadeMesh(kind) {
   if (kind === 'semtex') { add(new THREE.BoxGeometry(0.1, 0.045, 0.065), M.putty); add(new THREE.BoxGeometry(0.102, 0.012, 0.067), M.tape, 0, 0, 0.0); add(new THREE.BoxGeometry(0.012, 0.047, 0.067), M.tape, 0.03, 0, 0);
     add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 10), M.dark, -0.025, 0.03, 0, 0, 0, Math.PI / 2); em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.05, 0.03, 0); } /* putty brick, tape, detonator, LED */
   else if (kind === 'smoke') { add(new THREE.CylinderGeometry(0.032, 0.032, 0.115, 18), M.green); add(new THREE.CylinderGeometry(0.0325, 0.0325, 0.018, 18), M.yellow, 0, 0.025, 0); add(new THREE.CylinderGeometry(0.014, 0.016, 0.022, 12), M.steel, 0, 0.068, 0); lever(0.1, 0.032); } /* M18-style can, band, fuze */
+  else if (kind === 'gas') { add(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 18), M.dark); add(new THREE.CylinderGeometry(0.0455, 0.0455, 0.03, 18), M.yellow, 0, 0.03, 0); add(new THREE.CylinderGeometry(0.02, 0.026, 0.03, 12), M.steel, 0, 0.095, 0); add(new THREE.CylinderGeometry(0.006, 0.006, 0.04, 8), M.steel, 0.02, 0.1, 0, 0, 0, Math.PI / 2); } /* gas canister: dark can, hazard band, valve */
   else if (kind === 'stun') { add(new THREE.CylinderGeometry(0.027, 0.027, 0.1, 18), M.dark); add(new THREE.CylinderGeometry(0.0275, 0.0275, 0.02, 18), M.yellow, 0, 0.02, 0); add(new THREE.CylinderGeometry(0.0275, 0.0275, 0.006, 18), M.yellow, 0, -0.03, 0);
     add(new THREE.CylinderGeometry(0.013, 0.015, 0.02, 12), M.steel, 0, 0.06, 0); lever(0.095, 0.027); } /* concussion can: dark body, yellow bands */
   else if (kind === 'flash') { add(new THREE.CylinderGeometry(0.024, 0.024, 0.11, 18), M.dark); for (let r = 0; r < 3; r++) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + r * 0.4; add(new THREE.BoxGeometry(0.008, 0.016, 0.004), M.steel, Math.sin(a) * 0.0242, -0.03 + r * 0.03, Math.cos(a) * 0.0242, 0, a, 0); }
@@ -414,7 +415,7 @@ function updateGrenades(dt) {
 }
 function detonate(g) {
   const p = g.pos.clone(), k = g.kind || 'frag';
-  if (g.brew) { clouds.push({ x: p.x, y: p.y - 0.1, z: p.z, r: 4, t: 5, tick: 0, owner: g.owner }); sfx.play('brew', spatial(p)); return; }
+  if (g.brew) { clouds.push({ x: p.x, y: p.y - 0.1, z: p.z, r: 4, t: 5, tick: 0, owner: g.owner }); sfx.play('slide', Object.assign({ vol: 1 }, spatial(p))); makeSmoke(new V3(p.x, p.y - 0.25, p.z), { col: 0xb8c25a, r: 3.6, h: 1.3, t: 5.5, op: 0.32, n: 70, size: 3, gas: true }); return; } /* a low yellow-green gas cloud the size of the damage area */ /* the canister vents with a hiss */
   if (k === 'molotov') { const sp = spatial(p); sfx.boom(sp.dist + 8, sp.pan, 0.35); sfx.play('glass', Object.assign({ vol: 0.8 }, sp)); sfx.play('slide', { vol: 0.6 }); debris.burst(p.x, p.y + 0.1, p.z, 18, 4, 0.55, 0.75, 0.55, 0.5, 1.4, 0, 1, 0); try { explosionScorch(p, 2.2); } catch (e) {} /* glass shards, a scorch */ clouds.push({ x: p.x, y: p.y - 0.1, z: p.z, r: 3.6, t: 6.5, tick: 0, owner: g.owner, fire: true }); noise(p, 25, null); return; }
   if (k === 'smoke') { const sp = spatial(p); sfx.play('slide', Object.assign({ vol: 0.9 }, sp)); makeSmoke(p); for (let i = 0; i < 10; i++) setTimeout(() => spawnPuff(new V3(p.x, p.y + 0.15, p.z), new V3(rand(-1.6, 1.6), rand(0.4, 1.4), rand(-1.6, 1.6)), 0.5, 4, rand(4, 6), [0.8, 0.8, 0.8], 0.6, false, 0.15), i * 250); return; } /* billowing out of the can while the screen forms */
   if (k === 'flash') { flashBang(p, g.owner); return; }
@@ -444,23 +445,23 @@ function clayTick(g, dt) {
   if (!hit) for (const list of [enemies, remoteList]) { for (const e of list) { if (e.dead || e === own || (e.netId && e.netId === g.owner)) continue; if (tryHit(e.pos.x, e.pos.y, e.pos.z, e)) { hit = true; break; } } if (hit) break; }
   if (hit) { g.trig = true; g.t = 0.25; sfx.play('tick', Object.assign({ vol: 1 }, spatial(g.pos))); sfx.play('pin', Object.assign({ vol: 0.8 }, spatial(g.pos))); }
 }
-function makeSmoke(p) {
-  const n = 110, pos = new Float32Array(n * 3), seed = [];
+function makeSmoke(p, o = {}) {
+  const n = o.n || 110, pos = new Float32Array(n * 3), seed = [];
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()), h = Math.random(); seed.push([Math.cos(a) * r, h, Math.sin(a) * r, rand(0.6, 1.2)]); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 5.5, map: getTex('puff'), color: 0xc4c6c8, transparent: true, opacity: 0.0, depthWrite: false })); pts.frustumCulled = false; fx.add(pts);
-  smokes.push({ x: p.x, y: p.y, z: p.z, r: 0.5, t: 15, age: 0, pts, seed });
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: o.size || 5.5, map: getTex('puff'), color: o.col || 0xc4c6c8, transparent: true, opacity: 0.0, depthWrite: false })); pts.frustumCulled = false; fx.add(pts);
+  smokes.push({ x: p.x, y: p.y, z: p.z, r: 0.5, t: o.t || 15, age: 0, pts, seed, maxR: o.r || 6.2, hMax: o.h || 4.2, opMax: o.op || 0.95, gas: !!o.gas });
 }
 function updateSmokes(dt) {
   for (let i = smokes.length - 1; i >= 0; i--) {
-    const s = smokes[i]; s.t -= dt; s.age += dt; s.r = Math.min(6.2, 0.5 + s.age * 3.2); const a = s.pts.geometry.attributes.position, drift = s.age * 0.15;
-    s.seed.forEach((q, k) => a.setXYZ(k, s.x + q[0] * s.r + Math.sin(s.age * 0.3 + k) * 0.3 + drift, s.y + 0.3 + q[1] * Math.min(4.2, s.r * 0.75) * q[3], s.z + q[2] * s.r)); a.needsUpdate = true;
-    s.pts.material.opacity = Math.min(0.95, s.age * 1.2) * Math.min(1, s.t / 2.5);
+    const s = smokes[i]; s.t -= dt; s.age += dt; s.r = Math.min(s.maxR || 6.2, 0.5 + s.age * 3.2); const a = s.pts.geometry.attributes.position, drift = s.age * 0.15;
+    s.seed.forEach((q, k) => a.setXYZ(k, s.x + q[0] * s.r + Math.sin(s.age * 0.3 + k) * 0.3 + drift, s.y + 0.3 + q[1] * Math.min(s.hMax || 4.2, s.r * 0.75) * q[3], s.z + q[2] * s.r)); a.needsUpdate = true;
+    s.pts.material.opacity = Math.min(s.opMax || 0.95, s.age * 1.2) * Math.min(1, s.t / (s.gas ? 1.5 : 2.5));
     if (s.t <= 0) { fx.remove(s.pts); s.pts.geometry.dispose(); s.pts.material.dispose(); smokes.splice(i, 1); }
   }
 }
 function smokeBlocked(ax, ay, az, bx, by, bz) { // does a sight line pass through dense smoke?
-  for (const s of smokes) { if (s.age < 0.6 || s.t < 1.5) continue; const cx = s.x, cy = s.y + 1.6, cz = s.z, dx = bx - ax, dy = by - ay, dz = bz - az, L2 = dx * dx + dy * dy + dz * dz || 1;
+  for (const s of smokes) { if (s.gas || s.age < 0.6 || s.t < 1.5) continue; const cx = s.x, cy = s.y + 1.6, cz = s.z, dx = bx - ax, dy = by - ay, dz = bz - az, L2 = dx * dx + dy * dy + dz * dz || 1;
     const t = clamp(((cx - ax) * dx + (cy - ay) * dy + (cz - az) * dz) / L2, 0, 1), px = ax + dx * t - cx, py = ay + dy * t - cy, pz = az + dz * t - cz; if (px * px + py * py * 2.2 + pz * pz < (s.r * 0.82) ** 2) return true; }
   return false;
 }
