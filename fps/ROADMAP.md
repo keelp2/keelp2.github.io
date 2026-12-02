@@ -324,3 +324,4 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 38. Smarter bots per mode (user): Dom (split flags, defend held ones), HP/HQ (rotate early, contest), S&D (plant/defuse/hold angles, carry the bomb), KC (collect/deny tags), TDM (trade, flank, hold lanes)
 - [ ] 39. Hear enemies by gunfire (CoD): unsuppressed shots make a red dot on the minimap (exists) + stronger directional 3D gunshot cues; verify you can locate shooters by sound
 - [ ] 40. Sniper mechanics like CoD (user: quick-scopes that look like hits don't register): ADS-in time vs. accuracy, a quick-scope window, bullet path from the scope centre, hit registration on bodies at range, sway/hold-breath, glint
+- [x] 41. Remove the top hat from the Assault operator (user) — gone from the operator, preview and in-game avatar

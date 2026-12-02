@@ -4192,7 +4192,7 @@ function makeCharacter(kind, opt = {}) {
   try { if (!o && window.BP_ASSETS && window.BP_ASSETS.soldier && window.BP_SkeletonUtils) o = makeSoldierChar(kind, opt); } catch (e) { console.warn('soldier model failed, using fallback', e); o = null; }
   if (!o) o = makeProcChar(kind, opt);
   o.kind = kind; setCharWeapon(o, opt.weapon || 'rifle');
-  if (opt.byClass) try { if (kind === CLASSES.assault.model) topHat(o); } catch (e) {} /* the Assault operator's signature look */
+  /* (the Assault operator's top hat was removed at the user's request) */
   if (opt.sash !== undefined && !o.troop) { const m = new THREE.Mesh(CG.box, new THREE.MeshBasicMaterial({ color: opt.sash })); m.scale.set(0.5, 0.07, 0.3); m.rotation.z = 0.7; m.position.y = o.skinned ? 0 : 1.22; (o.chestAcc || o.inner).add(m); }
   return o;
 }
