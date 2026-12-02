@@ -1149,7 +1149,7 @@ function buildFirebase(L) {
   for (const [x, z] of [[-g - 0.6, Z0 - 2], [g + 0.6, Z0 - 2], [-g - 0.6, Z1 + 2], [g + 0.6, Z1 + 2]]) L.B(x, z, 0.6, 0.6, 3, 0, 'hesco');
   watchtower(L, X0 + 4, Z0 + 4, 'pz'); watchtower(L, X1 - 4, Z0 + 4, 'pz'); watchtower(L, X0 + 4, Z1 - 4, 'nz'); watchtower(L, X1 - 4, Z1 - 4, 'nz');
   // command post (two storeys), barracks, motor pool
-  house2(L, -30, -24, 16, 12, { m: 'concrete', roofM: 'tiles', doors: { n: [-26, -18], e: [-18], s: [-22] } });
+  house2(L, -30, -24, 16, 12, { m: 'concrete', roofM: 'concrete', flat: true, doors: { n: [-26, -18], e: [-18], s: [-22] } });
   bunker(L, 10, -26, 18, 9, { n: [14, 24], w: [-21.5] }); bunker(L, 10, 17, 18, 9, { s: [14, 24], e: [21.5] }); bunker(L, -28, 14, 12, 9, { s: [-22], e: [18.5] });
   L.stairs(32.7, -18.5, 'nx', 1.8, 0, 3.5, 4.7, 'concrete'); L.stairs(32.7, 18.5, 'nx', 1.8, 0, 3.5, 4.7, 'concrete'); L.stairs(-32.7, 21, 'px', 1.8, 0, 3.5, 4.7, 'concrete'); // bunker roofs = mid-height positions
   // helipad + downed helicopter
@@ -1162,8 +1162,11 @@ function buildFirebase(L) {
   for (const [x, z, a] of [[-8, -26, 'x'], [8, 26, 'x'], [-32, 8, 'z'], [32, -8, 'z'], [0, -12, 'x'], [0, 12, 'x'], [-14, 0, 'z'], [14, 0, 'z']]) sandbags(L, x, z, 4, a);
   for (const [x, z] of [[-16, -12], [16, 12], [-6, 28], [6, -28], [-34, -16], [34, 16]]) crates(L, x, z, R() < 0.5 ? 2 : 1);
   // ---- west: shelled village
-  for (const [x0, z0, w, d] of [[-86, -48, 14, 11], [-70, -16, 12, 10], [-88, 14, 14, 11], [-72, 40, 12, 10]]) house2(L, x0, z0, w, d, { m: pick(['plasterA', 'plasterB', 'sandstone']), roofM: 'tiles', doors: { n: [x0 + w / 2], s: [x0 + w * 0.3], e: [z0 + d / 2], w: [z0 + d / 2] } });
+  for (const [x0, z0, w, d] of [[-86, -48, 14, 11], [-70, -16, 12, 10], [-88, 14, 14, 11], [-72, 40, 12, 10]]) house2(L, x0, z0, w, d, { m: pick(['plasterA', 'plasterB', 'sandstone']), roofM: 'sandstone', flat: true, doors: { n: [x0 + w / 2], s: [x0 + w * 0.3], e: [z0 + d / 2], w: [z0 + d / 2] } });
   for (const [x0, z0, x1, z1] of [[-90, -24, -78, -14], [-66, -42, -54, -30], [-62, 12, -50, 24], [-90, 34, -80, 46], [-66, 58, -52, 70], [-88, -70, -76, -60]]) ruin(L, x0, z0, x1, z1, R);
+  /* shell damage: rubble spilling from the village walls, a burnt-out car in the lane, cover between houses */
+  for (const [x, z, r] of [[-71, -4, 2.2], [-84, 28, 2.6], [-79, -56, 2], [-66, 52, 2.4], [-58, -20, 1.8]]) rubble(L, x, z, r, R);
+  car(L, -64, 6, 0, true); for (const [x, z, a] of [[-60, -10, 'z'], [-62, 30, 'z'], [-76, 56, 'x']]) sandbags(L, x, z, 3, a);
   for (const [x, z] of [[-60, 0], [-80, 0], [-74, 28], [-78, -36]]) { L.prop('palm', x, 0, z, rand(0.9, 1.2)); L.B(x, z, 0.5, 0.5, 4, 0, 'bark').noRender = true; }
   // ---- the valley: authored ridgelines (east sniper ridge, west hills behind the village, low swells by each spawn) and a dry wadi that
   //      snakes across the map between raised banks — long sightlines over open ground, with real cover routes through the low ground
@@ -1195,6 +1198,11 @@ function buildFirebase(L) {
   for (const [x, z, ry] of [[-24, -58, 0.4], [30, 60, 2.1], [52, -50, 1.2], [-46, 62, 2.8], [12, -74, 0.2]]) { const k = Math.round(ry / (Math.PI / 2)); L.B(x, z, k % 2 ? 7 : 3.6, k % 2 ? 3.6 : 7, 2.4, 0, 'carpaint').noRender = true; if (vehReady()) (L.vehicles || (L.vehicles = [])).push({ kind: 'btr', x, z, ry: k * (Math.PI / 2), len: 7, w: 3.2 }); else L.prop('tank', x, 0, z, 1, { ry: k * (Math.PI / 2) }); if (R() < 0.6) { L.glow(x, 2.6, z, 0xff7a20, 1.6, true); L.smoke.push([x, 2.8, z]); } }
   for (const [x, z, a] of [[0, -50, 'x'], [0, 50, 'x'], [-30, -44, 'x'], [30, 44, 'x'], [44, -20, 'z'], [-46, 20, 'z'], [40, -64, 'x'], [-36, 72, 'x']]) sandbags(L, x, z, 5, a);
   for (const [x, z, w, d] of [[-14, -66, 14, 1.6], [18, 70, 14, 1.6], [46, 40, 1.6, 12], [-50, -34, 1.6, 12]]) L.B(x, z, w, d, 1.3, 0, 'hesco');
+  /* dead trees and dry scrub across the open ground; low stone walls and a wrecked pickup as extra mid-map cover between the compound and the village/ridge */
+  for (let i = 0; i < 26; i++) { const x = -92 + R() * 180, z = -84 + R() * 168; if (Math.abs(x) < 42 && Math.abs(z) < 36) continue;
+    if (R() < 0.35) { L.prop('deadtree', x, 0, z, 0.8 + R() * 0.5, { ry: R() * 6.28 }); L.B(x, z, 0.4, 0.4, 3, 0, 'bark').noRender = true; } else L.prop('bush', x, 0, z, 0.5 + R() * 0.4, { leaf: 0x8a8a52 }); }
+  for (const [x, z, w, d] of [[-50, -8, 6, 0.8], [50, 22, 0.8, 6], [-22, 46, 7, 0.8], [26, -44, 7, 0.8], [-52, 50, 0.8, 5]]) L.B(x, z, w, d, 1.1, 0, 'stone', { tint: 0xd8c4a4 });
+  for (const [x, z, rot] of [[-46, -22, 1], [46, -30, 0]]) car(L, x, z, rot, true);
   for (const [x, z] of [[-g - 1.5, Z0 - 1], [g + 1.5, Z1 + 1], [X0 - 1, -6], [X1 + 1, 6]]) L.prop('lantern', x, 0, z, 2, { ry: R() * 6 });
   mountains(L, [0xb89a76, 0xa88a68, 0xc8aa84], false);
   L.spawn = { x: 0, y: 0, z: 82, yaw: 0 };
