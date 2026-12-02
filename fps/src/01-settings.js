@@ -23,3 +23,4 @@ const DIFF = {
   hard: { dmg: 1.35, acc: 1.15, react: 0.7, hp: 1.15 },
 };
 
+settings.view = 'first'; /* third person was removed: anyone who had it saved comes back in first person */

@@ -23,7 +23,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit2') switchTo(carry[1]);
   if (e.code === 'Digit3') switchTo(carry[2]);
   if (e.code === 'KeyV') quickMelee();
-  if (e.code === 'KeyT') toggleView();
+
   if ((e.code === 'KeyZ' || e.code === 'Digit6') && game.state === 'play') { supportStart(); return; }
   if (e.code === 'KeyG' && game.state === 'play') nadeQuickStart('lethal');
   if (e.code === 'KeyQ' && game.state === 'play') nadeQuickStart('tactical');
