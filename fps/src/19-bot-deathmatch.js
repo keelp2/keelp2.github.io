@@ -52,8 +52,13 @@ function spawnBot(st) {
   const [x, y, z] = teamSpawn(st.team);
   const k = world.nav.nearestFree(x + rand(-2, 2), z + rand(-2, 2), 6), [cx, cz] = k >= 0 ? world.nav.center(k) : [x, z];
   const e = new Enemy('bot', cx, cz, 1, { T: st.T, name: st.name, sash: st.color, y: 0, faction: BD.teams ? st.team : hashStr(st.name) & 1 }); e.stat = st; e.team = st.team; e.protT = game.time + 2.5; enemies.push(e);
+  if (BD.teams) laneStart(e);
   if (BD.teams && st.team === 0) { e.tag = makeNameTag(st.name, TEAMC[0]); e.tag.position.y = 2.25 / e.s; e.inner.add(e.tag); }
 }
+function laneStart(e) { /* each life opens by pushing one lane (south / mid / north, spread across the team), so all three lanes see fights like CoD */
+  const [bx0, bz0, bx1, bz1] = world.L.bounds, w = bz1 - bz0, mates = enemies.filter(o => o !== e && !o.dead && o.team === e.team && o.lane !== undefined), cnt = [0, 0, 0]; for (const o of mates) cnt[o.lane]++;
+  e.lane = cnt.indexOf(Math.min(...cnt)); if (Math.random() < 0.2) e.lane = Math.floor(Math.random() * 3);
+  for (let q = 0; q < 10; q++) { const x = (bx0 + bx1) / 2 + rand(-0.12, 0.12) * (bx1 - bx0), z = bz0 + w * (e.lane / 3 + rand(0.08, 0.25)), n = world.nav.nearestSafe(x, 0, z, 6); if (n < 0) continue; const [px, py, pz] = world.nav.nodePos(n); if (Math.abs(pz - z) > w * 0.15) continue; e.roam = new V3(px, py, pz); e.roamPost = false; break; } }
 function startBotMatch() {
   sfx.init(); music.stop(); resize();
   if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows || (vehReady() && !world.vehOK)) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }

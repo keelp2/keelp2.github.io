@@ -996,7 +996,7 @@ function buildLockside(L) {
     const BK = (x0, z0, w, d, doors, m) => { const [a] = X(x0, x0 + w); bunker(L, a, z0, w, d, dW(doors), m); };
     const SO = (x0, z0, x1, z1, h, m, o) => { const [a, b] = X(x0, x1); solid(L, a, z0, b, z1, h, m, o); };
     // spawn courtyard, shielded from the lanes
-    BK(38, 13, 8, 8, { s: [42], w: [17] }, 'plasterB'); SO(38, -20, 46, -13, 9, 'brickW', { roof: true });
+    BK(38, 13, 8, 8, { s: [42], w: [17] }, 'plasterB'); SO(38, -20, 46, -13, 9, 'brickW', { roof: true }); SO(34.5, -3.5, 36.5, 3.5, 3.4, 'brickW'); /* spawn shield over the bridge line */
     crates(L, mx(42), 7, 2); crates(L, mx(43), -8, 1); L.prop('lantern', mx(37), 0, 0, 1);
     // power position: two-storey house on the bank, upper windows over the plaza, the bridge and the north street
     H2(6, 5, 10, 9, { m: 'plasterA', roofM: 'tiles', doors: { s: [11], e: [9.5] } });
@@ -1348,7 +1348,8 @@ function buildHamra(L) {
     const BK = (x0, z0, w, d, doors, m) => { const [a] = X(x0, x0 + w); bunker(L, a, z0, w, d, dW(doors), m); };
     const SO = (x0, z0, x1, z1, h, m, o) => { const [a, b] = X(x0, x1); solid(L, a, z0, b, z1, h, m, o); };
     // spawn yard behind a wall with two gaps
-    SO(36, 10, 44, 18, 7, 'plasterB', { roof: false }); SO(36, -18, 44, -10, 7, 'sandstone', { roof: false }); crates(L, mx(39), 5, 1); L.prop('cart', mx(40), 0, -5, 1);
+    SO(36, 10, 44, 18, 7, 'plasterB', { roof: false }); SO(36, -18, 44, -10, 7, 'sandstone', { roof: false }); SO(32.5, -4, 34.5, 4, 3.4, 'sandstone', { roof: false }); /* spawn shield: no straight line from one spawn yard down the square to the other */
+    L.B(mx(24), 0.5, 1.6, 3.2, 2.4, 0, 'shutter'); L.B(mx(24), 0.5, 2.0, 3.6, 0.12, 2.4, 'metal', { col: false }); /* a kiosk breaks the long mid sightline */ crates(L, mx(39), 5, 1); L.prop('cart', mx(40), 0, -5, 1);
     // power position: two-storey house on the square (windows over the well, the arch and the orchard edge)
     H2(6, 5, 9, 8, { m: 'plasterA', roofM: 'sandstone', flat: true, doors: { s: [10.5], e: [9] } });
     // blocks between the lanes, cut by cross-alleys at x 15..18 (north) and x 22..26 (south)

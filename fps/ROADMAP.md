@@ -258,4 +258,5 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] 4. Night: the first-person gun and arms stay day-lit; dim the viewmodel lights with the map (weapon light still lights it) — night themes scale the viewmodel sun/sky/fill (and their cached bases) to ~16–22%; a soft light from your weapon light falls on the gun while it's on
 ### #109 Audit (menus, new maps)
 - [x] 1. Operator/loadout preview: the weapon stats card covered the soldier's chest — the preview camera now shifts so the operator stands right of the card
-- [ ] 2. Bot-play check of HAMRA and SALT DOCKS: let 6v6 bots play a few minutes, look for stuck spots, spawn flips, unused lanes; fix
+- [x] 2. Bot-play check of HAMRA and SALT DOCKS: let 6v6 bots play a few minutes, look for stuck spots, spawn flips, unused lanes; fix — stepped 6v6 bots ~90 s per map (no stuck bots, kills flowing). Found a spawn-to-spawn sightline down the middle of HAMRA (and LOCKSIDE): added spawn shield walls + a mid kiosk. Bots now push an assigned lane on every spawn and favour it when roaming. Interior lane share S/M/N: HAMRA 5/79/16, LOCKSIDE 2/58/39, SALT DOCKS 20/52/28
+- [ ] 3. The south lanes of HAMRA and LOCKSIDE still see almost no bot traffic (fights pull everyone to mid/north): give bots objective-like lane goals or a reason to hold the south (power position / pickup)
