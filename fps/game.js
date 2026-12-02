@@ -1620,7 +1620,7 @@ function house2(L, x0, z0, w, d, o = {}) {
   wallZ2(L, z0 + th, z1 - th, x1 - th / 2, th, y2, fh - 0.25, wn(z0, z1), m); wallZ2(L, z0 + th, z1 - th, x0 + th / 2, th, y2, fh - 0.25, wn(z0, z1), m);
   { const hs = v => { const t = Math.sin(v * 12.9898 + x0 * 3.17 + z0 * 1.31) * 43758.5453; return t - Math.floor(t); }, B = L._balc || (L._balc = []), iron = /tudor|brick|wallP/.test(m); /* balconies on some upper windows (models hung by the detail-prop pass) */
     for (const [side, ws, k] of [['n', wn(x0, x1), 1], ['s', wn(x0, x1), 2], ['e', wn(z0, z1), 3], ['w', wn(z0, z1), 4]]) { if (!ws.length || hs(k) > 0.55) continue; const c = ws[Math.floor(hs(k + 9) * ws.length)].c;
-      B.push(side === 'n' ? { x: c, z: z1, y: y2, yaw: 0, iron } : side === 's' ? { x: c, z: z0, y: y2, yaw: Math.PI, iron } : side === 'e' ? { x: x1, z: c, y: y2, yaw: Math.PI / 2, iron } : { x: x0, z: c, y: y2, yaw: -Math.PI / 2, iron }); } }
+      const mash = !iron && hs(k + 31) < 0.5; B.push(side === 'n' ? { x: c, z: z1, y: y2, yaw: 0, iron, mash } : side === 's' ? { x: c, z: z0, y: y2, yaw: Math.PI, iron, mash } : side === 'e' ? { x: x1, z: c, y: y2, yaw: Math.PI / 2, iron, mash } : { x: x0, z: c, y: y2, yaw: -Math.PI / 2, iron, mash }); } }
   L.box(x0 - 0.08, fh, z0 - 0.08, x1 + 0.08, y2, z0 + 0.02, 'stone', { col: false }); L.box(x0 - 0.08, fh, z1 - 0.02, x1 + 0.08, y2, z1 + 0.08, 'stone', { col: false });
   L.box(x0 - 0.08, fh, z0 + 0.02, x0 + 0.02, y2, z1 - 0.02, 'stone', { col: false }); L.box(x1 - 0.02, fh, z0 + 0.02, x1 + 0.08, y2, z1 - 0.02, 'stone', { col: false });
   // upper floor slab with a stairwell along the north wall
@@ -2772,7 +2772,7 @@ function dpropBuild(L, crates, group) {
       for (let i = 0; i < n; i++) P.push(new THREE.Matrix4().compose(new V3((b.x0 + b.x1) / 2 + (R() - 0.5) * 0.06, b.y0 + i * ph, (b.z0 + b.z1) / 2 + (R() - 0.5) * 0.06), new THREE.Quaternion().setFromAxisAngle(Y, (R() < 0.5 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.08), new V3(sx, ph, sz))); }
     { const BS = [], BI = [], q = new THREE.Quaternion(); for (const b of L._balc || []) { const out = new V3(Math.sin(b.yaw), 0, Math.cos(b.yaw)); q.setFromAxisAngle(Y, b.yaw);
         if (b.iron && DPROP.models.sf_balc_iron) BI.push(new THREE.Matrix4().compose(new V3(b.x, b.y + 0.5, b.z).addScaledVector(out, 0.12), q.clone(), new V3(1.95, 0.95, 0.14)));
-        else if (!b.iron && DPROP.models.sf_balc_stone) BS.push(new THREE.Matrix4().compose(new V3(b.x, b.y - 0.16, b.z).addScaledVector(out, 0.62), q.clone(), new V3(2.5, 1.2, 1.25))); }
+        else if (!b.iron && !b.mash && DPROP.models.sf_balc_stone) BS.push(new THREE.Matrix4().compose(new V3(b.x, b.y - 0.16, b.z).addScaledVector(out, 0.62), q.clone(), new V3(2.5, 1.2, 1.25))); }
       dpropInstance('sf_balc_stone', BS, group); dpropInstance('sf_balc_iron', BI, group); }
     for (const p of L._sfDrum || []) { const c = new THREE.Color(p.c || 0x2244aa), k = c.b > c.r || R() < 0.45 ? 'sf_drum' : 'sf_drum2'; D[k].push(new THREE.Matrix4().compose(new V3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(Y, R() * 6.28), new V3(0.6, 0.9, 0.6))); }
     const DR = { sf_door: [], sf_door2: [], sf_metaldoor: [] }, AC = [], solidAt = (x, y, z) => L.boxes.some(b => !b.noRender && b.m !== 'acunit' && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1);
@@ -2810,6 +2810,24 @@ function dpropBuild(L, crates, group) {
 function dpropBarrel(b) { const M = DPROP.models.barrel_03; if (!M || !cinOn('props')) return; for (const c of b.mesh.children) c.visible = false;
   const g = new THREE.Group(), s = new V3(0.8 / M.size.x, 1.1 / M.size.y, 0.8 / M.size.z); for (const p of M.parts) { const mat = p.mat.clone(); mat.color = new THREE.Color().setRGB(2.6, 0.62, 0.42); /* the scan is blue-grey steel: push it to a warning red */ const m = new THREE.Mesh(p.geo, mat); m.applyMatrix4(p.mtx); m.castShadow = true; g.add(m); }
   g.scale.copy(s); g.position.set(-M.base.x * s.x, -M.base.y * s.y, -M.base.z * s.z); b.mesh.add(g); }
+
+/* Mashrabiya: carved wooden lattice oriels over some upper windows of desert houses (procedural, every tier; two instanced draws for the whole map) */
+let _mashTex = null;
+function mashTex() { if (_mashTex) return _mashTex; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.clearRect(0, 0, 128, 128); g.strokeStyle = '#7a5434'; g.lineWidth = 3;
+  for (let i = -128; i <= 256; i += 21.33) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke(); g.beginPath(); g.moveTo(i, 128); g.lineTo(i + 128, 0); g.stroke(); }
+  g.fillStyle = '#5a3c22'; for (let y = 0; y <= 128; y += 21.33) for (let x = 0; x <= 128; x += 21.33) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } g.lineWidth = 5; g.strokeRect(0, 0, 128, 128);
+  _mashTex = new THREE.CanvasTexture(c); _mashTex.colorSpace = THREE.SRGBColorSpace; _mashTex.anisotropy = 4; _mashTex.wrapS = _mashTex.wrapT = THREE.RepeatWrapping; return _mashTex; }
+function mashBuild(L, group) { const S = (L._balc || []).filter(b => b.mash); if (!S.length) return;
+  const W = 1.9, H = 2.1, D = 0.6, lat = new THREE.BufferGeometry(), sol = [];
+  { const pl = (w, h) => new THREE.PlaneGeometry(w, h), front = pl(W, H); front.translate(0, H / 2, D); const l = pl(D, H); l.rotateY(-Math.PI / 2); l.translate(-W / 2, H / 2, D / 2); const r = pl(D, H); r.rotateY(Math.PI / 2); r.translate(W / 2, H / 2, D / 2);
+    const parts = [front, l, r], pos = [], uv = [], nor = []; for (const q of parts) { const ng = q.toNonIndexed(); pos.push(...ng.attributes.position.array); nor.push(...ng.attributes.normal.array); const U = ng.attributes.uv.array; for (let i = 0; i < U.length; i += 2) uv.push(U[i] * 3, U[i + 1] * 3.3); }
+    lat.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lat.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); lat.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); }
+  const box = (w, h, d, x, y, z) => { const b = new THREE.BoxGeometry(w, h, d); b.translate(x, y, z); return b.toNonIndexed(); }, solidParts = [box(W + 0.2, 0.16, D + 0.12, 0, H + 0.08, D / 2), box(W + 0.12, 0.14, D + 0.08, 0, -0.07, D / 2), box(W * 0.7, 0.3, D * 0.6, 0, -0.29, D * 0.32)];
+  const sg = new THREE.BufferGeometry(), sp = [], sn = []; for (const q of solidParts) { sp.push(...q.attributes.position.array); sn.push(...q.attributes.normal.array); } sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3));
+  const lm = new THREE.MeshStandardMaterial({ map: mashTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, color: 0xd8b890 }), wm = new THREE.MeshStandardMaterial({ color: 0x5c3e24, roughness: 0.85 });
+  const LI = new THREE.InstancedMesh(lat, lm, S.length), WI = new THREE.InstancedMesh(sg, wm, S.length), Y = new V3(0, 1, 0), mtx = new THREE.Matrix4(), q = new THREE.Quaternion();
+  S.forEach((b, i) => { q.setFromAxisAngle(Y, b.yaw); mtx.compose(new V3(b.x, b.y + 0.55, b.z), q, new V3(1, 1, 1)); LI.setMatrixAt(i, mtx); WI.setMatrixAt(i, mtx); });
+  for (const I of [LI, WI]) { I.castShadow = true; I.receiveShadow = true; I.computeBoundingSphere(); group.add(I); } }
 // ============================================================ GROUND DETAIL (Settings → Ground detail) — wear and clutter on every floor
 // Cracks, oil stains, tyre marks, kerb rubbish, gravel, wind-blown sand against walls, fallen leaves and (in the rain) puddles.
 // Painted on canvases once, then laid flat as instanced decals: one draw call per kind. Purely visual — nothing collides, so online
@@ -6102,7 +6120,7 @@ function loadMap(i) {
   world.nav.markSafe(L.spawn.x, L.spawn.y, L.spawn.z);
   try { wallCoping(L); } catch (e) { console.warn('coping failed', e); }
   const dCrates = dpropClaim(L); /* detailed props: crates handed to the real models skip the merge */
-  buildLevelMeshes(L, th, world.group); if (dCrates) try { dpropBuild(L, dCrates, world.group); } catch (e) { console.warn('detailed props failed', e); }
+  buildLevelMeshes(L, th, world.group); try { mashBuild(L, world.group); } catch (e) { console.warn('mashrabiya failed', e); } if (dCrates) try { dpropBuild(L, dCrates, world.group); } catch (e) { console.warn('detailed props failed', e); }
   world.anim = {}; buildScenery(L, th, world.group); buildEnvironment(L, th, world.group, world.anim); try { groundDetail(L, world.group); } catch (e) { console.warn('ground detail failed', e); } try { contactShadows(L, world.group); } catch (e) { console.warn('contact shadows failed', e); } try { vehBuild(L, world.group); } catch (e) { console.warn('vehicles failed', e); } world.vehOK = vehReady();
   for (const pk of L.pickups) if (!world.nav.freeAt(pk[1], pk[2], pk[3]) && !world.nav.freeAt(pk[1], TH(pk[1], pk[3]), pk[3])) { const k = world.nav.nearestFree(pk[1], pk[3], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); pk[1] = cx; pk[2] = TH(cx, cz); pk[3] = cz; } }
   for (const br of L.barrels) if (!world.nav.freeAt(br[0], 0, br[1])) { const k = world.nav.nearestFree(br[0], br[1], 5); if (k >= 0) { const [cx, cz] = world.nav.center(k); br[0] = cx; br[1] = cz; } }

@@ -418,7 +418,7 @@ function house2(L, x0, z0, w, d, o = {}) {
   wallZ2(L, z0 + th, z1 - th, x1 - th / 2, th, y2, fh - 0.25, wn(z0, z1), m); wallZ2(L, z0 + th, z1 - th, x0 + th / 2, th, y2, fh - 0.25, wn(z0, z1), m);
   { const hs = v => { const t = Math.sin(v * 12.9898 + x0 * 3.17 + z0 * 1.31) * 43758.5453; return t - Math.floor(t); }, B = L._balc || (L._balc = []), iron = /tudor|brick|wallP/.test(m); /* balconies on some upper windows (models hung by the detail-prop pass) */
     for (const [side, ws, k] of [['n', wn(x0, x1), 1], ['s', wn(x0, x1), 2], ['e', wn(z0, z1), 3], ['w', wn(z0, z1), 4]]) { if (!ws.length || hs(k) > 0.55) continue; const c = ws[Math.floor(hs(k + 9) * ws.length)].c;
-      B.push(side === 'n' ? { x: c, z: z1, y: y2, yaw: 0, iron } : side === 's' ? { x: c, z: z0, y: y2, yaw: Math.PI, iron } : side === 'e' ? { x: x1, z: c, y: y2, yaw: Math.PI / 2, iron } : { x: x0, z: c, y: y2, yaw: -Math.PI / 2, iron }); } }
+      const mash = !iron && hs(k + 31) < 0.5; B.push(side === 'n' ? { x: c, z: z1, y: y2, yaw: 0, iron, mash } : side === 's' ? { x: c, z: z0, y: y2, yaw: Math.PI, iron, mash } : side === 'e' ? { x: x1, z: c, y: y2, yaw: Math.PI / 2, iron, mash } : { x: x0, z: c, y: y2, yaw: -Math.PI / 2, iron, mash }); } }
   L.box(x0 - 0.08, fh, z0 - 0.08, x1 + 0.08, y2, z0 + 0.02, 'stone', { col: false }); L.box(x0 - 0.08, fh, z1 - 0.02, x1 + 0.08, y2, z1 + 0.08, 'stone', { col: false });
   L.box(x0 - 0.08, fh, z0 + 0.02, x0 + 0.02, y2, z1 - 0.02, 'stone', { col: false }); L.box(x1 - 0.02, fh, z0 + 0.02, x1 + 0.08, y2, z1 - 0.02, 'stone', { col: false });
   // upper floor slab with a stairwell along the north wall
