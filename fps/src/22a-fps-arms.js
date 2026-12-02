@@ -11,7 +11,7 @@ function armsBasis(f, s) { const F = f.clone().normalize(), Sd = s.clone().addSc
 function armsAttach(parts, g, R, L) {
   const root = window.BP_SkeletonUtils.clone(ARMS.gl.scene); root.scale.setScalar(1.15); g.add(root); g.updateMatrixWorld(true);
   const gi = new THREE.Matrix4().copy(g.matrixWorld).invert(), B = {}; root.traverse(o => { if (o.isBone) B[o.name.replace(/_\d+$/, '')] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = false; o.renderOrder = 1;
-      if (/Arm/.test(o.material.name) && typeof sleeveMat !== 'undefined') { const m = sleeveMat.clone(); m.side = THREE.DoubleSide; o.material = m; } } });
+      if (/Arm/.test(o.material.name) && typeof sleeveMat !== 'undefined') { const m = sleeveMat.clone(); m.side = THREE.DoubleSide; o.material = m; } else if (/Hand/.test(o.material.name)) { const m = o.material.clone(); m.color.setHex(0x7d7264); o.material = m; } } }); /* full tactical gloves (the rig's bare fingertips read as pink blobs at viewmodel size) */
   const pos = b => new V3().setFromMatrixPosition(_am.multiplyMatrices(gi, b.matrixWorld)), quat = b => { const q = new THREE.Quaternion(); _am.multiplyMatrices(gi, b.matrixWorld).decompose(_av, q, _av2); return q; };
   const side = sd => { const a1 = B['Arm_1' + sd], a2 = B['Arm_2' + sd], h1 = B['Hand_1' + sd], f3 = B['Finger_3_1' + sd], th = B['Finger_1_1' + sd]; if (!a1 || !a2 || !h1) return null;
     const P1 = pos(a1), P2 = pos(a2), P3 = pos(h1), F = pos(f3), T = pos(th);
@@ -39,14 +39,18 @@ function armsSolve(S, Ar, T, pole, handQ) {
   Ar.a2.quaternion.copy(q1.clone().invert().multiply(q2));
   if (handQ) Ar.h1.quaternion.copy(q2.clone().invert().multiply(handQ.clone().multiply(Ar.q3)));
 }
-function armsPose(m) { const A = m.arms; if (!A) return; const g = A.root.parent; if (!g) return; armsCurl(A);
+/* tuned against side/under/first-person renders of every gun: right palm on the right of the pistol grip, fingers wrapping its front, thumb high;
+   left hand under the handguard on the near side, fingers wrapping the far side (no more fingers over the top); shoulders pinned low behind the
+   camera relative to the grip, so the support arm reaches forward naturally instead of rising from a shoulder in front of your face */
+const ARMCFG = { wR: [0.02, 0.025, 0.047], sR: [0.12, -0.27, 0.46], wL: [-0.05, 0, 0.035], sL: [-0.33, -0.17, 0.29], sLg: true, poleR: [0.5, -1, 0.1], poleL: [-0.6, -1, 0.15], hfR: [0, -0.5, -0.85], htR: [-0.2, 0.85, -0.5], hfL: [0.55, 0.25, -0.8], htL: [-0.3, 0.9, 0], rollR: 0, rollL: 1.57, curlR: 1.75, curlL: 1.1, curlAxis: 'x' };
+function armsPose(m) { const A = m.arms; if (!A) return; const g = A.root.parent; if (!g) return; { const C = Object.assign({}, ARMCFG, A.cfg || {}), k = JSON.stringify([C.hfR, C.htR, C.hfL, C.htL]); if (A._ck !== k) { A._ck = k; A.wantR = armsBasis(new V3(...C.hfR), new V3(...C.htR)); A.wantL = armsBasis(new V3(...C.hfL), new V3(...C.htL)); } A.rollR = C.rollR; A.rollL = C.rollL; A.curlR = C.curlR; A.curlL = C.curlL; A.curlAxis = C.curlAxis; } armsCurl(A);
   /* everything in the gun group's own space: the root bone's world matrix is taken relative to g */
   g.updateMatrixWorld(true); const gi = new THREE.Matrix4().copy(g.matrixWorld).invert(); A.R.giNow = A.L.giNow = gi;
-  const R = A.gripR, wR = R.clone().add(new V3(0.055, -0.005, 0.035)), SR = R.clone().add(new V3(0.12, -0.27, 0.46)); /* wrist sits back from the palm point along the fingers */
+  const C = Object.assign({}, ARMCFG, A.cfg || {}), v3 = a => new V3(a[0], a[1], a[2]); const R = A.gripR, wR = R.clone().add(v3(C.wR)), SR = R.clone().add(v3(C.sR)); /* wrist sits back from the palm point along the fingers */
   const qR = new THREE.Quaternion().setFromAxisAngle(new V3().setFromMatrixColumn(A.wantR, 0), A.rollR).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(A.wantR, A.R.basis0.clone().transpose())));
-  armsSolve(SR, A.R, wR, new V3(0.5, -1, 0.1), qR);
-  if (A.restL && m.lhand) { const LH = m.lhand; LH.updateMatrix(); const Lnow = A.restL.clone().applyMatrix4(LH.matrix), wL = Lnow.clone().add(new V3(-0.06, -0.072, 0.03).applyQuaternion(LH.quaternion)), SL = A.restL.clone().add(new V3(-0.17, -0.27, 0.46));
+  armsSolve(SR, A.R, wR, v3(C.poleR), qR);
+  if (A.restL && m.lhand) { const LH = m.lhand; LH.updateMatrix(); const Lnow = A.restL.clone().applyMatrix4(LH.matrix), wL = Lnow.clone().add(v3(C.wL).applyQuaternion(LH.quaternion)), SL = (C.sLg ? R : A.restL).clone().add(v3(C.sL));
     const qL = LH.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new V3().setFromMatrixColumn(A.wantL, 0), A.rollL)).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().multiplyMatrices(A.wantL, A.L.basis0.clone().transpose())));
-    armsSolve(SL, A.L, wL, new V3(-0.6, -1, 0.15), qL); }
+    armsSolve(SL, A.L, wL, v3(C.poleL), qL); }
   else { const SL = R.clone().add(new V3(-0.2, -0.28, 0.42)); armsSolve(SL, A.L, R.clone().add(new V3(-0.06, -0.03, 0.02)), new V3(-0.6, -1, 0.1), null); }
 }
