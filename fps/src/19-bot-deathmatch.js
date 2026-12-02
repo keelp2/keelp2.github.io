@@ -96,7 +96,7 @@ function botKilled(victim, killer, head) {
   { const kt = killer === PLAYER_T ? 0 : killer && killer.team; if (BD.teams && killer && kt >= 0 && kt !== victim.team) { if (BD.mode === 'kc') objDropTag(victim.pos, victim.team, kt); else if (BD.mode === 'tdm') BD.teamKills[kt]++; } }
   const tc = t => (BD.teams && t >= 0 ? (t ? '#ff7a7a' : '#7ac4ff') : null), mine = killer === PLAYER_T;
   killFeed(kname, tc(killer ? (mine ? 0 : killer.team) : -1), mine ? killLabel() : killer && killer.W ? killer.W.short : '', head, victim.name, tc(victim.team), mine);
-  if (vs && BD.mode !== 'sd') BD.respawn.push({ st: vs, t: 3 }); /* S&D: one life per round */
+  if (vs && BD.mode !== 'sd') BD.respawn.push({ st: vs, t: BD.mode === 'inf' && vs.team === 1 ? 1.2 : 3 }); /* S&D: one life per round */
   checkBotEnd();
 }
 function botPlayerDie() {
@@ -105,7 +105,7 @@ function botPlayerDie() {
   const k = BD.lastAttacker instanceof Enemy ? BD.lastAttacker : null; BD.stats[0].deaths++;
   if (k && k.stat) k.stat.kills++; if (BD.mode === 'inf' && k && k.team === 1) infTurn(BD.stats[0]); ggKill(k && k.stat, BD.stats[0], !!(k && k.W && k.W.melee)); if (BD.teams && k) { if (BD.mode === 'kc') objDropTag(player.pos, 0, k.team); else if (BD.mode === 'tdm') BD.teamKills[k.team]++; }
   { const tc = t => (BD.teams && t >= 0 ? (t ? '#ff7a7a' : '#7ac4ff') : null); killFeed(k ? k.name : null, k ? tc(k.team) : null, k && k.W ? k.W.short : '', !!BD.lastHead, BD.stats[0].name, tc(0), true); }
-  player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
+  player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = BD.mode === 'inf' && BD.stats[0].team === 1 ? 1.5 : 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
   if (k && k._pid) potgKillcam(k._pid);
   if (k) { killedByCard({ name: k.name, color: BD.teams ? (k.team ? '#ff7a7a' : '#7ac4ff') : '#ff7a7a', weapon: k.W ? k.W.name : '', dist: k.pos.distanceTo(player.pos), head: !!BD.lastHead, hp: k.hp, maxHp: k.maxHp, nemesis: game.nemesis === k && (k.lifeK || 0) >= 2 }); showMsg('', '', 0.01); } else showMsg('ELIMINATED', '', 3); checkBotEnd(); if (k && k._pid) potgKillcam(k._pid);
 }

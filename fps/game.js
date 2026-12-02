@@ -4474,6 +4474,7 @@ class Enemy {
     const T = this.T, W = this.W;
     if (this.spawnT > 0) { this.spawnT -= dt; this.group.scale.set(1, clamp(1 - this.spawnT / 0.5, 0.05, 1), 1); }
     if (this.bot && !this.dead && !this.target && (this.role === 'anchor' || this.role === 'support') && (this.clayCD = (this.clayCD === undefined ? rand(10, 30) : this.clayCD) - dt) <= 0) { this.clayCD = rand(35, 70); if (Math.hypot(this.vel.x, this.vel.z) < 1.5 && game.mode === 'botdm' && BD.mode !== 'gun' && BD.mode !== 'inf') botPlantClaymore(this); }
+    try { if (BD.mode === 'inf') infBotTick(this, dt); } catch (e) {}
     this.alertT -= dt; this.nadeCD -= dt; this.jumpCD -= dt; if (this.blindT > 0) { this.blindT -= dt; this.visible = false; }
     // ---- perception
     this.losT -= dt; if (this.losT <= 0) { this.losT = 0.1 + Math.random() * 0.08; this.perceive(); }
@@ -4815,7 +4816,7 @@ function botKilled(victim, killer, head) {
   { const kt = killer === PLAYER_T ? 0 : killer && killer.team; if (BD.teams && killer && kt >= 0 && kt !== victim.team) { if (BD.mode === 'kc') objDropTag(victim.pos, victim.team, kt); else if (BD.mode === 'tdm') BD.teamKills[kt]++; } }
   const tc = t => (BD.teams && t >= 0 ? (t ? '#ff7a7a' : '#7ac4ff') : null), mine = killer === PLAYER_T;
   killFeed(kname, tc(killer ? (mine ? 0 : killer.team) : -1), mine ? killLabel() : killer && killer.W ? killer.W.short : '', head, victim.name, tc(victim.team), mine);
-  if (vs && BD.mode !== 'sd') BD.respawn.push({ st: vs, t: 3 }); /* S&D: one life per round */
+  if (vs && BD.mode !== 'sd') BD.respawn.push({ st: vs, t: BD.mode === 'inf' && vs.team === 1 ? 1.2 : 3 }); /* S&D: one life per round */
   checkBotEnd();
 }
 function botPlayerDie() {
@@ -4824,7 +4825,7 @@ function botPlayerDie() {
   const k = BD.lastAttacker instanceof Enemy ? BD.lastAttacker : null; BD.stats[0].deaths++;
   if (k && k.stat) k.stat.kills++; if (BD.mode === 'inf' && k && k.team === 1) infTurn(BD.stats[0]); ggKill(k && k.stat, BD.stats[0], !!(k && k.W && k.W.melee)); if (BD.teams && k) { if (BD.mode === 'kc') objDropTag(player.pos, 0, k.team); else if (BD.mode === 'tdm') BD.teamKills[k.team]++; }
   { const tc = t => (BD.teams && t >= 0 ? (t ? '#ff7a7a' : '#7ac4ff') : null); killFeed(k ? k.name : null, k ? tc(k.team) : null, k && k.W ? k.W.short : '', !!BD.lastHead, BD.stats[0].name, tc(0), true); }
-  player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
+  player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = BD.mode === 'inf' && BD.stats[0].team === 1 ? 1.5 : 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
   if (k && k._pid) potgKillcam(k._pid);
   if (k) { killedByCard({ name: k.name, color: BD.teams ? (k.team ? '#ff7a7a' : '#7ac4ff') : '#ff7a7a', weapon: k.W ? k.W.name : '', dist: k.pos.distanceTo(player.pos), head: !!BD.lastHead, hp: k.hp, maxHp: k.maxHp, nemesis: game.nemesis === k && (k.lifeK || 0) >= 2 }); showMsg('', '', 0.01); } else showMsg('ELIMINATED', '', 3); checkBotEnd(); if (k && k._pid) potgKillcam(k._pid);
 }
@@ -5185,7 +5186,7 @@ function infArm(st) { if (st.me) { const kn = widx('knife') >= 0 ? widx('knife')
   if (st.T) st.T.weapon = 'knife'; const e = enemies.find(o => o.stat === st && !o.dead); if (e) { e.team = 1; e.W = WEAPONS[widx('knife')]; try { setCharWeapon(e, 'knife'); } catch (er) {} } }
 function infStart() { BD.matchT = 240; BD.limit = 1e9; const bots = BD.stats.filter(s => !s.me); for (const s of BD.stats) s.team = 0; for (const e of enemies) e.team = 0; player.infected = false;
   const z = bots[Math.floor(Math.random() * bots.length)]; if (z) { z.team = 1; infArm(z); } showMsg('INFECTED', (z ? z.name : 'Someone') + ' is patient zero — survive 4:00', 3); }
-function infTurn(vst) { if (!infOn() || !vst || vst.team === 1) return; vst.team = 1; infArm(vst); if (vst.me) { showMsg('YOU ARE INFECTED', 'Knife the survivors', 2.4); sfx.play('wave'); } else showHint(vst.name.toUpperCase() + ' HAS BEEN INFECTED', '#ff7a7a');
+function infTurn(vst) { if (!infOn() || !vst || vst.team === 1) return; vst.team = 1; infArm(vst); if (vst.me) { showMsg('YOU ARE INFECTED', 'Knife the survivors · Q / LB throws a knife', 2.4); sfx.play('wave'); } else showHint(vst.name.toUpperCase() + ' HAS BEEN INFECTED', '#ff7a7a');
   const left = BD.stats.filter(s => s.team === 0); if (left.length === 1) showMsg(left[0].me ? 'LAST SURVIVOR' : left[0].name + ' IS THE LAST SURVIVOR', '', 2.2); if (!left.length) endBotMatch('Everyone was infected'); }
 function infTick() { if (!infOn()) return; BD.teamKills = [BD.stats.filter(s => s.team === 0).length, BD.stats.filter(s => s.team === 1).length]; }
 // ---- Infected online (lobby Mode: Infected = TDM + obj 'inf'): team 0 survivors, team 1 infected. The host picks patient zero before 'start',
@@ -5208,6 +5209,24 @@ function mpInfDeath(d, k, v) { /* host: a survivor who dies turns; returns true 
   if (!mpInfCount()[0]) { hostEndMatch('Everyone was infected'); return true; } return false; }
 function mpInfOnMsg(d) { if (!d.tm || typeof d.tm !== 'object') return; for (const id in d.tm) if (MP.players[id]) MP.players[id].team = d.tm[id] === 1 ? 1 : 0; mpInfSync(); }
 const mpInfWin = () => (MP.teamScore || [0])[0] > 0 ? 0 : 1; /* survivors win if anyone is left */
+// ---- throwing knives (CoD Infected): the infected throw a one-hit knife (bots, and you on the tactical button / LB), with a short flight you can dodge;
+//      plus fast respawns for the infected, so one patient zero isn't simply farmed by seven rifles
+let _tkGeo = null;
+function tkMesh() { const g = new THREE.Group(); if (!_tkGeo) _tkGeo = { blade: new THREE.BoxGeometry(0.02, 0.012, 0.16), grip: new THREE.BoxGeometry(0.025, 0.022, 0.09) };
+  const b = new THREE.Mesh(_tkGeo.blade, MAT({ color: 0xc8ccd0, metalness: 0.9, roughness: 0.3 })); b.position.z = 0.08; g.add(b); const h = new THREE.Mesh(_tkGeo.grip, MAT({ color: 0x1e1e1e, roughness: 0.8 })); h.position.z = -0.04; g.add(h); return g; }
+function infKnifeThrow(from, to, owner, ent) { const m = tkMesh(); m.position.copy(from); fx.add(m); const d = from.distanceTo(to), T = Math.max(0.12, d / 32); let t = 0; sfx.play('swing', Object.assign({ vol: 0.7 }, spatial(from)));
+  KSFX.push(function tkTick(dt) { t += dt; const k = Math.min(1, t / T); m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * d * 0.03; m.lookAt(to); m.rotateX(t * 28); if (k < 1 && game.state === 'play') return true; fx.remove(m);
+    if (game.state !== 'play' || !ent) return false; const ep = ent === PLAYER_T ? player.pos : ent.pos, alive = ent === PLAYER_T ? player.alive : !ent.dead; if (!alive) return false;
+    if (Math.hypot(ep.x - to.x, ep.z - to.z) < 0.9 && to.y > ep.y - 0.2 && to.y < ep.y + 2.1) { const dir = new V3(to.x - from.x, 0, to.z - from.z).normalize(); sfx.play('stab', spatial(to));
+      if (ent === PLAYER_T) damagePlayer(500, from, owner); else { ent.damage(500, false, { x: dir.x * 2, z: dir.z * 2 }, owner === 'player' ? 'player' : owner); if (owner === 'player') hitMarker(true, false); } } return false; }); }
+function infBotTick(e, dt) { if (!infOn() || e.team !== 1 || e.dead || !e.bot) return; e.tkCD = (e.tkCD === undefined ? rand(2, 4) : e.tkCD) - dt; const t = e.target; if (t && !(e.visible && t)) {} if (!t) return;
+  const tp = t === PLAYER_T ? player.pos : t.pos; const d = Math.hypot(tp.x - e.pos.x, tp.z - e.pos.z); if (!e.visible || d < 4 || d > 24) { if (e.state !== 'engage') { e.roam = new V3(tp.x, tp.y, tp.z); e.roamPost = false; e.holdT = 0; } return; } /* the infected rush */
+  if (e.tkCD > 0) return; e.tkCD = rand(3.5, 6); const v = t === PLAYER_T ? player.vel : (t.vel || new V3()), lead = d / 32 * (0.4 + 0.5 * (e.skill || 0.6)), aim = new V3(tp.x + v.x * lead + rand(-0.5, 0.5) * (1.2 - (e.skill || 0.6)), tp.y + 1.2, tp.z + v.z * lead + rand(-0.5, 0.5) * (1.2 - (e.skill || 0.6)));
+  infKnifeThrow(e.eye(new V3()), aim, e, t); }
+function infPlayerThrow() { if (!infOn() || !player.infected || !player.alive) return false; if (game.time < (player.tkT || 0)) { showHint('THROWING KNIFE · ' + Math.ceil(player.tkT - game.time) + 's', '#ff7a7a'); return true; } player.tkT = game.time + 3;
+  aimBasis(); const o = camera.position.clone(); let ent = null, best = 0.992; for (const e of enemies) { if (e.dead || e.team !== 0) continue; const c = new V3(e.pos.x, e.pos.y + 1.2, e.pos.z), dv = c.clone().sub(o), L = dv.length(); if (L > 30) continue; const k = dv.dot(_f) / L; if (k > best && los(o.x, o.y, o.z, c.x, c.y, c.z)) { best = k; ent = e; } }
+  const h = raycast(o, _f, 30, true, null, true), to = ent ? new V3(ent.pos.x + (ent.vel ? ent.vel.x : 0) * 0.15, ent.pos.y + 1.2, ent.pos.z + (ent.vel ? ent.vel.z : 0) * 0.15) : o.clone().addScaledVector(_f, Math.min(h.t, 30));
+  infKnifeThrow(o.clone().addScaledVector(_f, 0.5).addScaledVector(_r, 0.2), to, 'player', ent); vm.kick = 0.5; return true; }
 /* ===== map & mode vote between bot matches (CoD lobby): two map/mode picks plus RANDOM, bots vote over a 15 s timer, then straight into the next match ===== */
 const VMN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
 let VOTE = { on: false };
@@ -6948,7 +6967,7 @@ function nadeRelease() {
   ng.pending = { fuse, under: ng.under, kind: ng.kind, slot: ng.slot }; ng.throwT = NADE_THROW; arcShow(false); sfx.play('swing', { vol: 0.35 }); // the grenade leaves the hand at the top of the swing
 }
 const NADE_THROW = 0.52, NADE_REL = 0.14;
-function nadeQuickStart(slot = 'lethal') { if (nadeEquip(true, slot)) nadePull(false); }
+function nadeQuickStart(slot = 'lethal') { if (slot === 'tactical' && infPlayerThrow()) return; if (nadeEquip(true, slot)) nadePull(false); }
 function updateNade(dt) {
   ng.raise = Math.min(1, ng.raise + dt * 5);
   if (ng.throwT > 0) { if (ng.pending && NADE_THROW - ng.throwT >= NADE_REL) { const q = ng.pending; ng.pending = null; throwGrenade(q.fuse, q.under, q.kind, q.slot); } ng.throwT -= dt; if (ng.throwT <= 0) { if (ng.quick || player.grenades <= 0) nadeExit(); } return; }

@@ -325,7 +325,7 @@ function nadeRelease() {
   ng.pending = { fuse, under: ng.under, kind: ng.kind, slot: ng.slot }; ng.throwT = NADE_THROW; arcShow(false); sfx.play('swing', { vol: 0.35 }); // the grenade leaves the hand at the top of the swing
 }
 const NADE_THROW = 0.52, NADE_REL = 0.14;
-function nadeQuickStart(slot = 'lethal') { if (nadeEquip(true, slot)) nadePull(false); }
+function nadeQuickStart(slot = 'lethal') { if (slot === 'tactical' && infPlayerThrow()) return; if (nadeEquip(true, slot)) nadePull(false); }
 function updateNade(dt) {
   ng.raise = Math.min(1, ng.raise + dt * 5);
   if (ng.throwT > 0) { if (ng.pending && NADE_THROW - ng.throwT >= NADE_REL) { const q = ng.pending; ng.pending = null; throwGrenade(q.fuse, q.under, q.kind, q.slot); } ng.throwT -= dt; if (ng.throwT <= 0) { if (ng.quick || player.grenades <= 0) nadeExit(); } return; }
