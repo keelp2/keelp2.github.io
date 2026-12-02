@@ -91,7 +91,17 @@ function makeJet(big) { /* F-16-style fighter, or a B-52-style heavy bomber for 
   g.userData.burns = burns; g.traverse(m => { if (m.isMesh && !m.material.blending) m.castShadow = true; }); return airSkin(g, big ? 'bomber' : 'jet', new Set(burns));
 }
 // UAV: MQ-1-style, slender, long straight wings, inverted-V tail, pusher prop — it circles high over the map while yours is up
-function makeUAV() { const g = new THREE.Group(), body = acMat(0x9aa0a4, 0.5, 0.3), dark = ksMat(0x2a2c2e, 0.5, 0.4); const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+/* UAV: "MQ-9 Reaper Drone – Game Ready Military Asset" by The Aesthetic Modeler (racingrevved), CC BY 4.0 (models/killstreaks/CREDITS.md) */
+const UAVM = { g: null, req: false };
+function uavModelLoad() { if (UAVM.req || !window.BP_GLTF) return; UAVM.req = true; window.BP_GLTF.load('models/killstreaks/uav.glb?v=1', g => { UAVM.g = g; }, undefined, e => console.warn('uav model failed', e)); }
+if (window.BP_GLTF) uavModelLoad(); else window.addEventListener('bp-gltf', uavModelLoad);
+function makeUAVReal() { if (!UAVM.g) return null; const g = new THREE.Group(), m = UAVM.g.scene.clone(true); m.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new V3()), k = 12.5 / sz.x; /* ~20 m span once the flight group's ×1.6 is applied */
+  m.scale.setScalar(k); m.position.set(-(bb.min.x + bb.max.x) / 2 * k, -(bb.min.y + bb.max.y) / 2 * k, -(bb.min.z + bb.max.z) / 2 * k); g.add(m); g.updateMatrixWorld(true);
+  let pn = null; m.traverse(o => { if (!pn && /^Cube\.009/.test(o.name) && !o.isMesh) pn = o; }); const prop = new THREE.Group();
+  if (pn) { const pb = new THREE.Box3().setFromObject(pn), c = pb.getCenter(new V3()); prop.position.copy(c); g.add(prop); g.updateMatrixWorld(true); prop.attach(pn); } else g.add(prop);
+  const lt = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff2a20 })); lt.position.set(0, -0.6, 0); g.add(lt); g.userData = { prop, lt }; return g; }
+function makeUAV() { uavModelLoad(); const r = makeUAVReal(); if (r) return r; return makeUAVBox(); }
+function makeUAVBox() { const g = new THREE.Group(), body = acMat(0x9aa0a4, 0.5, 0.3), dark = ksMat(0x2a2c2e, 0.5, 0.4); const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
   add(_lathe([[0, -4.2], [0.25, -4], [0.4, -2.5], [0.45, 0], [0.48, 2.2], [0.38, 3.2], [0.1, 3.8], [0, 3.85]], 12), body).scale.set(0.9, 1, 1);
   add(new THREE.SphereGeometry(0.28, 10, 8), MAT({ color: 0x15181a, roughness: 0.05, metalness: 0.8 }), 0, -0.35, 2.4);
   for (const sd of [-1, 1]) { add(_plan([[0, 0.7], [0, -0.3], [7.4, -0.15], [7.4, 0.35]].map(([x, z]) => [x * sd, z]), 0.08), body, sd * 0.4, 0.15, 0); const t = add(_plan([[0, -2.9], [0, -3.9], [2.2, -3.95], [2.2, -3.4]].map(([x, z]) => [x * sd, z]), 0.05), body, sd * 0.2, -0.1, 0); t.rotation.z = sd * -0.75; }

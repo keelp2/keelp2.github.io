@@ -1,3 +1,5 @@
 # Killstreak models
 
 - `crate.glb` — "Military crate (game ready with open system)" (https://sketchfab.com/3d-models/military-crate-game-ready-with-open-system-819ffa35626044608f497dbb6e405afc) by Killian_Delias (https://sketchfab.com/Killian_Delias), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: textures downscaled and re-encoded.
+- `sentry.glb` — "Basic Machine Gun Turret - Viper" (https://sketchfab.com/3d-models/basic-machine-gun-turret-viper-2bc015fa60a44f39a5cb1a906c9ba104) by Bardo Computing (https://sketchfab.com/BardoComputing), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: textures downscaled and re-encoded; the firing arm is re-parented in game so it turns.
+- `uav.glb` — "MQ-9 Reaper Drone – Game Ready Military Asset" (https://sketchfab.com/3d-models/mq-9-reaper-drone-game-ready-military-asset-a02057e7401a4f4ea130cb75cc73d8cb) by The Aesthetic Modeler (https://sketchfab.com/racingrevved), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: textures downscaled and re-encoded; the propeller is re-parented in game so it spins.

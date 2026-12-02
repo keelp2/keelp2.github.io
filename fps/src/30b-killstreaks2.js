@@ -59,10 +59,22 @@ function careDrop(at) { crateModelLoad(); const y0 = TH(at.x, at.z), h = makeHel
           game.ksMarks = (game.ksMarks || []).filter(m => m !== crate._mk); SURV.support.unshift(got); showMsg('CARE PACKAGE', KS_DEFS[got].name, 2); sfx.play('levelup'); sfx.play('switch'); openT = 0; return; } } else hold = Math.max(0, hold - dt * 2); if (t > 90) { game.ksMarks = (game.ksMarks || []).filter(m => m !== crate._mk); scene.remove(crate); return false; } }
     if (t > 120) { if (crate) scene.remove(crate); if (h.parent) scene.remove(h); return false; } }); }
 /* ---- Sentry Gun ---- */
-function sentryPlace(x, y, z) { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x3a3f36, roughness: 0.6, metalness: 0.5 }), steel = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.4, metalness: 0.8 });
+/* sentry gun: "Basic Machine Gun Turret - Viper" by Bardo Computing (CC BY 4.0, models/killstreaks/CREDITS.md); its firing arm turns on the column */
+const SENTRYM = { g: null, req: false };
+function sentryModelLoad() { if (SENTRYM.req || !window.BP_GLTF) return; SENTRYM.req = true; window.BP_GLTF.load('models/killstreaks/sentry.glb?v=1', g => { SENTRYM.g = g; }, undefined, e => console.warn('sentry model failed', e)); }
+if (window.BP_GLTF) sentryModelLoad(); else window.addEventListener('bp-gltf', sentryModelLoad);
+function sentryReal(g, head, fl) { const SM = SENTRYM.g; if (!SM) return; const HEAD = /^(Barrel|Damper|Fillet|Plate|Platform|Sensor|Spring|HingeJoint)/;
+  for (const c of g.children) if (c !== head) c.visible = false; for (const c of head.children) if (c !== fl) c.visible = false;
+  const m = SM.scene.clone(true); m.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new V3()), k = 1.25 / sz.y;
+  m.scale.setScalar(k); m.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k); g.add(m); g.updateMatrixWorld(true);
+  const parts = []; m.traverse(o => { if (HEAD.test(o.name) && !(o.parent && HEAD.test(o.parent.name))) parts.push(o); }); for (const o of parts) head.attach(o);
+  const br = parts.find(o => /^Barrel/.test(o.name)); if (br) { const b2 = new THREE.Box3().setFromObject(br), tip = new V3((b2.min.x + b2.max.x) / 2, (b2.min.y + b2.max.y) / 2, b2.max.z); head.worldToLocal(tip); fl.position.copy(tip); fl.scale.setScalar(0.8); }
+  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); }
+function sentryPlace(x, y, z) { sentryModelLoad(); const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x3a3f36, roughness: 0.6, metalness: 0.5 }), steel = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.4, metalness: 0.8 });
   for (let i = 0; i < 3; i++) { const a = i * 2.094, leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.95, 6), steel); leg.position.set(Math.sin(a) * 0.28, 0.42, Math.cos(a) * 0.28); leg.rotation.set(Math.cos(a) * 0.55, 0, -Math.sin(a) * 0.55); g.add(leg); }
   const head = new THREE.Group(); head.position.y = 0.95; g.add(head); const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.5), dark); head.add(body); const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.6, 8), steel); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.03, 0.5); head.add(bar);
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.22), dark); box.position.set(0.24, -0.04, 0); head.add(box); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffc060 })); fl.position.set(0, 0.03, 0.85); fl.visible = false; head.add(fl);
+  sentryReal(g, head, fl);
   g.position.set(x, y, z); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g); showHint('SENTRY GUN DEPLOYED', '#7ac4ff'); sfx.play('pickup');
   let t = 90, cd = 0, tgt = null, scanT = 0, yaw = 0; const eye = new V3(), mk = { x, z, col: '#7ac4ff', t: 'SENTRY' }; (game.ksMarks || (game.ksMarks = [])).push(mk);
   KSFX.push(function sentryTick(dt) { t -= dt; if (t <= 0 || game.state === 'menu') { game.ksMarks = (game.ksMarks || []).filter(m => m !== mk); scene.remove(g); return false; } cd -= dt; scanT -= dt; eye.set(x, y + 1.0, z);
