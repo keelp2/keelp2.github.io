@@ -110,6 +110,7 @@ function checkBotEnd() { if (BD.teams) { for (const t of [0, 1]) if (BD.teamKill
 function updateBotMatch(dt) {
   BD.matchT -= dt; if (BD.matchT <= 0) return endBotMatch('Time limit reached'); objTick(dt);
   for (let i = BD.respawn.length - 1; i >= 0; i--) { BD.respawn[i].t -= dt; if (BD.respawn[i].t <= 0) { spawnBot(BD.respawn[i].st); BD.respawn.splice(i, 1); } }
+  if (!player.alive && BD.mode === 'sd') game.deadT = (game.deadT || 0) + dt;
   if (!player.alive && BD.mode !== 'sd') { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0) { mpRespawn(); const [x, y, z] = teamSpawn(0); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); } }
 }
 function endBotMatch(why) {

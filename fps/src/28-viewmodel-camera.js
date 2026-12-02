@@ -6,6 +6,14 @@ function deathCam(t) { // knees buckle, then the body tips over sideways and hit
   camera.position.y -= k1 * 0.55 + k2 * (P.h - 0.9) - bounce; camera.position.x += Math.cos(P.yaw) * P.fallSide * 0.35 * k2; camera.position.z -= Math.sin(P.yaw) * P.fallSide * 0.35 * k2;
   camera.rotation.z += P.fallSide * (0.15 * k1 + 1.15 * k2); camera.rotation.x += 0.35 * k1 - 0.1 * k2;
 }
+function spectCam(dt) { /* Search & Destroy: out for the round — watch a living teammate over the shoulder; click for the next one */
+  const sd = (!MP.active && game.mode === 'botdm' && BD.mode === 'sd') || (MP.active && MP.obj === 'sd'); if (!sd || (game.deadT || 0) < 3 || game.potg) { game.specOn = false; return; }
+  const mates = [...enemies.filter(e => !e.dead && e.group && isAlly(PLAYER_T, e)), ...remoteList.filter(r => !r.dead && r.group && isAlly(PLAYER_T, r))]; if (!mates.length) { game.specOn = false; return; }
+  const click = mouseL && !game.specClk; game.specClk = mouseL; if (click) game.specI = (game.specI || 0) + 1; const e = mates[(game.specI || 0) % mates.length];
+  if (!game.specOn || game.specE !== e) { game.specOn = true; game.specE = e; showHint('SPECTATING ' + (e.name || 'TEAMMATE').toUpperCase() + (mates.length > 1 ? ' · CLICK: NEXT' : ''), '#9fd0ff'); }
+  const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), rx = fz, rz = -fx, piv = new V3(e.pos.x, e.pos.y + 1.7, e.pos.z), want = piv.clone().add(new V3(-fx * 2.6 + rx * 0.55, 0.25, -fz * 2.6 + rz * 0.55)), d = want.clone().sub(piv), l = d.length(); d.divideScalar(l);
+  const h = raycast(piv, d, l + 0.3, false), k = Math.max(0.4, Math.min(l, h.t - 0.25)); const at = piv.clone().addScaledVector(d, k); game.specP = game.specP ? game.specP.lerp(at, 1 - Math.exp(-dt * 10)) : at;
+  camera.position.copy(game.specP); camera.lookAt(e.pos.x + fx * 8, e.pos.y + 1.4 + Math.sin(e.aimPitch || 0) * 8, e.pos.z + fz * 8); }
 function updateCamera(dt) {
   const P = player, w = WEAPONS[wst.cur];
   P.stepSmooth = damp(P.stepSmooth, 0, 16, dt); P.landKick = damp(P.landKick, 0, 9, dt);
@@ -27,7 +35,7 @@ function updateCamera(dt) {
   camera.position.set(P.pos.x, P.pos.y + P.h - 0.12 + P.stepSmooth + by - P.landKick - P.slK * 0.2 + (P.sliding ? rand(-1, 1) * 0.0035 * Math.min(1, speed / 9) : 0), P.pos.z); /* sliding: lower, and the ground buzzes through the camera */
   camera.rotation.set(clamp(P.pitch + recoil.p + rand(-sh, sh) + breatheY - (P.revK || 0) * 0.55 - (vm.mant || 0) * 0.07, -1.55, 1.55), P.yaw + recoil.y + rand(-sh, sh) + breathe, P.tilt + camPunch.x * 0.02 + (P.dnK || 0) * 0.22);
   if (P.dnK) camera.position.y -= P.dnK * 0.55; if (P.revK) camera.position.y -= P.revK * 0.45; // downed: on the ground, tilted · reviving: kneel over them
-  if (!P.alive) deathCam(game.state === 'dying' ? 1.6 - game.dieT : (game.deadT || 0));
+  if (!P.alive) deathCam(game.state === 'dying' ? 1.6 - game.dieT : (game.deadT || 0)); if (!P.alive) spectCam(dt); else game.specOn = false; { const on = !!game.specOn; if (game._specCls !== on) { game._specCls = on; const H = $('hud'), B = $('blood'); if (H) H.classList.toggle('specmode', on); if (B) B.classList.toggle('specmode', on); } }
   if (game.nukeEnd && !game.outro && NUKE.gz) nukeCam(); else outroCam();
   const pipOn = pipActive(w), zoom = lerp(1, w.zoom, wst.ads); /* the view zooms exactly as much as the full-screen scope did; the lens magnifies further */
   const base = settings.fov + (P.sprinting ? (P.tacT > 0 ? 10 : 6) : 0) + (P.sliding ? 8 : 0) + (wst.lock ? 7 : 0); // melee lunge surges the view forward
