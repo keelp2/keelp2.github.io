@@ -24,7 +24,7 @@ const lvlOf = xp => { let l = 1, need = xpNeed(1); while (xp >= need && l < 150)
   let cum = 0; for (let k = 1; k < l; k++) cum += xpNeed(k); STATS.xp = cum + Math.round(xp / need * xpNeed(l)); STATS.xpv = 2; saveStats(); } }
 // kill XP by victim: a real player is worth the most; bots and survival enemies (which come in waves of dozens) far less
 const KILL_XP = { pvp: [100, 50], bot: [50, 25], ai: [15, 10] };
-function statKill(head, kind = 'ai') { const id = game.lastNadeKill ? 'nade' : WEAPONS[wst.cur].id, lv0 = wLevel(id).l; wstat(id).kills++; if (head) wstat(id).heads = (wstat(id).heads || 0) + 1;
+function statKill(head, kind = 'ai') { chKill(head); const id = game.lastNadeKill ? 'nade' : WEAPONS[wst.cur].id, lv0 = wLevel(id).l; wstat(id).kills++; if (head) wstat(id).heads = (wstat(id).heads || 0) + 1;
   { const lv = wLevel(id).l, W = WEAPONS.find(x => x.id === id); if (W && lv > lv0) { const got = Object.keys(ATT_REQ).filter(o => ATT_REQ[o] === lv && ((ATT_OPTS.optic[id] || []).includes(o) || (o === 'supp' || o === 'comp') && ATT_OPTS.muzzle[id] || o === 'ext' && ATT_OPTS.mag[id])); showMsg(W.short + ' LEVEL ' + lv, got.length ? got.map(o => ATT_NAMES[o].toUpperCase()).join(' · ') + ' UNLOCKED' : '', 2.2); sfx.play('levelup'); }
     if (W) for (const C of CAMOS) if ((C.kills || C.heads) && camoUnlocked(id, C) && !(STATS.camoSeen || (STATS.camoSeen = {}))[id + ':' + C.id]) { STATS.camoSeen[id + ':' + C.id] = 1; setTimeout(() => showMsg(C.name + ' CAMO UNLOCKED', W.name, 2.2), 2300); } } STATS.bestStreak = Math.max(STATS.bestStreak, game.streak || 1); const [b, h] = KILL_XP[kind] || KILL_XP.ai; gainXP(b + (head ? h : 0), head ? 'HEADSHOT' : 'KILL'); }
 // XP lands the moment you earn it (CoD-style): a small +N popup, and a full level-up moment mid-match
@@ -42,7 +42,7 @@ function levelUpFx(l) {
   clearTimeout(levelUpFx.t); levelUpFx.t = setTimeout(() => b.classList.remove('on'), 3600);
 }
 function statEnd(mode, result, deaths) { // result: 'win' | 'loss' | 'draw' | 'run' — only real multiplayer counts toward K/D, W/L and accuracy
-  if (game.statDone) return ''; game.statDone = true; const B = mode === 'MULTIPLAYER' ? STATS.pvp : STATS.ai;
+  if (game.statDone) return ''; game.statDone = true; chEvent({ match: 1, result }); const B = mode === 'MULTIPLAYER' ? STATS.pvp : STATS.ai;
   B.matches++; if (result === 'win') B.wins++; else if (result === 'loss') B.losses++; else if (result === 'draw') B.draws++; else STATS.runs++;
   B.kills += game.kills; B.deaths += deaths; B.heads += game.heads; B.shots += game.shots; B.hits += game.hits; STATS.time += game.runTime || game.time || 0;
   if (mode === 'SURVIVAL') { STATS.bestWave = Math.max(STATS.bestWave, game.wave); STATS.bestScore = Math.max(STATS.bestScore, game.score); }
@@ -160,7 +160,7 @@ function renderCareer() {
   const ai = [['Matches vs AI', A.matches], ['Kills / deaths', A.kills + ' / ' + A.deaths], ['K/D vs AI', kd(A)], ['Accuracy vs AI', acc(A)], ['Survival runs', STATS.runs], ['Best wave', STATS.bestWave], ['Best score', STATS.bestScore], ['Time played', tp]];
   const ws = Object.entries(STATS.weapons).filter(([id, w]) => w.kills || w.shots).sort((a, b) => b[1].kills - a[1].kills).slice(0, 8);
   const wname = id => id === 'nade' ? 'GRENADES & EXPLOSIVES' : (WEAPONS.find(w => w.id === id) || { name: id }).name;
-  el.innerHTML = profileCard() + `<div class="xpbar">${emblem(L.l, 60)}<b>${prestigeN() ? 'PRESTIGE ' + prestigeN() + ' · ' : ''}LEVEL ${L.l} · ${rankName(L.l)}</b><i><u style="width:${Math.round(L.cur / L.need * 100)}%"></u></i><small>${L.cur} / ${L.need} XP to level ${L.l + 1}${prestigeN() < PRESTIGE_MAX ? (L.l >= PRESTIGE_AT ? '' : ` · Prestige unlocks at level ${PRESTIGE_AT}`) : ' · Max prestige'}</small>${L.l >= PRESTIGE_AT && prestigeN() < PRESTIGE_MAX ? `<button class="btn2" id="prestigeBtn" onclick="window.__prestige && window.__prestige()">ENTER PRESTIGE ${prestigeN() + 1}</button>` : ''}</div>
+  el.innerHTML = profileCard() + chPanel() + `<div class="xpbar">${emblem(L.l, 60)}<b>${prestigeN() ? 'PRESTIGE ' + prestigeN() + ' · ' : ''}LEVEL ${L.l} · ${rankName(L.l)}</b><i><u style="width:${Math.round(L.cur / L.need * 100)}%"></u></i><small>${L.cur} / ${L.need} XP to level ${L.l + 1}${prestigeN() < PRESTIGE_MAX ? (L.l >= PRESTIGE_AT ? '' : ` · Prestige unlocks at level ${PRESTIGE_AT}`) : ' · Max prestige'}</small>${L.l >= PRESTIGE_AT && prestigeN() < PRESTIGE_MAX ? `<button class="btn2" id="prestigeBtn" onclick="window.__prestige && window.__prestige()">ENTER PRESTIGE ${prestigeN() + 1}</button>` : ''}</div>
     <div class="cbig">${big.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
     <p class="cnote">K/D, W/L and accuracy above count real multiplayer matches only. Bot matches and survival are tracked separately.</p>
     <div class="ccols"><div><h3>Vs AI</h3><table class="ktab">${ai.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></div>
