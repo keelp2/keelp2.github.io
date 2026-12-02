@@ -123,6 +123,7 @@ function updateCamera(dt) {
   else if (w.melee) { rx += 0.25; ry += 0.3; rz -= 0.2; }
   if (wst.boltT > 0) { const bm = vmModels[wst.cur]; const cyc = 60 / w.rpm, p = 1 - wst.boltT / cyc, k = p > 0.25 && p < 0.75 ? Math.sin((p - 0.25) / 0.5 * Math.PI) : 0;
     if (bm && bm.bolt) bm.bolt.position.z = k * 0.08; rz -= k * 0.25; y -= k * 0.03; }
+  { const L = abilityVMLower(); if (L) { y -= 0.14 * L; x += 0.05 * L; rx -= 0.35 * L; rz -= 0.2 * L; } } /* the gun dips while you stim / plate up */
   vmRoot.position.set(x, y, z); vmRoot.rotation.set(rx, ry, rz);
   { const bm = vmModels[wst.cur]; if (bm && bm.belt && inv[wst.cur]) beltTick(bm, dt, inv[wst.cur].mag); }
   const m = vmModels[wst.cur];

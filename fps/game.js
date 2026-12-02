@@ -5240,6 +5240,32 @@ function useAbility() {
   else { P.pulseT = 7; P.abFx = { k: 'scan', t: 0.6, t0: 0.6 }; sfx.play('charge'); showHint('UAV ONLINE — ENEMIES REVEALED', '#ffcf6b'); for (const e of enemies) if (!e.dead) e.revealed = true; }
 }
 
+
+/* first-person ability animations: Adrenaline = the support hand jabs an auto-injector into the forearm and thumbs the plunger; Armor Plates = a ceramic
+   plate is pushed down into the vest. The gun dips out of the way while it happens. */
+let _abvm = null; const ABVMget = () => _abvm || (_abvm = (() => { const R = new THREE.Group(); R.visible = false; vmScene.add(R);
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xd8e8f0, roughness: 0.1, transparent: true, opacity: 0.55, clearcoat: 1 }), dark = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.5, metalness: 0.6 });
+  const fluid = new THREE.MeshStandardMaterial({ color: 0x48e07a, emissive: 0x0d3a1a, roughness: 0.3 }), steel = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.25, metalness: 0.9 }), cap = new THREE.MeshStandardMaterial({ color: 0xffb020, roughness: 0.5 });
+  const stim = new THREE.Group(); const add = (p, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); p.add(o); return o; };
+  add(stim, new THREE.CylinderGeometry(0.011, 0.011, 0.1, 14), glass); const fl = add(stim, new THREE.CylinderGeometry(0.0095, 0.0095, 0.08, 12), fluid, 0, -0.005, 0); add(stim, new THREE.CylinderGeometry(0.013, 0.013, 0.012, 14), cap, 0, 0.054, 0);
+  const plunger = add(stim, new THREE.CylinderGeometry(0.004, 0.004, 0.05, 8), steel, 0, 0.075, 0); add(plunger, new THREE.CylinderGeometry(0.011, 0.011, 0.004, 14), dark, 0, 0.025, 0); add(stim, new THREE.CylinderGeometry(0.0012, 0.0012, 0.035, 6), steel, 0, -0.067, 0);
+  for (const m of handMesh(new V3(0, 0.02, 0), new V3(0, 1, 0), new V3(-0.6, 0, 0.8), 0.012, 1, { thumbAl: 0.05 })) stim.add(m);
+  const sarm = add(stim, new THREE.CylinderGeometry(0.034, 0.04, 0.4, 14, 8, true), sleeveMat, -0.05, -0.2, 0.06, 0.35, 0, 0.25); /* the forearm runs down out of view */
+  const plate = new THREE.Group(), pm = new THREE.MeshStandardMaterial({ color: 0x4a4e3c, roughness: 0.85 }); const pb = add(plate, new THREE.BoxGeometry(0.24, 0.3, 0.018, 2, 2, 1), pm);
+  { const p = pb.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - p.getX(i) ** 2 * 0.9); pb.geometry.computeVertexNormals(); } /* curved like a real SAPI plate */
+  add(plate, new THREE.BoxGeometry(0.2, 0.06, 0.002), new THREE.MeshStandardMaterial({ color: 0xd8d0b0, roughness: 0.9 }), 0, 0.06, 0.011); /* the label */
+  for (const m of handMesh(new V3(0, 0.15, 0.0), new V3(1, 0, 0), new V3(0, 1, -0.3), 0.012, 1)) plate.add(m);
+  add(plate, new THREE.CylinderGeometry(0.034, 0.04, 0.4, 14, 8, true), sleeveMat, -0.16, 0.02, 0.08, 0.3, 0, 0.75);
+  stim.scale.setScalar(0.62); plate.scale.setScalar(0.6); R.add(stim, plate); return { R, stim, plate, plunger, fl }; })()); /* built on first use (the hand builder is defined later) */
+function abilityVMLower() { const F = player.abFx; if (!F || F.t <= 0 || !(F.k === 'stim' || F.k === 'plate')) return 0; const u = (F.t0 - F.t) / (F.k === 'stim' ? 0.85 : 0.7); if (u >= 1) return 0; return Math.min(1, u * 5, (1 - u) * 5); }
+function abilityVMTick() { const F = player.abFx; if (!_abvm && !(F && F.t > 0 && (F.k === 'stim' || F.k === 'plate'))) return; const A = ABVMget(); let on = false;
+  if (F && F.t > 0 && player.alive && !ng.on) { if (F.k === 'stim') { const u = (F.t0 - F.t) / 0.85; if (u < 1) { on = true; A.stim.visible = true; A.plate.visible = false;
+      const inn = smooth(0, 0.3, u), jab = smooth(0.32, 0.42, u) * (1 - smooth(0.75, 0.9, u)), out = smooth(0.78, 1, u), push = smooth(0.45, 0.65, u);
+      A.stim.position.set(lerp(-0.3, -0.05, inn) - 0.25 * out + 0.02 * jab, lerp(-0.42, -0.12, inn) - 0.3 * out - 0.025 * jab, -0.4); A.stim.rotation.set(0.15, 0.3, -1.0 - 0.15 * jab);
+      A.plunger.position.y = 0.075 - 0.035 * push; A.fl.scale.y = 1 - 0.85 * push; A.fl.position.y = -0.005 - 0.034 * push; } }
+    else if (F.k === 'plate') { const u = (F.t0 - F.t) / 0.7; if (u < 1) { on = true; A.plate.visible = true; A.stim.visible = false; const inn = smooth(0, 0.35, u), down = smooth(0.45, 1, u);
+      A.plate.position.set(lerp(-0.32, -0.08, inn), lerp(-0.35, -0.16, inn) - 0.3 * down, -0.46 + 0.06 * down); A.plate.rotation.set(-0.25 - 0.6 * down, 0.15, 0.1 * (1 - inn)); } } }
+  A.R.visible = on; }
 // ============================================================ PERKS — three slots per loadout, CoD style (one pick from each tier)
 const PERKS = [
   [{ id: 'flak', name: 'FLAK JACKET', desc: 'Explosives, fire and killstreaks do half damage to you' }, { id: 'light', name: 'LIGHTWEIGHT', desc: 'Move 8% faster' }],
@@ -7245,6 +7271,7 @@ function updateCamera(dt) {
   else if (w.melee) { rx += 0.25; ry += 0.3; rz -= 0.2; }
   if (wst.boltT > 0) { const bm = vmModels[wst.cur]; const cyc = 60 / w.rpm, p = 1 - wst.boltT / cyc, k = p > 0.25 && p < 0.75 ? Math.sin((p - 0.25) / 0.5 * Math.PI) : 0;
     if (bm && bm.bolt) bm.bolt.position.z = k * 0.08; rz -= k * 0.25; y -= k * 0.03; }
+  { const L = abilityVMLower(); if (L) { y -= 0.14 * L; x += 0.05 * L; rx -= 0.35 * L; rz -= 0.2 * L; } } /* the gun dips while you stim / plate up */
   vmRoot.position.set(x, y, z); vmRoot.rotation.set(rx, ry, rz);
   { const bm = vmModels[wst.cur]; if (bm && bm.belt && inv[wst.cur]) beltTick(bm, dt, inv[wst.cur].mag); }
   const m = vmModels[wst.cur];
@@ -7659,6 +7686,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   if (hudCache.arm !== canArm) { hudCache.arm = canArm; $('armhint').style.opacity = canArm ? 1 : 0; $('armhint').textContent = survOn() ? 'BREAK — SPEND YOUR CASH AT AN ARMORY (FOLLOW THE ICONS)' : 'PRESS B — ARMORY (CHANGE WEAPONS)'; }
   if (hud.blood > 0 || hud.bloodOn) { hud.blood = Math.max(0, (hud.blood || 0) - dt * 0.6); const bo = $('bloodov'); if (bo) bo.style.opacity = String(Math.min(0.6, hud.blood)); hud.bloodOn = hud.blood > 0; }
   if (hud.flashT > 0 || hud.flashOn) { hud.flashT = Math.max(0, hud.flashT - dt); const fo = $('flashov'); fo.style.opacity = String(Math.min(1, hud.flashT / 1.3)); hud.flashOn = hud.flashT > 0; }
+  try { abilityVMTick(); } catch (e) {}
   { const F = player.abFx, el = $('abov'); if (F && F.t > 0 && player.alive) { F.t -= dt; const u = Math.max(0, F.t / F.t0); el.className = 'ab ' + F.k; el.style.opacity = String(F.k === 'stim' ? (0.35 + 0.35 * Math.max(0, Math.sin(game.time * 7.5))) * Math.min(1, u * 3) : u); } else if (el.style.opacity !== '0') el.style.opacity = '0'; } /* ability feedback overlay */
   { const k = player.alive ? stunK() : 0; if (k > 0 || hud.stunOn) { $('stunov').style.opacity = String(k * 0.9); hud.stunOn = k > 0; } }
   { const lo = { lethal: eqKind('lethal'), tactical: eqKind('tactical') }, n = player.grenades | 0, t = player.tacticals | 0;
