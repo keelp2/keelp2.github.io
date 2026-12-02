@@ -157,7 +157,7 @@ function hitTick(dt) { /* pops out, snaps in, then fades */
   hud.hitT -= dt; const hm = $('hit'), k = Math.max(0, hud.hitT) / (hud.hitDur || 0.3), e = k * k * k;
   hm.style.opacity = Math.min(1, k * 3.2); hm.style.setProperty('--g', (4 + e * (hud.hitPop || 3.5)).toFixed(2) + 'px'); hm.style.transform = hud.hitCls === 'kill' ? `scale(${1 + e * 0.25})` : '';
 }
-function updateHUD(dt) {
+function updateHUD(dt) { try { wptTick(); } catch (e) {}
   killedByTick();
   const w = WEAPONS[wst.cur], s = inv[wst.cur];
   const alive = enemies.filter(e => !e.dead).length;

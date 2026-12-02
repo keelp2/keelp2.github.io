@@ -188,3 +188,17 @@ function mpHpOnMsg(d, local) { const H = OBJ.hp; if (!H) return; const me = mpTe
   if (Array.isArray(d.ts)) MP.teamScore = [d.ts[0] | 0, d.ts[1] | 0]; }
 function hpHud(h) { const H = OBJ.hp; if (!H) return; const m = Math.max(0, Math.ceil(H.t)), me = MP.active ? mpTeamOf(PLAYER_T) : 0, st = H.contested ? 'CONTESTED' : H.owner < 0 ? 'NEUTRAL' : H.owner === me ? 'SECURED' : 'ENEMY HELD', c = H.contested ? '#ffd040' : '#' + new THREE.Color(objColor(H.owner)).getHexString();
   const html = `<span class="of sd${H.contested ? ' con' : ''}" style="width:auto;padding:0 10px;border-radius:8px;border-color:${c};color:${c}">HP · ${st} · 0:${String(m).padStart(2, '0')}</span>`; if (h._h !== html) { h._h = html; h.innerHTML = html; } }
+/* ---------- on-screen objective waypoints (CoD-style A/B/C, HP, bomb sites): float over the spot with a distance; clamp to the screen edge when off-view ---------- */
+const WPT = { els: {}, v: new THREE.Vector3() };
+function wptTick() { const root = $('wpts') || (() => { const d = document.createElement('div'); d.id = 'wpts'; $('hud').appendChild(d); return d; })(), want = {}, hex = c => '#' + new THREE.Color(c).getHexString();
+  const add = (id, x, y, z, t, col, rad) => want[id] = { x, y, z, t, col, rad };
+  if (game.state === 'play' && player.alive) {
+    if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) add('f' + F.name, F.x, F.y + 2.6, F.z, F.name, F.contested ? '#ffd040' : hex(objColor(F.owner)), 4);
+    if (OBJ.hp && (MP.active ? MP.obj === 'hp' : BD.mode === 'hp')) { const Z = OBJ.hp.zones[OBJ.hp.i]; add('hp', Z.x, Z.y + 2.2, Z.z, 'HP', OBJ.hp.contested ? '#ffd040' : hex(objColor(OBJ.hp.owner)), 5); }
+    if (OBJ.sd && OBJ.sd.sites) for (const st of OBJ.sd.sites) { const live = OBJ.sd.bomb && OBJ.sd.bomb.site === st.name; if (!OBJ.sd.bomb || live) add('s' + st.name, st.x, st.y + 1.6, st.z, st.name, live ? '#ff3030' : '#ffb030', 2.5); } }
+  for (const id in WPT.els) if (!want[id]) { WPT.els[id].remove(); delete WPT.els[id]; }
+  const W = innerWidth, H = innerHeight;
+  for (const id in want) { const o = want[id]; let el = WPT.els[id]; if (!el) { el = WPT.els[id] = document.createElement('div'); el.className = 'wpt'; el.innerHTML = '<b></b><small></small>'; root.appendChild(el); }
+    const d = Math.hypot(o.x - player.pos.x, o.z - player.pos.z), inside = d < o.rad; WPT.v.set(o.x, o.y, o.z).project(camera); let sx = (WPT.v.x + 1) / 2 * W, sy = (1 - WPT.v.y) / 2 * H; const behind = WPT.v.z > 1;
+    const m = 40; if (behind) { sx = (W - sx) < W / 2 ? m : W - m; sy = H * 0.45; } sx = clamp(sx, m, W - m); sy = clamp(sy, m + 60, H - m - 40);
+    el.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; el.style.opacity = inside ? 0.25 : 0.92; el.style.color = o.col; el.firstChild.textContent = o.t; el.lastChild.textContent = inside ? '' : Math.round(d) + 'm'; } }
