@@ -126,7 +126,7 @@ function fire() {
     _d.copy(_f).addScaledVector(_r, Math.cos(a) * rr).addScaledVector(_u, Math.sin(a) * rr).normalize();
     let origin = _o.clone(), ignore = null, pierce = w.pierce ? 2 : 1, dmgMul = 1, travelled = 0, walls = 0;
     while (pierce-- > 0) {
-      const hit = raycast(origin, _d, 300, true, ignore, true);
+      const hit = raycast(origin, _d, 300, true, ignore, true); clayShot(origin, _d, hit.t);
       _hp.copy(origin).addScaledVector(_d, hit.t);
       const dist = travelled + hit.t; if (!firstEnd) firstEnd = _hp.clone();
       if ((i < 3 || n === 1) && (w.pellets || wst.consec % (w.auto ? 3 : 1) === 1 || !w.auto)) spawnTracer(i === 0 ? muzzleW : origin, _hp, 0xffd890, 850, 0.011);
@@ -419,12 +419,19 @@ function detonate(g) {
   if (k === 'smoke') { const sp = spatial(p); sfx.play('slide', Object.assign({ vol: 0.9 }, sp)); makeSmoke(p); for (let i = 0; i < 10; i++) setTimeout(() => spawnPuff(new V3(p.x, p.y + 0.15, p.z), new V3(rand(-1.6, 1.6), rand(0.4, 1.4), rand(-1.6, 1.6)), 0.5, 4, rand(4, 6), [0.8, 0.8, 0.8], 0.6, false, 0.15), i * 250); return; } /* billowing out of the can while the screen forms */
   if (k === 'flash') { flashBang(p, g.owner); return; }
   if (k === 'stun') { stunBang(p, g.owner); return; }
-  if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.owner); return; }
+  if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.shotBy || g.owner); return; }
   explosion(p, 6.5 * (g.owner === MP.myId && settings.cls === 'witch' ? 1.2 : 1), 160, g.owner);
 }
 /* claymores: arm 1.2 s after landing, then an enemy inside the 2.6 m, ~50° tripwire fan with a clear line sets it off after a 0.25 s click */
 function clayOwnerEnt(o) { return o === 'player' || (MP.active && o === MP.myId) ? PLAYER_T : o instanceof Enemy ? o : typeof o === 'string' ? (remoteList.find(r => r.netId === o || r.id === o) || { netId: o }) : null; }
 function clayCap(owner) { const mine = grenades.filter(g => g.kind === 'claymore' && g.owner === owner && !g.trig); while (mine.length > 2) { const g = mine.shift(); g.t = 0; } }
+function clayShot(o, d, maxT) { /* a round that passes within 0.2 m of a planted claymore (before it hits anything else) sets it off */
+  for (const g of grenades) { if (g.kind !== 'claymore' || !g.stuck || g.trig || g.t <= 0) continue; const cx = g.pos.x - o.x, cy = g.pos.y + 0.08 - o.y, cz = g.pos.z - o.z, t = cx * d.x + cy * d.y + cz * d.z; if (t < 0 || t > maxT) continue;
+    const px = cx - d.x * t, py = cy - d.y * t, pz = cz - d.z * t; if (px * px + py * py + pz * pz < 0.04) { g.trig = true; g.t = 0.05; g.shotBy = MP.active ? MP.myId : 'player'; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); } } }
+function botPlantClaymore(e) { /* bots (offline) set one claymore behind them while holding an angle */
+  if (MP.active || grenades.some(g => g.kind === 'claymore' && g.owner === e)) return false; const y = e.yaw + Math.PI, x = e.pos.x - Math.sin(e.yaw) * 0.6, z = e.pos.z - Math.cos(e.yaw) * 0.6;
+  if (pointInBox(x, e.pos.y + 0.15, z, 0.1)) return false; const nm = nadeMesh('claymore'); const pos = new V3(x, e.pos.y + 0.08, z); nm.g.position.copy(pos); nm.g.rotation.y = y; fx.add(nm.g);
+  grenades.push({ pos, vel: new V3(), mesh: nm.g, em: nm.em, t: 90, owner: e, kind: 'claymore', stuck: true, armT: 1.5, yaw: y, spin: new V3() }); return true; }
 function clayTick(g, dt) {
   const lg = g.mesh.getObjectByName('lasers'); if (lg) lg.children.forEach(pv => pv.children[0].material.opacity = g.stuck && !(g.armT > 0) ? 0.55 + 0.25 * Math.sin(game.time * 9) : 0);
   if (g.em) g.em.emissive.setRGB(g.stuck && !(g.armT > 0) && (g.trig || Math.floor(game.time * 1.5) % 2) ? 1.5 : 0.02, 0, 0);
