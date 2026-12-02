@@ -188,7 +188,7 @@ function clientRecv(d) {
     case 'score': if (Array.isArray(d.ts)) MP.teamScore = [num(d.ts[0]) | 0, num(d.ts[1]) | 0]; if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id]) { const q = d.players[id], m = MP.players[id]; m.kills = num(q.kills) | 0; m.deaths = num(q.deaths) | 0; m.downs = num(q.downs) | 0; m.revives = num(q.revives) | 0; m.score = num(q.score) | 0; m.gg = clamp(num(q.gg) | 0, 0, 40); if (mpInf() && (q.team === 0 || q.team === 1)) m.team = q.team; } mpGgSync(); mpInfSync(); return;
     case 'zdie': handleZDie(d); return;
     case 'wave': handleWave(d); return;
-    case 'down': if (r) r.downed = true; addFeed(esc(pname(d.id)) + ' is down — revive them!'); return;
+    case 'down': { const r = remotes.get(d.id); if (r) r.downed = true; } addFeed(esc(pname(d.id)) + ' is down — revive them!'); return;
     case 'rvp': if (d.to === MP.myId) { MP.beingRev = { by: d.id, p: clamp(num(d.p), 0, 1), t: game.time }; } return;
     case 'revive': if (d.to === MP.myId && player.downed) { player.downed = false; player.hp = Math.round(player.maxHp * 0.5); player.regenCap = player.hp; player.protT = game.time + 2; MP.beingRev = null; sfx.play('clear'); showHint('REVIVED BY ' + pname(String(d.id).replace('#', '')).toUpperCase(), '#9cff8a'); } else if (remotes.get(d.to)) remotes.get(d.to).downed = false; return;
     case 'left': { const n = pname(d.id); const m = MP.mesh.get(d.id); if (m) { try { m.close(); } catch (e) {} MP.mesh.delete(d.id); } delete MP.players[d.id]; removeRemote(d.id); if (MP.active) addFeed(esc(n) + ' left the match'); renderLobby(); return; }
