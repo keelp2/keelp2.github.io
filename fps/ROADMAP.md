@@ -256,3 +256,6 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] 2. The flat figures lying beside the squad in the match outro (find what they are; remove or pose them) — they were squadmates still squashed by the spawn-in grow (group scale.y 0.1): held bots skip the normal update, so the grow never finished; intro/outro holds now finish it (also fixed squashed bots in the intro), plus a guard that restarts a body's clip if none is playing
 - [x] 3. Bots built before the troop models finish loading keep the stand-in look: swap them to the real models when the models arrive — bots and remote players remember their build options and are rebuilt in place on bp-troops (verified SSSSS → TTTTT)
 - [x] 4. Night: the first-person gun and arms stay day-lit; dim the viewmodel lights with the map (weapon light still lights it) — night themes scale the viewmodel sun/sky/fill (and their cached bases) to ~16–22%; a soft light from your weapon light falls on the gun while it's on
+### #109 Audit (menus, new maps)
+- [x] 1. Operator/loadout preview: the weapon stats card covered the soldier's chest — the preview camera now shifts so the operator stands right of the card
+- [ ] 2. Bot-play check of HAMRA and SALT DOCKS: let 6v6 bots play a few minutes, look for stuck spots, spawn flips, unused lanes; fix
