@@ -126,7 +126,7 @@ function fire() {
     _d.copy(_f).addScaledVector(_r, Math.cos(a) * rr).addScaledVector(_u, Math.sin(a) * rr).normalize();
     let origin = _o.clone(), ignore = null, pierce = w.pierce ? 2 : 1, dmgMul = 1, travelled = 0, walls = 0;
     while (pierce-- > 0) {
-      const hit = raycast(origin, _d, 300, true, ignore, true); clayShot(origin, _d, hit.t);
+      const hit = raycast(origin, _d, 300, true, ignore, true); clayShot(origin, _d, hit.t); dogShot(origin, _d, hit.t, w.dmg * (w.pellets ? 1 : 1));
       _hp.copy(origin).addScaledVector(_d, hit.t);
       const dist = travelled + hit.t; if (!firstEnd) firstEnd = _hp.clone();
       if ((i < 3 || n === 1) && (w.pellets || wst.consec % (w.auto ? 3 : 1) === 1 || !w.auto)) spawnTracer(i === 0 ? muzzleW : origin, _hp, 0xffd890, 850, 0.011);
