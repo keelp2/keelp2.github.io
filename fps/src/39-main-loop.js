@@ -26,7 +26,7 @@ function frameStep(now) {
     const steps = Math.ceil(dt / 0.0167), sdt = dt / steps;
     for (let i = 0; i < steps; i++) updatePlayer(sdt);
     player.gcd -= dt; player.lastDmgT += dt;
-    if (player.alive && player.lastDmgT > 4.5 && player.hp < player.regenCap) player.hp = Math.min(player.regenCap, player.hp + cls().regen * hpMul() * dt);
+    if (player.alive && player.lastDmgT > (player.qfix ? 2.5 : 4.5) && player.hp < player.regenCap) player.hp = Math.min(player.regenCap, player.hp + cls().regen * hpMul() * dt);
     player.abilityCD = Math.max(0, player.abilityCD - dt); player.stimT -= dt; player.pulseT -= dt;
     if (player.shieldT > 0) { player.shieldT -= dt; if (player.shieldT <= 0) player.shield = 0; }
     if (player.alive) updateWeapon(dt);

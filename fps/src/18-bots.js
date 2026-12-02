@@ -38,6 +38,7 @@ const paceK = speed => clamp((speed - 1.2) / 3.6, 0.3, 1); /* a slow walk (half-
 function gaitOf(speed, crouched, quiet) { return crouched || quiet ? 'sneak' : speed > 6.9 ? 'sprint' : 'walk'; } /* sneaking is a choice (crouch / Alt), not a speed: a strafing or aiming enemy is still heard */
 // called every frame for a bot / remote player; plays their footstep where you can hear it
 function footTick(ent, dt, speed, crouched, onGround, foe, quiet) {
+  if (ent.ds) return; /* that player runs Dead Silence */
   if (!onGround || speed < 1.2) { ent.stepAcc = Math.min(ent.stepAcc || 0, 1.4); return; }
   const gait = gaitOf(speed, crouched, quiet); ent.stepAcc = (ent.stepAcc || 0) + speed * dt; if (ent.stepAcc < (gait === 'sprint' ? 2.6 : 1.95)) return; ent.stepAcc = 0;
   const G = GAIT[gait];
@@ -311,7 +312,7 @@ class Enemy {
     // ---- shooting
     this.fireT -= dt;
     const onTarget = t && this.visible && Math.abs(angDiff(this.aimYaw, dYaw)) < 0.12;
-    const ready = onTarget && this.seeT > T.reaction * (DIFF[settings.difficulty].react || 1) / Math.max(0.6, this.skill) && this.spawnT <= 0 && this.reloadT <= 0 && this.mag > 0 && dist < (this.W.melee ? 3 : 140);
+    const ready = onTarget && this.seeT > (T.reaction + (this.target === PLAYER_T && player.coldB ? 0.45 : 0)) * (DIFF[settings.difficulty].react || 1) / Math.max(0.6, this.skill) && this.spawnT <= 0 && this.reloadT <= 0 && this.mag > 0 && dist < (this.W.melee ? 3 : 140);
     if (T.sniper) { this.glintTick(dt);
       if (this.aimT > 0) { if (!this.visible) { this.aimT = 0; this.laser.visible = false; } else { this.aimT -= dt; this.updateLaser(); if (this.aimT <= 0) { this.laser.visible = false; this.errX *= 0.3; this.errY *= 0.3; this.shoot(dist); this.fireT = rand(2.2, 3.2); } } }
       else if (ready && this.fireT <= 0) { this.aimT = T.aim * (settings.difficulty === 'hard' ? 0.85 : settings.difficulty === 'easy' ? 1.3 : 1); this.laser.visible = true; this.updateLaser(); const sp = spatial(this.pos); sfx.play('charge', { vol: Math.max(0.35, sp.vol), pan: sp.pan }); }

@@ -15,7 +15,7 @@ Object.assign(KS_ICON, {
   heli: '<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="2" y="3.2" width="20" height="1.6" rx=".8"/><rect x="11.3" y="4" width="1.4" height="3"/><path d="M5 9.5c0-1.4 1.6-2.5 4-2.5h4.5c2.6 0 4.5 1.6 4.5 3.6v1.9c0 1-.8 1.5-1.8 1.5H8.5C6.4 14 5 12.2 5 9.5z"/><rect x="17" y="10" width="5.5" height="1.5" rx=".7"/><path d="M7 16h11l1 1.4H6z"/><rect x="9" y="14" width="1.2" height="2"/><rect x="15" y="14" width="1.2" height="2"/></g></svg>' });
 Object.assign(KS_FEED, { pred: 'PREDATOR MISSILE', heli: 'ATTACK HELICOPTER' });
 function ksPicked(lo = getLO()) { const v = Array.isArray(lo.streaks) ? lo.streaks.filter((id, i, a) => KS_DEFS[id] && a.indexOf(id) === i).slice(0, 3) : null; return (v && v.length ? v : KS_DEFAULT).slice().sort((a, b) => KS_DEFS[a].n - KS_DEFS[b].n); }
-const STREAKS = () => ksPicked().map(id => [id, KS_DEFS[id].n, KS_DEFS[id].name, KS_DEFS[id].desc]);
+const STREAKS = () => { const hl = typeof hasPerk === 'function' && hasPerk('hard') ? 1 : 0; return ksPicked().map(id => [id, Math.max(2, KS_DEFS[id].n - hl), KS_DEFS[id].name, KS_DEFS[id].desc]); }; /* Hardline: one kill fewer */
 
 // ---- shared bits: moving FX objects (planes, bombs, missile, gunship) ticked from supportTick
 const KSFX = [];

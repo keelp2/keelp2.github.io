@@ -18,7 +18,7 @@ function ladderTick(P, fwd, dt) { /* CoD ladders: walk into one facing it to gra
   if (P.pos.y >= l.y1 - 0.05) { P.onLadder = null; P.mantle = { a: P.pos.clone(), b: new V3(l.x - l.nx * 0.85, l.y1 + 0.02, l.z - l.nz * 0.85), t: 0, dur: 0.4, peak: l.y1 + 0.35 }; }
   return true; }
 function updatePlayer(dt) {
-  const P = player;
+  const P = player; if (!(game.time < P._pkT)) { P._pkT = game.time + 0.5; const v = perksOf(); P.lightw = v.includes('light'); P.coldB = v.includes('cold'); P.qfix = v.includes('quick'); P.silentP = v.includes('silent'); }
   if (game.outro && P.alive) { P.vel.x *= 0.85; P.vel.z *= 0.85; P.sprinting = false; moveBody(P, dt); return; }
   if (!P.alive) { P.vel.x *= 0.9; P.vel.z *= 0.9; P.stepSmooth = 0; moveBody(P, dt); return; }
   let fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); if (PRED.on || game.nukeEnd) fwd = str = 0; /* your body waits while you fly the missile */
@@ -57,6 +57,7 @@ function updatePlayer(dt) {
   // move
   if (P.downed || MP.revT > 0) { P.sprinting = false; P.jumpBuf = 0; }
   let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? 3.0 : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1);
+  if (P.lightw) max *= 1.08; /* Lightweight */
   max *= lerp(1, 0.62, wst.ads) * cls().speed * (P.stimT > 0 ? 1.3 : 1) * (keys.AltLeft && !P.sprinting ? 0.6 : 1); // Alt = slow, quiet walk
   if (P.onGround) {
     const f = P.sliding ? 0.8 : 7.5;
@@ -104,6 +105,6 @@ function updatePlayer(dt) {
   if (!wasGround && P.onGround && vyBefore < -5) { P.landKick = Math.min(-vyBefore * 0.008, 0.12); sfx.play('land', { vol: clamp(-vyBefore / 14, 0.3, 1) }); sfx.step(surfaceAt(P.pos.x, P.pos.y, P.pos.z), { vol: clamp(-vyBefore / 12, 0.3, 1), gait: 'sprint', near: true }); if (-vyBefore > 6) noise(P.pos, 12, PLAYER_T); }
   if (P.pos.y < -15) { const s = world.L.spawn; P.pos.set(s.x, s.y + 0.1, s.z); P.vel.set(0, 0, 0); }
   // footsteps
-  if (P.onGround && !P.sliding && speed > 1.2) { P.stepAcc += speed * dt; if (P.stepAcc > (P.sprinting ? 2.7 : 2.1)) { P.stepAcc = 0; const gait = gaitOf(speed, P.crouch > 0.5, keys.AltLeft && !P.sprinting); P.gait = gait; const pk = gait === 'walk' ? paceK(speed) : 1; if (GAIT[gait].bots) noise(P.pos, GAIT[gait].bots * pk, PLAYER_T); sfx.step(surfaceAt(P.pos.x, P.pos.y, P.pos.z), { vol: (gait === 'sneak' ? 0.22 : gait === 'sprint' ? 0.75 : 0.5) * (0.4 + 0.6 * pk), gait, near: true }); } } else if (speed < 1.2) P.gait = 'still';
+  if (P.onGround && !P.sliding && speed > 1.2) { P.stepAcc += speed * dt; if (P.stepAcc > (P.sprinting ? 2.7 : 2.1)) { P.stepAcc = 0; const gait = gaitOf(speed, P.crouch > 0.5, keys.AltLeft && !P.sprinting); P.gait = gait; const pk = gait === 'walk' ? paceK(speed) : 1; if (GAIT[gait].bots && !P.silentP) noise(P.pos, GAIT[gait].bots * pk, PLAYER_T); /* Dead Silence: bots don't hear your steps */ sfx.step(surfaceAt(P.pos.x, P.pos.y, P.pos.z), { vol: (gait === 'sneak' ? 0.22 : gait === 'sprint' ? 0.75 : 0.5) * (0.4 + 0.6 * pk), gait, near: true }); } } else if (speed < 1.2) P.gait = 'still';
 }
 

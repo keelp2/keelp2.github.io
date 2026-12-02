@@ -4286,6 +4286,7 @@ const paceK = speed => clamp((speed - 1.2) / 3.6, 0.3, 1); /* a slow walk (half-
 function gaitOf(speed, crouched, quiet) { return crouched || quiet ? 'sneak' : speed > 6.9 ? 'sprint' : 'walk'; } /* sneaking is a choice (crouch / Alt), not a speed: a strafing or aiming enemy is still heard */
 // called every frame for a bot / remote player; plays their footstep where you can hear it
 function footTick(ent, dt, speed, crouched, onGround, foe, quiet) {
+  if (ent.ds) return; /* that player runs Dead Silence */
   if (!onGround || speed < 1.2) { ent.stepAcc = Math.min(ent.stepAcc || 0, 1.4); return; }
   const gait = gaitOf(speed, crouched, quiet); ent.stepAcc = (ent.stepAcc || 0) + speed * dt; if (ent.stepAcc < (gait === 'sprint' ? 2.6 : 1.95)) return; ent.stepAcc = 0;
   const G = GAIT[gait];
@@ -4559,7 +4560,7 @@ class Enemy {
     // ---- shooting
     this.fireT -= dt;
     const onTarget = t && this.visible && Math.abs(angDiff(this.aimYaw, dYaw)) < 0.12;
-    const ready = onTarget && this.seeT > T.reaction * (DIFF[settings.difficulty].react || 1) / Math.max(0.6, this.skill) && this.spawnT <= 0 && this.reloadT <= 0 && this.mag > 0 && dist < (this.W.melee ? 3 : 140);
+    const ready = onTarget && this.seeT > (T.reaction + (this.target === PLAYER_T && player.coldB ? 0.45 : 0)) * (DIFF[settings.difficulty].react || 1) / Math.max(0.6, this.skill) && this.spawnT <= 0 && this.reloadT <= 0 && this.mag > 0 && dist < (this.W.melee ? 3 : 140);
     if (T.sniper) { this.glintTick(dt);
       if (this.aimT > 0) { if (!this.visible) { this.aimT = 0; this.laser.visible = false; } else { this.aimT -= dt; this.updateLaser(); if (this.aimT <= 0) { this.laser.visible = false; this.errX *= 0.3; this.errY *= 0.3; this.shoot(dist); this.fireT = rand(2.2, 3.2); } } }
       else if (ready && this.fireT <= 0) { this.aimT = T.aim * (settings.difficulty === 'hard' ? 0.85 : settings.difficulty === 'easy' ? 1.3 : 1); this.laser.visible = true; this.updateLaser(); const sp = spatial(this.pos); sfx.play('charge', { vol: Math.max(0.35, sp.vol), pan: sp.pan }); }
@@ -5085,6 +5086,18 @@ function useAbility() {
   else { P.pulseT = 7; sfx.play('charge'); showHint('UAV ONLINE — ENEMIES REVEALED', '#ffcf6b'); for (const e of enemies) if (!e.dead) e.revealed = true; }
 }
 
+// ============================================================ PERKS — three slots per loadout, CoD style (one pick from each tier)
+const PERKS = [
+  [{ id: 'flak', name: 'FLAK JACKET', desc: 'Explosives, fire and killstreaks do half damage to you' }, { id: 'light', name: 'LIGHTWEIGHT', desc: 'Move 8% faster' }],
+  [{ id: 'cold', name: 'COLD-BLOODED', desc: 'Enemies take longer to react when they spot you' }, { id: 'hard', name: 'HARDLINE', desc: 'Every killstreak needs one kill fewer' }],
+  [{ id: 'silent', name: 'DEAD SILENCE', desc: 'Your footsteps make no sound to enemies' }, { id: 'quick', name: 'QUICK FIX', desc: 'Health starts coming back 2 seconds sooner' }]];
+function perksOf(lo = getLO()) { const v = Array.isArray(lo.perks) ? lo.perks : []; return PERKS.map((tier, i) => tier.some(p => p.id === v[i]) ? v[i] : tier[0].id); }
+const hasPerk = id => { try { return perksOf().includes(id); } catch (e) { return false; } };
+function setPerk(tier, id) { const lo = getLO(), v = perksOf(lo); v[tier] = id; setLO('perks', v); }
+function perksPanel(right, lo, rerender) { const cur = perksOf(lo), tip = document.createElement('div'); tip.className = 'kstip'; tip.innerHTML = 'Pick <b>one perk from each tier</b>.'; right.appendChild(tip);
+  PERKS.forEach((tier, t) => { const row = document.createElement('div'); row.className = 'wcards'; const h = document.createElement('small'); h.className = 'perkh'; h.textContent = 'PERK ' + (t + 1); right.appendChild(h);
+    for (const P of tier) { const b = document.createElement('button'); b.className = 'wcard' + (cur[t] === P.id ? ' on' : ''); b.innerHTML = `<b>${P.name}</b><span>${P.desc}</span>`; b.onclick = () => { setPerk(t, P.id); sfx.play('mtap'); rerender(); }; row.appendChild(b); }
+    right.appendChild(row); }); }
 // ============================================================ WEAPONS
 const WEAPONS = [
   { id: 'pistol', cat: 'PISTOL', slot: 'secondary', vkick: 0.9, desc: 'Accurate semi-auto 9mm. Infinite reserve ammo.', short: 'PISTOL', name: '9MM SERVICE PISTOL', dmg: 30, head: 1.5, rpm: 420, auto: false, mag: 12, res: Infinity, reload: 1.15, spread: 0.006, bloom: 0.012, maxBloom: 0.045, move: 0.022, air: 0.05, ads: 0.45, zoom: 1.2, kick: 0.016, kickYaw: 0.006, range: [20, 45, 0.6], snd: 'pistol', hip: [0.12, -0.12, -0.38], adsPos: [0, -0.05, -0.34], adsSpeed: 13, swap: 0.25 },
@@ -5169,7 +5182,7 @@ function customs() {
     settings.activeLO = Math.max(0, order.indexOf(settings.cls)); }
   return settings.custom;
 }
-function applyCustom(i) { const L = customs()[i]; if (!L) return; settings.activeLO = i; if (CLASSES[L.cls]) settings.cls = L.cls; settings.loadouts[settings.cls] = { primary: L.primary, secondary: L.secondary, melee: L.melee, lethal: L.lethal, tactical: L.tactical, streaks: L.streaks }; const v = getLO(); Object.assign(L, v); saveSettings(); }
+function applyCustom(i) { const L = customs()[i]; if (!L) return; settings.activeLO = i; if (CLASSES[L.cls]) settings.cls = L.cls; settings.loadouts[settings.cls] = { primary: L.primary, secondary: L.secondary, melee: L.melee, lethal: L.lethal, tactical: L.tactical, streaks: L.streaks, perks: L.perks }; const v = getLO(); Object.assign(L, v); saveSettings(); }
 function loName(i) { const L = customs()[i]; return `${esc(L.name)}<small>${CLASSES[L.cls] ? CLASSES[L.cls].name : ''} · ${WEAPONS[widx(L.primary)] ? WEAPONS[widx(L.primary)].short : ''} + ${WEAPONS[widx(L.secondary)] ? WEAPONS[widx(L.secondary)].short : ''}</small>`; }
 const loadoutIdx = () => { const lo = getLO(); return [widx(lo.primary), widx(lo.secondary), widx(lo.melee)]; };
 const wst = { swingT: 0, swingHit: true, quick: false, quickFrom: -1, boltT: 0, cur: 2, last: 0, fireCD: 0, reloadT: 0, reloading: false, switchT: 0, ads: 0, bloom: 0, held: false, consec: 0, sinceShot: 9, pumpT: 0 };
@@ -6318,6 +6331,7 @@ function onKill(e, head) {
 // ============================================================ PLAYER COMBAT
 function damagePlayer(d, from, attacker, head) {
   if (!player.alive || game.time < player.protT) return;
+  if (hasPerk('flak') && (game.nadeDmg || game.ksKind || from === 'fire' || from === 'blast' || attacker === 'world')) d *= 0.5; /* Flak Jacket */
   if (attacker instanceof Enemy) { BD.lastAttacker = attacker; BD.lastHead = !!head; }
   if (MP.active && attacker && attacker.netId) attacker = attacker.netId; // an online bot
   if (MP.active && attacker) { MP.lastAttacker = attacker; MP.lastAttackT = game.time; MP.lastHead = !!head; if (game.nadeDmg) MP.lastWeapon = game.ksKind || 'nade'; if (!MP.viaHit && typeof attacker === 'string' && attacker !== MP.myId && d > 0.5) { const t = performance.now(); if (t - (MP.hmT || 0) > 120) { MP.hmT = t; netSend({ t: 'hm', to: attacker }); } } }
@@ -6815,7 +6829,7 @@ function ladderTick(P, fwd, dt) { /* CoD ladders: walk into one facing it to gra
   if (P.pos.y >= l.y1 - 0.05) { P.onLadder = null; P.mantle = { a: P.pos.clone(), b: new V3(l.x - l.nx * 0.85, l.y1 + 0.02, l.z - l.nz * 0.85), t: 0, dur: 0.4, peak: l.y1 + 0.35 }; }
   return true; }
 function updatePlayer(dt) {
-  const P = player;
+  const P = player; if (!(game.time < P._pkT)) { P._pkT = game.time + 0.5; const v = perksOf(); P.lightw = v.includes('light'); P.coldB = v.includes('cold'); P.qfix = v.includes('quick'); P.silentP = v.includes('silent'); }
   if (game.outro && P.alive) { P.vel.x *= 0.85; P.vel.z *= 0.85; P.sprinting = false; moveBody(P, dt); return; }
   if (!P.alive) { P.vel.x *= 0.9; P.vel.z *= 0.9; P.stepSmooth = 0; moveBody(P, dt); return; }
   let fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); if (PRED.on || game.nukeEnd) fwd = str = 0; /* your body waits while you fly the missile */
@@ -6854,6 +6868,7 @@ function updatePlayer(dt) {
   // move
   if (P.downed || MP.revT > 0) { P.sprinting = false; P.jumpBuf = 0; }
   let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? 3.0 : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1);
+  if (P.lightw) max *= 1.08; /* Lightweight */
   max *= lerp(1, 0.62, wst.ads) * cls().speed * (P.stimT > 0 ? 1.3 : 1) * (keys.AltLeft && !P.sprinting ? 0.6 : 1); // Alt = slow, quiet walk
   if (P.onGround) {
     const f = P.sliding ? 0.8 : 7.5;
@@ -6901,7 +6916,7 @@ function updatePlayer(dt) {
   if (!wasGround && P.onGround && vyBefore < -5) { P.landKick = Math.min(-vyBefore * 0.008, 0.12); sfx.play('land', { vol: clamp(-vyBefore / 14, 0.3, 1) }); sfx.step(surfaceAt(P.pos.x, P.pos.y, P.pos.z), { vol: clamp(-vyBefore / 12, 0.3, 1), gait: 'sprint', near: true }); if (-vyBefore > 6) noise(P.pos, 12, PLAYER_T); }
   if (P.pos.y < -15) { const s = world.L.spawn; P.pos.set(s.x, s.y + 0.1, s.z); P.vel.set(0, 0, 0); }
   // footsteps
-  if (P.onGround && !P.sliding && speed > 1.2) { P.stepAcc += speed * dt; if (P.stepAcc > (P.sprinting ? 2.7 : 2.1)) { P.stepAcc = 0; const gait = gaitOf(speed, P.crouch > 0.5, keys.AltLeft && !P.sprinting); P.gait = gait; const pk = gait === 'walk' ? paceK(speed) : 1; if (GAIT[gait].bots) noise(P.pos, GAIT[gait].bots * pk, PLAYER_T); sfx.step(surfaceAt(P.pos.x, P.pos.y, P.pos.z), { vol: (gait === 'sneak' ? 0.22 : gait === 'sprint' ? 0.75 : 0.5) * (0.4 + 0.6 * pk), gait, near: true }); } } else if (speed < 1.2) P.gait = 'still';
+  if (P.onGround && !P.sliding && speed > 1.2) { P.stepAcc += speed * dt; if (P.stepAcc > (P.sprinting ? 2.7 : 2.1)) { P.stepAcc = 0; const gait = gaitOf(speed, P.crouch > 0.5, keys.AltLeft && !P.sprinting); P.gait = gait; const pk = gait === 'walk' ? paceK(speed) : 1; if (GAIT[gait].bots && !P.silentP) noise(P.pos, GAIT[gait].bots * pk, PLAYER_T); /* Dead Silence: bots don't hear your steps */ sfx.step(surfaceAt(P.pos.x, P.pos.y, P.pos.z), { vol: (gait === 'sneak' ? 0.22 : gait === 'sprint' ? 0.75 : 0.5) * (0.4 + 0.6 * pk), gait, near: true }); } } else if (speed < 1.2) P.gait = 'still';
 }
 
 // ============================================================ VIEWMODEL & CAMERA
@@ -7454,7 +7469,7 @@ Object.assign(KS_ICON, {
   heli: '<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="2" y="3.2" width="20" height="1.6" rx=".8"/><rect x="11.3" y="4" width="1.4" height="3"/><path d="M5 9.5c0-1.4 1.6-2.5 4-2.5h4.5c2.6 0 4.5 1.6 4.5 3.6v1.9c0 1-.8 1.5-1.8 1.5H8.5C6.4 14 5 12.2 5 9.5z"/><rect x="17" y="10" width="5.5" height="1.5" rx=".7"/><path d="M7 16h11l1 1.4H6z"/><rect x="9" y="14" width="1.2" height="2"/><rect x="15" y="14" width="1.2" height="2"/></g></svg>' });
 Object.assign(KS_FEED, { pred: 'PREDATOR MISSILE', heli: 'ATTACK HELICOPTER' });
 function ksPicked(lo = getLO()) { const v = Array.isArray(lo.streaks) ? lo.streaks.filter((id, i, a) => KS_DEFS[id] && a.indexOf(id) === i).slice(0, 3) : null; return (v && v.length ? v : KS_DEFAULT).slice().sort((a, b) => KS_DEFS[a].n - KS_DEFS[b].n); }
-const STREAKS = () => ksPicked().map(id => [id, KS_DEFS[id].n, KS_DEFS[id].name, KS_DEFS[id].desc]);
+const STREAKS = () => { const hl = typeof hasPerk === 'function' && hasPerk('hard') ? 1 : 0; return ksPicked().map(id => [id, Math.max(2, KS_DEFS[id].n - hl), KS_DEFS[id].name, KS_DEFS[id].desc]); }; /* Hardline: one kill fewer */
 
 // ---- shared bits: moving FX objects (planes, bombs, missile, gunship) ticked from supportTick
 const KSFX = [];
@@ -7897,12 +7912,13 @@ let LO_SLOT = 'primary', LO_CAT = 'ALL';
 function refreshMenuChar() { if (window.renderClassesUI) window.renderClassesUI(); if (typeof sendInfo === 'function' && MP.peer) sendInfo(); PV.mode = 'char'; PV.weapon = null; buildPreview(); const mc = $('mclass'); if (mc) mc.textContent = cls().name + ' · ' + WEAPONS[widx(getLO().primary)].short; }
 function renderLoadout(el, onChange) {
   el.innerHTML = ''; el.classList.add('lopick'); const lo = getLO(), mk = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
-  const SLOTS = [['primary', 'PRIMARY', '1'], ['secondary', 'SECONDARY', '2'], ['melee', 'MELEE', '3 / V'], ['lethal', 'LETHAL', 'G'], ['tactical', 'TACTICAL', 'Q'], ['streaks', 'KILLSTREAKS', 'Z']], isW = k => k === 'primary' || k === 'secondary' || k === 'melee';
+  const SLOTS = [['primary', 'PRIMARY', '1'], ['secondary', 'SECONDARY', '2'], ['melee', 'MELEE', '3 / V'], ['lethal', 'LETHAL', 'G'], ['tactical', 'TACTICAL', 'Q'], ['perks', 'PERKS', ''], ['streaks', 'KILLSTREAKS', 'Z']], isW = k => k === 'primary' || k === 'secondary' || k === 'melee';
   const left = mk('div', 'loslots'), tabs = mk('div', 'lotabs');
   customs().forEach((L, i) => { const b = mk('button', 'lotab' + (settings.activeLO === i ? ' on' : '')); b.textContent = i + 1; b.title = L.name; b.onclick = () => { applyCustom(i); LO_SLOT = 'primary'; renderLoadout(el, onChange); onChange && onChange(); refreshMenuChar(); }; tabs.appendChild(b); });
   left.appendChild(tabs); const nm = mk('button', 'loname'); nm.innerHTML = `<b>${esc(customs()[settings.activeLO].name)}</b><small>✎ rename</small>`; nm.onclick = () => { const v = prompt('Loadout name', customs()[settings.activeLO].name); if (v) { customs()[settings.activeLO].name = v.slice(0, 18).toUpperCase(); saveSettings(); renderLoadout(el, onChange); } }; left.appendChild(nm);
   { const C = cls(), b = mk('button', 'loslot' + (LO_SLOT === 'operator' ? ' on' : '')); b.innerHTML = `<small>OPERATOR</small><b>${C.name}</b>` + (THUMBS['cls_' + settings.cls] ? `<img src="${THUMBS['cls_' + settings.cls]}" alt="">` : ''); b.onclick = () => { LO_SLOT = 'operator'; renderLoadout(el, onChange); }; left.appendChild(b); }
-  for (const [k, label, key] of SLOTS) { if (k === 'streaks') { const b = mk('button', 'loslot ksslot' + (LO_SLOT === k ? ' on' : '')); b.innerHTML = `<small>${label} <kbd>${key}</kbd></small><b>${ksPicked(lo).map(id => `<i title="${KS_DEFS[id].name}">${KS_ICON[id]}<u>${KS_DEFS[id].n}</u></i>`).join('')}</b>`; b.onclick = () => { LO_SLOT = k; renderLoadout(el, onChange); }; left.appendChild(b); continue; }
+  for (const [k, label, key] of SLOTS) { if (k === 'perks') { const b = mk('button', 'loslot' + (LO_SLOT === k ? ' on' : '')); b.innerHTML = `<small>${label}</small><b style="font-size:.72em">${perksOf(lo).map(id => PERKS.flat().find(p => p.id === id).name).join(' · ')}</b>`; b.onclick = () => { LO_SLOT = k; renderLoadout(el, onChange); }; left.appendChild(b); continue; }
+    if (k === 'streaks') { const b = mk('button', 'loslot ksslot' + (LO_SLOT === k ? ' on' : '')); b.innerHTML = `<small>${label} <kbd>${key}</kbd></small><b>${ksPicked(lo).map(id => `<i title="${KS_DEFS[id].name}">${KS_ICON[id]}<u>${KS_DEFS[id].n}</u></i>`).join('')}</b>`; b.onclick = () => { LO_SLOT = k; renderLoadout(el, onChange); }; left.appendChild(b); continue; }
     const it = isW(k) ? WEAPONS[widx(lo[k])] : EQUIP[lo[k]], b = mk('button', 'loslot' + (LO_SLOT === k ? ' on' : ''));
     b.innerHTML = `<small>${label} <kbd>${key}</kbd></small><b>${it.name}</b>` + (isW(k) && THUMBS[it.id] ? `<img src="${THUMBS[it.id]}" alt="">` : '');
     b.onclick = () => { LO_SLOT = k; LO_CAT = 'ALL'; renderLoadout(el, onChange); if (isW(k)) previewSelect(lo[k]); }; b.onmouseenter = b.onfocus = () => { if (isW(k)) previewSelect(lo[k]); }; left.appendChild(b); }
@@ -7931,6 +7947,7 @@ function renderLoadout(el, onChange) {
       for (const C of CAMOS) { const lk = !camoUnlocked(sel.id, C), bt = mk('button', (C.id === cur ? 'on' : '') + (lk ? ' locked' : '')); bt.textContent = C.name; if (lk) bt.title = [C.kills ? `${Math.min(S.kills || 0, C.kills)}/${C.kills} kills` : '', C.heads ? `${Math.min(S.heads || 0, C.heads)}/${C.heads} headshots` : ''].filter(Boolean).join(' · ');
         bt.onclick = () => { if (lk) { sfx.play('hit'); showMenuToast(`${C.name} camo: ${bt.title}`); return; } settings.camo = Object.assign({}, settings.camo, { [sel.id]: C.id }); saveSettings(); try { rebuildViewmodels(); } catch (e) {} renderLoadout(el, onChange); onChange && onChange(); }; grp.appendChild(bt); }
       cb.appendChild(grp); right.appendChild(cb); }
+  } else if (LO_SLOT === 'perks') { perksPanel(right, lo, () => { renderLoadout(el, onChange); onChange && onChange(); });
   } else if (LO_SLOT === 'streaks') { ksLoadoutPanel(right, lo, () => { renderLoadout(el, onChange); onChange && onChange(); });
   } else { const grid = mk('div', 'wcards');
     for (const id in EQUIP) { const E = EQUIP[id]; if (E.slot !== LO_SLOT) continue; const lk = !isUnlocked(id), b = mk('button', 'wcard' + (lo[LO_SLOT] === id ? ' on' : '') + (lk ? ' locked' : '')); b.innerHTML = `<b>${E.name}</b><span>${E.desc}</span>` + (lk ? `<i class="lock">🔒 LEVEL ${unlockLvl(id)}</i>` : ''); b.onclick = () => { if (lk) { sfx.play('hit'); showMenuToast(`${E.name} unlocks at level ${unlockLvl(id)}`); return; } setLO(LO_SLOT, id); renderLoadout(el, onChange); onChange && onChange(); }; grid.appendChild(b); }
@@ -8346,7 +8363,7 @@ class Remote {
     this.tag = makeNameTag(this.name, color); this.group.add(this.tag);
     this.group.visible = false; world.group.add(this.group);
   }
-  push(d) {
+  push(d) { this.ds = !!d.ds;
     const p = arrV3(d.p); if (!p) return;
     const q = num(d.q, 0); if (q && q <= (this.lastQ || 0)) return; this.lastQ = q; // unordered channel + mesh/relay duplicates
     const now = performance.now();
@@ -8491,7 +8508,7 @@ function updateMP(dt) {
   MP.sendT -= dt;
   if (MP.sendT <= 0) {
     MP.sendT = 1 / 30;
-    netSend({ t: 'st', p: v3a(player.pos), yaw: Math.round(player.yaw * 1000) / 1000, pt: Math.round(player.pitch * 100) / 100, h: Math.round(player.h * 100) / 100, alive: player.alive, w: WEAPONS[wst.cur].id, dn: player.downed ? 1 : 0, ad: Math.round(wst.ads * 10) / 10, sl: player.sliding ? 1 : 0, at: attCode(settings.att[WEAPONS[wst.cur].id]) });
+    netSend({ t: 'st', ds: player.silentP ? 1 : 0, p: v3a(player.pos), yaw: Math.round(player.yaw * 1000) / 1000, pt: Math.round(player.pitch * 100) / 100, h: Math.round(player.h * 100) / 100, alive: player.alive, w: WEAPONS[wst.cur].id, dn: player.downed ? 1 : 0, ad: Math.round(wst.ads * 10) / 10, sl: player.sliding ? 1 : 0, at: attCode(settings.att[WEAPONS[wst.cur].id]) });
   }
   if (!player.alive) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0 && MP.mode !== 'surv' && MP.obj !== 'sd') mpRespawn(); } /* S&D: one life per round */
   MP.matchT -= dt;
@@ -9169,7 +9186,7 @@ function frameStep(now) {
     const steps = Math.ceil(dt / 0.0167), sdt = dt / steps;
     for (let i = 0; i < steps; i++) updatePlayer(sdt);
     player.gcd -= dt; player.lastDmgT += dt;
-    if (player.alive && player.lastDmgT > 4.5 && player.hp < player.regenCap) player.hp = Math.min(player.regenCap, player.hp + cls().regen * hpMul() * dt);
+    if (player.alive && player.lastDmgT > (player.qfix ? 2.5 : 4.5) && player.hp < player.regenCap) player.hp = Math.min(player.regenCap, player.hp + cls().regen * hpMul() * dt);
     player.abilityCD = Math.max(0, player.abilityCD - dt); player.stimT -= dt; player.pulseT -= dt;
     if (player.shieldT > 0) { player.shieldT -= dt; if (player.shieldT <= 0) player.shield = 0; }
     if (player.alive) updateWeapon(dt);
