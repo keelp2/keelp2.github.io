@@ -57,7 +57,7 @@ function updatePlayer(dt) {
   // move
   if (P.downed || MP.revT > 0) { P.sprinting = false; P.jumpBuf = 0; }
   let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? 3.0 : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1);
-  if (P.lightw) max *= 1.08; /* Lightweight */ if (P.infected && (MP.active ? MP.obj === 'inf' : BD.mode === 'inf')) max *= 1.12; /* the infected run faster */
+  if (P.lightw) max *= 1.08; /* Lightweight */ if (P.stunT > 0) { P.stunT = Math.max(0, P.stunT - dt); max *= 1 - 0.55 * stunK(); } /* concussed */ if (P.infected && (MP.active ? MP.obj === 'inf' : BD.mode === 'inf')) max *= 1.12; /* the infected run faster */
   max *= lerp(1, 0.62, wst.ads) * cls().speed * (P.stimT > 0 ? 1.3 : 1) * (keys.AltLeft && !P.sprinting ? 0.6 : 1); // Alt = slow, quiet walk
   if (P.onGround) {
     const f = P.sliding ? 0.8 : 7.5;

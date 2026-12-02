@@ -53,7 +53,7 @@ addEventListener('mousemove', e => {
   if (SURV.tgt) { const k = tabletScale() / 520 * settings.sens; tabletMove(dx * k, dy * k); return; }
   if (PRED.on) { const k = 0.0016 * settings.sens; predSteer(dx * k, dy * k * (settings.invertY ? -1 : 1)); return; } /* holding the tablet: the mouse moves the marker, not your view */
   const zoom = lerp(1, WEAPONS[wst.cur].zoom, wst.ads);
-  const s = 0.0022 * settings.sens / zoom;
+  const s = 0.0022 * settings.sens / zoom * (1 - 0.65 * stunK());
   player.yaw -= dx * s; player.pitch = clamp(player.pitch - dy * s * (settings.invertY ? -1 : 1), -1.5, 1.5);
   mdx += dx; mdy += dy;
 });

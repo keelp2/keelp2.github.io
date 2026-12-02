@@ -273,6 +273,8 @@ function nadeMesh(kind) {
   if (kind === 'semtex') { add(new THREE.BoxGeometry(0.1, 0.045, 0.065), M.putty); add(new THREE.BoxGeometry(0.102, 0.012, 0.067), M.tape, 0, 0, 0.0); add(new THREE.BoxGeometry(0.012, 0.047, 0.067), M.tape, 0.03, 0, 0);
     add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 10), M.dark, -0.025, 0.03, 0, 0, 0, Math.PI / 2); em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.05, 0.03, 0); } /* putty brick, tape, detonator, LED */
   else if (kind === 'smoke') { add(new THREE.CylinderGeometry(0.032, 0.032, 0.115, 18), M.green); add(new THREE.CylinderGeometry(0.0325, 0.0325, 0.018, 18), M.yellow, 0, 0.025, 0); add(new THREE.CylinderGeometry(0.014, 0.016, 0.022, 12), M.steel, 0, 0.068, 0); lever(0.1, 0.032); } /* M18-style can, band, fuze */
+  else if (kind === 'stun') { add(new THREE.CylinderGeometry(0.027, 0.027, 0.1, 18), M.dark); add(new THREE.CylinderGeometry(0.0275, 0.0275, 0.02, 18), M.yellow, 0, 0.02, 0); add(new THREE.CylinderGeometry(0.0275, 0.0275, 0.006, 18), M.yellow, 0, -0.03, 0);
+    add(new THREE.CylinderGeometry(0.013, 0.015, 0.02, 12), M.steel, 0, 0.06, 0); lever(0.095, 0.027); } /* concussion can: dark body, yellow bands */
   else if (kind === 'flash') { add(new THREE.CylinderGeometry(0.024, 0.024, 0.11, 18), M.dark); for (let r = 0; r < 3; r++) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + r * 0.4; add(new THREE.BoxGeometry(0.008, 0.016, 0.004), M.steel, Math.sin(a) * 0.0242, -0.03 + r * 0.03, Math.cos(a) * 0.0242, 0, a, 0); }
     add(new THREE.CylinderGeometry(0.026, 0.026, 0.008, 18), M.steel, 0, -0.056, 0); add(new THREE.CylinderGeometry(0.013, 0.015, 0.02, 12), M.steel, 0, 0.064, 0); lever(0.1, 0.024); } /* M84-style perforated body */
   else if (kind === 'molotov') { add(lathe([[0, 0], [0.034, 0.002], [0.036, 0.01], [0.036, 0.12], [0.03, 0.15], [0.013, 0.175], [0.012, 0.21], [0.014, 0.215], [0, 0.215]]), M.glass, 0, -0.1, 0);
@@ -416,6 +418,7 @@ function detonate(g) {
   if (k === 'molotov') { const sp = spatial(p); sfx.boom(sp.dist + 8, sp.pan, 0.35); sfx.play('glass', Object.assign({ vol: 0.8 }, sp)); sfx.play('slide', { vol: 0.6 }); debris.burst(p.x, p.y + 0.1, p.z, 18, 4, 0.55, 0.75, 0.55, 0.5, 1.4, 0, 1, 0); try { explosionScorch(p, 2.2); } catch (e) {} /* glass shards, a scorch */ clouds.push({ x: p.x, y: p.y - 0.1, z: p.z, r: 3.6, t: 6.5, tick: 0, owner: g.owner, fire: true }); noise(p, 25, null); return; }
   if (k === 'smoke') { const sp = spatial(p); sfx.play('slide', Object.assign({ vol: 0.9 }, sp)); makeSmoke(p); for (let i = 0; i < 10; i++) setTimeout(() => spawnPuff(new V3(p.x, p.y + 0.15, p.z), new V3(rand(-1.6, 1.6), rand(0.4, 1.4), rand(-1.6, 1.6)), 0.5, 4, rand(4, 6), [0.8, 0.8, 0.8], 0.6, false, 0.15), i * 250); return; } /* billowing out of the can while the screen forms */
   if (k === 'flash') { flashBang(p, g.owner); return; }
+  if (k === 'stun') { stunBang(p, g.owner); return; }
   if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.owner); return; }
   explosion(p, 6.5 * (g.owner === MP.myId && settings.cls === 'witch' ? 1.2 : 1), 160, g.owner);
 }
@@ -464,10 +467,19 @@ function flashBang(p, owner) {
   for (const e of enemies) { if (e.dead) continue; const ey = e.pos.y + e.h * 0.9, d = Math.hypot(e.pos.x - p.x, ey - p.y, e.pos.z - p.z); if (d > 22) continue; if (!los(e.pos.x, ey, e.pos.z, p.x, p.y + 0.15, p.z)) continue;
     const ang = Math.abs(angDiff(e.yaw, Math.atan2(p.x - e.pos.x, p.z - e.pos.z))), k = (1 - d / 22) * (ang < 1.4 ? 1 : 0.35); if (k > 0.08) { e.blindT = Math.max(e.blindT || 0, 0.8 + 3.2 * k); e.visible = false; if (owner === 'player' || owner === MP.myId || (!MP.active && !(owner instanceof Enemy))) hitMarker(false, false, 'stun'); } }
 }
+/* stun (concussion): within 11 m and in the open, you (and bots) move, turn and aim slowly for 1–4 s; allies of the thrower are spared */
+function stunBang(p, owner) {
+  try { boomLight.position.copy(p); boomLight.position.y += 0.5; boomLight.intensity = 140; spawnPuff(p.clone(), new V3(0, 0.6, 0), 0.6, 4, 0.8, [0.75, 0.75, 0.72], 0.7, false, 0.1); } catch (e) {}
+  const sp = spatial(p); sfx.boom(sp.dist * 0.8, sp.pan, 0.7); noise(p, 35, null); const own = clayOwnerEnt(owner), mine = owner === 'player' || (MP.active && owner === MP.myId);
+  if (player.alive && (mine || !own || !isAlly(own, PLAYER_T))) { const d = camera.position.distanceTo(p); if (d < 11 && los(camera.position.x, camera.position.y, camera.position.z, p.x, p.y + 0.2, p.z)) { const k = 1 - d / 11; player.stunT = Math.max(player.stunT || 0, 1 + 3 * k); sfx.ring(0.5 + 1.5 * k); rumble(0.8, 0.5, 400); if (MP.active && typeof owner === 'string' && owner !== MP.myId) netSend({ t: 'hm', to: owner, k: 'stun' }); } }
+  for (const e of enemies) { if (e.dead) continue; if (own && own !== e && isAlly(own, e)) continue; const ey = e.pos.y + e.h * 0.7, d = Math.hypot(e.pos.x - p.x, ey - p.y, e.pos.z - p.z); if (d > 11 || !los(e.pos.x, ey, e.pos.z, p.x, p.y + 0.2, p.z)) continue;
+    e.stunT = Math.max(e.stunT || 0, 1 + 3 * (1 - d / 11)); e.aimT = Math.max(e.aimT || 0, 0); if (mine || (!MP.active && owner === 'player')) hitMarker(false, false, 'stun'); }
+}
+const stunK = () => Math.min(1, (player.stunT || 0) / 1.5); /* 1 while fully stunned, easing out over the last 1.5 s */
 // CoD-style danger indicator for live grenades near you
 const nadeInd = [...Array(3)].map(() => { const d = document.createElement('div'); d.className = 'nind'; d.innerHTML = '<b>●</b><small>GRENADE</small>'; document.getElementById('hud').appendChild(d); return d; });
 function updateNadeIndicator() {
-  let k = 0; if (player.alive && game.state === 'play') for (const g of grenades) { if (k >= 3) break; const K = EQUIP[g.kind] || EQUIP.frag; if ((K.slot === 'tactical' && g.kind !== 'flash') || (K.plant && !g.trig)) continue; const d = Math.hypot(g.pos.x - player.pos.x, g.pos.z - player.pos.z); if (d > 9 || g.kind === 'molotov') continue;
+  let k = 0; if (player.alive && game.state === 'play') for (const g of grenades) { if (k >= 3) break; const K = EQUIP[g.kind] || EQUIP.frag; if ((K.slot === 'tactical' && g.kind !== 'flash' && g.kind !== 'stun') || (K.plant && !g.trig)) continue; const d = Math.hypot(g.pos.x - player.pos.x, g.pos.z - player.pos.z); if (d > 9 || g.kind === 'molotov') continue;
     const a = Math.atan2(g.pos.x - player.pos.x, g.pos.z - player.pos.z) - Math.atan2(-Math.sin(player.yaw), -Math.cos(player.yaw)), el = nadeInd[k++], r = 110;
     el.style.display = 'block'; el.style.transform = `translate(${Math.sin(-a) * r}px, ${-Math.cos(a) * r}px)`; el.style.opacity = String(0.5 + 0.5 * (1 - d / 9)); }
   for (; k < 3; k++) nadeInd[k].style.display = 'none';
