@@ -267,3 +267,4 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] 2. Tactical sprint — double-tap sprint while running (double-click L3 on a pad): 3 s at 9.4 m/s (sprint is 7.8) with the gun tipped up and a wider FOV, then a 6 s recharge and a 1.5× slower sprint-to-fire
 - [x] 3. Weapon mounting — aiming while still with a ledge at gun height in front (chest-high cover standing, waist-high walls crouched, window sills) mounts the gun: recoil, kick and yaw kick drop to 45%, sway to 25%, the gun settles onto the edge; "MOUNTED" cue
 - [x] 4. Prone — X toggles (Space also gets you up, if there's headroom): eye at 0.55 m, ~1.5 m/s crawl, no sprint, recoil ×0.6, a smaller target for bots; controls list updated (also lists tactical sprint)
+- [x] 5. Prone on a controller — hold B (crouch) half a second to go prone / get up; controller help updated
