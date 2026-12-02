@@ -255,4 +255,4 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] 1. Per-class soldier variety: heavy / scout / breacher look different (buh-late's Heavy and City soldiers, retargeted like the others) — Coalition heavy+breacher wear the armoured City Soldier, Guard heavy+breacher the gas-masked Heavy soldier; two others tried and dropped (one mis-skinned, one off-scale)
 - [ ] 2. The flat figures lying beside the squad in the match outro (find what they are; remove or pose them)
 - [x] 3. Bots built before the troop models finish loading keep the stand-in look: swap them to the real models when the models arrive — bots and remote players remember their build options and are rebuilt in place on bp-troops (verified SSSSS → TTTTT)
-- [ ] 4. Night: the first-person gun and arms stay day-lit; dim the viewmodel lights with the map (weapon light still lights it)
+- [x] 4. Night: the first-person gun and arms stay day-lit; dim the viewmodel lights with the map (weapon light still lights it) — night themes scale the viewmodel sun/sky/fill (and their cached bases) to ~16–22%; a soft light from your weapon light falls on the gun while it's on

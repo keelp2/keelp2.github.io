@@ -232,7 +232,9 @@ function loadMap(i) {
 let envRT = null;
 function vmTheme(th) { /* light the gun in your hands with this map's sun and sky, so it sits in the scene instead of looking pasted on */
   try { vmSun.color.setHex(th.sunLight).lerp(new THREE.Color(0xffffff), 0.35); vmSun.intensity = 1.5 + 0.35 * (th.sun || 1); vmSun.userData.base = vmSun.intensity; const sd = new V3(...(th.shadowSun || th.sunDir)).normalize(); vmSun.position.set(sd.x * 0.6 + 0.3, Math.max(0.5, sd.y), sd.z * 0.6 + 0.5);
-    const hm = vmScene.children.find(o => o.isHemisphereLight); if (hm) { hm.color.setHex(th.hemiSky).lerp(new THREE.Color(0xdde6ff), 0.4); hm.groundColor.setHex(th.hemiGround); hm.intensity = 1.25; } } catch (e) {} }
+    const hm = vmScene.children.find(o => o.isHemisphereLight); if (hm) { hm.color.setHex(th.hemiSky).lerp(new THREE.Color(0xdde6ff), 0.4); hm.groundColor.setHex(th.hemiGround); hm.intensity = 1.25; }
+    const nk = th.night ? 0.16 : 1; vmSun.intensity *= nk; vmSun.userData.base = vmSun.intensity; if (hm) hm.userData.base = hm.intensity = 1.25 * (th.night ? 0.22 : 1); /* night: the gun in your hands is dark too, lit by your weapon light */
+    if (typeof vmFill !== 'undefined' && vmFill) { if (vmFill.userData.b0 === undefined) vmFill.userData.b0 = vmFill.userData.base || vmFill.intensity; vmFill.userData.base = vmFill.intensity = vmFill.userData.b0 * (th.night ? 0.2 : 1); } } catch (e) {} }
 function makeEnvMap(th) {
   try {
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
