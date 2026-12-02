@@ -154,7 +154,7 @@ function hostRecv(from, d) {
   if (d.t === 'pickreq') return hostPick(from, d.k);
   if (d.t === 'osdq') return mpSdReq(from, d);
   if (d.t === 'down' && MP.players[from]) { coopStat(from, 'downs'); } if (d.t === 'revive' && MP.players[from]) { coopStat(from, 'revives'); }
-  if (!['st', 'shot', 'hit', 'hm', 'pane', 'die', 'nade', 'rocket', 'down', 'revive', 'rvp', 'air', 'heli', 'nuke', 'jam'].includes(d.t)) return;
+  if (!['st', 'shot', 'hit', 'hm', 'pane', 'die', 'nade', 'rocket', 'down', 'revive', 'rvp', 'air', 'heli', 'nuke', 'jam', 'ping'].includes(d.t)) return;
   bcast(d, from, d.t === 'st');
   if (d.t === 'die') hostDeath(d);
   handleGame(d);
@@ -228,6 +228,7 @@ function handleGame(d) {
     case 'heli': heliGhost(d.id, d); break;
     case 'jam': if (d.team !== mpTeamOf(PLAYER_T) || MP.mode !== 'tdm') { game.jamT = 30; showHint('ENEMY COUNTER-UAV · RADAR JAMMED', '#ff6b5a'); } break;
     case 'nuke': if (MP.mode !== 'surv') nukeLaunch(d.id); break;
+    case 'ping': pingOnMsg(d); break;
     case 'nade': {
       const p = arrV3(d.p), v = arrV3(d.v); if (!p || !v) break;
       if (d.breach) { const f = arrV3(d.v); if (f && f.lengthSq() > 0.01) breachBlast(p, f.normalize(), d.id); break; } /* another breacher's charge: the effect here; they deal the damage */

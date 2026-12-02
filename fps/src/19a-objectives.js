@@ -199,6 +199,7 @@ function wptTick() { const root = $('wpts') || (() => { const d = document.creat
   if (game.state === 'play' && player.alive) {
     if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) add('f' + F.name, F.x, F.y + 2.6, F.z, F.name, F.contested ? '#ffd040' : hex(objColor(F.owner)), 4);
     if (OBJ.hp && (MP.active ? MP.obj === 'hp' : BD.mode === 'hp')) { const Z = OBJ.hp.zones[OBJ.hp.i]; add('hp', Z.x, Z.y + 2.2, Z.z, 'HP', OBJ.hp.contested ? '#ffd040' : hex(objColor(OBJ.hp.owner)), 5); }
+    try { pingTick(1 / 60, add); } catch (e) {}
     if (OBJ.sd && OBJ.sd.sites) for (const st of OBJ.sd.sites) { const live = OBJ.sd.bomb && OBJ.sd.bomb.site === st.name; if (!OBJ.sd.bomb || live) add('s' + st.name, st.x, st.y + 1.6, st.z, st.name, live ? '#ff3030' : '#ffb030', 2.5); } }
   for (const id in WPT.els) if (!want[id]) { WPT.els[id].remove(); delete WPT.els[id]; }
   const W = innerWidth, H = innerHeight;
@@ -206,3 +207,19 @@ function wptTick() { const root = $('wpts') || (() => { const d = document.creat
     const d = Math.hypot(o.x - player.pos.x, o.z - player.pos.z), inside = d < o.rad; WPT.v.set(o.x, o.y, o.z).project(camera); let sx = (WPT.v.x + 1) / 2 * W, sy = (1 - WPT.v.y) / 2 * H; const behind = WPT.v.z > 1;
     const m = 40; if (behind) { sx = (W - sx) < W / 2 ? m : W - m; sy = H * 0.45; } sx = clamp(sx, m, W - m); sy = clamp(sy, m + 60, H - m - 40);
     el.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; el.style.opacity = inside ? 0.25 : 0.92; el.style.color = o.col; el.firstChild.textContent = o.t; el.lastChild.textContent = inside ? '' : Math.round(d) + 'm'; } }
+/* ---------- Ping (CoD ping lite): middle mouse / D-pad down marks what you're looking at for your side — an enemy you can see (red, follows them
+   for 4 s) or a spot (yellow, 6 s) — with an on-screen waypoint, a minimap marker and a callout; idle allied bots go and check enemy pings;
+   online the ping goes to your team (everyone in FFA sees only their own). ---------- */
+let PINGS = [], pingSeq = 0;
+function pingAt(x, y, z, enemy, from) { const p = { id: (from || 'me') + (pingSeq++), x, y, z, e: enemy || null, t: enemy ? 4 : 6, t0: enemy ? 4 : 6, from: from || null }; PINGS = PINGS.filter(q => q.from !== p.from || (q.e ? 1 : 0) !== (p.e ? 1 : 0)).slice(-5); PINGS.push(p);
+  sfx.play('tick', { vol: 0.9 }); sfx.play('hm', { vol: 0.35 }); return p; }
+function pingNow() { if (game.state !== 'play' || !player.alive) return; aimBasis(); const o = camera.position.clone(), hit = raycast(o, _f, 150, true, null, true), hp = o.clone().addScaledVector(_f, Math.min(hit.t, 150));
+  let e = hit.enemy && !hit.enemy.dead && !isAlly(PLAYER_T, hit.enemy) ? hit.enemy : null;
+  if (!e) { let best = 0.9985; for (const list of [enemies, remoteList]) for (const q of list) { if (q.dead || isAlly(PLAYER_T, q)) continue; const d = new V3(q.pos.x - o.x, q.pos.y + 1.2 - o.y, q.pos.z - o.z), L = d.length(); if (L > 120) continue; const c = d.dot(_f) / L; if (c > best && los(o.x, o.y, o.z, q.pos.x, q.pos.y + 1.2, q.pos.z)) { best = c; e = q; } } } /* a little aim help */
+  const p = e ? pingAt(e.pos.x, e.pos.y, e.pos.z, e) : pingAt(hp.x, hp.y, hp.z, null); showHint(e ? 'ENEMY PINGED' : 'LOCATION PINGED', e ? '#ff6b5a' : '#ffcf6b'); if (e) try { callout('contact', player.pos, settings.vpitch || 120); } catch (er) {}
+  if (!MP.active && game.mode === 'botdm') for (const b of enemies) if (!b.dead && isAlly(PLAYER_T, b) && !(b.visible && b.target) && b.pos.distanceTo(new V3(p.x, p.y, p.z)) < 60) b.investigate = new V3(p.x, p.y, p.z); /* teammates react */
+  if (MP.active && MP.mode === 'tdm') netSend({ t: 'ping', p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], en: e ? (e.netId || e.id || '') : '' }); }
+function pingOnMsg(d) { if (!MP.active || MP.mode !== 'tdm' || d.id === MP.myId) return; const P = MP.players[d.id], me = MP.players[MP.myId]; if (!P || !me || P.team !== me.team || !Array.isArray(d.p)) return;
+  const e = d.en ? (remoteList.find(r => r.id === d.en || r.netId === d.en) || enemies.find(q => q.netId === d.en)) : null; pingAt(+d.p[0] || 0, +d.p[1] || 0, +d.p[2] || 0, e && !isAlly(PLAYER_T, e) ? e : null, d.id); }
+function pingTick(dt, add) { for (const p of PINGS) { p.t -= dt; if (p.e) { if (p.e.dead) p.t = 0; else { p.x = p.e.pos.x; p.y = p.e.pos.y; p.z = p.e.pos.z; } } } PINGS = PINGS.filter(p => p.t > 0);
+  for (const p of PINGS) add('pg' + p.id, p.x, p.y + (p.e ? 2.3 : 0.8), p.z, p.e ? '⚠' : '◆', p.e ? '#ff5a4a' : '#ffcf6b', 0); }

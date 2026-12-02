@@ -66,14 +66,14 @@ function useAbility() {
   const C = cls(), P = player;
   if (!P.alive || P.abilityCD > 0) { if (P.alive) showHint(C.ability + ' RECHARGING', '#ff6b5a'); return; }
   P.abilityCD = C.cd;
-  if (settings.cls === 'assault') { P.hp = Math.min(P.maxHp, P.hp + 40); P.regenCap = Math.max(P.regenCap, Math.ceil(P.hp / 25) * 25); P.stimT = 4; sfx.play('pad'); showHint('ADRENALINE — +40 HP', '#5dff9a'); }
+  if (settings.cls === 'assault') { P.hp = Math.min(P.maxHp, P.hp + 40); P.regenCap = Math.max(P.regenCap, Math.ceil(P.hp / 25) * 25); P.stimT = 4; P.abFx = { k: 'stim', t: 4, t0: 4 }; sfx.play('pad'); sfx.play('pin', { vol: 0.6 }); showHint('ADRENALINE — +40 HP', '#5dff9a'); }
   else if (settings.cls === 'scout') {
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), st = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     let wx = -sy * f + cy * st, wz = -cy * f - sy * st; const l = Math.hypot(wx, wz); if (l < 0.1) { wx = -sy; wz = -cy; } else { wx /= l; wz /= l; }
-    P.vel.x = wx * 17; P.vel.z = wz * 17; if (P.onGround) P.vel.y = 2.5; sfx.play('slide'); vm.kick = 0.4;
+    P.vel.x = wx * 17; P.vel.z = wz * 17; if (P.onGround) P.vel.y = 2.5; sfx.play('slide'); sfx.play('swing', { vol: 0.8 }); vm.kick = 0.4; P.abFx = { k: 'dash', t: 0.45, t0: 0.45 };
   }
-  else if (settings.cls === 'heavy') { P.shield = 60; P.shieldT = 6; sfx.play('wave'); showHint('ARMOR PLATES ON', '#6dc8ff'); }
+  else if (settings.cls === 'heavy') { P.shield = 60; P.shieldT = 6; P.abFx = { k: 'plate', t: 0.7, t0: 0.7 }; sfx.play('magin', { vol: 0.9 }); sfx.play('rack', { vol: 0.6 }); showHint('ARMOR PLATES ON', '#6dc8ff'); }
   else if (settings.cls === 'wolf') { /* breach charge: a shaped charge thrown down just ahead — the blast goes forward, not all round you */
     aimBasis(); const f = new V3(_f.x, 0, _f.z).normalize(); let d0 = 2.2; for (let s = 0.4; s <= 2.2; s += 0.2) if (pointInBox(P.pos.x + f.x * s, P.pos.y + 1, P.pos.z + f.z * s, 0.15)) { d0 = Math.max(0.6, s - 0.3); break; }
     const at = new V3(P.pos.x + f.x * d0, P.pos.y + 0.9, P.pos.z + f.z * d0); breachBlast(at, f, 'player'); vm.kick = 0.8;
@@ -84,6 +84,6 @@ function useAbility() {
     const mesh = nadeMesh('gas').g; mesh.position.copy(pos); fx.add(mesh); grenades.push({ pos, vel, mesh, t: 1.3, owner: MP.myId, brew: true, kind: 'gas', spin: new V3(rand(4, 8), 0, rand(-2, 2)) }); sfx.play('throw');
     if (MP.active) netSend({ t: 'nade', p: v3a(pos), v: v3a(vel), brew: 1 });
   }
-  else { P.pulseT = 7; sfx.play('charge'); showHint('UAV ONLINE — ENEMIES REVEALED', '#ffcf6b'); for (const e of enemies) if (!e.dead) e.revealed = true; }
+  else { P.pulseT = 7; P.abFx = { k: 'scan', t: 0.6, t0: 0.6 }; sfx.play('charge'); showHint('UAV ONLINE — ENEMIES REVEALED', '#ffcf6b'); for (const e of enemies) if (!e.dead) e.revealed = true; }
 }
 

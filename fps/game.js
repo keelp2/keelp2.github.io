@@ -5016,6 +5016,7 @@ function wptTick() { const root = $('wpts') || (() => { const d = document.creat
   if (game.state === 'play' && player.alive) {
     if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) add('f' + F.name, F.x, F.y + 2.6, F.z, F.name, F.contested ? '#ffd040' : hex(objColor(F.owner)), 4);
     if (OBJ.hp && (MP.active ? MP.obj === 'hp' : BD.mode === 'hp')) { const Z = OBJ.hp.zones[OBJ.hp.i]; add('hp', Z.x, Z.y + 2.2, Z.z, 'HP', OBJ.hp.contested ? '#ffd040' : hex(objColor(OBJ.hp.owner)), 5); }
+    try { pingTick(1 / 60, add); } catch (e) {}
     if (OBJ.sd && OBJ.sd.sites) for (const st of OBJ.sd.sites) { const live = OBJ.sd.bomb && OBJ.sd.bomb.site === st.name; if (!OBJ.sd.bomb || live) add('s' + st.name, st.x, st.y + 1.6, st.z, st.name, live ? '#ff3030' : '#ffb030', 2.5); } }
   for (const id in WPT.els) if (!want[id]) { WPT.els[id].remove(); delete WPT.els[id]; }
   const W = innerWidth, H = innerHeight;
@@ -5023,6 +5024,22 @@ function wptTick() { const root = $('wpts') || (() => { const d = document.creat
     const d = Math.hypot(o.x - player.pos.x, o.z - player.pos.z), inside = d < o.rad; WPT.v.set(o.x, o.y, o.z).project(camera); let sx = (WPT.v.x + 1) / 2 * W, sy = (1 - WPT.v.y) / 2 * H; const behind = WPT.v.z > 1;
     const m = 40; if (behind) { sx = (W - sx) < W / 2 ? m : W - m; sy = H * 0.45; } sx = clamp(sx, m, W - m); sy = clamp(sy, m + 60, H - m - 40);
     el.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; el.style.opacity = inside ? 0.25 : 0.92; el.style.color = o.col; el.firstChild.textContent = o.t; el.lastChild.textContent = inside ? '' : Math.round(d) + 'm'; } }
+/* ---------- Ping (CoD ping lite): middle mouse / D-pad down marks what you're looking at for your side — an enemy you can see (red, follows them
+   for 4 s) or a spot (yellow, 6 s) — with an on-screen waypoint, a minimap marker and a callout; idle allied bots go and check enemy pings;
+   online the ping goes to your team (everyone in FFA sees only their own). ---------- */
+let PINGS = [], pingSeq = 0;
+function pingAt(x, y, z, enemy, from) { const p = { id: (from || 'me') + (pingSeq++), x, y, z, e: enemy || null, t: enemy ? 4 : 6, t0: enemy ? 4 : 6, from: from || null }; PINGS = PINGS.filter(q => q.from !== p.from || (q.e ? 1 : 0) !== (p.e ? 1 : 0)).slice(-5); PINGS.push(p);
+  sfx.play('tick', { vol: 0.9 }); sfx.play('hm', { vol: 0.35 }); return p; }
+function pingNow() { if (game.state !== 'play' || !player.alive) return; aimBasis(); const o = camera.position.clone(), hit = raycast(o, _f, 150, true, null, true), hp = o.clone().addScaledVector(_f, Math.min(hit.t, 150));
+  let e = hit.enemy && !hit.enemy.dead && !isAlly(PLAYER_T, hit.enemy) ? hit.enemy : null;
+  if (!e) { let best = 0.9985; for (const list of [enemies, remoteList]) for (const q of list) { if (q.dead || isAlly(PLAYER_T, q)) continue; const d = new V3(q.pos.x - o.x, q.pos.y + 1.2 - o.y, q.pos.z - o.z), L = d.length(); if (L > 120) continue; const c = d.dot(_f) / L; if (c > best && los(o.x, o.y, o.z, q.pos.x, q.pos.y + 1.2, q.pos.z)) { best = c; e = q; } } } /* a little aim help */
+  const p = e ? pingAt(e.pos.x, e.pos.y, e.pos.z, e) : pingAt(hp.x, hp.y, hp.z, null); showHint(e ? 'ENEMY PINGED' : 'LOCATION PINGED', e ? '#ff6b5a' : '#ffcf6b'); if (e) try { callout('contact', player.pos, settings.vpitch || 120); } catch (er) {}
+  if (!MP.active && game.mode === 'botdm') for (const b of enemies) if (!b.dead && isAlly(PLAYER_T, b) && !(b.visible && b.target) && b.pos.distanceTo(new V3(p.x, p.y, p.z)) < 60) b.investigate = new V3(p.x, p.y, p.z); /* teammates react */
+  if (MP.active && MP.mode === 'tdm') netSend({ t: 'ping', p: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], en: e ? (e.netId || e.id || '') : '' }); }
+function pingOnMsg(d) { if (!MP.active || MP.mode !== 'tdm' || d.id === MP.myId) return; const P = MP.players[d.id], me = MP.players[MP.myId]; if (!P || !me || P.team !== me.team || !Array.isArray(d.p)) return;
+  const e = d.en ? (remoteList.find(r => r.id === d.en || r.netId === d.en) || enemies.find(q => q.netId === d.en)) : null; pingAt(+d.p[0] || 0, +d.p[1] || 0, +d.p[2] || 0, e && !isAlly(PLAYER_T, e) ? e : null, d.id); }
+function pingTick(dt, add) { for (const p of PINGS) { p.t -= dt; if (p.e) { if (p.e.dead) p.t = 0; else { p.x = p.e.pos.x; p.y = p.e.pos.y; p.z = p.e.pos.z; } } } PINGS = PINGS.filter(p => p.t > 0);
+  for (const p of PINGS) add('pg' + p.id, p.x, p.y + (p.e ? 2.3 : 0.8), p.z, p.e ? '⚠' : '◆', p.e ? '#ff5a4a' : '#ffcf6b', 0); }
 // ============================================================ GUN GAME (bot matches): everyone climbs the same ladder of guns, one kill a rung.
 // A knife kill sends the victim down a rung. The first to get a kill with the last weapon — the knife — wins.
 const GG_LADDER = ['smg', 'vector', 'rifle', 'ak', 'scar', 'bullpup', 'shotgun', 'autoshotgun', 'lmg', 'dmr', 'sniper', 'revolver', 'knife'];
@@ -5200,14 +5217,14 @@ function useAbility() {
   const C = cls(), P = player;
   if (!P.alive || P.abilityCD > 0) { if (P.alive) showHint(C.ability + ' RECHARGING', '#ff6b5a'); return; }
   P.abilityCD = C.cd;
-  if (settings.cls === 'assault') { P.hp = Math.min(P.maxHp, P.hp + 40); P.regenCap = Math.max(P.regenCap, Math.ceil(P.hp / 25) * 25); P.stimT = 4; sfx.play('pad'); showHint('ADRENALINE — +40 HP', '#5dff9a'); }
+  if (settings.cls === 'assault') { P.hp = Math.min(P.maxHp, P.hp + 40); P.regenCap = Math.max(P.regenCap, Math.ceil(P.hp / 25) * 25); P.stimT = 4; P.abFx = { k: 'stim', t: 4, t0: 4 }; sfx.play('pad'); sfx.play('pin', { vol: 0.6 }); showHint('ADRENALINE — +40 HP', '#5dff9a'); }
   else if (settings.cls === 'scout') {
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), st = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     let wx = -sy * f + cy * st, wz = -cy * f - sy * st; const l = Math.hypot(wx, wz); if (l < 0.1) { wx = -sy; wz = -cy; } else { wx /= l; wz /= l; }
-    P.vel.x = wx * 17; P.vel.z = wz * 17; if (P.onGround) P.vel.y = 2.5; sfx.play('slide'); vm.kick = 0.4;
+    P.vel.x = wx * 17; P.vel.z = wz * 17; if (P.onGround) P.vel.y = 2.5; sfx.play('slide'); sfx.play('swing', { vol: 0.8 }); vm.kick = 0.4; P.abFx = { k: 'dash', t: 0.45, t0: 0.45 };
   }
-  else if (settings.cls === 'heavy') { P.shield = 60; P.shieldT = 6; sfx.play('wave'); showHint('ARMOR PLATES ON', '#6dc8ff'); }
+  else if (settings.cls === 'heavy') { P.shield = 60; P.shieldT = 6; P.abFx = { k: 'plate', t: 0.7, t0: 0.7 }; sfx.play('magin', { vol: 0.9 }); sfx.play('rack', { vol: 0.6 }); showHint('ARMOR PLATES ON', '#6dc8ff'); }
   else if (settings.cls === 'wolf') { /* breach charge: a shaped charge thrown down just ahead — the blast goes forward, not all round you */
     aimBasis(); const f = new V3(_f.x, 0, _f.z).normalize(); let d0 = 2.2; for (let s = 0.4; s <= 2.2; s += 0.2) if (pointInBox(P.pos.x + f.x * s, P.pos.y + 1, P.pos.z + f.z * s, 0.15)) { d0 = Math.max(0.6, s - 0.3); break; }
     const at = new V3(P.pos.x + f.x * d0, P.pos.y + 0.9, P.pos.z + f.z * d0); breachBlast(at, f, 'player'); vm.kick = 0.8;
@@ -5218,7 +5235,7 @@ function useAbility() {
     const mesh = nadeMesh('gas').g; mesh.position.copy(pos); fx.add(mesh); grenades.push({ pos, vel, mesh, t: 1.3, owner: MP.myId, brew: true, kind: 'gas', spin: new V3(rand(4, 8), 0, rand(-2, 2)) }); sfx.play('throw');
     if (MP.active) netSend({ t: 'nade', p: v3a(pos), v: v3a(vel), brew: 1 });
   }
-  else { P.pulseT = 7; sfx.play('charge'); showHint('UAV ONLINE — ENEMIES REVEALED', '#ffcf6b'); for (const e of enemies) if (!e.dead) e.revealed = true; }
+  else { P.pulseT = 7; P.abFx = { k: 'scan', t: 0.6, t0: 0.6 }; sfx.play('charge'); showHint('UAV ONLINE — ENEMIES REVEALED', '#ffcf6b'); for (const e of enemies) if (!e.dead) e.revealed = true; }
 }
 
 // ============================================================ PERKS — three slots per loadout, CoD style (one pick from each tier)
@@ -6066,6 +6083,7 @@ renderer.domElement.addEventListener('mousedown', e => {
   if (game.state === 'play' && !locked) { requestLock(); return; }
   if (e.button === 0) { mouseL = mL = true; wst.held = false; }
   if (e.button === 2) { mouseR = mR = true; wst.adsOn = !wst.adsOn; }
+  if (e.button === 1) { e.preventDefault(); pingNow(); } /* middle mouse: ping */
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouseL = mL = false; if (e.button === 2) mouseR = mR = false; });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -7140,7 +7158,7 @@ function updateCamera(dt) {
   if (!P.alive) deathCam(game.state === 'dying' ? 1.6 - game.dieT : (game.deadT || 0)); if (!P.alive) spectCam(dt); else game.specOn = false; { const on = !!game.specOn; if (game._specCls !== on) { game._specCls = on; const H = $('hud'), B = $('blood'); if (H) H.classList.toggle('specmode', on); if (B) B.classList.toggle('specmode', on); } }
   if (game.nukeEnd && !game.outro && NUKE.gz) nukeCam(); else outroCam();
   const pipOn = pipActive(w), zoom = lerp(1, w.zoom, wst.ads); /* the view zooms exactly as much as the full-screen scope did; the lens magnifies further */
-  const base = settings.fov + (P.sprinting ? (P.tacT > 0 ? 10 : 6) : 0) + (P.sliding ? 8 : 0) + (wst.lock ? 7 : 0); // melee lunge surges the view forward
+  const base = settings.fov + (P.sprinting ? (P.tacT > 0 ? 10 : 6) : 0) + (P.sliding ? 8 : 0) + (wst.lock ? 7 : 0) + (P.abFx && P.abFx.k === 'dash' && P.abFx.t > 0 ? 14 * P.abFx.t / P.abFx.t0 : 0) + (P.stimT > 0 ? 2 : 0); /* dash surges the view; adrenaline widens it a touch */ // melee lunge surges the view forward
   const fovT = 2 * Math.atan(Math.tan(base * Math.PI / 360) / zoom) * 180 / Math.PI;
   camera.fov = damp(camera.fov, fovT, 14, dt); camera.updateProjectionMatrix();
   sky.position.copy(camera.position); if (stars) stars.position.copy(camera.position);
@@ -7376,6 +7394,8 @@ function drawRadar() {
   }
   g.restore();
   if (game.uavT > 0) { const a = game.time * 3.2; g.save(); g.translate(S / 2, S / 2); const gr = g.createConicGradient ? g.createConicGradient(a, 0, 0) : null; if (gr) { gr.addColorStop(0, 'rgba(122,196,255,0.45)'); gr.addColorStop(0.12, 'rgba(122,196,255,0)'); gr.addColorStop(1, 'rgba(122,196,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, S / 2, 0, 7); g.fill(); } g.strokeStyle = 'rgba(122,196,255,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, S / 2 - 2, 0, 7); g.stroke(); g.restore(); }
+  for (const p of (typeof PINGS !== 'undefined' ? PINGS : [])) { g.save(); g.translate(S / 2, S / 2); g.rotate(player.yaw); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(-player.yaw); g.fillStyle = p.e ? '#ff5a4a' : '#ffcf6b'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 0); g.lineTo(0, 6); g.lineTo(-5, 0); g.closePath(); g.fill(); g.stroke(); g.restore(); } /* pings */
+  if (player.pulseT > 0) { g.save(); g.translate(S / 2, S / 2); for (let k = 0; k < 2; k++) { const ph = ((7 - player.pulseT) / 1.4 + k * 0.5) % 1; g.strokeStyle = `rgba(255,207,107,${(0.75 * (1 - ph)).toFixed(2)})`; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, ph * S / 2, 0, 7); g.stroke(); } g.restore(); } /* UAV scan: sonar rings sweep out from you */
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(S / 2, S / 2 - 7); g.lineTo(S / 2 + 5, S / 2 + 5); g.lineTo(S / 2, S / 2 + 2); g.lineTo(S / 2 - 5, S / 2 + 5); g.closePath(); g.fill();
   g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(S / 2, S / 2, 12 * R, 0, 7); g.stroke();
 }
@@ -7637,6 +7657,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   if (hudCache.arm !== canArm) { hudCache.arm = canArm; $('armhint').style.opacity = canArm ? 1 : 0; $('armhint').textContent = survOn() ? 'BREAK — SPEND YOUR CASH AT AN ARMORY (FOLLOW THE ICONS)' : 'PRESS B — ARMORY (CHANGE WEAPONS)'; }
   if (hud.blood > 0 || hud.bloodOn) { hud.blood = Math.max(0, (hud.blood || 0) - dt * 0.6); const bo = $('bloodov'); if (bo) bo.style.opacity = String(Math.min(0.6, hud.blood)); hud.bloodOn = hud.blood > 0; }
   if (hud.flashT > 0 || hud.flashOn) { hud.flashT = Math.max(0, hud.flashT - dt); const fo = $('flashov'); fo.style.opacity = String(Math.min(1, hud.flashT / 1.3)); hud.flashOn = hud.flashT > 0; }
+  { const F = player.abFx, el = $('abov'); if (F && F.t > 0 && player.alive) { F.t -= dt; const u = Math.max(0, F.t / F.t0); el.className = 'ab ' + F.k; el.style.opacity = String(F.k === 'stim' ? (0.35 + 0.35 * Math.max(0, Math.sin(game.time * 7.5))) * Math.min(1, u * 3) : u); } else if (el.style.opacity !== '0') el.style.opacity = '0'; } /* ability feedback overlay */
   { const k = player.alive ? stunK() : 0; if (k > 0 || hud.stunOn) { $('stunov').style.opacity = String(k * 0.9); hud.stunOn = k > 0; } }
   { const lo = { lethal: eqKind('lethal'), tactical: eqKind('tactical') }, n = player.grenades | 0, t = player.tacticals | 0;
     setText('nades', `<span class="eq${n ? '' : ' no'}" title="${EQUIP[lo.lethal].short}">${EQ_ICON[lo.lethal] || EQ_ICON.frag}${n}</span><span class="eq${t ? '' : ' no'}" title="${EQUIP[lo.tactical].short}">${EQ_ICON[lo.tactical] || EQ_ICON.flash}${t}</span>`); }
@@ -8444,7 +8465,7 @@ function hostRecv(from, d) {
   if (d.t === 'pickreq') return hostPick(from, d.k);
   if (d.t === 'osdq') return mpSdReq(from, d);
   if (d.t === 'down' && MP.players[from]) { coopStat(from, 'downs'); } if (d.t === 'revive' && MP.players[from]) { coopStat(from, 'revives'); }
-  if (!['st', 'shot', 'hit', 'hm', 'pane', 'die', 'nade', 'rocket', 'down', 'revive', 'rvp', 'air', 'heli', 'nuke', 'jam'].includes(d.t)) return;
+  if (!['st', 'shot', 'hit', 'hm', 'pane', 'die', 'nade', 'rocket', 'down', 'revive', 'rvp', 'air', 'heli', 'nuke', 'jam', 'ping'].includes(d.t)) return;
   bcast(d, from, d.t === 'st');
   if (d.t === 'die') hostDeath(d);
   handleGame(d);
@@ -8518,6 +8539,7 @@ function handleGame(d) {
     case 'heli': heliGhost(d.id, d); break;
     case 'jam': if (d.team !== mpTeamOf(PLAYER_T) || MP.mode !== 'tdm') { game.jamT = 30; showHint('ENEMY COUNTER-UAV · RADAR JAMMED', '#ff6b5a'); } break;
     case 'nuke': if (MP.mode !== 'surv') nukeLaunch(d.id); break;
+    case 'ping': pingOnMsg(d); break;
     case 'nade': {
       const p = arrV3(d.p), v = arrV3(d.v); if (!p || !v) break;
       if (d.breach) { const f = arrV3(d.v); if (f && f.lengthSq() > 0.01) breachBlast(p, f.normalize(), d.id); break; } /* another breacher's charge: the effect here; they deal the damage */
@@ -9306,7 +9328,7 @@ function pollGamepad(dt) {
     // D-pad: up = 1st/3rd person · left/right = cycle weapons · down = armory (survival)
     if (pr(15) && supOn() && (SURV.support.length || SURV.tgt)) { supportStart(); gp.prev[15] = true; }
     else if (pr(14) || pr(15)) { const k = carry.indexOf(wst.cur); switchTo(carry[(k + (pr(14) ? 2 : 1)) % 3]); }
-    if (pr(12)) useAbility(); if (pr(13)) { if (game.mode === 'survival' && game.phase === 'inter') openArmory(); else toggleView(); }
+    if (pr(12)) useAbility(); if (pr(13)) { if (game.mode === 'survival' && game.phase === 'inter') openArmory(); else pingNow(); } /* D-pad down: ping */
     // View (hold) = scoreboard · Menu = pause
     if (b(8)) { keys.Tab = true; gp.viewHeld = true; } else if (gp.viewHeld) { keys.Tab = false; gp.viewHeld = false; }
     if (pr(9)) { if (document.pointerLockElement) document.exitPointerLock(); pauseGame(); }
@@ -9599,5 +9621,5 @@ for (const [id, key, conv] of [['xhair', 'xhair', String], ['xcolor', 'xcolor', 
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
 addEventListener('pointerdown', firstTouch); addEventListener('keydown', firstTouch);
 requestAnimationFrame(frame);
-window.__bp = { radarRef: () => radarImg, air: () => Object.keys(AIRM.m), mpLab: () => ({ mpInfTeams, mpInfStart, mpInfSync, mpInfOnMsg, hostDeath, mpGgStart, mpGgSync, mpGgTick, mpGg, wst, WEAPONS, game }), nadeLab: () => ({ makeUAV, UAVM, scene, sentryPlace, SENTRYM, los, pointInBox, careDrop, CRATEM, dogsRelease, DOGM, KSFX, updateSmokes, updateClouds, useAbility, clayShot, botPlantClaymore, camera, stunBang, throwGrenade, updateGrenades, grenades: () => grenades, enemies: () => enemies }), spawnLab: () => ({ infTurn, ggKill, ggLadder, perksOf, setPerk, STREAKS, damagePlayer, mpHpTick, updatePlayer, updateBotMatch, mpSdTick, mpSdReq, mpSdOnMsg, updateIntro, startOutro, updateOutro, OUTROP, pickSpawn, teamSpawn, combatants, BD, endBotMatchNow, OBJ, objTick, objDropTag, sdPlant, MP, mpObjReset, mpObjTick, mpObjDropTag }), sfgun: () => SFGUN, veh: () => ({ ready: vehReady(), have: Object.keys(VEH.models), built: world && world.vehOK, n: world && world.L.vehicles ? world.L.vehicles.length : 0 }), addDecal: (...a) => addDecal(...a), gradeU: () => composer && composer.grade && composer.grade.uniforms, gdInfo: () => Object.assign({ cs: GD.cs }, GD.last), fireInfo: () => clouds.filter(c => c.fire).map(c => ({ t: +c.t.toFixed(2), gt: +game.time.toFixed(2), st: game.state, flames: c.fl ? c.fl.length : 0, light: fireLight ? +fireLight.intensity.toFixed(1) : 0 })), detonate: (k, x, y, z) => detonate({ kind: k, pos: new V3(x, y, z), owner: "test" }), vmCamRef: () => vmCam, vmSceneRef: () => vmScene, nadeMesh: k => nadeMesh(k), scorchCount: () => scorches.filter(m => m.visible).length, vmLight: () => ({ k: VML.k, lit: VML.lit, sun: vmSun.intensity }), startBotMatch: () => startBotMatch(), gunModels: () => GUNMDL, penetrate: (...a) => penetrate(...a), boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ makeJet, makeHeli, makeUAV, nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer, SURV, KSFX, tabletConfirm: () => tabletConfirm(), careDrop, sentryPlace, dogsRelease, drawRadar: () => drawRadar() }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS, applyAttachments, armsPose, applyCamo }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, setCharWeapon, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
+window.__bp = { radarRef: () => radarImg, air: () => Object.keys(AIRM.m), mpLab: () => ({ mpInfTeams, mpInfStart, mpInfSync, mpInfOnMsg, hostDeath, mpGgStart, mpGgSync, mpGgTick, mpGg, wst, WEAPONS, game }), nadeLab: () => ({ pingNow, pingAt, makeUAV, UAVM, scene, sentryPlace, SENTRYM, los, pointInBox, careDrop, CRATEM, dogsRelease, DOGM, KSFX, updateSmokes, updateClouds, useAbility, clayShot, botPlantClaymore, camera, stunBang, throwGrenade, updateGrenades, grenades: () => grenades, enemies: () => enemies }), spawnLab: () => ({ infTurn, ggKill, ggLadder, perksOf, setPerk, STREAKS, damagePlayer, mpHpTick, updatePlayer, updateBotMatch, mpSdTick, mpSdReq, mpSdOnMsg, updateIntro, startOutro, updateOutro, OUTROP, pickSpawn, teamSpawn, combatants, BD, endBotMatchNow, OBJ, objTick, objDropTag, sdPlant, MP, mpObjReset, mpObjTick, mpObjDropTag }), sfgun: () => SFGUN, veh: () => ({ ready: vehReady(), have: Object.keys(VEH.models), built: world && world.vehOK, n: world && world.L.vehicles ? world.L.vehicles.length : 0 }), addDecal: (...a) => addDecal(...a), gradeU: () => composer && composer.grade && composer.grade.uniforms, gdInfo: () => Object.assign({ cs: GD.cs }, GD.last), fireInfo: () => clouds.filter(c => c.fire).map(c => ({ t: +c.t.toFixed(2), gt: +game.time.toFixed(2), st: game.state, flames: c.fl ? c.fl.length : 0, light: fireLight ? +fireLight.intensity.toFixed(1) : 0 })), detonate: (k, x, y, z) => detonate({ kind: k, pos: new V3(x, y, z), owner: "test" }), vmCamRef: () => vmCam, vmSceneRef: () => vmScene, nadeMesh: k => nadeMesh(k), scorchCount: () => scorches.filter(m => m.visible).length, vmLight: () => ({ k: VML.k, lit: VML.lit, sun: vmSun.intensity }), startBotMatch: () => startBotMatch(), gunModels: () => GUNMDL, penetrate: (...a) => penetrate(...a), boom: (x, y, z, r) => spawnBoom(new V3(x, y, z), r), vmRef: () => vmModels, vmState: () => vm, puffsRef: () => puffs, dprop: () => DPROP, cin: () => CIN, composerRef: () => composer, net: d => netSend(d), ksLab: () => ({ makeJet, makeHeli, makeUAV, nukeTick, PRED, HELI, NUKE, nukeLaunch, callAirstrike, heliDamage, predTick, heliTick, ksFxTick, supportStart, predSteer, SURV, KSFX, tabletConfirm: () => tabletConfirm(), careDrop, sentryPlace, dogsRelease, drawRadar: () => drawRadar() }), cam: () => camera, gpRef: () => gp, tracerRef: () => tracers, survLab: () => ({ SURV, openBuy, buyItem, supportStart, supportTick, nearStation }), mouse: (l, r) => { mouseL = mL = !!l; mouseR = mR = !!r; }, gunLab: () => ({ buildGun, ATT_OPTS, applyAttachments, armsPose, applyCamo }), killLab: () => ({ potgKillcam, killcamTick, botPlayerDie, BD, updateBotMatch, teamSpawn }), keysRef: () => keys, updatePlayer: dt => updatePlayer(dt), potgLab: () => ({ POTG, potgRecord, potgPick, startPotg, updatePotg }), welcomeBack: f => welcomeBack(f), charLab: () => ({ makeCharacter, animChar, setCharWeapon, CLASSES, CHAR, SLIDE }), audioLab: () => ({ INSTR, SONGS, sfx, NOTE, music, MUSIC_OK, SAMPLES }), introAt: t => { if (game.intro) { game.intro.t = t; updateIntro(0.0001); } return !!game.intro; }, wstRef: () => wst, WEAPONS, updateWeapon: dt => updateWeapon(dt), TH: (x, z) => TH(x, z), raycast: (...a) => raycast(...a), navPosts: () => navPosts(), PV, PRES, SURV, carryRef: () => carry, openBuy: s => openBuy(s), buyItem: i => buyItem(i), anyOverlap: (...a) => anyOverlap(...a), postcard: o => postcard(o), loadMap: i => loadMap(i), los: (...a) => los(...a), startReload: () => startReload(), quickMelee: () => quickMelee(), gainXP: (n, l) => gainXP(n, l), startOutro: (a, b, c) => startOutro(a, b, c), terr: () => TERR, TH: (x, z) => TH(x, z), panes: () => panes, hitMarker: (...a) => hitMarker(...a), makeSmoke: p => makeSmoke(p), smokeBlocked: (...a) => smokeBlocked(...a), music, SONGS, STATS, hud, smokes, nades: () => grenades, clouds: () => clouds, ng, sfx, surfaceAt: (x, y, z) => surfaceAt(x, y, z), damagePlayer: (d, a) => damagePlayer(d, null, a), equip: id => { const i = widx(id); carry[0] = i; rebuildViewmodels(); inv[i] = { mag: WEAPONS[i].mag, res: WEAPONS[i].res }; wst.cur = i; wst.switchT = 0; vmModels.forEach((m, k) => { if (m) m.g.visible = k === i; }); }, WEAPONS, settingsRef: () => settings, makeCharacter, animChar, MP, remotes, pickupsList: () => pickups, prof, renderer, game, player, enemies: () => enemies, startGame, settings, wst, inv: () => inv, keys, world: () => world, setMouse: (l, r) => { mouseL = mL = l; mouseR = mR = r; } };
 })();

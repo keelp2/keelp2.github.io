@@ -39,6 +39,7 @@ renderer.domElement.addEventListener('mousedown', e => {
   if (game.state === 'play' && !locked) { requestLock(); return; }
   if (e.button === 0) { mouseL = mL = true; wst.held = false; }
   if (e.button === 2) { mouseR = mR = true; wst.adsOn = !wst.adsOn; }
+  if (e.button === 1) { e.preventDefault(); pingNow(); } /* middle mouse: ping */
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouseL = mL = false; if (e.button === 2) mouseR = mR = false; });
 addEventListener('contextmenu', e => e.preventDefault());

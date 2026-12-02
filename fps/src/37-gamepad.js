@@ -51,7 +51,7 @@ function pollGamepad(dt) {
     // D-pad: up = 1st/3rd person · left/right = cycle weapons · down = armory (survival)
     if (pr(15) && supOn() && (SURV.support.length || SURV.tgt)) { supportStart(); gp.prev[15] = true; }
     else if (pr(14) || pr(15)) { const k = carry.indexOf(wst.cur); switchTo(carry[(k + (pr(14) ? 2 : 1)) % 3]); }
-    if (pr(12)) useAbility(); if (pr(13)) { if (game.mode === 'survival' && game.phase === 'inter') openArmory(); else toggleView(); }
+    if (pr(12)) useAbility(); if (pr(13)) { if (game.mode === 'survival' && game.phase === 'inter') openArmory(); else pingNow(); } /* D-pad down: ping */
     // View (hold) = scoreboard · Menu = pause
     if (b(8)) { keys.Tab = true; gp.viewHeld = true; } else if (gp.viewHeld) { keys.Tab = false; gp.viewHeld = false; }
     if (pr(9)) { if (document.pointerLockElement) document.exitPointerLock(); pauseGame(); }
