@@ -4579,9 +4579,10 @@ class Enemy {
   throwNade(at) {
     this.grenades--; this.nadeCD = rand(8, 14); const from = this.eye(new V3()), tt = 1.15; callout('nade', this.pos, this.vpitch); { const sp = spatial(this.pos); sfx.voice('effort', { pos: sp.pos, vol: sp.vol * 1.4, pitch: this.vpitch || 120 }); }
     const vel = new V3((at.x - from.x) / tt, (at.y + 0.3 - from.y + 0.5 * G * tt * tt) / tt, (at.z - from.z) / tt);
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), MAT({ color: 0x3b4a2a, emissive: 0x220000 }));
-    mesh.position.copy(from); fx.add(mesh); grenades.push({ pos: from, vel, mesh, t: 2.0, owner: this });
-    if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) { sfx.play('throw', spatial(this.pos)); if (this.target === PLAYER_T) showHint('GRENADE!', '#ff6b5a'); }
+    if (!this.nadeKind) { const r = Math.random(); this.nadeKind = r < 0.45 ? 'frag' : r < 0.65 ? 'semtex' : r < 0.85 ? 'flash' : 'stun'; } /* each bot carries one kind, like a loadout */
+    const kind = this.nadeKind, nm = nadeMesh(kind); nm.g.position.copy(from); fx.add(nm.g);
+    grenades.push({ pos: from, vel, mesh: nm.g, em: nm.em, t: kind === 'frag' ? 2.0 : EQUIP[kind].fuse, owner: this, kind, spin: new V3(rand(4, 9), rand(-3, 3), rand(-2, 2)) });
+    if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) { sfx.play('throw', spatial(this.pos)); if (this.target === PLAYER_T) showHint(kind === 'flash' ? 'FLASHBANG!' : kind === 'stun' ? 'STUN!' : 'GRENADE!', '#ff6b5a'); }
   }
   /* scope glint: a sniper looking through his scope flashes sunlight at whoever he's aiming toward, brightest when it's you */
   glintTick(dt) { if (!this.glint) { this.glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.dot, color: 0xfff4d8, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); this.glint.renderOrder = 4; world.group.add(this.glint); }
