@@ -1159,8 +1159,8 @@ function buildFirebase(L) {
   L.hillAdd = (x, z, f) => { const wd = polyDist(x, z, wadi), bank = smooth(3.2, 6, wd) * smooth(13, 8, wd) * 2.4, inner = smooth(5, 2.5, wd);
     const swell = 1.4 * (smooth(58, 72, Math.abs(z)) * (1 - smooth(78, 88, Math.abs(z)))) * (0.6 + 0.4 * Math.sin(x * 0.11));
     return (ridgeE(x, z) + ridgeW(x, z) + swell) * (1 - 0.85 * inner) + bank; };
-  L.hills = 3.2; L.hillScale = 30; L.hillRamp = 6; L.hillMaxSlope = 30;
-  const rockC = [0xc4a684, 0xb89a78, 0xd0b490], outcrop = (x, z, s, n = 4) => { for (let i = 0; i < n; i++) { const a = R() * 6.28, r = R() * s * 0.7, rx = x + Math.cos(a) * r, rz = z + Math.sin(a) * r, rs = s * (0.45 + R() * 0.5);
+  L.hills = 3.2; L.hillScale = 30; L.hillRamp = 6; L.hillMaxSlope = 30; L.grass = 0.14; L.grassTint = 0xd8c890; /* sparse sun-dried scrub grass */
+  const rockC = [0xf0e2cc, 0xe6d6bc, 0xf6ead6], outcrop = (x, z, s, n = 4) => { for (let i = 0; i < n; i++) { const a = R() * 6.28, r = R() * s * 0.7, rx = x + Math.cos(a) * r, rz = z + Math.sin(a) * r, rs = s * (0.6 + R() * 0.6);
       L.prop('rock', rx, 0, rz, rs, { sy: 0.55 + R() * 0.5, c: rockC[i % 3] }); if (rs > 0.9) L.B(rx, rz, rs * 1.1, rs * 1.1, Math.min(2.4, rs * 0.9), 0, 'stone').noRender = true; } }; /* boulders that stop bullets */
   // east ridge: broken crest of boulders with three sniper nests (low sandbag lips to go prone behind) looking back over the valley
   for (let z = -76; z <= 76; z += 7 + R() * 5) outcrop(64 + R() * 22, z, 1.6 + R() * 1.6, 3 + Math.floor(R() * 3));
