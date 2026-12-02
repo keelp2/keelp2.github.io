@@ -268,3 +268,5 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] 3. Weapon mounting — aiming while still with a ledge at gun height in front (chest-high cover standing, waist-high walls crouched, window sills) mounts the gun: recoil, kick and yaw kick drop to 45%, sway to 25%, the gun settles onto the edge; "MOUNTED" cue
 - [x] 4. Prone — X toggles (Space also gets you up, if there's headroom): eye at 0.55 m, ~1.5 m/s crawl, no sprint, recoil ×0.6, a smaller target for bots; controls list updated (also lists tactical sprint)
 - [x] 5. Prone on a controller — hold B (crouch) half a second to go prone / get up; controller help updated
+- [x] 6. Hardpoint (offline) — one 5 m zone at a time rotating through 5 spots every 60 s (10 s warning): hold it uncontested for 1 pt/s, contested freezes scoring, first to 250; bots converge on it; HUD shows status + timer
+- [ ] 7. Hardpoint online (host-run zone like Domination's)
