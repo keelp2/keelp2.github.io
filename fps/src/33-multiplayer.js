@@ -154,7 +154,7 @@ function hostRecv(from, d) {
   if (d.t === 'pickreq') return hostPick(from, d.k);
   if (d.t === 'osdq') return mpSdReq(from, d);
   if (d.t === 'down' && MP.players[from]) { coopStat(from, 'downs'); } if (d.t === 'revive' && MP.players[from]) { coopStat(from, 'revives'); }
-  if (!['st', 'shot', 'hit', 'hm', 'pane', 'die', 'nade', 'rocket', 'down', 'revive', 'rvp', 'air', 'heli', 'nuke', 'jam', 'ping'].includes(d.t)) return;
+  if (!['st', 'shot', 'hit', 'hm', 'pane', 'die', 'nade', 'rocket', 'down', 'revive', 'rvp', 'air', 'heli', 'nuke', 'jam', 'ping', 'chat'].includes(d.t)) return;
   bcast(d, from, d.t === 'st');
   if (d.t === 'die') hostDeath(d);
   handleGame(d);
@@ -229,6 +229,7 @@ function handleGame(d) {
     case 'jam': if (d.team !== mpTeamOf(PLAYER_T) || MP.mode !== 'tdm') { game.jamT = 30; showHint('ENEMY COUNTER-UAV · RADAR JAMMED', '#ff6b5a'); } break;
     case 'nuke': if (MP.mode !== 'surv') nukeLaunch(d.id); break;
     case 'ping': pingOnMsg(d); break;
+    case 'chat': chatOnMsg(d); break;
     case 'nade': {
       const p = arrV3(d.p), v = arrV3(d.v); if (!p || !v) break;
       if (d.breach) { const f = arrV3(d.v); if (f && f.lengthSq() > 0.01) breachBlast(p, f.normalize(), d.id); break; } /* another breacher's charge: the effect here; they deal the damage */
@@ -638,3 +639,17 @@ function sendInfo() {
   else if (MP.host && MP.host.open) MP.host.send({ t: 'info', name: settings.name, tag: PROFILE.tag, cls: settings.cls });
 }
 
+/* ---- text chat (online, CoD PC style): Enter opens it in a match, Enter sends, Esc cancels; Tab while typing toggles ALL / TEAM (team modes).
+   Lines show bottom-left over the HUD for 8 s; the host relays them like any other message. Profanity is not filtered; names are cleaned. ---- */
+const CHAT = { open: false, team: false };
+function chatEl() { let w = $('chatbox'); if (w) return w; w = document.createElement('div'); w.id = 'chatbox'; w.innerHTML = '<div class="clog"></div><div class="cin"><b>ALL</b><input maxlength="90" autocomplete="off" spellcheck="false"></div>'; document.body.appendChild(w); /* outside #hud, so cinematics hiding the HUD never steal the text box */
+  const inp = w.querySelector('input'); inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') { e.preventDefault(); const v = inp.value; chatClose(); chatSend(v); } else if (e.code === 'Escape') { chatClose(); e.preventDefault(); } else if (e.code === 'Tab') { e.preventDefault(); if (MP.mode === 'tdm') { CHAT.team = !CHAT.team; w.querySelector('.cin b').textContent = CHAT.team ? 'TEAM' : 'ALL'; } } });
+  inp.addEventListener('keyup', e => e.stopPropagation()); return w; }
+function chatOpen() { if (!MP.active || CHAT.open) return; const w = chatEl(); CHAT.open = true; w.classList.add('typing'); for (const k in keys) keys[k] = false; mouseL = mouseR = false; if (document.pointerLockElement) document.exitPointerLock();
+  const inp = w.querySelector('input'); inp.value = ''; w.querySelector('.cin b').textContent = CHAT.team ? 'TEAM' : 'ALL'; setTimeout(() => inp.focus(), 0); }
+function chatClose() { const w = chatEl(); CHAT.open = false; w.classList.remove('typing'); w.querySelector('input').blur(); if (game.state === 'play') requestLock(); }
+function chatSend(txt) { txt = String(txt || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 90); if (!txt || !MP.active) return; const m = { t: 'chat', x: txt, tm: CHAT.team && MP.mode === 'tdm' ? 1 : 0 }; chatShow(MP.myId, txt, m.tm); try { netSend(m); } catch (e) { console.warn('chat send failed', e); } }
+function chatShow(id, txt, team) { const P = MP.players[id] || {}, w = chatEl(), d = document.createElement('div'), col = MP.mode === 'tdm' && P.team >= 0 ? (P.team === mpTeamOf(PLAYER_T) ? '#7ac4ff' : '#ff7a7a') : '#ffcf6b';
+  d.innerHTML = `${team ? '<i>[TEAM]</i> ' : ''}<b style="color:${col}">${esc(cleanName(P.name))}:</b> ${esc(String(txt).slice(0, 90))}`; w.querySelector('.clog').appendChild(d); while (w.querySelector('.clog').children.length > 6) w.querySelector('.clog').firstChild.remove();
+  setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 500); }, 8000); try { sfx.play('mtap', { vol: 0.4 }); } catch (e) {} }
+function chatOnMsg(d) { if (!d || typeof d.x !== 'string' || d.id === MP.myId) return; if (d.tm && MP.mode === 'tdm') { const P = MP.players[d.id], me = MP.players[MP.myId]; if (!P || !me || P.team !== me.team) return; } chatShow(d.id, d.x, !!d.tm); }

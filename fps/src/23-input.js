@@ -9,6 +9,8 @@ addEventListener('keydown', e => {
   if (SURV.open && (e.code === 'Escape' || e.code === 'KeyB')) { closeBuy(); return; }
   if (SURV.open && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { const n = ARMORY[SURV.open.kind].items().length; SURV.sel = (SURV.sel + (e.code === 'ArrowDown' ? 1 : n - 1)) % n; renderBuy(); e.preventDefault(); return; }
   if (SURV.open && e.code === 'Enter') { buyItem(SURV.sel); return; }
+  if (e.code === 'Enter' && !typing && MP.active && (game.state === 'play' || game.state === 'dying') && !e.repeat) { e.preventDefault(); chatOpen(); return; } /* online text chat */
+  if (typing && e.target.tagName !== 'SELECT') return; /* typing in a text box (chat, names) never drives the game */
   if (SURV.tgt && game.state === 'play') { if (e.code === 'KeyQ' || e.code === 'KeyE') { tabletRotate(e.code === 'KeyE' ? 0.26 : -0.26); return; } if (e.code === 'Escape') { supportCancel(); return; } if (e.code === 'Enter') { tabletConfirm(); return; } }
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && !kbLocked && game.state === 'play' && !hud.ctrlWarned) { hud.ctrlWarned = true; showHint('C = CROUCH · Ctrl+W CLOSES THE TAB OUTSIDE FULLSCREEN', '#ff9b6b'); }
   if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault();
@@ -67,7 +69,7 @@ function requestLock() {
 }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
-  $('lockmsg').style.display = locked || game.state !== 'play' ? 'none' : 'block';
-  if (!locked && game.state === 'play') pauseGame();
+  const chatting = typeof CHAT !== 'undefined' && CHAT.open; $('lockmsg').style.display = locked || game.state !== 'play' || chatting ? 'none' : 'block';
+  if (!locked && game.state === 'play' && !chatting) pauseGame(); /* typing in chat frees the mouse without pausing */
 });
 
