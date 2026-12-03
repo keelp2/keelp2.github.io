@@ -143,7 +143,7 @@ function bloodHit(p, dir, head) { // spray + splatter on whatever is behind (and
   else { const dn = raycast(p.clone().addScaledVector(dir, 0.6), new V3(0, -1, 0), 3, false); if (dn.t < 3 && dn.box) placeBlood(p.clone().addScaledVector(dir, 0.6).add(new V3(0, -dn.t, 0)), 0, 1, 0, rand(0.4, 0.9)); }
 }
 function placeBlood(p, nx, ny, nz, s) { const m = bloodDecals[bloodI]; bloodI = (bloodI + 1) % bloodDecals.length; m.position.set(p.x + nx * 0.015, p.y + ny * 0.015, p.z + nz * 0.015); m.lookAt(m.position.x + nx, m.position.y + ny, m.position.z + nz); m.rotation.z = Math.random() * 6.28; m.scale.set(s, s, s); m.visible = true; }
-function addDecal(p, nx, ny, nz, box) {
+function addDecal(p, nx, ny, nz, box) { if (box && box.door) return;
   const m = decals[decalI]; decalI = (decalI + 1) % decals.length; const ci = box === 'glass' ? 4 : DECAL_CELL[surfOfBox(box)] ?? 0; m.geometry = decalGeo[ci]; m.userData.sz = DECAL_SIZE[ci];
   m.position.set(p.x + nx * 0.012, p.y + ny * 0.012, p.z + nz * 0.012);
   m.lookAt(m.position.x + nx, m.position.y + ny, m.position.z + nz); m.rotation.z = Math.random() * 6.28;

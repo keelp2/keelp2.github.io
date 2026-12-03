@@ -155,6 +155,7 @@ function fire() {
         if (!k) hitMarker(false, hit.head);
         if (w.pierce) { ignore = hit.enemy; origin = _hp.clone().addScaledVector(_d, 0.05); travelled = dist; dmgMul = 0.7; continue; }
       } else if (hit.box) {
+        if (hit.box.door) { if (i < 4) impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); if (walls < 2) { walls++; travelled = dist; origin = _hp.clone().addScaledVector(_d, 0.1); dmgMul *= 0.72 * (w.pellets ? 0.7 : 1); ignore = null; pierce++; continue; } break; } /* doors: the round punches through the planks, weakened (CoD) */
         if (hit.box.barrel) hit.box.barrel.hit(w.dmg);
         else if (hit.box.board) { hitPane(hit.box.board, w.dmg * (w.pellets ? 1.5 : 1), true); impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); }
         else if (hit.t < 300) { addDecal(_hp, hit.nx, hit.ny, hit.nz, hit.box); if (i < 4) impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); if (i < 3 && Math.random() < 0.6) debris.burst(_hp.x, _hp.y, _hp.z, 2, 2, 0.35, 0.33, 0.3, 0.6, 1, hit.nx, hit.ny, hit.nz);

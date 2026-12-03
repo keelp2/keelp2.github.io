@@ -3340,6 +3340,7 @@ function raycast(o, d, maxT, withEnemies, ignore, shoot) { // shoot: a bullet/bl
     const t = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, best);
     if (t >= 0 && t < best) { if (b.noRender && !b.pole) { const r = propRefine(b, o, d, t, best); if (r === null) continue; if (r) { best = r.t; hb = b; nx = r.nx; ny = r.ny; nz = r.nz; continue; } } best = t; hb = b; nx = RN[0]; ny = RN[1]; nz = RN[2]; }
   }
+  if (shoot) { const dh = doorRay(o, d, best); if (dh) { best = dh.t; hb = dh.box; nx = dh.nx; ny = dh.ny; nz = dh.nz; } } /* swinging doors stop sight and bullets (the player's rounds punch through the wood) */
   if (withEnemies) for (const list of [enemies, remoteList]) for (const e of list) {
     if (e.dead || e === ignore) continue;
     { const bh = boneRayHit(e, o, d, best); if (bh !== undefined) { if (bh) { best = bh.t; he = e; head = bh.head; hb = null; nx = -d.x; ny = -d.y; nz = -d.z; } continue; } } /* skinned characters: per-bone capsules that follow the animation */
@@ -3391,11 +3392,19 @@ function propVis(b) { if (b._vis !== undefined && b._visW === world) return b._v
 function propRefine(b, o, d, t, maxT) { const V = propVis(b); if (!V) return false; const span = Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
   _prRC.set(_prO.set(o.x, o.y, o.z), _prD.set(d.x, d.y, d.z)); _prRC.near = Math.max(0, t - 0.05); _prRC.far = Math.min(maxT, t + span + 0.05); const h = _prRC.intersectObjects(V, false)[0];
   if (!h) return null; const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new V3(-d.x, -d.y, -d.z); return { t: h.distance, nx: n.x, ny: n.y, nz: n.z }; }
+/* ray vs every door panel: an oriented 0.06 m slab hinged at (hx,hy,hz), rotated base+th about Y, w wide and h tall */
+function doorRay(o, d, maxT) { if (typeof DOORS === 'undefined' || !DOORS.list.length) return null; let best = maxT, hit = null;
+  for (const D of DOORS.list) { const cx = D.hx - o.x, cz = D.hz - o.z, along = cx * d.x + cz * d.z; if (along < -D.w - 0.5 || along > best + D.w + 0.5) continue; const px = cx - d.x * along, pz = cz - d.z * along; if (px * px + pz * pz > (D.w + 0.4) ** 2) continue;
+    const A = D.base + D.th, c = Math.cos(A), s = Math.sin(A); /* local axes: x = (c,0,-s), z = (s,0,c) */
+    const ox = o.x - D.hx, oy = o.y - D.hy, oz = o.z - D.hz, lox = ox * c - oz * s, loz = ox * s + oz * c, ldx = d.x * c - d.z * s, ldz = d.x * s + d.z * c;
+    const t = rayAABB(lox, oy, loz, ldx, d.y, ldz, 0, 0, -0.03, D.w, D.h, 0.03, best); if (t >= 0 && t < best) { best = t; const nl = RN[2] || 0, nxl = RN[0] || 0; hit = { t, nx: nxl * c + nl * s, ny: RN[1] || 0, nz: -nxl * s + nl * c, box: D.box || (D.box = { m: 'wood', door: D, x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0 }) }; } }
+  return hit; }
 function los(ax, ay, az, bx, by, bz) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.hypot(dx, dy, dz); if (d < 1e-3) return true;
   const ix = dx / d, iy = dy / d, iz = dz / d;
   for (const b of world.boxes) { if (b.dead || b.barrel || b.seeThru) continue; const t = rayAABB(ax, ay, az, ix, iy, iz, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, d - 0.05); if (t >= 0) { if (b.noRender && !b.pole && propVis(b) && propRefine(b, { x: ax, y: ay, z: az }, { x: ix, y: iy, z: iz }, t, d - 0.05) === null) continue; return false; } }
   if (TERR && terrRay(ax, ay, az, ix, iy, iz, d - 0.05) >= 0) return false; // behind a crest
+  if (doorRay({ x: ax, y: ay, z: az }, { x: ix, y: iy, z: iz }, d - 0.05)) return false; // a closed door
   return true;
 }
 
@@ -3589,7 +3598,7 @@ function bloodHit(p, dir, head) { // spray + splatter on whatever is behind (and
   else { const dn = raycast(p.clone().addScaledVector(dir, 0.6), new V3(0, -1, 0), 3, false); if (dn.t < 3 && dn.box) placeBlood(p.clone().addScaledVector(dir, 0.6).add(new V3(0, -dn.t, 0)), 0, 1, 0, rand(0.4, 0.9)); }
 }
 function placeBlood(p, nx, ny, nz, s) { const m = bloodDecals[bloodI]; bloodI = (bloodI + 1) % bloodDecals.length; m.position.set(p.x + nx * 0.015, p.y + ny * 0.015, p.z + nz * 0.015); m.lookAt(m.position.x + nx, m.position.y + ny, m.position.z + nz); m.rotation.z = Math.random() * 6.28; m.scale.set(s, s, s); m.visible = true; }
-function addDecal(p, nx, ny, nz, box) {
+function addDecal(p, nx, ny, nz, box) { if (box && box.door) return;
   const m = decals[decalI]; decalI = (decalI + 1) % decals.length; const ci = box === 'glass' ? 4 : DECAL_CELL[surfOfBox(box)] ?? 0; m.geometry = decalGeo[ci]; m.userData.sz = DECAL_SIZE[ci];
   m.position.set(p.x + nx * 0.012, p.y + ny * 0.012, p.z + nz * 0.012);
   m.lookAt(m.position.x + nx, m.position.y + ny, m.position.z + nz); m.rotation.z = Math.random() * 6.28;
@@ -7992,6 +8001,7 @@ function fire() {
         if (!k) hitMarker(false, hit.head);
         if (w.pierce) { ignore = hit.enemy; origin = _hp.clone().addScaledVector(_d, 0.05); travelled = dist; dmgMul = 0.7; continue; }
       } else if (hit.box) {
+        if (hit.box.door) { if (i < 4) impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); if (walls < 2) { walls++; travelled = dist; origin = _hp.clone().addScaledVector(_d, 0.1); dmgMul *= 0.72 * (w.pellets ? 0.7 : 1); ignore = null; pierce++; continue; } break; } /* doors: the round punches through the planks, weakened (CoD) */
         if (hit.box.barrel) hit.box.barrel.hit(w.dmg);
         else if (hit.box.board) { hitPane(hit.box.board, w.dmg * (w.pellets ? 1.5 : 1), true); impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); }
         else if (hit.t < 300) { addDecal(_hp, hit.nx, hit.ny, hit.nz, hit.box); if (i < 4) impactFx(_hp, hit.nx, hit.ny, hit.nz, hit.box, i === 0); if (i < 3 && Math.random() < 0.6) debris.burst(_hp.x, _hp.y, _hp.z, 2, 2, 0.35, 0.33, 0.3, 0.6, 1, hit.nx, hit.ny, hit.nz);
