@@ -127,3 +127,12 @@ function doorsTick(dt) { if (!DOORS.mesh || !DOORS.list.length) return; const mo
     if (push) d.v += push * dt * 6; d.v *= Math.exp(-dt * 5); if (Math.abs(d.v) > 0.002) { d.th = clamp(d.th + d.v * dt, -1.75, 1.75); if (Math.abs(d.th) >= 1.75) d.v *= -0.3; d.dirty = true; } }
   doorsWrite(false); }
 function doorsBlast(p, r) { for (const d of DOORS.list) { const dx = d.hx - p.x, dz = d.hz - p.z, q = Math.hypot(dx, dz); if (q < r + 1.5) { d.v += (d.th >= 0 ? 1 : -1) * 6 * (1 - q / (r + 1.5)); d.dirty = true; } } }
+/* #157 door bash (MW2019): sprint into a closed door and it slams open with a bang (it swings hard enough to bounce off the stop); bots
+   near it hear it. Walking still eases it open as before. */
+function doorBash(dt) { const P = player; if (!P.alive || !P.sprinting || !DOORS.list.length || game.time < (DOORS.bashT || 0)) return; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  for (const d of DOORS.list) { if (Math.abs(d.th) > 0.45) continue; const dx = P.pos.x - d.hx, dz = P.pos.z - d.hz, r = Math.hypot(dx, dz); if (r > d.w + 0.5 || Math.abs(P.pos.y - d.hy) > 2) continue;
+    const a = Math.atan2(-dz, dx) - d.base; let diff = Math.atan2(Math.sin(a - d.th), Math.cos(a - d.th)); if (Math.abs(diff) > 0.7) continue;
+    const cx = d.hx + Math.cos(d.base + d.th) * d.w * 0.5, cz = d.hz - Math.sin(d.base + d.th) * d.w * 0.5; if (fx * (cx - P.pos.x) + fz * (cz - P.pos.z) < 0.1) continue; /* only a door you're running at */
+    d.v += (diff > 0 ? -1 : 1) * 16; d.dirty = true; DOORS.bashT = game.time + 0.6;
+    try { sfx.play('kwall', { vol: 0.9 }); sfx.play('board', { vol: 0.6 }); } catch (e) {} try { game.shake = Math.min(1, (game.shake || 0) + 0.25); camPunch.v += rand(-0.6, 0.6); } catch (e) {} try { noise(P.pos, 25, PLAYER_T); } catch (e) {} break; } }
+{ const _dt = doorsTick; doorsTick = function (dt) { try { doorBash(dt); } catch (e) {} return _dt.apply(this, arguments); }; }
