@@ -4840,9 +4840,9 @@ function startBotMatch() {
   if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows || (vehReady() && !world.vehOK)) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
   resetRun(); game.mode = 'botdm'; game.phase = 'dm'; potgReset();
   BD.startT = game.time; BD.time = settings.botTime === undefined ? 600 : +settings.botTime; BD.matchT = BD.time || 1e9; BD.respawn = [];
-  let n = clamp(settings.bots || 5, 1, 11); BD.mode = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gun', 'inf', 'gf', 'crank', 'oitc', 'dz'].includes(settings.botMode) ? settings.botMode : 'ffa'; const teams = BD.teams = BD.mode !== 'ffa' && BD.mode !== 'gun' && BD.mode !== 'oitc'; BD.teamKills = [0, 0];
+  let n = clamp(settings.bots || 5, 1, 11); BD.mode = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gun', 'inf', 'gf', 'crank', 'oitc', 'dz', 'ctf'].includes(settings.botMode) ? settings.botMode : 'ffa'; const teams = BD.teams = BD.mode !== 'ffa' && BD.mode !== 'gun' && BD.mode !== 'oitc'; BD.teamKills = [0, 0];
   if (BD.mode === 'gf') n = 3; /* gunfight is always 2v2 */
-  BD.limit = BD.mode === 'gf' ? 6 : BD.mode === 'sd' ? 4 : BD.mode === 'hp' || BD.mode === 'hq' ? 250 : BD.mode === 'dz' ? 200 : BD.mode === 'dom' ? 2 * +(settings.botLimitT || 50) : +(teams ? settings.botLimitT || 50 : settings.botLimitF || 30);
+  BD.limit = BD.mode === 'gf' ? 6 : BD.mode === 'sd' ? 4 : BD.mode === 'hp' || BD.mode === 'hq' ? 250 : BD.mode === 'dz' ? 200 : BD.mode === 'ctf' ? 3 : BD.mode === 'dom' ? 2 * +(settings.botLimitT || 50) : +(teams ? settings.botLimitT || 50 : settings.botLimitF || 30);
   BD.stats = [{ name: settings.name || 'You', me: true, cls: settings.cls, kills: 0, deaths: 0, color: teams ? TEAMC[0] : PCOLORS[0], team: teams ? 0 : -1 }];
   const allies = teams ? Math.floor(n / 2) : 0;
   for (let i = 0; i < n; i++) { const p = botProfile(i + Math.floor(Math.random() * 6)); p.name = BOT_NAMES[(i * 3 + 5) % BOT_NAMES.length]; p.T.name = p.name; p.kills = 0; p.deaths = 0; p.team = teams ? (i < allies ? 0 : 1) : -1; if (teams) p.color = TEAMC[p.team]; BD.stats.push(p); }
@@ -4852,7 +4852,7 @@ function startBotMatch() {
   for (const st of BD.stats) if (!st.me && st.team !== 1) spawnBot(st);
   player.yaw = Math.atan2(player.pos.x, player.pos.z); player.protT = game.time + 2.5; objReset();
   game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock(); hudCache = {};
-  const MN = { dz: 'DROP ZONE', oitc: 'ONE IN THE CHAMBER', crank: 'CRANKED', tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', gf: 'GUNFIGHT', ffa: 'FREE-FOR-ALL' }[BD.mode], obj = BD.mode === 'gf' ? '2v2 · one life per round · everyone gets the same random loadout · overtime flag after 40 s · first to 6 rounds · no killstreaks' : BD.mode === 'sd' ? 'one life per round · plant or defuse the bomb at A / B · first to 4 rounds' : BD.mode === 'crank' ? `a kill cranks you: faster moves, reloads and swaps, but kill again within ${CRANK_T} s or explode · first side to ${BD.limit}` : BD.mode === 'kc' ? `collect enemy dog tags to score · first side to ${BD.limit}` : BD.mode === 'dom' ? `capture and hold flags A, B and C · first side to ${BD.limit} points` : BD.mode === 'hp' ? `hold the hardpoint to score · it moves every minute · first side to ${BD.limit}` : BD.mode === 'dz' ? `hold the drop zone to score · every 20 s held drops a care package · it moves every minute · first side to ${BD.limit}` : `first side to ${BD.limit} kills`;
+  const MN = { ctf: 'CAPTURE THE FLAG', dz: 'DROP ZONE', oitc: 'ONE IN THE CHAMBER', crank: 'CRANKED', tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', gf: 'GUNFIGHT', ffa: 'FREE-FOR-ALL' }[BD.mode], obj = BD.mode === 'gf' ? '2v2 · one life per round · everyone gets the same random loadout · overtime flag after 40 s · first to 6 rounds · no killstreaks' : BD.mode === 'sd' ? 'one life per round · plant or defuse the bomb at A / B · first to 4 rounds' : BD.mode === 'crank' ? `a kill cranks you: faster moves, reloads and swaps, but kill again within ${CRANK_T} s or explode · first side to ${BD.limit}` : BD.mode === 'kc' ? `collect enemy dog tags to score · first side to ${BD.limit}` : BD.mode === 'dom' ? `capture and hold flags A, B and C · first side to ${BD.limit} points` : BD.mode === 'hp' ? `hold the hardpoint to score · it moves every minute · first side to ${BD.limit}` : BD.mode === 'ctf' ? `take the enemy flag and bring it to yours · your flag must be home to score · first to ${BD.limit} captures` : BD.mode === 'dz' ? `hold the drop zone to score · every 20 s held drops a care package · it moves every minute · first side to ${BD.limit}` : `first side to ${BD.limit} kills`;
   if (BD.mode === 'gun') ggStart(); if (BD.mode === 'inf') infStart(); if (BD.mode === 'oitc') oitcStart();
   startIntro(MN, teams ? `Coalition (${allies + 1}) vs Republican Guard (${n - allies}) · ${obj}` : (BD.mode === 'gun' ? `${BD.limit} weapons, one kill each · knife kills set them back · no killstreaks · ${n} bots` : BD.mode === 'oitc' ? `One bullet · every hit kills · a kill earns a bullet · 3 lives · last one standing · ${n} bots` : `First to ${BD.limit} kills · ${n} bots`));
   if (!game.intro) showMsg(teams ? MN : BD.mode === 'oitc' ? MN : 'BOT DEATHMATCH', teams ? `COALITION (${allies + 1}) vs REPUBLICAN GUARD (${n - allies}) · FIRST TO ${BD.limit}` : BD.mode === 'oitc' ? `ONE BULLET · 3 LIVES · LAST ONE STANDING · ${n} BOTS` : `FIRST TO ${BD.limit} KILLS · ${n} BOTS`, 3.5);
@@ -4906,7 +4906,7 @@ function endBotMatchNow(why) {
   if (BD.mode === 'inf') { const surv = BD.stats.filter(s => s.team === 0).length; won = surv > 0 ? BD.stats[0].team === 0 : BD.stats[0].team === 1; $('mpWinner').textContent = surv > 0 ? 'SURVIVORS WIN' : 'INFECTED WIN'; $('mpWhy').textContent = why + ' · ' + surv + ' survivor' + (surv === 1 ? '' : 's') + ' left'; }
   else if (BD.teams) { const [b, r] = BD.teamKills; won = b > r; $('mpWinner').textContent = b === r ? 'DRAW' : b > r ? 'COALITION VICTORY' : 'REPUBLICAN GUARD VICTORY'; $('mpWhy').textContent = `${why} · Coalition ${b} – ${r} Rep. Guard`; }
   else { won = rows[0].me; $('mpWinner').textContent = rows[0].me ? 'YOU WIN!' : rows[0].name.toUpperCase() + ' WINS'; $('mpWhy').textContent = why; }
-  $('mpBoard').innerHTML = codBoard() + `<div class="mysum">${statEnd(BD.teams ? ({ kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', dz: 'DROP ZONE' }[BD.mode] || 'TEAM DEATHMATCH') : 'BOT FFA', BD.teams && BD.teamKills[0] === BD.teamKills[1] ? 'draw' : won ? 'win' : 'loss', BD.stats[0].deaths)}</div>`; $('mpToLobby').textContent = 'BACK TO MENU';
+  $('mpBoard').innerHTML = codBoard() + `<div class="mysum">${statEnd(BD.teams ? ({ kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', dz: 'DROP ZONE', ctf: 'CAPTURE THE FLAG' }[BD.mode] || 'TEAM DEATHMATCH') : 'BOT FFA', BD.teams && BD.teamKills[0] === BD.teamKills[1] ? 'draw' : won ? 'win' : 'loss', BD.stats[0].deaths)}</div>`; $('mpToLobby').textContent = 'BACK TO MENU';
   showScreen('mpover'); voteStart();
 }
 function codBoard() { /* CoD-style scoreboard: one table per side (or one FFA table), score = 100 per kill, K/D */
@@ -4914,7 +4914,7 @@ function codBoard() { /* CoD-style scoreboard: one table per side (or one FFA ta
   const head = '<tr><th>#</th><th>PLAYER</th><th>CLASS</th><th>SCORE</th><th>K</th><th>D</th><th>K/D</th></tr>', sort = a => a.slice().sort((x, y) => (BD.mode === 'gun' ? (y.gg || 0) - (x.gg || 0) : 0) || (BD.mode === 'oitc' ? (y.lives || 0) - (x.lives || 0) : 0) || y.kills - x.kills || x.deaths - y.deaths);
   if (!BD.teams) return `<div class="cbh"><b>${BD.mode === 'gun' ? 'GUN GAME' : BD.mode === 'oitc' ? 'ONE IN THE CHAMBER' : 'FREE-FOR-ALL'}</b><span>${BD.mode === 'gun' ? BD.limit + ' WEAPONS' : BD.mode === 'oitc' ? BD.stats.filter(s => s.lives > 0).length + ' LEFT' : 'FIRST TO ' + BD.limit}</span></div><table class="sb cb">${head}${sort(BD.stats).map(row).join('')}</table>`;
   const side = t => { const ps = sort(BD.stats.filter(p => p.team === t)); return `<div class="cbt t${t}"><div class="cbh"><b>${BD.mode === 'inf' ? (t ? 'INFECTED' : 'SURVIVORS') : t ? 'REPUBLICAN GUARD' : 'COALITION'}</b><span>${BD.teamKills[t]}</span></div><table class="sb cb">${head}${ps.map(row).join('')}</table></div>`; };
-  return `<div class="cbh top"><b>${{ kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', dz: 'DROP ZONE', inf: 'INFECTED' }[BD.mode] || 'TEAM DEATHMATCH'}</b><span>${BD.mode === 'inf' ? 'SURVIVE 4:00' : 'FIRST TO ' + BD.limit}</span></div>` + side(0) + side(1); }
+  return `<div class="cbh top"><b>${{ kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', dz: 'DROP ZONE', ctf: 'CAPTURE THE FLAG', inf: 'INFECTED' }[BD.mode] || 'TEAM DEATHMATCH'}</b><span>${BD.mode === 'inf' ? 'SURVIVE 4:00' : 'FIRST TO ' + BD.limit}</span></div>` + side(0) + side(1); }
 function botTable(rows) {
   return `<table class="sb"><tr><th>#</th><th>PLAYER</th><th>CLASS</th><th>K</th><th>D</th></tr>` + rows.map((p, i) => `<tr class="${p.me ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:#${new THREE.Color(p.color).getHexString()}"></i>${esc(p.name)}${p.me ? '' : ' 🤖'}</td><td>${esc(CLASSES[p.cls] ? CLASSES[p.cls].name : '')}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('') + '</table>';
 }
@@ -4926,7 +4926,7 @@ function botTable(rows) {
 const OBJ = { tags: [], flags: [], tickT: 0, steerT: 0, group: null };
 function objMode() { return game.mode === 'botdm' ? BD.mode : null; }
 function objReset() { if (OBJ.group && OBJ.group.parent) OBJ.group.parent.remove(OBJ.group); OBJ.group = new THREE.Group(); world.group.add(OBJ.group); OBJ.tags = []; OBJ.flags = []; OBJ.tickT = 0; const h = $('objhud'); if (h) h.innerHTML = '';
-  if (BD.mode === 'dom') objMakeFlags(); OBJ.hp = null; if (BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') hpInit(); OBJ.sd = null; if (BD.mode === 'sd') sdInit(); OBJ.gf = null; if (BD.mode === 'gf' && game.mode === 'botdm' && !MP.active) gfInit(); }
+  if (BD.mode === 'dom') objMakeFlags(); OBJ.hp = null; if (BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') hpInit(); OBJ.sd = null; if (BD.mode === 'sd') sdInit(); OBJ.gf = null; if (BD.mode === 'gf' && game.mode === 'botdm' && !MP.active) gfInit(); OBJ.ctf = null; if (BD.mode === 'ctf' && game.mode === 'botdm' && !MP.active) ctfInit(); }
 const objTeamOf = c => (c === PLAYER_T ? 0 : c && c.team !== undefined ? c.team : -1);
 function objColor(t) { return t === 0 ? 0x3fa7ff : t === 1 ? 0xff5a5a : 0xe8e8e8; }
 /* ---------- Kill Confirmed ---------- */
@@ -4972,6 +4972,7 @@ function objDomPlan() { const F = OBJ.flags, mates = t => enemies.filter(e => !e
 function objSteer() { const nav = world.nav; if (BD.mode === 'dom' && OBJ.flags.length) { OBJ.domPlanT = (OBJ.domPlanT || 0) - 0.6; if (OBJ.domPlanT <= 0) { OBJ.domPlanT = 5; objDomPlan(); } }
   const H = OBJ.hp, hpLive = (BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') && H && !(H.hq && H.gap > 0);
   for (const e of enemies) { if (e.dead || !e.bot || e.state === 'engage' || (e.visible && e.target)) continue;
+    if (BD.mode === 'ctf') { ctfSteer(e); continue; }
     if (BD.mode === 'kc') { let goal = null, best = 1e9; for (const T of OBJ.tags) { const d = Math.hypot(T.g.position.x - e.pos.x, T.g.position.z - e.pos.z), mine = T.victimTeam === e.team; if (d > (mine ? 26 : 32)) continue; if (T.claim && T.claim !== e && !T.claim.dead && T.claimT > game.time) continue; if (d - (mine ? 0 : 4) < best) { best = d - (mine ? 0 : 4); goal = T; } }
       if (goal) { goal.claim = e; goal.claimT = game.time + 4; const p = goal.g.position; e.investigate = new V3(p.x, p.y - 0.9, p.z); e.repathT = 0; } continue; }
     if (hpLive) { const nx = H.hq ? -1 : (H.i + 1) % H.zones.length, Z = H.zones[!H.hq && H.t < 10 && (e.rotK ??= Math.random()) < 0.7 ? nx : H.i];
@@ -4982,8 +4983,8 @@ function objSteer() { const nav = world.nav; if (BD.mode === 'dom' && OBJ.flags.
       const onIt = e.roam && Math.hypot(e.roam.x - F.x, e.roam.z - F.z) <= (def ? 11 : 3.5);
       if (def) { if (!onIt || (d < 11 && !(e.holdT > 0) && Math.random() < 0.3)) objGo(e, objSpot(F.x, F.y, F.z, 4, 9), rand(6, 12), true); }
       else if (!onIt || (d < 3 && F.owner === e.team)) { if (d < 3 && F.owner === e.team) e.objF = null; else objGo(e, objSpot(F.x, F.y, F.z, 0.3, 2), F.owner !== e.team ? rand(6, 10) : 0); } } } }
-function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa' || m === 'crank' || m === 'oitc') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'gf') { gfTick(dt); gfHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp' || m === 'dz') hpTick(dt); else if (m === 'hq') hqTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
-function objHud() { const h = $('objhud'); if (!h) return; if (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') return OBJ.hp && OBJ.hp.hq ? hqHud(h) : hpHud(h);
+function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa' || m === 'crank' || m === 'oitc') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'gf') { gfTick(dt); gfHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp' || m === 'dz') hpTick(dt); else if (m === 'ctf') ctfTick(dt); else if (m === 'hq') hqTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
+function objHud() { const h = $('objhud'); if (!h) return; if (!MP.active && BD.mode === 'ctf') return ctfHud(h); if (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') return OBJ.hp && OBJ.hp.hq ? hqHud(h) : hpHud(h);
   if (!MP.active && (BD.mode === 'gun' || BD.mode === 'inf')) { let html = '';
     if (BD.mode === 'gun') html = ggHudHtml(BD.stats);
     else html = ''; /* infected: the top score bar carries survivors / infected */
@@ -5160,8 +5161,8 @@ function wptTick() { const root = $('wpts') || (() => { const d = document.creat
   const add = (id, x, y, z, t, col, rad) => want[id] = { x, y, z, t, col, rad };
   if (game.state === 'play' && player.alive) {
     if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) add('f' + F.name, F.x, F.y + 2.6, F.z, F.name, F.contested ? '#ffd040' : hex(objColor(F.owner)), 4);
-    if (OBJ.hp && (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') && !(OBJ.hp.gap > 0)) { const Z = OBJ.hp.zones[OBJ.hp.i]; add('hp', Z.x, Z.y + 2.2, Z.z, OBJ.hp.hq ? 'HQ' : 'HP', OBJ.hp.contested ? '#ffd040' : hex(objColor(OBJ.hp.owner)), 5); }
-    try { pingTick(1 / 60, add); } catch (e) {}
+    if (OBJ.hp && (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') && !(OBJ.hp.gap > 0)) { const Z = OBJ.hp.zones[OBJ.hp.i]; add('hp', Z.x, Z.y + 2.2, Z.z, OBJ.hp.hq ? 'HQ' : OBJ.hp.dz ? 'DZ' : 'HP', OBJ.hp.contested ? '#ffd040' : hex(objColor(OBJ.hp.owner)), 5); }
+    try { pingTick(1 / 60, add); } catch (e) {} try { ctfWpts(add); } catch (e) {}
     if (OBJ.sd && !OBJ.sd.mp && !OBJ.sd.bomb && OBJ.sd.attack === 0 && OBJ.sd.carrier !== 'me') { const c = sdCarrierPos(); if (c) add('bomb', c.x, (c.y || 0) + (OBJ.sd.drop ? 0.9 : 2.4), c.z, 'BOMB', '#ffb030', 0); } /* attackers see the bomb */
     if (OBJ.sd && OBJ.sd.sites) for (const st of OBJ.sd.sites) { const live = OBJ.sd.bomb && OBJ.sd.bomb.site === st.name; if (!OBJ.sd.bomb || live) add('s' + st.name, st.x, st.y + 1.6, st.z, st.name, live ? '#ff3030' : '#ffb030', 2.5); } }
   for (const id in WPT.els) if (!want[id]) { WPT.els[id].remove(); delete WPT.els[id]; }
@@ -5311,7 +5312,7 @@ function infPlayerThrow() { if (!infOn() || !player.infected || !player.alive) r
   const h = raycast(o, _f, 30, true, null, true), to = ent ? new V3(ent.pos.x + (ent.vel ? ent.vel.x : 0) * 0.15, ent.pos.y + 1.2, ent.pos.z + (ent.vel ? ent.vel.z : 0) * 0.15) : o.clone().addScaledVector(_f, Math.min(h.t, 30));
   infKnifeThrow(o.clone().addScaledVector(_f, 0.5).addScaledVector(_r, 0.2), to, 'player', ent); vm.kick = 0.5; return true; }
 /* ===== map & mode vote between bot matches (CoD lobby): two map/mode picks plus RANDOM, bots vote over a 15 s timer, then straight into the next match ===== */
-const VMN = { dz: 'DROP ZONE', oitc: 'ONE IN THE CHAMBER', crank: 'CRANKED', tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', gf: 'GUNFIGHT', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
+const VMN = { ctf: 'CAPTURE THE FLAG', dz: 'DROP ZONE', oitc: 'ONE IN THE CHAMBER', crank: 'CRANKED', tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', gf: 'GUNFIGHT', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
 let VOTE = { on: false };
 function voteOpts() { const cur = settings.map, mode = VMN[settings.botMode] ? settings.botMode : 'ffa', maps = liveMaps().filter(i => i !== cur).sort(() => Math.random() - 0.5);
   return [{ map: maps[0], mode }, { map: maps[1], mode: pick(VMODES.filter(m => m !== mode)) }, { rand: true }]; }
@@ -5427,6 +5428,61 @@ function oitcTick() { if (!oitcOn()) { const el = $('oitchud'); if (el && el.sty
   const pi = widx('pistol'); if (inv[pi]) inv[pi].res = 0; let el = $('oitchud'); if (!el) { el = document.createElement('div'); el.id = 'oitchud'; $('hud').appendChild(el); } el.style.display = '';
   const me = BD.stats[0], left = BD.stats.filter(s => s.lives > 0).length;
   setHTML(el, `<b>${'♥'.repeat(Math.max(0, me.lives || 0))}<s>${'♥'.repeat(Math.max(0, OITC_LIVES - (me.lives || 0)))}</s></b><span>${left} LEFT</span>`); }
+// ---- CAPTURE THE FLAG (CoD): each side's flag stands at its base. Run over the enemy flag to take it and carry it to your own flag to
+//      score — your flag has to be home. A carrier who dies drops it; it returns after 30 s or the moment a defender touches it.
+//      First to 3 captures. Bots split into attackers, escorts and defenders, and the carrier runs it home.
+const CTF_RET = 30;
+const ctfOn = () => !MP.active && game.mode === 'botdm' && BD.mode === 'ctf';
+function ctfMakeFlag(team) { const col = objColor(team), g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0x8a8a8a, metalness: 0.8, roughness: 0.4 })); pole.position.y = 1.3; g.add(pole);
+  const clothM = new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.9, emissive: col, emissiveIntensity: 0.25 }), cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.72, 10, 3), clothM); cloth.position.x = 0.6; const piv = new THREE.Group(); piv.position.y = 2.22; piv.add(cloth); g.add(piv);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), pole.material); tip.position.y = 2.64; g.add(tip); g.userData.cloth = piv; g.userData.mesh = cloth; return g; }
+function ctfInit() { const L = world.L, nav = world.nav, ts = L.teamSpawns || [[[L.bounds[0] + 8, 0]], [[L.bounds[2] - 8, 0]]], cen = a => a.reduce((s, p) => [s[0] + p[0] / a.length, s[1] + p[1] / a.length], [0, 0]), s = [cen(ts[0]), cen(ts[1])];
+  const flags = [0, 1].map(t => { const o = s[1 - t], f = 0.12; let x = lerp(s[t][0], o[0], f), z = lerp(s[t][1], o[1], f); const k = nav.nearestFree(x, z, 10); if (k >= 0) [x, z] = nav.center(k); const y = TH(x, z) + 0.02, home = new V3(x, y, z);
+    const base = new THREE.Group(); base.position.copy(home); const ringM = new THREE.MeshBasicMaterial({ color: objColor(t), transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }), ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.0, 40), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; base.add(ring);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.12, 16), new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.8 })); pad.position.y = 0.06; base.add(pad);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 14, 16, 1, true), new THREE.MeshBasicMaterial({ color: objColor(t), transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); beam.position.y = 7; base.add(beam); OBJ.group.add(base);
+    const g = ctfMakeFlag(t); g.position.copy(home); OBJ.group.add(g); return { team: t, home, base, g, pos: home.clone(), carrier: null, dropT: 0, home0: true }; });
+  OBJ.ctf = { flags, msgT: 0 }; }
+const ctfHome = F => !F.carrier && F.pos.distanceTo(F.home) < 0.5;
+const ctfTeam = c => (c === 'me' ? 0 : c.team);
+const ctfName = c => (c === 'me' ? 'YOU' : String(c.name || 'BOT').toUpperCase());
+function ctfReset(F) { F.carrier = null; F.dropT = 0; F.pos.copy(F.home); }
+function ctfTick(dt) { const C = OBJ.ctf; if (!C) return;
+  for (const F of C.flags) { const mine = F.team === 0;
+    if (F.carrier) { const c = F.carrier, alive = c === 'me' ? player.alive : !c.dead;
+      if (!alive) { const p = c === 'me' ? player.pos : c.pos; F.pos.set(p.x, TH(p.x, p.z) + 0.02, p.z); F.carrier = null; F.dropT = CTF_RET; showMsg(mine ? 'YOUR FLAG WAS DROPPED' : 'ENEMY FLAG DROPPED', '', 1.2); sfx.play(mine ? 'levelup' : 'wave'); }
+      else { const p = c === 'me' ? player.pos : c.pos; F.pos.set(p.x, p.y + (c === 'me' ? 0.2 : 0.9), p.z);
+        const own = C.flags[ctfTeam(c)]; if (ctfHome(own) && Math.hypot(p.x - own.home.x, p.z - own.home.z) < 2 && Math.abs(p.y - own.home.y) < 3) { /* captured */
+          const t = ctfTeam(c); BD.teamKills[t]++; ctfReset(F); showMsg(t === 0 ? 'FLAG CAPTURED' : 'ENEMY CAPTURED YOUR FLAG', `${ctfName(c)} · ${BD.teamKills[0]} – ${BD.teamKills[1]}`, 2); sfx.play(t === 0 ? 'levelup' : 'wave');
+          if (c === 'me') { try { gainXP(50, 'CAPTURE'); } catch (e) {} } checkBotEnd(); } } }
+    else { let toucher = null; if (player.alive && Math.hypot(player.pos.x - F.pos.x, player.pos.z - F.pos.z) < 1.6 && Math.abs(player.pos.y - F.pos.y) < 2.5) toucher = 'me';
+      if (!toucher) for (const e of enemies) if (!e.dead && e.bot && e.team >= 0 && Math.hypot(e.pos.x - F.pos.x, e.pos.z - F.pos.z) < 1.6 && Math.abs(e.pos.y - F.pos.y) < 2.5) { toucher = e; break; }
+      if (toucher) { const t = ctfTeam(toucher);
+        if (t !== F.team) { F.carrier = toucher; F.dropT = 0; showMsg(toucher === 'me' ? 'YOU HAVE THE ENEMY FLAG' : mine ? 'ENEMY HAS YOUR FLAG' : 'FRIENDLY HAS THE ENEMY FLAG', toucher === 'me' ? 'Bring it to your flag' : ctfName(toucher), 1.6); sfx.play(mine ? 'wave' : 'levelup'); if (toucher === 'me') { try { gainXP(10); } catch (e) {} } }
+        else if (!ctfHome(F)) { ctfReset(F); showMsg(mine ? 'FLAG RETURNED' : 'ENEMY FLAG RETURNED', ctfName(toucher), 1.2); sfx.play('switch'); if (toucher === 'me') { try { gainXP(10); } catch (e) {} } } }
+      if (F.dropT > 0 && !F.carrier) { F.dropT -= dt; if (F.dropT <= 0) { ctfReset(F); showMsg(mine ? 'YOUR FLAG RETURNED' : 'ENEMY FLAG RETURNED', '', 1); } } }
+    F.g.position.copy(F.pos); F.g.visible = !(F.carrier === 'me' && !thirdP()); const sc = F.carrier ? 0.6 : 1; F.g.scale.setScalar(sc); const cl = F.g.userData.cloth; cl.rotation.y = Math.sin(game.time * 1.7 + F.team) * 0.9; const pa = F.g.userData.mesh.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + 0.575; pa.setZ(i, Math.sin(x * 5 - game.time * 7) * 0.09 * x); } pa.needsUpdate = true; }
+  C.steerT = (C.steerT || 0) - dt; if (C.steerT <= 0) { C.steerT = 0.6; for (const F of C.flags) if (F.carrier && F.carrier !== 'me') { const e = F.carrier, h = C.flags[e.team].home; e.investigate = null; objGo(e, objSpot(h.x, h.y, h.z, 0, 1), 0); } } }
+function thirdP() { return settings.view === 'third'; }
+/* bot brains: carrier runs home (above); attackers go for the enemy flag (or escort a friendly carrier); defenders hold home;
+   everyone near hunts an enemy carrier or returns a dropped flag */
+function ctfSteer(e) { const C = OBJ.ctf; if (!C) return; const own = C.flags[e.team], foe = C.flags[1 - e.team]; if (foe.carrier === e) return;
+  if (!e.ctfRole) { const mates = enemies.filter(o => o.bot && o.team === e.team && o.ctfRole), nd = mates.filter(o => o.ctfRole === 'def').length; e.ctfRole = nd < Math.max(1, Math.round((mates.length + 1) * 0.3)) ? 'def' : Math.random() < 0.7 ? 'att' : 'esc'; }
+  const d = p => Math.hypot(p.x - e.pos.x, p.z - e.pos.z);
+  if (own.carrier) { const c = own.carrier, p = c === 'me' ? player.pos : c.pos; if (e.ctfRole !== 'def' || d(p) < 30) { e.investigate = p.clone(); e.repathT = 0; return; } }
+  if (!own.carrier && !ctfHome(own) && d(own.pos) < 40) { objGo(e, objSpot(own.pos.x, own.pos.y, own.pos.z, 0, 0.8), 0); return; }
+  if (e.ctfRole === 'def') { const onIt = e.roam && Math.hypot(e.roam.x - own.home.x, e.roam.z - own.home.z) < 10; if (!onIt || (!(e.holdT > 0) && Math.random() < 0.3)) objGo(e, objSpot(own.home.x, own.home.y, own.home.z, 3, 9), rand(6, 12), true); return; }
+  if (foe.carrier && foe.carrier !== 'me' && foe.carrier.team === e.team) { const p = foe.carrier.pos; objGo(e, objSpot(p.x, p.y, p.z, 2, 5), 0); return; } /* escort */
+  if (foe.carrier === 'me') { const p = player.pos; if (d(p) > 8) objGo(e, objSpot(p.x, p.y, p.z, 2, 6), 0); return; }
+  const p = foe.pos; if (!e.roam || Math.hypot(e.roam.x - p.x, e.roam.z - p.z) > 2.5) objGo(e, e.ctfRole === 'esc' ? objSpot(p.x, p.y, p.z, 4, 10) : objSpot(p.x, p.y, p.z, 0, 0.8), 0); }
+function ctfHud(h) { const C = OBJ.ctf; if (!C) return; const st = F => F.carrier ? (F.carrier === 'me' ? 'YOU HAVE IT' : 'TAKEN · ' + ctfName(F.carrier)) : ctfHome(F) ? 'HOME' : 'DROPPED · ' + Math.ceil(F.dropT);
+  const html = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px;border-color:#3fa7ff;color:#3fa7ff">YOUR FLAG · ${st(C.flags[0])}</span> <span class="of sd" style="width:auto;padding:0 10px;border-radius:8px;border-color:#ff5a5a;color:#ff5a5a">ENEMY FLAG · ${st(C.flags[1])}</span>`; if (h._h !== html) { h._h = html; h.innerHTML = html; } }
+function ctfWpts(add) { const C = OBJ.ctf; if (!C || !ctfOn()) return; const [own, foe] = C.flags;
+  if (foe.carrier === 'me') add('ctfcap', own.home.x, own.home.y + 2.4, own.home.z, ctfHome(own) ? 'CAPTURE' : 'FLAG AWAY', '#3fa7ff', 2);
+  else add('ctff1', foe.pos.x, foe.pos.y + (foe.carrier ? 1.6 : 2.9), foe.pos.z, foe.carrier ? 'ESCORT' : 'TAKE', '#ff5a5a', 0);
+  if (!ctfHome(own)) add('ctff0', own.pos.x, own.pos.y + (own.carrier ? 1.6 : 2.9), own.pos.z, own.carrier ? 'KILL' : 'RETURN', '#3fa7ff', 0); else if (foe.carrier !== 'me') add('ctff0', own.home.x, own.home.y + 2.9, own.home.z, 'DEFEND', '#3fa7ff', 2); }
+function ctfRadar(zone) { const C = OBJ.ctf; if (!C || !ctfOn()) return; for (const F of C.flags) zone(F.pos.x, F.pos.z, F.carrier ? 1.2 : 2, F.team === 0 ? '#3fa7ff' : '#ff5a5a', F.team === 0 ? 'F' : 'E', 0, '#fff'); }
 // ============================================================ PLAYER
 const player = {
   pos: new V3(), vel: new V3(), r: 0.33, h: 1.75, onGround: false, ground: null, stepSmooth: 0, yaw: 0, pitch: 0,
@@ -7892,7 +7948,8 @@ function drawRadar() {
       if (prog > 0) { g.strokeStyle = progCol; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, -Math.PI / 2 - player.yaw, -Math.PI / 2 - player.yaw + prog * 6.283); g.stroke(); }
       g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.restore(); label(x, y, t, col); };
     if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) zone(F.x, F.z, 4, F.contested ? '#ffd040' : hex(objColor(F.owner)), F.name, F.prog || 0, hex(objColor(F.cap)));
-    if (OBJ.hp && (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') && !(OBJ.hp.gap > 0)) { const H = OBJ.hp, Z = H.zones[H.i]; zone(Z.x, Z.z, 5, H.contested ? '#ffd040' : hex(objColor(H.owner)), H.hq ? 'HQ' : 'HP', 0, '#fff'); }
+    if (OBJ.hp && (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') && !(OBJ.hp.gap > 0)) { const H = OBJ.hp, Z = H.zones[H.i]; zone(Z.x, Z.z, 5, H.contested ? '#ffd040' : hex(objColor(H.owner)), H.hq ? 'HQ' : H.dz ? 'DZ' : 'HP', 0, '#fff'); }
+    try { ctfRadar(zone); } catch (e) {}
     if (OBJ.sd && OBJ.sd.sites) { const D = OBJ.sd; for (const st of D.sites) { const live = D.bomb && D.bomb.site === st.name; zone(st.x, st.z, 2.5, live ? '#ff3030' : '#ffb030', st.name, 0, '#fff'); }
       if (D.bomb && Math.sin(game.time * 10) > -0.2) { const [x, y] = pin(D.bomb.x, D.bomb.z); g.fillStyle = '#ff2020'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } }
     if (OBJ.tags && OBJ.tags.length) for (const T of OBJ.tags) { const p = T.g.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d * R > M) continue; g.fillStyle = hex(objColor(T.victimTeam)); g.save(); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(Math.PI / 4); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); }
@@ -10570,7 +10627,7 @@ function initUI() {
   $('play').onclick = () => deploy('SURVIVAL · ' + { easy: 'RECRUIT', normal: 'VETERAN', hard: 'ELITE' }[settings.difficulty], startGame);
   $('botMode').addEventListener('change', () => setTimeout(botOpts, 0));
   $('mpbtn').onclick = openMpScreen;
-  $('botbtn').onclick = () => deploy(settings.botMode === 'gun' ? 'GUN GAME' : settings.botMode === 'oitc' ? 'ONE IN THE CHAMBER · ' + settings.bots + ' BOTS' : settings.botMode === 'inf' ? 'INFECTED' : ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gf', 'crank', 'dz'].includes(settings.botMode) ? ({ dz: 'DROP ZONE', tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gf: 'GUNFIGHT', crank: 'CRANKED' }[settings.botMode]) + ' · ' + (settings.botMode === 'gf' ? '2 VS 2' : ((+settings.bots + 1) / 2) + ' VS ' + ((+settings.bots + 1) / 2)) : 'FREE-FOR-ALL · ' + (+settings.bots + 1) + ' PLAYERS', startBotMatch);
+  $('botbtn').onclick = () => deploy(settings.botMode === 'gun' ? 'GUN GAME' : settings.botMode === 'oitc' ? 'ONE IN THE CHAMBER · ' + settings.bots + ' BOTS' : settings.botMode === 'inf' ? 'INFECTED' : ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gf', 'crank', 'dz', 'ctf'].includes(settings.botMode) ? ({ ctf: 'CAPTURE THE FLAG', dz: 'DROP ZONE', tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gf: 'GUNFIGHT', crank: 'CRANKED' }[settings.botMode]) + ' · ' + (settings.botMode === 'gf' ? '2 VS 2' : ((+settings.bots + 1) / 2) + ' VS ' + ((+settings.bots + 1) / 2)) : 'FREE-FOR-ALL · ' + (+settings.bots + 1) + ' PLAYERS', startBotMatch);
   // ---- tabs
   const tabs = [...document.querySelectorAll('#mtabs button')];
   const showTab = name => { tabs.forEach(t => t.classList.toggle('on', t.dataset.tab === name)); document.querySelectorAll('.mtab').forEach(s => s.classList.toggle('on', s.dataset.tab === name));
@@ -10581,7 +10638,7 @@ function initUI() {
   customs(); $('psetBtn').onclick = () => pauseSettings(true); $('psetBack').onclick = () => pauseSettings(false);
   if (cloudCfg()) cloudInit();
   renderCareer(); renderRank(); mapInfo(); menuRefresh(); $('mclass').textContent = cls().name + ' · ' + WEAPONS[widx(getLO().primary)].short;
-  const botOpts = () => { const tdm = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'gf', 'crank', 'dz'].includes(settings.botMode), el = $('bots'), lim = $('botLimit'), cur = +settings.bots || (tdm ? 7 : 5);
+  const botOpts = () => { const tdm = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'gf', 'crank', 'dz', 'ctf'].includes(settings.botMode), el = $('bots'), lim = $('botLimit'), cur = +settings.bots || (tdm ? 7 : 5);
     el.innerHTML = (tdm ? [2, 3, 4, 5, 6].map(n => `<option value="${2 * n - 1}">${n} vs ${n}</option>`) : [4, 6, 8, 10, 12].map(n => `<option value="${n - 1}">${n} players</option>`)).join('');
     el.value = String(cur); if (el.selectedIndex < 0) { el.selectedIndex = 1; } settings.bots = +el.value;
     lim.innerHTML = (tdm ? [25, 50, 75, 100, 150] : [10, 20, 30, 50, 75]).map(n => `<option value="${n}">${n} kills</option>`).join(''); lim.value = String(tdm ? settings.botLimitT || 50 : settings.botLimitF || 30);
