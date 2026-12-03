@@ -3371,9 +3371,9 @@ function raycast(o, d, maxT, withEnemies, ignore, shoot) { // shoot: a bullet/bl
    bone-to-bone along the live animated skeleton (head sphere, neck, chest, waist, upper/fore arms, hands, thighs, shins, feet), so crouch,
    prone, lean, reload and death-pose all move the hitboxes with the body. The bone matrices are the ones last drawn, so you hit what was on
    your screen. Returns undefined (no skeleton: use the old boxes), null (missed) or { t, head }. */
-const HB_SEGS = [['Neck', 'Head', 0.075], ['LeftArm', 'LeftForeArm', 0.07], ['RightArm', 'RightForeArm', 0.07],
+const HB_SEGS = [['Neck', 'Head', 0.075], ['LeftArm', 'LeftForeArm', 0.085], ['RightArm', 'RightForeArm', 0.085],
   ['LeftForeArm', 'LeftHand', 0.052], ['RightForeArm', 'RightHand', 0.052], ['LeftShoulder', 'LeftArm', 0.075], ['RightShoulder', 'RightArm', 0.075],
-  ['LeftUpLeg', 'LeftLeg', 0.112], ['RightUpLeg', 'RightLeg', 0.112], ['LeftLeg', 'LeftFoot', 0.085], ['RightLeg', 'RightFoot', 0.085], ['LeftFoot', 'LeftToeBase', 0.055], ['RightFoot', 'RightToeBase', 0.055]];
+  ['LeftUpLeg', 'LeftLeg', 0.135], ['RightUpLeg', 'RightLeg', 0.135], ['LeftLeg', 'LeftFoot', 0.105], ['RightLeg', 'RightFoot', 0.105], ['LeftFoot', 'LeftToeBase', 0.055], ['RightFoot', 'RightToeBase', 0.055]];
 const _hbA = new V3(), _hbB = new V3(), _hbC = new V3(), _hbP = new V3(), _hbQ = new V3();
 /* the torso is chained through whichever spine bones the rig has (the troop rig has Spine + Spine2, Mixamo has Spine/1/2), starting from the
    pelvis = the midpoint of the thighs — the troop rig's 'Hips' bone sits ~0.35 m off the body, so it can't anchor anything */
@@ -3393,10 +3393,10 @@ function boneRayHit(e, o, d, maxT) { const B = e.bones; if (!B || !B.Hips || !B.
   { const ox = o.x - hp.x, oy = o.y - hp.y, oz = o.z - hp.z; if (ox * ox + oy * oy + oz * oz > 1.35 * 1.35 * s * s && raySphere(o, d, hp, 1.35 * s, maxT) < 0) return null; }
   let best = maxT, head = false, any = false;
   /* head: a sphere centred between the head bone and the top of the skull (helmet included) */
-  { const hb = bonePos(B.Head, _hbB), top = B.HeadTop_End ? bonePos(B.HeadTop_End, _hbC) : _hbC.copy(hb).add(new V3(0, 0.18 * s, 0)); const c = hb.lerp(top, B.HeadTop_End ? 0.45 : 0.55), t = raySphere(o, d, c, 0.145 * s, best); if (t >= 0) { best = t; head = true; any = true; } }
-  { let p0; if (B.LeftUpLeg && B.RightUpLeg) { const l = bonePos(B.LeftUpLeg, _hbB), r = bonePos(B.RightUpLeg, _hbC); const t = rayCapsule(o, d, l, r, 0.15 * s, best); if (t >= 0) { best = t; head = false; any = true; } p0 = _hbP.copy(l).add(r).multiplyScalar(0.5); } else p0 = _hbP.copy(hp);
+  { const hb = bonePos(B.Head, _hbB), top = B.HeadTop_End ? bonePos(B.HeadTop_End, _hbC) : _hbC.copy(hb).add(new V3(0, 0.18 * s, 0)); const c = hb.lerp(top, B.HeadTop_End ? 0.5 : 0.62), t = raySphere(o, d, c, 0.17 * s, best); /* #164 helmet top and brim */ if (t >= 0) { best = t; head = true; any = true; } }
+  { let p0; if (B.LeftUpLeg && B.RightUpLeg) { const l = bonePos(B.LeftUpLeg, _hbB), r = bonePos(B.RightUpLeg, _hbC); const t = rayCapsule(o, d, l, r, 0.18 * s, best); if (t >= 0) { best = t; head = false; any = true; } p0 = _hbP.copy(l).add(r).multiplyScalar(0.5); } else p0 = _hbP.copy(hp);
     for (const [nb, r] of HB_TORSO) { const bb = B[nb]; if (!bb) continue; const q = bonePos(bb, _hbQ), t = rayCapsule(o, d, p0, q, r * s, best); if (t >= 0) { best = t; head = false; any = true; } p0.copy(q); }
-    for (const f of [B.LeftFoot, B.RightFoot]) if (f) { const t = raySphere(o, d, bonePos(f, _hbB), 0.085 * s, best); if (t >= 0) { best = t; head = false; any = true; } } }
+    for (const f of [B.LeftFoot, B.RightFoot]) if (f) { const t = raySphere(o, d, bonePos(f, _hbB), 0.12 * s, best); if (t >= 0) { best = t; head = false; any = true; } } }
   for (const [na, nb, r] of HB_SEGS) { const ba = B[na], bb = B[nb]; if (!ba || !bb) continue; const t = rayCapsule(o, d, bonePos(ba, _hbB), bonePos(bb, _hbC), r * s, best); if (t >= 0 && t < best) { best = t; head = false; any = true; } }
   return any ? { t: best, head } : null; }
 /* #163: a hidden collision box that stands in for a prop model (market stall, cart, palm/oak trunk, pallet...) is only as solid as the model:
