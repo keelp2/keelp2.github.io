@@ -696,6 +696,9 @@ function makeGun(w) {
   const m = buildGun(w.id, settings.att[w.id] || {}, true); try { applyCamo(m.g, w.id); } catch (e) {}
   if (!w.melee) w.adsPos[1] = -m.sightY; // align the actual sights with the screen centre
   m.g.traverse(o => { if (o.isMesh) o.renderOrder = 1; });
+  if (w.akimbo) { const t = buildGun(w.id, settings.att[w.id] || {}, true); try { applyCamo(t.g, w.id); } catch (e) {} t.g.traverse(o => { if (o.isMesh) o.renderOrder = 1; });
+    t.g.scale.x = -1; t.g.position.set(-2 * w.hip[0], 0.01, 0.02); m.g.add(t.g); m.twin = t; /* the mirrored copy is the left-hand gun; each rig lets its spare arm hang out of shot */
+    for (const q of [m, t]) if (q.arms) q.arms.cfg = Object.assign({}, q.arms.cfg || {}, { wL: [-0.05, -0.75, 0.35], sL: [-0.3, -0.7, 0.35] }); }
   m.g.visible = false; vmRoot.add(m.g); return m;
 }
 // spent casings in view-model space
@@ -732,21 +735,23 @@ function applyCamo(g, id) { const cid = (settings.camo || {})[id], C = CAMOS.fin
   g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.material || arm.has(o.material) || (o.material.transparent && o.material.opacity < 0.9) || o.material.blending === THREE.AdditiveBlending || o.userData.optic || (o.parent && o.parent.userData.hand)) return;
     let m = done.get(o.material); if (!m) { m = o.material.clone(); const lum = m.color ? (m.color.r + m.color.g + m.color.b) / 3 : 0.5; m.map = null; /* the camo coats the gun: drop the colour texture, keep its normal/roughness detail */
       if (C.gold) { m.color = new THREE.Color(0xd4a634); m.metalness = 0.95; m.roughness = 0.28; } else { m.color = new THREE.Color(C.tint).multiplyScalar(0.55 + Math.min(0.45, lum)); if (m.metalness > 0.6) m.metalness = 0.35; } m.needsUpdate = true; done.set(o.material, m); } o.material = m; }); }
+ATT_OPTS.optic.pistol = ['iron', 'akimbo']; ATT_OPTS.optic.revolver = ['iron', 'akimbo']; /* pistols: a second gun instead of a sight */
 // newer guns share a base model, so they share its attachment options (minus what makes no sense, e.g. a double barrel's mag)
 for (const [id, base, noMag] of [['grau', 'rifle'], ['krig', 'ak'], ['burst', 'rifle'], ['blackout', 'rifle'], ['mp5', 'smg'], ['p90', 'smg'], ['mini', 'smg'], ['mg', 'lmg'], ['rpk', 'lmg'], ['db', 'shotgun', 1], ['slug', 'shotgun', 1], ['semi', 'dmr'], ['bolt', 'sniper'], ['deagle', 'pistol'], ['lever', 'shotgun', 1]]) {
   if (ATT_OPTS.optic[base]) ATT_OPTS.optic[id] = ATT_OPTS.optic[base].slice(); if (ATT_OPTS.muzzle[base] || id === 'lever' || id === 'slug') ATT_OPTS.muzzle[id] = 1; if (ATT_OPTS.mag[base] && !noMag) ATT_OPTS.mag[id] = 1; }
 const attCode = a => a ? [a.optic, a.muzzle, a.mag].map(x => x || '').join('|') : '';
 const attDecode = c => { const [optic, muzzle, mag] = String(c).slice(0, 40).split('|'), o = {}; if (ATT_NAMES[optic]) o.optic = optic; if (ATT_NAMES[muzzle]) o.muzzle = muzzle; if (ATT_NAMES[mag]) o.mag = mag; return o; };
-const ATT_NAMES = { iron: 'Iron sights', reddot: 'Red dot', holo: 'Holographic', acog: '3× optic', none: 'Standard', supp: 'Suppressor', comp: 'Compensator', std: 'Standard mag', ext: 'Extended mag' };
+const ATT_NAMES = { akimbo: 'Akimbo', iron: 'Iron sights', reddot: 'Red dot', holo: 'Holographic', acog: '3× optic', none: 'Standard', supp: 'Suppressor', comp: 'Compensator', std: 'Standard mag', ext: 'Extended mag' };
 function applyAttachments(w) {
-  if (!w.base) w.base = { mag: w.mag, reload: w.reload, zoom: w.zoom, adsSpeed: w.adsSpeed, kick: w.kick, kickYaw: w.kickYaw, range: w.range.slice(), scope: !!w.scope, vkick: w.vkick || 1 };
+  if (!w.base) w.base = { rpm: w.rpm, mag: w.mag, reload: w.reload, zoom: w.zoom, adsSpeed: w.adsSpeed, kick: w.kick, kickYaw: w.kickYaw, range: w.range.slice(), scope: !!w.scope, vkick: w.vkick || 1 };
   const B = w.base, a = settings.att[w.id] || {};
-  Object.assign(w, { mag: B.mag, reload: B.reload, zoom: B.zoom, adsSpeed: B.adsSpeed, kick: B.kick, kickYaw: B.kickYaw, range: B.range.slice(), scope: B.scope, vkick: B.vkick, supp: false, comp: false, scopeStyle: B.scope ? 'scope' : '' });
+  Object.assign(w, { rpm: B.rpm, akimbo: false, mag: B.mag, reload: B.reload, zoom: B.zoom, adsSpeed: B.adsSpeed, kick: B.kick, kickYaw: B.kickYaw, range: B.range.slice(), scope: B.scope, vkick: B.vkick, supp: false, comp: false, scopeStyle: B.scope ? 'scope' : '' });
   if (w.melee) return;
   if (a.optic === 'reddot') w.zoom *= 1.05; else if (a.optic === 'holo') w.zoom *= 1.03; else if (a.optic === 'acog') { w.zoom = 2.6; w.scope = true; w.scopeStyle = 'acog'; w.adsSpeed *= 0.8; } else if (!B.scope) w.adsSpeed *= 1.1;
   if (a.muzzle === 'supp') { w.supp = true; w.range[0] *= 0.9; w.range[1] *= 0.9; w.kick *= 0.95; }
   if (a.muzzle === 'comp') { w.comp = true; w.kick *= 0.78; w.kickYaw *= 0.82; w.vkick *= 0.85; }
   if (a.mag === 'ext') { w.mag = Math.round(B.mag * 1.5); w.reload *= 1.15; w.adsSpeed *= 0.92; }
+  if (a.optic === 'akimbo' && w.cat === 'PISTOL') { w.akimbo = true; w.mag *= 2; w.rpm = Math.round(B.rpm * 1.6); w.reload *= 1.4; } /* AKIMBO: two guns, alternate fire, no aiming down sights */
 }
 
 

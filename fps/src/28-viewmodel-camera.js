@@ -144,9 +144,9 @@ function updateCamera(dt) {
     { const st = rlStyle(w), rk = (st === 'ak' ? 0.32 : st === 'bullpup' ? 0.12 : st === 'pistol' ? 0 : 0.06) * (wst.reloading ? Math.min(1, my * 1.6) : 0); /* the new mag goes in at an angle and rocks home about its front lip */
       if (!m.magTop) m.magTop = new V3();
       m.mag.rotation.x = rk; const T = m.magTop, c = Math.cos(rk), s = Math.sin(rk); m.mag.position.y += T.y - (T.y * c - T.z * s); m.mag.position.z = T.z - (T.y * s + T.z * c); } }
-  reloadHand(m, w, dt); if (m.arms) armsPose(m); tickDroppedMags(dt);
+  reloadHand(m, w, dt); if (m.arms) armsPose(m); if (m.twin && m.twin.arms) armsPose(m.twin); tickDroppedMags(dt);
   updateCasings(dt);
-  vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.flame) m.flame.visible = false; }
+  vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.twin) m.twin.flash.visible = false; if (m.flame) m.flame.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);
   m.g.visible = !(w.scope && w.scopeStyle !== 'acog' && !pipOn && a > 0.92); /* a 3× optic never blacks out the screen like a sniper scope: without the lens render you look through the sight body */ if (m.pip) for (const o of m.pip) o.visible = pipOn && a > 0.05;
   vmCam.fov = 60; updateNadeVM(dt); vmLightTick(dt);

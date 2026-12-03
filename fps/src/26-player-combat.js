@@ -67,7 +67,7 @@ function switchTo(i) {
   if (ng.on && ng.throwT <= 0) { if (ng.cook >= 0) { ng.cook = -1; showHint('THROW CANCELLED', '#ffcf6b'); } nadeExit(); if (i === wst.cur) { sfx.play('switch'); return; } } else if (ng.on) return; // switching cancels a held throw
   if (i === wst.cur || !carry.includes(i) || !player.alive) return;
   wst.last = wst.cur; wst.cur = i; wst.switchT = WEAPONS[i].swap * (hasPerk('amped') ? 0.55 : 1) * crankFast(); wst.reloading = false; wst.reloadT = 0; wst.consec = 0;
-  vmModels.forEach((m, k) => { m.g.visible = k === i; m.flash.visible = false; });
+  vmModels.forEach((m, k) => { m.g.visible = k === i; m.flash.visible = false; if (m.twin) m.twin.flash.visible = false; });
   sfx.play('switch');
 }
 function startReload() {
@@ -177,7 +177,7 @@ function fire() {
   wst.bloom = Math.min(w.maxBloom, wst.bloom + w.bloom);
   wst.fireCD += 60 / (w.burst ? w.burstRpm : w.rpm);
   if (w.id === 'shotgun') { wst.pumpT = 0.45; setTimeout(() => sfx.play('pump', { vol: 0.8 }), 280); }
-  const m = vmModels[wst.cur]; m.flash.visible = true; m.flash.material.rotation = Math.random() * 6; const fs = w.id === 'shotgun' || w.id === 'revolver' ? 0.32 : w.id === 'pistol' || w.id === 'smg' ? 0.18 : 0.24; m.flash.scale.set(fs, fs, fs);
+  const m0 = vmModels[wst.cur], m = m0.twin && (wst.akAlt = !wst.akAlt) ? m0.twin : m0; m.flash.visible = true; m.flash.material.rotation = Math.random() * 6; const fs = w.id === 'shotgun' || w.id === 'revolver' ? 0.32 : w.id === 'pistol' || w.id === 'smg' ? 0.18 : 0.24; m.flash.scale.set(fs, fs, fs);
   vm.flashT = 0.045; muzzleLight.position.copy(muzzleW); muzzleLight.intensity = w.supp ? 6 : 25;
   if (m.flame) { m.flame.visible = !w.supp; const L = (w.id === 'shotgun' ? 0.3 : w.cat === 'PISTOL' || w.cat === 'SMG' ? 0.15 : w.cat === 'SNIPER' || w.cat === 'LMG' ? 0.26 : 0.2) * rand(0.7, 1.3) * (w.comp ? 0.7 : 1); m.flame.scale.set(L * rand(0.8, 1.2), L, 1); m.flame.children[0].scale.set(L, 1, 1); m.flame.rotation.z = Math.random() * Math.PI; }
   if (w.supp) m.flash.scale.multiplyScalar(0.35);
@@ -208,7 +208,7 @@ function updateWeapon(dt) {
         const h1 = raycast(lo, f, 0.9, false), h2 = raycast(hi, f, 1.3, false); P.mounted = h1.t < 0.9 && h2.t >= 1.3; }
       if (P.mounted && !was) { sfx.play('mtap', { vol: 0.5 }); showHint('MOUNTED', '#cfd8e0'); } } }
   const adsWanted = !w.melee && wst.boltT <= 0.2 && (settings.adsToggle ? wst.adsOn : mouseR) && !player.sprinting && wst.switchT <= 0 && !(wst.reloading && !w.shell) && player.alive;
-  wst.ads = damp(wst.ads, adsWanted ? 1 : 0, w.adsSpeed * 1.4, dt);
+  wst.ads = damp(wst.ads, adsWanted && !w.akimbo ? 1 : 0, w.adsSpeed * 1.4, dt);
   if (wst.ads < 0.01 && !adsWanted) wst.ads = 0;
   if (w.melee) { if (mouseL && player.alive && wst.switchT <= 0 && wst.swingT <= 0 && !wst.quick) meleeSwing(); if (!mouseL) wst.held = false; return; }
   if (w.burst && wst.burstLeft > 0) { // the rest of a 3-round burst fires on its own
