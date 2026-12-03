@@ -147,7 +147,7 @@ function hostRecv(from, d) {
     MP.players[from] = { name: cleanName(d.name), tag: cleanTag(d.tag), cls: CLASSES[d.cls] ? d.cls : 'assault', kills: 0, deaths: 0, color: MP.nextColor++ % PCOLORS.length };
     broadcastLobby(); sfx.play('pickup'); return;
   }
-  if (d.t === 'info') { const p = MP.players[from]; if (p) { p.name = cleanName(d.name); if (d.tag !== undefined) p.tag = cleanTag(d.tag); p.cls = CLASSES[d.cls] ? d.cls : p.cls; broadcastLobby(); } return; }
+  if (d.t === 'info') { const p = MP.players[from]; if (p) { p.name = cleanName(d.name); if (d.tag !== undefined) p.tag = cleanTag(d.tag); p.cls = CLASSES[d.cls] ? d.cls : p.cls; if (CARDS.some(c => c.id === d.card)) p.card = d.card; broadcastLobby(); } return; }
   if (!MP.players[from]) return;
   d.id = from;
   if (d.t === 'po') { const rtt = performance.now() - num(d.c, 0); if (rtt >= 0 && rtt < 5000) { const p = MP.players[from]; p.ping = p.ping ? lerp(p.ping, rtt, 0.3) : rtt; } return; }
@@ -522,7 +522,7 @@ function mpDie() {
   netSend({ t: 'die', by, head: MP.lastHead, w: by === MP.myId ? '' : MP.lastWeapon || '' });
   killFeed(by === MP.myId ? null : pname(by), null, wShort(by === MP.myId ? '' : MP.lastWeapon || ''), !!MP.lastHead && by !== MP.myId, pname(MP.myId), null, true); /* your own death in your feed (the message goes to everyone else, not back to you) */
   if (by === MP.myId) showMsg('ELIMINATED', 'Respawning…', 3); else { const ke = enemies.find(e => e.netId === by), R = remotes.get(by), kp = ke ? ke.pos : R && (R.pos || (R.group && R.group.position)), W = WEAPONS.find(x => x.id === MP.lastWeapon);
-    killedByCard({ name: pname(by), color: '#ff7a7a', weapon: W ? W.name : wShort(MP.lastWeapon || ''), dist: kp ? kp.distanceTo(player.pos) : undefined, head: !!MP.lastHead, hp: ke ? ke.hp : undefined, maxHp: ke ? ke.maxHp : undefined }); }
+    killedByCard({ name: pname(by), card: MP.players[by] && CARDS.some(c => c.id === MP.players[by].card) ? MP.players[by].card : 'recruit', color: '#ff7a7a', weapon: W ? W.name : wShort(MP.lastWeapon || ''), dist: kp ? kp.distanceTo(player.pos) : undefined, head: !!MP.lastHead, hp: ke ? ke.hp : undefined, maxHp: ke ? ke.maxHp : undefined }); }
   if (by !== MP.myId) { const ke = enemies.find(e => e.netId === by); potgKillcam(ke ? ke._pid : 'r' + by); }
 }
 // ---- lobby UI
@@ -637,8 +637,8 @@ function renderOnline() {
 }
 function sendInfo() {
   if (!MP.peer) return;
-  if (MP.isHost) { const p = MP.players[MP.myId]; if (p) { p.name = cleanName(settings.name); p.tag = PROFILE.tag; p.cls = settings.cls; broadcastLobby(); } }
-  else if (MP.host && MP.host.open) MP.host.send({ t: 'info', name: settings.name, tag: PROFILE.tag, cls: settings.cls });
+  if (MP.isHost) { const p = MP.players[MP.myId]; if (p) { p.name = cleanName(settings.name); p.tag = PROFILE.tag; p.cls = settings.cls; p.card = myCard(); broadcastLobby(); } }
+  else if (MP.host && MP.host.open) MP.host.send({ t: 'info', name: settings.name, tag: PROFILE.tag, cls: settings.cls, card: myCard() });
 }
 
 /* ---- text chat (online, CoD PC style): Enter opens it in a match, Enter sends, Esc cancels; Tab while typing toggles ALL / TEAM (team modes).

@@ -85,7 +85,7 @@ function killedByCard(o) {
   let el = $('kbcard'); if (!el) { el = document.createElement('div'); el.id = 'kbcard'; $('hud').appendChild(el); }
   if (!o) { el.classList.remove('on'); return; }
   const hp = o.hp !== undefined && o.maxHp ? clamp(o.hp / o.maxHp, 0, 1) : null;
-  el.innerHTML = `<small>KILLED BY${o.nemesis ? ' <em>NEMESIS</em>' : ''}</small><b${o.color ? ` style="color:${o.color}"` : ''}>${esc(String(o.name || 'UNKNOWN').toUpperCase())}</b>`
+  el.innerHTML = `<small>KILLED BY${o.nemesis ? ' <em>NEMESIS</em>' : ''}</small>` + (o.card ? cardHTML(o.card, String(o.name || 'UNKNOWN').toUpperCase(), o.title || '', o.lvl || 0, 'kb') : `<b${o.color ? ` style="color:${o.color}"` : ''}>${esc(String(o.name || 'UNKNOWN').toUpperCase())}</b>`)
     + `<div class="kbw"><span>${esc(o.weapon || '')}</span>${o.head ? '<i>HEADSHOT</i>' : ''}${o.dist !== undefined ? `<u>${Math.round(o.dist)} m</u>` : ''}</div>`
     + (hp !== null ? `<div class="kbhp"><span>HEALTH LEFT</span><div><p style="width:${(hp * 100).toFixed(0)}%"></p></div></div>` : '');
   el.classList.add('on'); hud.kbT = 0;

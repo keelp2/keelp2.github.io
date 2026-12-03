@@ -27,7 +27,7 @@ function chToday() { // the day's three challenges (seeded by the date, so they'
 function chEvent(e) { // e: { kill, head, cat, slide, ads, air, melee, nade, streak } or { match, result }
   try { const C = STATS.ch && STATS.ch.day === chDay() ? STATS.ch : (chToday(), STATS.ch);
     for (const c of chToday()) { if (c.done || !c.k(e)) continue; const p = C.p[c.id] = Math.min(c.n, (C.p[c.id] || 0) + 1);
-      if (p >= c.n) { C.done[c.id] = 1; const go = () => { showMsg('CHALLENGE COMPLETE', c.t.toUpperCase() + ' · +' + c.xp + ' XP', 2.6); sfx.play('levelup'); };
+      if (p >= c.n) { C.done[c.id] = 1; STATS.chDone = (STATS.chDone | 0) + 1; const go = () => { showMsg('CHALLENGE COMPLETE', c.t.toUpperCase() + ' · +' + c.xp + ' XP', 2.6); sfx.play('levelup'); };
         if (game.state === 'play') setTimeout(go, e.kill ? 900 : 0); gainXP(c.xp, 'CHALLENGE'); } }
   } catch (err) {} }
 function chKill(head) { const w = WEAPONS[wst.cur] || {}, P = player;

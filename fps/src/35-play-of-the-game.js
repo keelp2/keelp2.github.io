@@ -130,7 +130,7 @@ function endPotg() {
 function startOutro(res, why, done) {
   if (game.state === 'paused') { game.state = 'play'; showScreen(null); }
   game.outro = { t: 0, res, done, from: null }; mouseL = mouseR = false; for (const k in keys) keys[k] = false; nadeExit && nadeExit();
-  $('outroTitle').textContent = res === 'win' ? 'VICTORY' : res === 'draw' ? 'DRAW' : 'DEFEAT'; $('outroWhy').textContent = why || ''; $('outroov').className = 'on ' + res;
+  $('outroTitle').textContent = res === 'win' ? 'VICTORY' : res === 'draw' ? 'DRAW' : 'DEFEAT'; $('outroWhy').textContent = why || ''; $('outroCard').innerHTML = cardHTML(myCard(), cleanName(settings.name).toUpperCase(), '#' + PROFILE.tag, lvlOf(STATS.xp).l); $('outroov').className = 'on ' + res;
   music.stop(); setTimeout(() => music.play(res === 'win' ? 'win' : 'lose'), 250); try { voMatch(res === 'win' ? 'win' : res === 'draw' ? '' : 'loss'); } catch (e) {} sfx.play('cdhit', { vol: res === 'win' ? 1 : 0.7 }); rumble(0.5, 0.5, 400);
 }
 function cutFade(v, ease) { const f = $('cutfade'); if (!f) return; f.style.transition = ease ? 'opacity .5s ease-out' : 'none'; f.style.opacity = v; }
