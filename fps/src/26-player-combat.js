@@ -108,8 +108,8 @@ function currentSpread(w) {
   const sp = Math.hypot(player.vel.x, player.vel.z);
   const firstShot = !w.pellets && wst.sinceShot > 0.32 && !(w.scope && wst.ads < 0.5) ? 0.35 : 1; // tap-firing is rewarded
   const ea = w.scope ? smooth(0.5, 0.78, wst.ads) : wst.ads; /* CoD quick-scope: a scoped rifle is dead-on once the scope is (nearly) up, not only at 100% */
-  let s = (w.spread * firstShot + wst.bloom) * lerp(1, w.ads, ea) * shAim();
-  s += w.move * clamp(sp / 6, 0, 1.4) * lerp(1, w.scope ? 0.08 : 0.5, ea); /* moving while scoped costs sway, not a cone of misses */
+  let s = (w.spread * firstShot + wst.bloom * lerp(1, 0.2, ea)) * lerp(1, w.ads, ea) * shAim(); /* CoD: aimed rounds go where the sights point — sustained fire climbs (view recoil), it doesn't spray a random cone */
+  s += w.move * clamp(sp / 6, 0, 1.4) * lerp(1, w.scope ? 0.08 : 0.12, ea); /* moving while scoped costs sway, not a cone of misses */
   if (!player.onGround) s += w.air;
   if (player.crouch > 0.5 && player.onGround && !player.sliding) s *= 0.75;
   return s * gasAim(); /* coughing in gas */
