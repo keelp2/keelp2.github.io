@@ -11309,8 +11309,8 @@ function actSrc(o) { if (o._acForce) return o._acForce; if (isAvatar(o)) return 
   if (o.acBits !== undefined) return [o.acBits | 0, o.acAds || 0]; /* replay ghosts */
   return null; }
 const _acV = new V3(), _acW = new V3(), _acF = new V3(), _acR = new V3(), _acP = new V3();
-function tabletMesh() { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.19, 0.018), new THREE.MeshStandardMaterial({ color: 0x23272a, roughness: 0.6, metalness: 0.3 }));
-  const s = new THREE.Mesh(new THREE.PlaneGeometry(0.235, 0.155), new THREE.MeshBasicMaterial({ color: 0x3fae6a })); g.add(b, s); s.position.z = -0.0095; s.rotation.y = Math.PI; g.userData.noRec = true; return g; }
+function tabletMesh() { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.23, 0.022), new THREE.MeshStandardMaterial({ color: 0x4a5048, roughness: 0.55, metalness: 0.3 }));
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.19), new THREE.MeshBasicMaterial({ color: 0x7dffa8, toneMapped: false })); g.add(b, s); s.position.z = -0.0095; s.rotation.y = Math.PI; g.userData.noRec = true; return g; }
 /* called at the top of animChar: undo last frame's offsets, update the action weights and phases, kneel when needed */
 function charActBegin(o, dt) { const g = o.gunHolder;
   if (o._acB && g) { g.position.copy(o._acB[0]); g.rotation.copy(o._acB[1]); g.visible = true; } o._acB = null;
@@ -11344,7 +11344,7 @@ function charActPost(o, dt) { const K = o._ak, g = o.gunHolder; if (!o._acOn || 
   const s = o.rsign || 1, L = (x, y, z, v = _acV) => o.inner.localToWorld(v.set(x * s, y, z)), yaw = o.group.rotation.y;
   _acF.set(Math.sin(yaw), 0, Math.cos(yaw)); _acR.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(s); const pole = _acP.set(0, -1, 0).addScaledVector(_acR, -0.8);
   const fore = o.gun && o.gun.forePt ? o.gun.forePt.getWorldPosition(_acW).clone() : null, blend = (t, w) => { if (!fore) return t; return fore.clone().lerp(t, w); };
-  if (K.tb > 0.5 && o._tab) { o._tab.updateMatrixWorld(true); const l = o._tab.localToWorld(new V3(-0.12, -0.02, -0.01)), r = o._tab.localToWorld(new V3(0.12, -0.02, -0.01)); ikArm(o, 'Left', s > 0 ? l : r, pole); ikArm(o, 'Right', s > 0 ? r : l, _acP.clone().set(0, -1, 0).addScaledVector(_acR, 0.8)); return; }
+  if (K.tb > 0.5 && o._tab) { o._tab.updateMatrixWorld(true); const l = o._tab.localToWorld(new V3(-0.15, -0.03, -0.012)), r = o._tab.localToWorld(new V3(0.15, -0.03, -0.012)); ikArm(o, 'Left', s > 0 ? l : r, pole); ikArm(o, 'Right', s > 0 ? r : l, _acP.clone().set(0, -1, 0).addScaledVector(_acR, 0.8)); return; }
   if (K.kn > 0.3) { ikArm(o, 'Left', blend(L(-0.05, 0.42 + Math.sin(K.clk * 9) * 0.03, 0.48).clone(), K.kn), pole); return; } /* working the keypad / on a teammate */
   if (K.th > 0.05) { const q = K.thP, wind = L(-0.22, 1.62, -0.22).clone(), rel = L(-0.05, 1.55, 0.6).clone(), end = L(-0.1, 1.1, 0.32).clone();
     const t = q <= 0.45 ? (fore || end).clone().lerp(wind, smooth(0, 0.45, q)) : q < 0.75 ? wind.lerp(rel, smooth(0.45, 0.75, q)) : rel.lerp(end, smooth(0.75, 1, q)); ikArm(o, 'Left', blend(t, K.th), pole); return; }
