@@ -181,7 +181,7 @@ class Enemy {
       if (this.deadT > 4) { world.group.remove(this.group); if (this.glint) world.group.remove(this.glint); if (this.laser) world.group.remove(this.laser); return false; }
       return true;
     }
-    if (this.shieldW) this.shieldSwap(dt); oitcBotTick(this);
+    if (this.shieldW) this.shieldSwap(dt); oitcBotTick(this); aonBotTick(this);
     if (this.lsT > 0) { this.lsT -= dt; this.wantCrouch = 1; if (this.lsT <= 0 && !this.dead) { this.hp = 0; this.die(false, false, this.lsBy || null); return true; } }
     const T = this.T, W = this.W;
     if (this.spawnT > 0) { this.spawnT -= dt; this.group.scale.set(1, clamp(1 - this.spawnT / 0.5, 0.05, 1), 1); }
@@ -340,7 +340,7 @@ class Enemy {
     else if (!sh && (!t || d < 7 || (!this.visible && this.lostT > 3))) this.swapTo(true); }
   swapTo(shield) { if (!shield) this.shieldMag = this.mag; else this.sideMag = this.mag; this.W = shield ? this.shieldW : this.sideW; this.mag = shield ? this.W.mag : (this.sideMag != null ? this.sideMag : this.W.mag); this.reloadT = 0; this.fireT = Math.max(this.fireT || 0, 0.45); this.T.rush = shield; this.swapCD = 1.6;
     try { setCharWeapon(this, this.W.id); charBackShield(this, !shield); } catch (e) {} if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 25) sfx.play('switch', spatial(this.pos)); }
-  startReload() { if (oitcOn()) return; if (this.reloadT > 0 || this.mag >= this.W.mag) return; if (Math.random() < 0.45) callout('reload', this.pos, this.vpitch); this.reloadT = this.W.reload * rand(1.0, 1.25) * (this.W.shell ? 3 : 1); if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 18) sfx.play('magout', spatial(this.pos)); }
+  startReload() { if (oitcOn() || aonOn()) return; if (this.reloadT > 0 || this.mag >= this.W.mag) return; if (Math.random() < 0.45) callout('reload', this.pos, this.vpitch); this.reloadT = this.W.reload * rand(1.0, 1.25) * (this.W.shell ? 3 : 1); if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 18) sfx.play('magout', spatial(this.pos)); }
   throwKnife(t) { const tp = t.pos || t, from = this.eye(new V3()), aim = new V3(tp.x, tp.y + (t.h || 1.75) * 0.6, tp.z).sub(from), d = aim.length(); aim.normalize().multiplyScalar(30); aim.y += G * 0.35 * (d / 30) * 0.5; /* lead the slight drop */
     this.grenades--; this.nadeCD = rand(6, 10); const nm = nadeMesh('tknife'); nm.g.position.copy(from); fx.add(nm.g); grenades.push({ pos: from, vel: aim, mesh: nm.g, em: null, t: 25, owner: this, kind: 'tknife' });
     if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) sfx.play('swing', Object.assign({ vol: 0.7 }, spatial(this.pos))); }

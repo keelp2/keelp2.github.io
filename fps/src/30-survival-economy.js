@@ -6,7 +6,7 @@ const ARMORY = {
   support: { name: 'AIR SUPPORT', col: 0xff5a5a, items: () => [['air', 'Precision airstrike', 2500, 'Stored · Z / D-pad right opens the tablet: pick the spot, click / RT'], ['air3', 'Carpet bombing run', 4500, 'Stored · tablet: place and rotate the bombing run'], ['pred', 'Predator missile', 3200, 'Stored · Z / D-pad right: fly it down yourself'], ['heli', 'Attack helicopter', 6500, 'Stored · a gunship hunts for 45 s']] },
 };
 const survOn = () => game.mode === 'survival' && world && SURV.stations.length;
-const eqKind = slot => (typeof gfOn === 'function' && gfOn() && OBJ.gf && OBJ.gf.lo && OBJ.gf.lo[slot === 'lethal' ? 'l' : 't']) || (game.mode === 'survival' && SURV.eq[slot]) || getLO()[slot];
+const eqKind = slot => (slot === 'lethal' && aonOn() && 'tknife') || (typeof gfOn === 'function' && gfOn() && OBJ.gf && OBJ.gf.lo && OBJ.gf.lo[slot === 'lethal' ? 'l' : 't']) || (game.mode === 'survival' && SURV.eq[slot]) || getLO()[slot];
 // HUD equipment icons (white silhouettes, CoD style)
 const EQ_ICON = { tknife: '<svg viewBox="0 0 24 24" fill="#eee"><path d="M3 21l2-4 9-9 4-5 2 1-3 6-9 9z"/><path d="M2.5 18.5l3 3" stroke="#eee" stroke-width="2"/></svg>', frag: '<svg viewBox="0 0 24 24" fill="#eee"><ellipse cx="12" cy="14.5" rx="6.5" ry="7.5"/><rect x="9.5" y="3.5" width="5" height="4" rx="1"/><path d="M14 4.5h3.5l2 6-1.2.4L16.6 6H14z"/><circle cx="7" cy="5" r="2" fill="none" stroke="#eee" stroke-width="1.3"/></svg>',
   semtex: '<svg viewBox="0 0 24 24" fill="#eee"><rect x="4" y="8" width="16" height="11" rx="1.5"/><rect x="10" y="4" width="4" height="5"/><circle cx="16.5" cy="11.5" r="1.4" fill="#ff3a2a"/></svg>',
@@ -68,7 +68,7 @@ const KS_ICON = {
   air: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c.8 0 1.3 1 1.3 2.4V9l7.7 4.6v2l-7.7-2.3v4.3l2.4 1.8v1.6L12 20l-3.7 1v-1.6l2.4-1.8v-4.3L3 15.6v-2L10.7 9V4.4C10.7 3 11.2 2 12 2z"/></svg>',
   air3: '<svg viewBox="0 0 24 24"><g fill="currentColor"><path d="M6 3h3v6l1.5 2h-6L6 9z"/><path d="M15 3h3v6l1.5 2h-6L15 9z"/><path d="M10.5 12h3v6l1.5 2H9l1.5-2z"/></g></svg>' };
 const pvpOn = () => game.mode === 'botdm' || (MP.active && MP.mode !== 'surv');
-const noStreaks = () => (game.mode === 'botdm' && !MP.active && ['gf', 'gun', 'inf', 'oitc', 'sharp'].includes(BD.mode)) || (MP.active && (MP.obj === 'gun' || MP.obj === 'inf')); /* modes that run without killstreaks (like CoD) */
+const noStreaks = () => (game.mode === 'botdm' && !MP.active && ['gf', 'gun', 'inf', 'oitc', 'sharp', 'aon'].includes(BD.mode)) || (MP.active && (MP.obj === 'gun' || MP.obj === 'inf')); /* modes that run without killstreaks (like CoD) */
 const supOn = () => survOn() || pvpOn();
 /* button prompts for whichever device you are using (CoD-style): a big key cap, or a drawn D-pad with the right arm lit */
 const DPAD_R = '<svg class="dpad" viewBox="0 0 30 30"><path d="M11 2h8v9h9v8h-9v9h-8v-9H2v-8h9z" fill="rgba(255,255,255,.32)" stroke="#fff" stroke-width="1.4"/><path d="M19 11h9v8h-9z" fill="#ffcf6b"/><path d="M22 12.5l4 2.5-4 2.5z" fill="#111"/></svg>';
