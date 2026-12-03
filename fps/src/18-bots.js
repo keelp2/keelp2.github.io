@@ -62,6 +62,7 @@ function noise(p, radius, src) { // like CoD: the nearest two or three react (th
   }
 }
 const _ea = new V3(), _eb = new V3(), _ed = new V3(), _eo = new V3();
+function botNadeKind() { const r = Math.random(); return r < 0.42 ? 'frag' : r < 0.6 ? 'semtex' : r < 0.78 ? 'flash' : r < 0.92 ? 'stun' : 'tknife'; }
 class Enemy {
   constructor(type, x, z, wave, opt = {}) {
     this.bot = type === 'bot'; this.type = type; // CoD-style bot roles: slayers push, flankers take side routes, anchors hold rooms/roofs, supports move with a teammate
@@ -317,6 +318,7 @@ class Enemy {
     this.fireT -= dt;
     const onTarget = t && this.visible && Math.abs(angDiff(this.aimYaw, dYaw)) < 0.12;
     const ready = onTarget && this.seeT > (T.reaction + (this.target === PLAYER_T && player.coldB ? 0.45 : 0)) * (DIFF[settings.difficulty].react || 1) / Math.max(0.6, this.skill) && this.spawnT <= 0 && this.reloadT <= 0 && this.mag > 0 && dist < (this.W.melee ? 3 : 140);
+    if (ready && this.nadeKind === 'tknife' && this.grenades > 0 && this.nadeCD <= 0 && dist > 5 && dist < 16 && Math.random() < dt * 0.6) this.throwKnife(t); /* the odd bot flicks a throwing knife at someone it can see */
     if (T.sniper) { this.glintTick(dt);
       if (this.aimT > 0) { if (!this.visible) { this.aimT = 0; this.laser.visible = false; } else { this.aimT -= dt; this.updateLaser(); if (this.aimT <= 0) { this.laser.visible = false; this.errX *= 0.3; this.errY *= 0.3; this.shoot(dist); this.fireT = rand(2.2, 3.2); } } }
       else if (ready && this.fireT <= 0) { this.aimT = T.aim * (settings.difficulty === 'hard' ? 0.85 : settings.difficulty === 'easy' ? 1.3 : 1); this.laser.visible = true; this.updateLaser(); const sp = spatial(this.pos); sfx.play('charge', { vol: Math.max(0.35, sp.vol), pan: sp.pan }); }
@@ -329,10 +331,14 @@ class Enemy {
     return true;
   }
   startReload() { if (this.reloadT > 0 || this.mag >= this.W.mag) return; if (Math.random() < 0.45) callout('reload', this.pos, this.vpitch); this.reloadT = this.W.reload * rand(1.0, 1.25) * (this.W.shell ? 3 : 1); if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 18) sfx.play('magout', spatial(this.pos)); }
+  throwKnife(t) { const tp = t.pos || t, from = this.eye(new V3()), aim = new V3(tp.x, tp.y + (t.h || 1.75) * 0.6, tp.z).sub(from), d = aim.length(); aim.normalize().multiplyScalar(30); aim.y += G * 0.35 * (d / 30) * 0.5; /* lead the slight drop */
+    this.grenades--; this.nadeCD = rand(6, 10); const nm = nadeMesh('tknife'); nm.g.position.copy(from); fx.add(nm.g); grenades.push({ pos: from, vel: aim, mesh: nm.g, em: null, t: 25, owner: this, kind: 'tknife' });
+    if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) sfx.play('swing', Object.assign({ vol: 0.7 }, spatial(this.pos))); }
   throwNade(at) {
+    if (!this.nadeKind) this.nadeKind = botNadeKind(); if (this.nadeKind === 'tknife') return;
     this.grenades--; this.nadeCD = rand(8, 14); const from = this.eye(new V3()), tt = 1.15; callout('nade', this.pos, this.vpitch); { const sp = spatial(this.pos); sfx.voice('effort', { pos: sp.pos, vol: sp.vol * 1.4, pitch: this.vpitch || 120 }); }
     const vel = new V3((at.x - from.x) / tt, (at.y + 0.3 - from.y + 0.5 * G * tt * tt) / tt, (at.z - from.z) / tt);
-    if (!this.nadeKind) { const r = Math.random(); this.nadeKind = r < 0.45 ? 'frag' : r < 0.65 ? 'semtex' : r < 0.85 ? 'flash' : 'stun'; } /* each bot carries one kind, like a loadout */
+    if (!this.nadeKind) this.nadeKind = botNadeKind(); /* each bot carries one kind, like a loadout */ if (this.nadeKind === 'tknife') return; /* knives are for targets in sight (throwKnife) */
     const kind = this.nadeKind, nm = nadeMesh(kind); nm.g.position.copy(from); fx.add(nm.g);
     grenades.push({ pos: from, vel, mesh: nm.g, em: nm.em, t: kind === 'frag' ? 2.0 : EQUIP[kind].fuse, owner: this, kind, spin: new V3(rand(4, 9), rand(-3, 3), rand(-2, 2)) });
     if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) { sfx.play('throw', spatial(this.pos)); if (this.target === PLAYER_T) showHint(kind === 'flash' ? 'FLASHBANG!' : kind === 'stun' ? 'STUN!' : 'GRENADE!', '#ff6b5a'); }

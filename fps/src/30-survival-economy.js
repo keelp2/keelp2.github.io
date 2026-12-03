@@ -8,7 +8,7 @@ const ARMORY = {
 const survOn = () => game.mode === 'survival' && world && SURV.stations.length;
 const eqKind = slot => (game.mode === 'survival' && SURV.eq[slot]) || getLO()[slot];
 // HUD equipment icons (white silhouettes, CoD style)
-const EQ_ICON = { frag: '<svg viewBox="0 0 24 24" fill="#eee"><ellipse cx="12" cy="14.5" rx="6.5" ry="7.5"/><rect x="9.5" y="3.5" width="5" height="4" rx="1"/><path d="M14 4.5h3.5l2 6-1.2.4L16.6 6H14z"/><circle cx="7" cy="5" r="2" fill="none" stroke="#eee" stroke-width="1.3"/></svg>',
+const EQ_ICON = { tknife: '<svg viewBox="0 0 24 24" fill="#eee"><path d="M3 21l2-4 9-9 4-5 2 1-3 6-9 9z"/><path d="M2.5 18.5l3 3" stroke="#eee" stroke-width="2"/></svg>', frag: '<svg viewBox="0 0 24 24" fill="#eee"><ellipse cx="12" cy="14.5" rx="6.5" ry="7.5"/><rect x="9.5" y="3.5" width="5" height="4" rx="1"/><path d="M14 4.5h3.5l2 6-1.2.4L16.6 6H14z"/><circle cx="7" cy="5" r="2" fill="none" stroke="#eee" stroke-width="1.3"/></svg>',
   semtex: '<svg viewBox="0 0 24 24" fill="#eee"><rect x="4" y="8" width="16" height="11" rx="1.5"/><rect x="10" y="4" width="4" height="5"/><circle cx="16.5" cy="11.5" r="1.4" fill="#ff3a2a"/></svg>',
   claymore: '<svg viewBox="0 0 24 24" fill="#eee"><path d="M3 9q9-4 18 0v6q-9-3-18 0z"/><path d="M6 15l-2 5M18 15l2 5M9 15l-1 5M15 15l1 5" stroke="#eee" stroke-width="1.4"/></svg>',
   stun: '<svg viewBox="0 0 24 24" fill="#eee"><rect x="8" y="6" width="8" height="15" rx="1.5"/><rect x="8" y="9" width="8" height="2" fill="#e8c040"/><rect x="10" y="3" width="4" height="3"/><path d="M2 12h3M19 12h3M4 6l2 2M20 6l-2 2" stroke="#eee" stroke-width="1.4"/></svg>',
