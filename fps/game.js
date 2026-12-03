@@ -6353,6 +6353,7 @@ function blHud(h) { if (!blOn() || !BL.portals.length) return; const P = BL.port
   const html = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px;white-space:nowrap">${P.shut > 0 ? 'ENEMY PORTAL CLOSED · ' + Math.ceil(P.shut) : 'ENEMY PORTAL OPEN'}</span> <span class="of sd${D.shut > 0 ? '' : ' con'}" style="width:auto;padding:0 10px;border-radius:8px;white-space:nowrap">${D.shut > 0 ? 'OUR PORTAL CLOSED · ' + Math.ceil(D.shut) : 'DEFEND OUR PORTAL'}</span>`; if (h._h !== html) { h._h = html; h.innerHTML = html; } }
 function blWpts(add) { if (!blOn() || !BL.portals.length) return; const P = BL.portals[1], D = BL.portals[0]; add('blp', P.x, P.y + 3, P.z, P.shut > 0 ? 'CLOSED ' + Math.ceil(P.shut) : 'SCORE', P.shut > 0 ? '#9aa4ae' : '#ff7a7a', 1.6); add('bld', D.x, D.y + 3, D.z, 'DEFEND', '#7ac4ff', 1.6); }
 function blRadar(zone) { if (!blOn()) return; for (const P of BL.portals) zone(P.x, P.z, 1.8, P.t === 0 ? '#3fa7ff' : '#ff5a5a', P.t === 0 ? 'D' : 'S', 0, '#fff'); }
+const SLIDE_ON = false; /* #201 sliding taken out; flip to bring it back */
 // ============================================================ PLAYER
 const player = {
   pos: new V3(), vel: new V3(), r: 0.33, h: 1.75, onGround: false, ground: null, stepSmooth: 0, yaw: 0, pitch: 0,
@@ -8709,8 +8710,8 @@ function updatePlayer(dt) {
   { const W = WEAPONS[wst.cur]; if (P._wasSpr && !P.sprinting) { P.sprintOutT = { LMG: 0.34, SNIPER: 0.32, MARKSMAN: 0.3, SHOTGUN: 0.26, AR: 0.24, SMG: 0.18, PISTOL: 0.14 }[W.cat] || 0.2; if (P.tacOut) { P.sprintOutT *= 1.5; P.tacOut = 0; } P.pss = 1; } /* sprint-out: the gun has to come up before it fires; the aim settles after running */
     P._wasSpr = P.sprinting; P.sprintOutT = Math.max(0, (P.sprintOutT || 0) - dt); P.pss = Math.max(0, (P.pss || 0) - dt * 0.9); }
   if (P.sprinting) P.sprintLock = 0.14; else P.sprintLock = Math.max(0, P.sprintLock - dt);
-  // slide
-  if (crouchKey && !P.crouchKeyPrev && P.onGround && speed > 6.2 && P.slideCD <= 0 && !P.sliding) {
+  // slide (off: #201)
+  if (SLIDE_ON && crouchKey && !P.crouchKeyPrev && P.onGround && speed > 6.2 && P.slideCD <= 0 && !P.sliding) { /* #201 sliding removed (player request): crouch while sprinting just crouches */
     P.sliding = true; P.slideT = 0.9; sfx.play('slide', { vol: 0.9 }); debris.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, 10, 2.2, 0.5, 0.45, 0.38, 0.7, 0.4, P.vel.x * 0.1, 0.25, P.vel.z * 0.1); camPunch.v -= 3; const boost = Math.min(speed * 1.35 + 1, 13.5); P.vel.x *= boost / speed; P.vel.z *= boost / speed;
     sfx.play('slide'); vm.kick = 0.3;
   }
@@ -12386,7 +12387,7 @@ function mapLayout(i) { // top-down plan: buildings shaded by height, water, spa
 function mapInfo(i = settings.map) { const m = MAPS[i], el = $('mapinfo'); try { (mapInfo.pre || (mapInfo.pre = {}))[i] || (mapInfo.pre[i] = Object.assign(new Image(), { src: MAPHD(i) })); } catch (e) {} if (!el) return; const lay = mapLayout(i);
   el.innerHTML = `<div class="mitext"><b>${m.name}</b><span>${m.desc}</span><em>${m.tag}</em><small class="mileg"><i style="background:#3fa7ff"></i>Coalition spawn <i style="background:#ff5a5a"></i>Rep. Guard spawn <i style="background:#5dff9a"></i>Health <i style="background:#ffcf6b"></i>Ammo · lighter = taller</small></div>` + (lay ? `<img class="milay" src="${lay}" alt="">` : ''); }
 const TIPS = ['Crouch-walking and holding Alt are silent — sneak up for a knife backstab.', 'Listen: sprinting enemies are loud, and footsteps sound different on metal, wood and gravel.',
-  'Hold G (or RB) to cook a grenade, then release to throw. Do not hold it too long.', 'Aiming down sights stops your sprint — pre-aim corners before you round them.', 'Sprint, then press C to slide into cover.',
+  'Hold G (or RB) to cook a grenade, then release to throw. Do not hold it too long.', 'Aiming down sights stops your sprint — pre-aim corners before you round them.', 'Sprint and press X to dive prone behind cover.',
   'Headshots deal roughly double damage. Recon operators get +20% on top.', 'The Breacher\'s heartbeat sensor shows enemies within 20 m on the radar.', 'Unsuppressed gunfire is heard by every enemy within 45 m.',
   'High ground wins fights: climb the container stairs in Freight Yard and the watchtowers on Firebase.', 'On a gaming PC, try Ultra graphics for ambient occlusion and the sharpest shadows.',
   'Reload behind cover: an empty magazine takes longer to reload than a partial one.', 'Spawns avoid enemy sight lines — push as a team to control where they appear.'];
@@ -12441,6 +12442,12 @@ function killcamTick(dt) {
     startPotg(() => {}, { id: Q.id, sc: 0, n: 1, t0: Math.max(0, t1 - 3.4), t1, kills: ev }, true); }
   if (game.potg && game.potg.killcam) { if (player.alive) endPotg(); else updatePotg(dt); }
 }
+/* #202 was this blood the hero's? Find one of the hero's tracers within 0.15 s either side whose line passes within 0.7 m of the hit (tracers end at the wall behind, and the blood can be logged before its tracer) */
+function potgHeroHit(G, e) { const H = G.hero; if (!H) return false; const ev = POTG.ev, i0 = Math.max(0, G.ei - 40), i1 = Math.min(ev.length - 1, G.ei + 40);
+  for (let i = i0; i <= i1; i++) { const t = ev[i]; if (t.type !== 'tr' || Math.abs(t.t - e.t) > 0.15 || Math.hypot(t.a[0] - H.x, t.a[2] - H.z) > 2.2) continue;
+    const ax = t.a[0], ay = t.a[1], az = t.a[2], dx = t.b[0] - ax, dy = t.b[1] - ay, dz = t.b[2] - az, L2 = dx * dx + dy * dy + dz * dz || 1, u = clamp(((e.p[0] - ax) * dx + (e.p[1] - ay) * dy + (e.p[2] - az) * dz) / L2, 0, 1);
+    if (Math.hypot(ax + dx * u - e.p[0], ay + dy * u - e.p[1], az + dz * u - e.p[2]) < 0.7) return true; }
+  return false; }
 function startPotg(done, Bk, killcam, final) {
   const B = Bk || potgPick(); if (!killcam && !final) POTG.on = false; if (!B) return done();
   const A = POTG.actors[B.id], fr = POTG.frames.filter(f => f.t >= B.t0 - 0.2 && f.t <= B.t1 + 0.2); if (fr.length < 4) return done();
@@ -12479,7 +12486,7 @@ function updatePotg(dt) {
   for (; G.ei >= 0 && G.ei < POTG.ev.length && POTG.ev[G.ei].t <= G.t; G.ei++) { const e = POTG.ev[G.ei]; if (e.t < G.B.t0) continue; const cp = camera.position;
     if (e.type === 'tr') { const mine = G.hero && Math.hypot(e.a[0] - G.hero.x, e.a[2] - G.hero.z) < 1.6; if (mine) { G.lastTr = { t: e.t, b: e.b }; G.kick = 1; if (G.vm && G.vm.userData.flash) { G.vm.userData.flash.visible = true; setTimeout(() => { if (G.vm) G.vm.userData.flash.visible = false; }, 50); } }
       spawnTracer(mine && G.vm ? camera.localToWorld(G.vm.localToWorld(new V3(0, 0.03, -0.75))) : new V3(...e.a), new V3(...e.b), 0xffd890, 700, 0.016); const d = Math.hypot(e.a[0] - cp.x, e.a[2] - cp.z); sfx.gun(e.g || 'rifle', { dist: d, pos: { x: e.a[0], y: e.a[1], z: e.a[2] }, vol: 0.9 }); }
-    else if (e.type === 'blood') { bloodHit(new V3(...e.p), new V3(...e.d), !!e.h); const L = G.lastTr; if (L && e.t - L.t < 0.15 && Math.hypot(e.p[0] - L.b[0], e.p[1] - L.b[1], e.p[2] - L.b[2]) < 1.6) { hitMarker(false, !!e.h); G.lastTr = null; } }
+    else if (e.type === 'blood') { bloodHit(new V3(...e.p), new V3(...e.d), !!e.h); if (potgHeroHit(G, e)) hitMarker(false, !!e.h); } /* #202 every hit the hero lands shows its marker, not just the last */
     else if (e.type === 'imp') impactFx(new V3(...e.p), e.n[0], e.n[1], e.n[2], e.b, false);
     else if (e.type === 'ks') { const pts = e.pts.map(q => new V3(q[0], q[1], q[2])), dir = new V3(e.h[0], 0, e.h[1]), mid = pts[Math.floor(pts.length / 2)], carpet = e.k === 'air3';
       if (e.k === 'air' || carpet) { const t0 = carpet ? 3.2 : 2.6, st = carpet ? 0.22 : 0.16; if (carpet) flyover(mid, dir, t0 + st * (pts.length - 1) / 2, 46, 55, true); else [-9, 0, 9].forEach((sd, j) => flyover(mid, dir, t0 - 0.9 + j * 0.12, 34 + j * 2, 110, false, sd)); pts.forEach((p, i) => dropBomb(p, t0 + i * st, !carpet, dir)); } }

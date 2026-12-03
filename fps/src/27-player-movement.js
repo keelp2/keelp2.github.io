@@ -38,8 +38,8 @@ function updatePlayer(dt) {
   { const W = WEAPONS[wst.cur]; if (P._wasSpr && !P.sprinting) { P.sprintOutT = { LMG: 0.34, SNIPER: 0.32, MARKSMAN: 0.3, SHOTGUN: 0.26, AR: 0.24, SMG: 0.18, PISTOL: 0.14 }[W.cat] || 0.2; if (P.tacOut) { P.sprintOutT *= 1.5; P.tacOut = 0; } P.pss = 1; } /* sprint-out: the gun has to come up before it fires; the aim settles after running */
     P._wasSpr = P.sprinting; P.sprintOutT = Math.max(0, (P.sprintOutT || 0) - dt); P.pss = Math.max(0, (P.pss || 0) - dt * 0.9); }
   if (P.sprinting) P.sprintLock = 0.14; else P.sprintLock = Math.max(0, P.sprintLock - dt);
-  // slide
-  if (crouchKey && !P.crouchKeyPrev && P.onGround && speed > 6.2 && P.slideCD <= 0 && !P.sliding) {
+  // slide (off: #201)
+  if (SLIDE_ON && crouchKey && !P.crouchKeyPrev && P.onGround && speed > 6.2 && P.slideCD <= 0 && !P.sliding) { /* #201 sliding removed (player request): crouch while sprinting just crouches */
     P.sliding = true; P.slideT = 0.9; sfx.play('slide', { vol: 0.9 }); debris.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, 10, 2.2, 0.5, 0.45, 0.38, 0.7, 0.4, P.vel.x * 0.1, 0.25, P.vel.z * 0.1); camPunch.v -= 3; const boost = Math.min(speed * 1.35 + 1, 13.5); P.vel.x *= boost / speed; P.vel.z *= boost / speed;
     sfx.play('slide'); vm.kick = 0.3;
   }

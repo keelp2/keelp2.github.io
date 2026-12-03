@@ -1,3 +1,4 @@
+const SLIDE_ON = false; /* #201 sliding taken out; flip to bring it back */
 // ============================================================ PLAYER
 const player = {
   pos: new V3(), vel: new V3(), r: 0.33, h: 1.75, onGround: false, ground: null, stepSmooth: 0, yaw: 0, pitch: 0,
