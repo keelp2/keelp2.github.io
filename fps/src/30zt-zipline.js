@@ -24,7 +24,7 @@ function zipBuild(W, Z) { const g = new THREE.Group(), steel = new THREE.MeshSta
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 10), yel); band.position.set(P.x, fy + 1.2, P.z); g.add(band); /* hazard band at grab height */
     const cap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.22), dark); cap.position.set(P.x, P.y + 0.05, P.z); g.add(cap); }
   const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16, p = Z.a.clone().lerp(Z.b, t); p.y -= zipSag(Z, t); pts.push(p); }
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.016, 5, false), dark); g.add(tube);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.028, 6, false), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.85, roughness: 0.35 })); g.add(tube);
   const tr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.1), yel); tr.position.copy(Z.b).add(new V3(0, -0.14, 0)); g.add(tr); Z.trolley = tr; /* the trolley waits at the bottom */
   Z.g = g; W.group.add(g); }
 const zipSag = (Z, t) => Z.L * 0.018 * 4 * t * (1 - t);
@@ -58,8 +58,8 @@ function zipTick(P, dt) { zipEnsure(); if (!ZIP.lines.length || !P.alive) { P.on
       if (R.t >= 1 || R.t <= 0) { const toB = R.t >= 1, e = toB ? Z.b : Z.a, fy = toB ? Z.by : Z.ay, o = Z.b.clone().sub(Z.a).setY(0).normalize().multiplyScalar(toB ? 1.2 : -1.2); this.pos.set(e.x + o.x, fy, e.z + o.z); this.group.position.copy(this.pos); this.zip = null; this.repathT = 0; this.path = null; }
       return; }
     return _u.call(this, dt); }; }
-KSFX.push(function zipBots(dt) { if (game.mode !== 'botdm' || game.state !== 'play' || !ZIP.lines.length) return; ZIP.botT = (ZIP.botT || 0) - dt; if (ZIP.botT > 0) return; ZIP.botT = 0.8;
+KSFX.push(function zipBots(dt) { if (game.mode !== 'botdm' || game.state !== 'play' || !ZIP.lines.length) return; ZIP.botT = (ZIP.botT || 0) - dt; if (ZIP.botT > 0) return; ZIP.botT = 0.4;
   for (const e of enemies) { if (e.dead || !e.bot || e.zip || e.state === 'engage' || (e.visible && e.target)) continue;
-    for (const Z of ZIP.lines) for (const [end, fy, other] of [[Z.a, Z.ay, Z.b], [Z.b, Z.by, Z.a]]) { if (Math.hypot(e.pos.x - end.x, e.pos.z - end.z) > 1.8 || Math.abs(e.pos.y - fy) > 1.2) continue;
+    for (const Z of ZIP.lines) for (const [end, fy, other] of [[Z.a, Z.ay, Z.b], [Z.b, Z.by, Z.a]]) { if (Math.hypot(e.pos.x - end.x, e.pos.z - end.z) > 3 || Math.abs(e.pos.y - fy) > 1.2) continue;
       const goal = e.roam, want = goal ? Math.hypot(goal.x - other.x, goal.z - other.z) + 8 < Math.hypot(goal.x - e.pos.x, goal.z - e.pos.z) : Math.random() < 0.15;
       if (want && !(e.zipCd > game.time)) { e.zip = { Z, t: end === Z.a ? 0.015 : 0.985, dir: end === Z.a ? 1 : -1, v: 2 }; e.zipCd = game.time + 12; try { const sp = spatial(e.pos); sfx.play('slide', { pan: sp.pan, pos: sp.pos, vol: Math.max(0.1, sp.vol * 0.6) }); } catch (er) {} } } } });
