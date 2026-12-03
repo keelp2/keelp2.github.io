@@ -126,7 +126,7 @@ function dogsRelease() { showHint('ATTACK DOGS RELEASED', '#ffcf6b'); sfx.play('
       else if (d < 2.4 && bite <= 0) { lunge = 0.35; const s2 = spatial(P); sfx.voice && sfx.voice('pain', { pos: s2.pos, vol: s2.vol * 0.8, pitch: 190 }); } }); } }
 /* ---- bots call killstreaks too (bot matches): a bot on a 4-kill life streak calls a UAV, at 6 an airstrike. An enemy UAV flies over and sends its
    side after you; an enemy airstrike is aimed where you are; a teammate's UAV lights up your minimap like your own. ---- */
-function botStreak(e) { if (MP.active || game.mode !== 'botdm' || !e || e.dead || BD.mode === 'gun' || BD.mode === 'inf' || BD.mode === 'gf' || BD.mode === 'oitc') return; const n = e.lifeK || 0, foe = !isAlly(PLAYER_T, e);
+function botStreak(e) { if (MP.active || game.mode !== 'botdm' || !e || e.dead || BD.mode === 'gun' || BD.mode === 'inf' || BD.mode === 'gf' || BD.mode === 'oitc' || BD.mode === 'sharp') return; const n = e.lifeK || 0, foe = !isAlly(PLAYER_T, e);
   if (n === 4) { if (!foe) { game.uavT = Math.max(game.uavT || 0, 30); showHint('FRIENDLY UAV ONLINE · ' + String(e.name || '').toUpperCase(), '#7ac4ff'); return; }
     showHint('ENEMY UAV SPOTTED', '#ff6b5a'); let t = 30, a = Math.random() * 6.28, sweep = 0; const g = makeUAV(); g.scale.setScalar(1.6); scene.add(g);
     KSFX.push(function eUavTick(dt) { t -= dt; if (t <= 0 || game.state === 'menu' || !world || game.empFoeT > 0) { if (game.empFoeT > 0 && t > 0) showHint('ENEMY UAV DOWN', '#7ac4ff'); scene.remove(g); return false; } const [x0, z0, x1, z1] = world.L.bounds, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, R = Math.max(40, Math.min(x1 - x0, z1 - z0) * 0.45); a -= dt * 14 / R;

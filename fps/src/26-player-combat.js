@@ -108,7 +108,7 @@ function currentSpread(w) {
   const sp = Math.hypot(player.vel.x, player.vel.z);
   const firstShot = !w.pellets && wst.sinceShot > 0.32 && !(w.scope && wst.ads < 0.5) ? 0.35 : 1; // tap-firing is rewarded
   const ea = w.scope ? smooth(0.5, 0.78, wst.ads) : wst.ads; /* CoD quick-scope: a scoped rifle is dead-on once the scope is (nearly) up, not only at 100% */
-  let s = (w.spread * firstShot + wst.bloom) * lerp(1, w.ads, ea);
+  let s = (w.spread * firstShot + wst.bloom) * lerp(1, w.ads, ea) * shAim();
   s += w.move * clamp(sp / 6, 0, 1.4) * lerp(1, w.scope ? 0.08 : 0.5, ea); /* moving while scoped costs sway, not a cone of misses */
   if (!player.onGround) s += w.air;
   if (player.crouch > 0.5 && player.onGround && !player.sliding) s *= 0.75;
@@ -144,7 +144,7 @@ function fire() {
       if (hit.enemy && isAlly(PLAYER_T, hit.enemy)) { ignore = hit.enemy; origin = _hp.clone().addScaledVector(_d, 0.05); travelled = dist; pierce++; continue; } // teammate: no friendly fire, and (as in CoD) the round carries on through them
       if (hit.enemy) {
         const [r0, r1, rmin] = w.range; const fall = dist <= r0 ? 1 : dist >= r1 ? rmin : lerp(1, rmin, (dist - r0) / (r1 - r0));
-        const dmg = w.dmg * fall * (hit.head ? w.head * cls().headMul : 1) * dmgMul;
+        const dmg = w.dmg * fall * (hit.head ? w.head * cls().headMul : 1) * dmgMul * shDmg();
         const k = hit.enemy.damage(dmg, hit.head, { x: _d.x * (n > 1 ? 1.2 : 2), z: _d.z * (n > 1 ? 1.2 : 2) });
         const acc = dmgAcc.get(hit.enemy) || { d: 0, head: false, p: _hp.clone() }; acc.d += dmg; acc.head = acc.head || hit.head; dmgAcc.set(hit.enemy, acc);
         if (k) killed++;

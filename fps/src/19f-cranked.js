@@ -16,4 +16,4 @@ function crankTick(dt) { if (!crankOn()) { if (CR.t) crankReset(); crankHud(); r
 function crankHud() { let el = $('crhud'); if (!el) { el = document.createElement('div'); el.id = 'crhud'; $('hud').appendChild(el); }
   if (!crankOn() || !(CR.t > 0)) { if (el.style.display !== 'none') el.style.display = 'none'; return; } el.style.display = '';
   const pc = (CR.t / CRANK_T * 100).toFixed(1), html = `<b>CRANKED</b><i><u style="width:${pc}%"></u></i><em>${CR.t.toFixed(1)}</em>`; el.classList.toggle('low', CR.t < 8); el.innerHTML = html; }
-const crankMove = () => (cranked() ? 1.12 : 1), crankFast = () => (cranked() ? 0.7 : 1);
+const crankMove = () => (cranked() ? 1.12 : 1), crankFast = () => (cranked() ? 0.7 : 1) * shRel();
