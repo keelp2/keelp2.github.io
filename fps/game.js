@@ -10312,7 +10312,7 @@ function wheelTick(dt) {
   const gy = TH(DR.pos.x, DR.pos.z); DR.pos.y += (gy - DR.pos.y) * Math.min(1, dt * 12);
   DR.g.position.copy(DR.pos); const bodyYaw = DR.g.rotation.y, want = DR.yaw; if (mv.lengthSq() > 0) DR.g.rotation.y = want; DR.g.userData.tur.rotation.y = want - DR.g.rotation.y;
   const d = new V3(-Math.sin(DR.yaw) * Math.cos(DR.pitch), Math.sin(DR.pitch), -Math.cos(DR.yaw) * Math.cos(DR.pitch));
-  camera.position.copy(DR.pos).add(new V3(0, 0.78, 0)).addScaledVector(f, -0.05); camera.lookAt(camera.position.clone().add(d)); camera.fov = 70; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); sky.position.copy(camera.position);
+  DR.g.userData.tur.visible = false; /* you are the turret camera: don't render your own turret block in front of the lens */ camera.position.copy(DR.pos).add(new V3(0, 0.82, 0)).addScaledVector(f, 0.12); camera.lookAt(camera.position.clone().add(d)); camera.fov = 70; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); sky.position.copy(camera.position);
   /* guns */
   WH.cd -= dt; WH.heat = Math.max(0, WH.heat - dt * (WH.over ? 0.45 : 0.3)); if (WH.over && WH.heat <= 0.35) WH.over = false;
   if (mouseL && !WH.over && WH.cd <= 0) { WH.cd = 0.1; WH.heat += 0.045; whShoot(); if (WH.heat >= 1) { WH.over = true; sfx.play('empty'); } }
