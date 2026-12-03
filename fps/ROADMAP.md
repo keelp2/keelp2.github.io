@@ -434,3 +434,6 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 140. Cyber Attack mode (MW2019) — both teams fight over one EMP device in the middle; plant it at the enemy data center (S&D-style rounds, no respawns) or wipe the other team; downed teammates can be revived.
 - [ ] 141. Booby-trapped care packages (MW2-style) — with the Engineer-style perk, you can rig an enemy care package: whoever opens it next gets blown up.
 - [ ] 142. Hot Potato mode (party) — one random player holds a ticking bomb that passes on with each hit; whoever holds it when it blows is eliminated; last one standing wins.
+- [ ] 143. Fast Hands perk (MW2019, tier 2) — swap weapons, throw equipment and use field upgrades noticeably faster.
+- [ ] 144. Reinforce mode (MW2019) — rounds of one life over three flags; capturing a flag brings back every dead teammate; hold all three or wipe the enemy to win.
+- [ ] 145. Birds-Eye perk (Vanguard) — the minimap zooms out and your UAVs also show which way enemies are facing.

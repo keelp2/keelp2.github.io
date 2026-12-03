@@ -36,7 +36,7 @@ const dmgDirs = [...document.querySelectorAll('#dirs div')].map(el => ({ el, t: 
 function addDmgDir(a) { const d = dmgDirs[dmgI]; dmgI = (dmgI + 1) % dmgDirs.length; d.a = a; d.t = 1.2; }
 const radarCtx = $('radar').getContext('2d');
 function drawRadar() {
-  const g = radarCtx, S = 170, R = 2.2; g.clearRect(0, 0, S, S);
+  const g = radarCtx, S = 170, R = hasPerk('beye') ? 1.5 : 2.2, BE = hasPerk('beye') && game.uavT > 0; /* #145 Birds-Eye: wider minimap, UAV shows facing */ g.clearRect(0, 0, S, S);
   g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 1, 0, 7); g.clip();
   g.translate(S / 2, S / 2); g.rotate(player.yaw); g.scale(R / radarImg.RS, R / radarImg.RS);
   g.translate(-(player.pos.x - radarImg.x0) * radarImg.RS, -(player.pos.z - radarImg.z0) * radarImg.RS);
@@ -56,7 +56,7 @@ function drawRadar() {
       g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.restore(); label(x, y, t, col); };
     if (OBJ.flags && OBJ.flags.length && (MP.active ? MP.obj === 'dom' : BD.mode === 'dom')) for (const F of OBJ.flags) zone(F.x, F.z, 4, F.contested ? '#ffd040' : hex(objColor(F.owner)), F.name, F.prog || 0, hex(objColor(F.cap)));
     if (OBJ.hp && (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq' || BD.mode === 'dz') && !(OBJ.hp.gap > 0)) { const H = OBJ.hp, Z = H.zones[H.i]; zone(Z.x, Z.z, 5, H.contested ? '#ffd040' : hex(objColor(H.owner)), H.hq ? 'HQ' : H.dz ? 'DZ' : 'HP', 0, '#fff'); }
-    try { ctfRadar(zone); } catch (e) {} try { tdefRadar(zone); } catch (e) {} try { demoRadar(zone); } catch (e) {} try { grindRadar(zone); } catch (e) {} try { ctlRadar(zone); } catch (e) {} try { prRadar(zone); } catch (e) {} try { cyRadar(zone); } catch (e) {} try { koRadar(zone); } catch (e) {} try { upRadar(zone); } catch (e) {}
+    try { ctfRadar(zone); } catch (e) {} try { tdefRadar(zone); } catch (e) {} try { demoRadar(zone); } catch (e) {} try { grindRadar(zone); } catch (e) {} try { ctlRadar(zone); } catch (e) {} try { prRadar(zone); } catch (e) {} try { cyRadar(zone); } catch (e) {} try { reRadar(zone); } catch (e) {} try { koRadar(zone); } catch (e) {} try { upRadar(zone); } catch (e) {}
     if (OBJ.sd && OBJ.sd.sites) { const D = OBJ.sd; for (const st of D.sites) { const live = D.bomb && D.bomb.site === st.name; zone(st.x, st.z, 2.5, live ? '#ff3030' : '#ffb030', st.name, 0, '#fff'); }
       if (D.bomb && Math.sin(game.time * 10) > -0.2) { const [x, y] = pin(D.bomb.x, D.bomb.z); g.fillStyle = '#ff2020'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); } }
     if (OBJ.tags && OBJ.tags.length) for (const T of OBJ.tags) { const p = T.g.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d * R > M) continue; g.fillStyle = hex(objColor(T.victimTeam)); g.save(); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(Math.PI / 4); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); }
@@ -65,14 +65,14 @@ function drawRadar() {
   for (const r of remoteList) {
     if (r.dead) continue; const dx = r.pos.x - player.pos.x, dz = r.pos.z - player.pos.z;
     if (isAlly(PLAYER_T, r)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; } /* online teammates are always on your radar, like CoD */
-    if (game.auavT > 0) { auavArrow(g, dx * R, dz * R, r.yaw || 0); continue; }
+    if (game.auavT > 0 || BE) { auavArrow(g, dx * R, dz * R, r.yaw || 0); continue; }
     if (game.time - r.lastFired < 2 || (settings.cls === 'wolf' && Math.hypot(dx, dz) < 20) || player.pulseT > 0 || game.uavT > 0) { g.fillStyle = '#ff5a4a'; blip(dx * R, dz * R, 3.5); }
   }
   for (const e of enemies) {
     if (e.dead) continue; const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz);
     if (e.prop !== undefined && !isAlly(PLAYER_T, e)) { if (game.time - PH.lastW < 2) { g.fillStyle = '#ffcf6b'; blip(dx * R, dz * R, 3.5); } continue; } /* prop hunt: a prop only shows when it whistles */
     if (isAlly(PLAYER_T, e)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; }
-    if (game.auavT > 0) { auavArrow(g, dx * R, dz * R, e.yaw || 0); continue; } /* advanced UAV: everyone, with where they face */
+    if (game.auavT > 0 || BE) { auavArrow(g, dx * R, dz * R, e.yaw || 0); continue; } /* advanced UAV: everyone, with where they face */
     if (game.time - e.lastFired < 2 || (settings.cls === 'wolf' && d < 20) || player.pulseT > 0 || game.uavT > 0 || e.radarT > game.time) /* CoD rules: unsuppressed fire, heartbeat, or UAV (no free proximity / 'he is aiming at you' pings) */ { g.fillStyle = e.T.sniper ? '#ff3030' : '#ff5a4a'; blip(dx * R, dz * R, e.T.scale > 1.1 ? 4.5 : 3.2); }
   }
   if (typeof decoyPips === 'function') decoyPips((x, z) => { g.fillStyle = '#ff5a4a'; blip((x - player.pos.x) * R, (z - player.pos.z) * R, 3.5); }); /* an enemy decoy's fake contacts */

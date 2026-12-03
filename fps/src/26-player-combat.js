@@ -68,7 +68,7 @@ function switchTo(i) {
   if (player.downed && i !== carry[1]) return; // downed: sidearm only
   if (ng.on && ng.throwT <= 0) { if (ng.cook >= 0) { ng.cook = -1; showHint('THROW CANCELLED', '#ffcf6b'); } nadeExit(); if (i === wst.cur) { sfx.play('switch'); return; } } else if (ng.on) return; // switching cancels a held throw
   if (i === wst.cur || !carry.includes(i) || !player.alive) return;
-  wst.last = wst.cur; wst.cur = i; wst.switchT = WEAPONS[i].swap * (hasPerk('amped') ? 0.55 : 1) * crankFast(); wst.reloading = false; wst.reloadT = 0; wst.consec = 0;
+  wst.last = wst.cur; wst.cur = i; wst.switchT = WEAPONS[i].swap * (hasPerk('amped') ? 0.55 : 1) * (hasPerk('fhands') ? 0.6 : 1) * crankFast(); wst.reloading = false; wst.reloadT = 0; wst.consec = 0;
   vmModels.forEach((m, k) => { m.g.visible = k === i; m.flash.visible = false; if (m.twin) m.twin.flash.visible = false; });
   sfx.play('switch');
 }
@@ -337,7 +337,7 @@ function nadeEquip(quick, slot = 'lethal') {
   if (!ng.on || ng.slot !== slot) { ng.on = true; ng.from = wst.cur; ng.raise = 0; wst.reloading = false; wst.ads = 0; sfx.play('switch'); }
   ng.slot = slot; ng.kind = kind; nadeVMKind(kind); ng.quick = !!quick; return true;
 }
-function nadeExit() { if (!ng.on) return; ng.on = false; ng.cook = -1; ng.quick = false; arcShow(false); wst.switchT = WEAPONS[wst.cur].swap * 0.6; }
+function nadeExit() { if (!ng.on) return; ng.on = false; ng.cook = -1; ng.quick = false; arcShow(false); wst.switchT = WEAPONS[wst.cur].swap * (hasPerk('fhands') ? 0.3 : 0.6); }
 // dotted throw arc while a grenade is held, ending at the first thing it would hit
 const arcPts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(60 * 3), 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 0.07, transparent: true, opacity: 0.75, depthWrite: false }));
 arcPts.frustumCulled = false; arcPts.visible = false; scene.add(arcPts);
@@ -356,7 +356,7 @@ function nadeRelease() {
 const NADE_THROW = 0.52, NADE_REL = 0.14;
 function nadeQuickStart(slot = 'lethal') { if (slot === 'tactical' && infPlayerThrow()) return; if (nadeEquip(true, slot)) nadePull(false); }
 function updateNade(dt) {
-  ng.raise = Math.min(1, ng.raise + dt * 5);
+  ng.raise = Math.min(1, ng.raise + dt * (hasPerk('fhands') ? 9 : 5)); /* Fast Hands: equipment comes up almost at once */
   if (ng.throwT > 0) { if (ng.pending && NADE_THROW - ng.throwT >= NADE_REL) { const q = ng.pending; ng.pending = null; throwGrenade(q.fuse, q.under, q.kind, q.slot); } ng.throwT -= dt; if (ng.throwT <= 0) { if (ng.quick || player.grenades <= 0) nadeExit(); } return; }
   if (!player.alive) { nadeExit(); return; }
   const L = mouseL, R = mouseR;
