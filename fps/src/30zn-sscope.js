@@ -16,7 +16,7 @@ function ssTick(dt) {
   for (const e of enemies) { if (e.dead || isAlly(PLAYER_T, e) || e.prop !== undefined) { SS.hold.delete(e); continue; } const c = new V3(e.pos.x, e.pos.y + (e.h || 1.75) * 0.6, e.pos.z), v = c.clone().project(camera);
     const inRet = v.z < 1 && Math.abs(v.x) < 0.14 && Math.abs(v.y) < 0.14 * camera.aspect && c.distanceTo(camera.position) < 150 && los(camera.position.x, camera.position.y, camera.position.z, c.x, c.y, c.z);
     if (!inRet) { SS.hold.delete(e); continue; } const h = (SS.hold.get(e) || 0) + dt; SS.hold.set(e, h); locking = true;
-    if (h >= 0.4 && !(e.ssT > game.time + 4.5)) { e.ssT = game.time + 5; e.radarT = Math.max(e.radarT || 0, game.time + 5); e.lastKnown = game.time; marked++; try { pingAt(e.pos.x, e.pos.y + 1.9, e.pos.z, e); } catch (er) {} } }
+    if (h >= 0.4 && !(e.ssT > game.time + 4.5)) { e.ssT = game.time + 5; e.radarT = Math.max(e.radarT || 0, game.time + 5); e.ssSeenT = game.time; marked++; try { pingAt(e.pos.x, e.pos.y + 1.9, e.pos.z, e); } catch (er) {} } }
   if (marked) { sfx.play('beep', { vol: 0.5 }); try { gainXP(10 * marked, 'SPOTTED'); } catch (e) {} }
   el.classList.toggle('lock', locking); setHTML(el.querySelector('span'), locking ? 'MARKING…' : 'SPOTTER SCOPE · 4×');
 }

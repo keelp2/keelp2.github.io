@@ -430,3 +430,7 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 136. Napalm Strike killstreak (BO/Vanguard, 9 kills) — a jet lays a line of burning napalm along the marked direction; the fire lingers ~10 s and denies the area.
 - [ ] 137. Dragon's Breath shotgun rounds — an ammo attachment for shotguns: incendiary pellets with fiery tracers that set targets burning, at the cost of range.
 - [ ] 138. Spotter Scope tactical (MW2023) — a handheld scope: aim down it and enemies you hold in view are marked for your whole team for 5 s.
+- [ ] 139. Cruise Missile killstreak (MW2019, 7 kills) — fly a fast missile from high above, steering it down onto a target; boost doubles speed at the cost of steering; a big blast on impact.
+- [ ] 140. Cyber Attack mode (MW2019) — both teams fight over one EMP device in the middle; plant it at the enemy data center (S&D-style rounds, no respawns) or wipe the other team; downed teammates can be revived.
+- [ ] 141. Booby-trapped care packages (MW2-style) — with the Engineer-style perk, you can rig an enemy care package: whoever opens it next gets blown up.
+- [ ] 142. Hot Potato mode (party) — one random player holds a ticking bomb that passes on with each hit; whoever holds it when it blows is eliminated; last one standing wins.

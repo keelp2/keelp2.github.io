@@ -68,7 +68,7 @@ const KS_ICON = {
   air: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c.8 0 1.3 1 1.3 2.4V9l7.7 4.6v2l-7.7-2.3v4.3l2.4 1.8v1.6L12 20l-3.7 1v-1.6l2.4-1.8v-4.3L3 15.6v-2L10.7 9V4.4C10.7 3 11.2 2 12 2z"/></svg>',
   air3: '<svg viewBox="0 0 24 24"><g fill="currentColor"><path d="M6 3h3v6l1.5 2h-6L6 9z"/><path d="M15 3h3v6l1.5 2h-6L15 9z"/><path d="M10.5 12h3v6l1.5 2H9l1.5-2z"/></g></svg>' };
 const pvpOn = () => game.mode === 'botdm' || (MP.active && MP.mode !== 'surv');
-const noStreaks = () => (game.mode === 'botdm' && !MP.active && ['gf', 'gun', 'inf', 'oitc', 'sharp', 'aon', 'sns', 'jugg', 'prop'].includes(BD.mode)) || (MP.active && (MP.obj === 'gun' || MP.obj === 'inf')); /* modes that run without killstreaks (like CoD) */
+const noStreaks = () => (game.mode === 'botdm' && !MP.active && ['gf', 'gun', 'inf', 'oitc', 'sharp', 'aon', 'sns', 'hpot', 'jugg', 'prop'].includes(BD.mode)) || (MP.active && (MP.obj === 'gun' || MP.obj === 'inf')); /* modes that run without killstreaks (like CoD) */
 const supOn = () => survOn() || pvpOn();
 /* button prompts for whichever device you are using (CoD-style): a big key cap, or a drawn D-pad with the right arm lit */
 const DPAD_R = '<svg class="dpad" viewBox="0 0 30 30"><path d="M11 2h8v9h9v8h-9v9h-8v-9H2v-8h9z" fill="rgba(255,255,255,.32)" stroke="#fff" stroke-width="1.4"/><path d="M19 11h9v8h-9z" fill="#ffcf6b"/><path d="M22 12.5l4 2.5-4 2.5z" fill="#111"/></svg>';
@@ -161,7 +161,7 @@ function hitTick(dt) { /* pops out, snaps in, then fades */
   hm.style.opacity = Math.min(1, k * 3.2); hm.style.setProperty('--g', (4 + e * (hud.hitPop || 3.5)).toFixed(2) + 'px'); hm.style.transform = hud.hitCls === 'kill' ? `scale(${1 + e * 0.25})` : '';
 }
 function cratePrompt(pr) { if (!pr) return; if (!crateNearNow() && typeof wdropPrompt === 'function' && wdropPrompt(pr)) return; const on = crateNearNow(); if (!on) { if (pr._h) { pr._h = ''; pr.style.opacity = 0; } return; } pr.style.opacity = 1; /* beside a landed care package: what to press, and how far the hold has got */
-  const h = `HOLD <kbd>${gp.on ? 'X' : 'F'}</kbd> OPEN CARE PACKAGE <i class="cpbar"><b style="width:${Math.round(Math.min(1, game.crateNear) * 100)}%"></b></i>`; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } }
+  const h = game.crateVerb === 'RIGGED' ? 'YOUR BOOBY TRAP IS SET · KEEP CLEAR' : `HOLD <kbd>${gp.on ? 'X' : 'F'}</kbd> ${game.crateVerb || 'OPEN'} CARE PACKAGE <i class="cpbar"><b style="width:${Math.round(Math.min(1, game.crateNear) * 100)}%"></b></i>`; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } }
 const crateNearNow = () => game.state === 'play' && game.crateNearT !== undefined && game.time >= game.crateNearT && game.time - game.crateNearT < 0.2; /* the clock restarts every match: a crate from the last one must not count */
 function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active ? MP.health : settings.health) === 'hardcore' && game.mode !== 'survival' && MP.mode !== 'surv', H = $('hud'); if (H.classList.contains('hc') !== hc) H.classList.toggle('hc', hc); const u = hc && game.uavT > 0; if (H.classList.contains('hcuav') !== u) H.classList.toggle('hcuav', u); } /* Hardcore: no minimap (except your UAV), crosshair, ammo or killfeed */
   killedByTick();

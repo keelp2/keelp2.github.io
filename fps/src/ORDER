@@ -44,6 +44,7 @@
 19s-uplink.js
 19t-sns.js
 19u-prescue.js
+19v-hpot.js
 20-player.js
 21-classes.js
 21a-perks.js
@@ -101,6 +102,8 @@
 30zm-dragon.js
 30zn-sscope.js
 30zo-infil.js
+30zp-cruise.js
+30zq-booby.js
 31-flow.js
 32-damage-numbers.js
 33-multiplayer.js
