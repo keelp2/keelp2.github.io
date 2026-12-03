@@ -30,7 +30,7 @@ const vmSun = new THREE.DirectionalLight(0xffffff, 1.8); vmSun.position.set(0.4,
 const vmFill = new THREE.DirectionalLight(0xfff1e0, 0.85); vmFill.position.set(-0.6, 0.25, 1); vmScene.add(vmFill);
 const vmRim = new THREE.DirectionalLight(0xbfd6ff, 1.1); vmRim.position.set(0.7, 0.5, -1); vmScene.add(vmRim);
 let shadowsOn = false;
-let dynScale = 1, dynAcc = 0, dynN = 0;
+let dynScale = 1, dynAcc = 0, dynN = 0, dynLock = 0, shadowLite = false, shadowN = 0; /* dynLock: a test pins the resolution scale */
 let composer = null, postFailed = false;
 /* Cinematic colour grade (modern-shooter look): gentle filmic contrast, teal shadows / warm highlights, a touch more saturation,
    soft vignette and fine animated film grain. Runs after tone mapping, so it shapes the final image like a colourist's LUT would. */

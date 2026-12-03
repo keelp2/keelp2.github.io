@@ -8,13 +8,15 @@ function frameStep(now) {
   if (game.outro) { updateOutro(dt); if (game.outro && game.outro.t < 1.8) dt *= 0.3; } // end-of-match slow motion
   fpsAcc += rawDt; fpsN++; if (fpsAcc > 0.5) { setText('fps', Math.round(fpsN / fpsAcc) + ' FPS' + (dynScale < 0.99 ? ' · ' + Math.round(dynScale * 100) + '% res' : '')); fpsAcc = 0; fpsN = 0; }
   // dynamic resolution: keep the game smooth on weak CPUs / integrated graphics
-  if (game.state === 'play' && rawDt < 0.5) {
+  if (shadowsOn) { renderer.shadowMap.autoUpdate = !shadowLite; if (shadowLite && (++shadowN % 3 === 0)) renderer.shadowMap.needsUpdate = true; }
+  if (game.state === 'play' && rawDt < 0.5 && !dynLock) {
     dynAcc += rawDt; dynN++;
     if (dynAcc > 1.0) {
       const fps = dynN / dynAcc, prev = dynScale;
-      if (fps < 42) dynScale = Math.max(0.4, dynScale * (fps < 25 ? 0.75 : 0.88));
+      const floor = Math.min(1, 0.6 / QUALITY[settings.quality].pr()); /* #203 never below ~0.6 px per screen px: targets smear into blobs */ if (fps < 42) dynScale = Math.max(floor, dynScale * (fps < 25 ? 0.75 : 0.88));
       else if (fps > 57 && dynScale < 1 && ++dynUp >= 3) { dynScale = Math.min(1, dynScale * 1.06); dynUp = 0; } /* scale back up only after 3 steady seconds: no resize ping-pong */
       if (fps <= 57) dynUp = 0;
+      shadowLite = dynScale <= floor + 0.01 && fps < 40; /* at the floor, shed shadow work instead of resolution */
       if (Math.abs(prev - dynScale) > 0.01) resize();
       dynAcc = 0; dynN = 0;
     }
