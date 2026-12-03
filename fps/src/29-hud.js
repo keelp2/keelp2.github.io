@@ -28,7 +28,7 @@ function killFeed(killer, kc, weapon, head, victim, vc, mine) {
   feedLine(killer, kc, weapon, head, victim, vc, mine);
 }
 function feedLine(killer, kc, weapon, head, victim, vc, mine) {
-  const nm = (n, c) => `<span class="fn"${c ? ` style="color:${c}"` : ''}>${esc(n)}</span>`;
+  const nm = (n, c) => `<span class="fn"${c ? ` style="color:${c}"` : ''}>${clanByName(n)}${esc(n)}</span>`;
   const mid = (KS_FEED[weapon] ? `<span class="fw fks">${KS_ICON[weapon]}${KS_FEED[weapon]}</span>` : `<span class="fw">${esc(weapon || '✕')}</span>`) + (head ? '<span class="fh">◎</span>' : '');
   addFeed(killer ? `${nm(killer, kc)} ${mid} ${nm(victim, vc)}` : `${mid} ${nm(victim, vc)}`, head, mine);
 }

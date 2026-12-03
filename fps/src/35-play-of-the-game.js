@@ -164,7 +164,8 @@ function nukeOutroCam(O) { const P = player, G = NUKE.gz;
   const h = raycast(piv, d, l + 0.3, false), allow = Math.max(0.9, Math.min(l, h.t - 0.3)); O.boom = O.boom === undefined ? allow : Math.min(allow, damp(O.boom, allow, 3, 1 / 60));
   camera.position.copy(piv).addScaledVector(d, O.boom); const cloud = new V3(G.x, G.y + 22, G.z), look = piv.clone().add(new V3(0, -0.15, 0)).add(cloud.sub(piv).normalize().multiplyScalar(lerp(2.2, 5, k)));
   camera.lookAt(look); camera.rotation.z = 0; sky.position.copy(camera.position); }
-function animateXP() { const b = document.querySelector('#mpover .xpres u, #over .xpres u'); if (!b) return; const w = b.dataset.to || '0'; b.style.transition = 'none'; b.style.width = (b.dataset.from || 0) + '%'; requestAnimationFrame(() => { b.style.transition = 'width 1.6s cubic-bezier(.2,.8,.2,1) .4s'; b.style.width = w + '%'; }); }
+function animateWXP() { document.querySelectorAll('#mpover .wxr u, #over .wxr u').forEach((b, i) => { b.style.transition = 'none'; b.style.width = (b.dataset.from || 0) + '%'; setTimeout(() => { b.style.transition = 'width 1.1s cubic-bezier(.2,.8,.2,1)'; b.style.width = (b.dataset.to || 0) + '%'; }, 250 + i * 180); }); }
+function animateXP() { try { animateWXP(); } catch (e) {} const b = document.querySelector('#mpover .xpres u, #over .xpres u'); if (!b) return; const w = b.dataset.to || '0'; b.style.transition = 'none'; b.style.width = (b.dataset.from || 0) + '%'; requestAnimationFrame(() => { b.style.transition = 'width 1.6s cubic-bezier(.2,.8,.2,1) .4s'; b.style.width = w + '%'; }); }
 function startIntro(mode, obj) {
   if (settings.intro === false) return; const P = player;
   game.intro = { t: 0, dur: 5.4, glide: 3.0, last: 4, yaw: P.yaw, sq: 0, sqT: 0 };

@@ -14,6 +14,7 @@ const PROFILE = (() => { let p = null; try { p = JSON.parse(localStorage.getItem
     const id = [...a].map(b => b.toString(16).padStart(2, '0')).join(''); p = { id, tag: id.slice(0, 4).toUpperCase(), created: Date.now() }; }
   try { localStorage.setItem('bp_profile', JSON.stringify(p)); } catch (e) {} return p; })();
 const saveProfile = () => { try { localStorage.setItem('bp_profile', JSON.stringify(PROFILE)); } catch (e) {} };
+const cleanClan = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); /* clan tag: up to 4 letters/digits, shown as [TAG] */
 const cleanTag = t => /^[0-9A-F]{4}$/.test(String(t || '')) ? String(t) : '';
 const wstat = id => STATS.weapons[id] || (STATS.weapons[id] = { kills: 0, shots: 0, hits: 0 });
 // Level curve: L2 after about one match; every unlock (L22) takes ~60 bot matches or ~20-25 online matches.
@@ -24,7 +25,7 @@ const lvlOf = xp => { let l = 1, need = xpNeed(1); while (xp >= need && l < 150)
   let cum = 0; for (let k = 1; k < l; k++) cum += xpNeed(k); STATS.xp = cum + Math.round(xp / need * xpNeed(l)); STATS.xpv = 2; saveStats(); } }
 // kill XP by victim: a real player is worth the most; bots and survival enemies (which come in waves of dozens) far less
 const KILL_XP = { pvp: [100, 50], bot: [50, 25], ai: [15, 10] };
-function statKill(head, kind = 'ai') { chKill(head); if (MP.active) try { crankMe(); } catch (e) {} try { perkKill(); } catch (e) {} const id = game.lastNadeKill ? 'nade' : WEAPONS[wst.cur].id, lv0 = wLevel(id).l; wstat(id).kills++; if (head) wstat(id).heads = (wstat(id).heads || 0) + 1;
+function statKill(head, kind = 'ai') { chKill(head); if (MP.active) try { crankMe(); } catch (e) {} try { perkKill(); } catch (e) {} const id = game.lastNadeKill ? 'nade' : WEAPONS[wst.cur].id, lv0 = wLevel(id).l; if (!game.wk0) game.wk0 = {}; if (!(id in game.wk0)) game.wk0[id] = wstat(id).kills | 0; wstat(id).kills++; if (head) wstat(id).heads = (wstat(id).heads || 0) + 1;
   { const lv = wLevel(id).l, W = WEAPONS.find(x => x.id === id); if (W && lv > lv0) { const got = Object.keys(ATT_REQ).filter(o => ATT_REQ[o] === lv && ((ATT_OPTS.optic[id] || []).includes(o) || (o === 'supp' || o === 'comp') && ATT_OPTS.muzzle[id] || o === 'ext' && ATT_OPTS.mag[id])); showMsg(W.short + ' LEVEL ' + lv, got.length ? got.map(o => ATT_NAMES[o].toUpperCase()).join(' · ') + ' UNLOCKED' : '', 2.2); sfx.play('levelup'); }
     if (W) for (const C of CAMOS) if ((C.kills || C.heads) && camoUnlocked(id, C) && !(STATS.camoSeen || (STATS.camoSeen = {}))[id + ':' + C.id]) { STATS.camoSeen[id + ':' + C.id] = 1; setTimeout(() => showMsg(C.name + ' CAMO UNLOCKED', W.name, 2.2), 2300); } } STATS.bestStreak = Math.max(STATS.bestStreak, game.streak || 1); const [b, h] = KILL_XP[kind] || KILL_XP.ai; gainXP(b + (head ? h : 0), head ? 'HEADSHOT' : 'KILL'); }
 // XP lands the moment you earn it (CoD-style): a small +N popup, and a full level-up moment mid-match
@@ -50,8 +51,14 @@ function statEnd(mode, result, deaths) { // result: 'win' | 'loss' | 'draw' | 'r
   const given = game.xpGiven || 0, xp = given + bonus, before = lvlOf(STATS.xp - given).l, rest = bonus; STATS.xp += rest; const after = lvlOf(STATS.xp).l; if (lvlOf(STATS.xp - rest).l < after && game.state !== 'menu') levelUpFx(after); // kill XP was already granted live
   STATS.recent.unshift({ mode, map: world ? world.def.name : '', result, k: game.kills, d: deaths, acc: game.shots ? Math.round(game.hits / game.shots * 100) : 0, at: Date.now() }); STATS.recent = STATS.recent.slice(0, 10);
   saveStats(); renderCareer(); renderRank(); const L1 = lvlOf(STATS.xp), L0 = lvlOf(STATS.xp - Math.max(xp, given)), from = L1.l > L0.l ? 0 : Math.round(L0.cur / L0.need * 100), to = Math.round(L1.cur / L1.need * 100);
-  return `<div class="xpres">${emblem(L1.l, 34)}<b>LEVEL ${L1.l}</b><i><u data-from="${from}" data-to="${to}" style="width:${from}%"></u></i></div>${game.kills} kills · ${deaths} deaths · ${game.shots ? Math.round(game.hits / game.shots * 100) : 0}% accuracy · <b>+${xp} XP</b>${after > before ? ` · <b class="lvup">LEVEL UP — ${after}</b>` : ''}${mode === 'MULTIPLAYER' ? '' : ' · <small>(vs AI: not counted in PvP K/D)</small>'}`;
+  return `<div class="xpres">${emblem(L1.l, 34)}<b>LEVEL ${L1.l}</b><i><u data-from="${from}" data-to="${to}" style="width:${from}%"></u></i></div>${game.kills} kills · ${deaths} deaths · ${game.shots ? Math.round(game.hits / game.shots * 100) : 0}% accuracy · <b>+${xp} XP</b>${after > before ? ` · <b class="lvup">LEVEL UP — ${after}</b>` : ''}${mode === 'MULTIPLAYER' ? '' : ' · <small>(vs AI: not counted in PvP K/D)</small>'}` + wxpRes();
 }
+/* #152 after-action weapon progress (MW2019): every gun you got kills with this match, its level, and a bar from where it started to where it is now */
+function wxpRes() { const k0 = game.wk0; if (!k0) return ''; const pct = (k, l) => { const a = WLV[l - 1] || 0, b = WLV[l]; return b ? Math.round((k - a) / (b - a) * 100) : 100; };
+  const rows = Object.keys(k0).map(id => { const W = WEAPONS.find(w => w.id === id); if (!W) return ''; const k1 = wstat(id).kills | 0, a = k0[id], L = wLevel(id), l0 = (() => { let l = 1; for (let i = 1; i < WLV.length; i++) if (a >= WLV[i]) l = i + 1; return l; })(), up = L.l > l0;
+    return `<div class="wxr"><span><b>${esc(W.short || W.name)}</b> LV ${L.l}${L.next ? '' : ' MAX'}${up ? ' <em>LEVEL UP</em>' : ''}</span><i><u data-from="${up ? 0 : pct(a, l0)}" data-to="${pct(k1, L.l)}" style="width:${up ? 0 : pct(a, l0)}%"></u></i><small>+${k1 - a} kill${k1 - a === 1 ? '' : 's'}${L.next ? ' · ' + (L.next - k1) + ' to LV ' + (L.l + 1) : ''}</small></div>`; }).filter(Boolean).slice(0, 4);
+  return rows.length ? `<div class="wxres"><h5>WEAPON PROGRESS</h5>${rows.join('')}</div>` : ''; }
+{ const st = document.createElement('style'); st.textContent = '.wxres{margin:10px auto 0;max-width:460px;text-align:left}.wxres h5{margin:0 0 6px;font:700 11px/1 Rajdhani,Arial,sans-serif;letter-spacing:3px;color:#9aa4ae}.wxr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:10px;align-items:center;margin:4px 0;font-size:13px}.wxr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wxr em{color:#ffcf6b;font-style:normal;font-weight:700;margin-left:4px}.wxr i{display:block;height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden}.wxr u{display:block;height:100%;background:linear-gradient(90deg,#ffb030,#ffd86b);width:0}.wxr small{color:#9aa4ae;white-space:nowrap}@media(max-width:560px){.wxr{grid-template-columns:1fr 1fr}.wxr small{grid-column:1/3}}'; document.head.appendChild(st); }
 const RANKS = ['RECRUIT', 'PRIVATE', 'CORPORAL', 'SERGEANT', 'STAFF SERGEANT', 'LIEUTENANT', 'CAPTAIN', 'MAJOR', 'COLONEL', 'GENERAL'];
 function rankName(l) { return RANKS[Math.min(RANKS.length - 1, Math.floor((l - 1) / 10))]; }
 /* Prestige (CoD): from level 30 you can reset to level 1 for a prestige badge (10 in all); you keep every unlock */
@@ -137,14 +144,16 @@ function profileCard() {
   const acct = !cfg ? `<p class="cnote">Cloud accounts aren't set up on this server yet — your profile is saved in this browser. Use an export code to move it.</p>`
     : u ? `<div class="prow"><span class="pchip on">SIGNED IN</span><span class="pmail">${esc(u.email || 'account')}</span><span class="psync">${CLOUD.state === 'sync' ? 'Syncing…' : CLOUD.state === 'error' ? 'Sync problem' : 'Saved to your account'}</span><button class="pbtn" id="pfOut">SIGN OUT</button></div>`
     : `<div class="prow"><span class="pchip">GUEST</span><span class="psync">Sign in to keep this profile on every device.</span></div><div class="prow"><input class="mpin" id="pfMail" type="email" placeholder="you@example.com" autocomplete="email"><button class="pbtn" id="pfMailBtn">EMAIL ME A SIGN-IN LINK</button>${window.BP_SUPA && window.BP_SUPA.google ? '<button class="pbtn" id="pfGoogle">GOOGLE</button>' : ''}</div>`;
-  return `<div class="pcard"><div class="ptop"><div class="pname"><b id="pfName">${esc(cleanName(settings.name))}</b><em>#${PROFILE.tag}</em></div><small>Player ID ${PROFILE.id.slice(0, 8).toUpperCase()}… · since ${since}</small></div>
+  return `<div class="pcard"><div class="ptop"><div class="pname"><b id="pfName">${cleanClan(settings.clan) ? `<span class="clan">[${cleanClan(settings.clan)}]</span>` : ''}${esc(cleanName(settings.name))}</b><em>#${PROFILE.tag}</em></div><small>Player ID ${PROFILE.id.slice(0, 8).toUpperCase()}… · since ${since}</small></div>
     <div class="prow"><input class="mpin" id="pfRename" maxlength="16" value="${esc(cleanName(settings.name))}"><button class="pbtn" id="pfRenameBtn">RENAME</button><span class="psync">Your #${PROFILE.tag} never changes, so friends still know it's you.</span></div>
+    <div class="prow"><input class="mpin" id="pfClan" maxlength="4" style="max-width:110px;text-transform:uppercase" placeholder="TAG" value="${esc(cleanClan(settings.clan))}"><button class="pbtn" id="pfClanBtn">SET CLAN TAG</button><span class="psync">Up to 4 letters or digits. Shows as [TAG] in the kill feed, the scoreboard and over your head. Leave empty for none.</span></div>
     ${acct}${CLOUD.msg ? `<p class="cnote pmsg">${esc(CLOUD.msg)}</p>` : ''}
     <div class="prow"><button class="pbtn" id="pfExport">EXPORT CODE</button><button class="pbtn" id="pfImport">IMPORT CODE</button><button class="pbtn warn" id="pfReset">RESET PROGRESS</button></div><textarea class="mpin pcode" id="pfCode" style="display:none" spellcheck="false"></textarea></div>`;
 }
 function wireProfile() {
   const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
   on('pfRenameBtn', () => { settings.name = cleanName($('pfRename').value); saveSettings(); try { sendInfo(); } catch (e) {} if ($('mpname')) $('mpname').value = settings.name; cloudQueue(); renderCareer(); try { menuRefresh(); } catch (e) {} showMenuToast('Name changed to ' + settings.name + '#' + PROFILE.tag); });
+  on('pfClanBtn', () => { settings.clan = cleanClan($('pfClan').value); saveSettings(); try { sendInfo(); } catch (e) {} cloudQueue(); renderCareer(); try { menuRefresh(); } catch (e) {} showMenuToast(settings.clan ? 'Clan tag set to [' + settings.clan + ']' : 'Clan tag removed'); });
   on('pfMailBtn', () => cloudSignIn('email', $('pfMail').value.trim())); on('pfGoogle', () => cloudSignIn('google')); on('pfOut', cloudSignOut);
   on('pfExport', () => { const t = $('pfCode'); t.style.display = 'block'; t.value = exportCode(); t.select(); try { navigator.clipboard.writeText(t.value).then(() => showMenuToast('Export code copied — paste it into IMPORT on your other device'), () => showMenuToast('Copy the code below and paste it into IMPORT on your other device')); } catch (e) {} });
   on('pfImport', () => { const t = $('pfCode'); if (t.style.display !== 'block' || !t.value || t.value === exportCode()) { t.style.display = 'block'; t.value = ''; t.placeholder = 'Paste an export code here, then press IMPORT CODE again'; t.focus(); return; }
@@ -279,7 +288,7 @@ function resetRun() {
   Object.assign(wst, { cur: carry[0], last: carry[1], fireCD: 0, reloadT: 0, reloading: false, switchT: 0, ads: 0, bloom: 0, held: false, consec: 0, sinceShot: 9 });
   vmModels.forEach((m, i) => m.g.visible = i === carry[0]);
   game.mode = 'survival';
-  Object.assign(game, { statDone: false, xpGiven: 0, time: 0, score: 0, kills: 0, heads: 0, shots: 0, hits: 0, wave: 0, queue: [], spawnT: 0, interT: 3, phase: 'inter', streak: 0, lastKill: -9, shake: 0, runTime: 0 });
+  Object.assign(game, { statDone: false, wk0: null, xpGiven: 0, time: 0, score: 0, kills: 0, heads: 0, shots: 0, hits: 0, wave: 0, queue: [], spawnT: 0, interT: 3, phase: 'inter', streak: 0, lastKill: -9, shake: 0, runTime: 0 });
   recoil.p = recoil.y = 0;
   $('feed').innerHTML = ''; hudCache = {};
   if (settings.intro === false) showMsg('GET READY', world.def.name, 2.5);
@@ -314,3 +323,14 @@ function laneCover(L, mapIdx) {
     n++; }
   return n; }
 window.__prestige = () => doPrestige();
+/* ---- #150 clan tags: yours from the profile, other players' from the lobby, bots get a squad tag per side (FFA bots: some have one) ---- */
+const CLAN_POOL = ['WOLF', 'HAWK', 'VIPR', 'GHST', 'RAVN', 'STRM', 'BLDE', 'IRON', 'KRKN', 'TITN', 'ONYX', 'RAZR', 'APEX', 'FURY', 'NOVA', 'JKAL', 'SPQR', 'MOLE', 'DUKE', 'BRUH'];
+function clanOf(p) { if (!p) return ''; if (p.me) return cleanClan(settings.clan); if (p.clan !== undefined) return cleanClan(p.clan);
+  if (typeof BD !== 'undefined' && BD.stats && BD.stats.includes(p)) { if (BD._ctFor !== BD.stats) { BD._ctFor = BD.stats; const a = CLAN_POOL.slice().sort(() => Math.random() - 0.5); BD._ct = [a[0], a[1]]; BD._cp = a.slice(2); }
+    p.clan = BD.teams && (p.team === 0 || p.team === 1) ? BD._ct[p.team] : Math.random() < 0.6 ? BD._cp[Math.floor(Math.random() * BD._cp.length)] : ''; return p.clan; }
+  return ''; }
+const clanHtml = p => { const c = clanOf(p); return c ? `<span class="clan">[${c}]</span>` : ''; };
+function clanByName(n) { try { if (!n) return ''; if (n === cleanName(settings.name) || n === settings.name) return clanHtml({ me: true });
+    if (MP.active) { for (const id in MP.players) if (MP.players[id].name === n) return clanHtml(MP.players[id]); return ''; }
+    if (game.mode === 'botdm' && BD.stats) { const s = BD.stats.find(q => q.name === n); if (s) return clanHtml(s); } } catch (e) {} return ''; }
+{ const st = document.createElement('style'); st.textContent = '.clan{color:#9fc0dc;font-weight:700;margin-right:4px;opacity:.9;letter-spacing:.5px}.sb .me .clan,.fn .clan{color:inherit;opacity:.8}'; document.head.appendChild(st); }

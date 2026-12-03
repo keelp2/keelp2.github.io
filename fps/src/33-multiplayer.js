@@ -21,7 +21,7 @@ function peerOpts() {
 function makeCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[Math.random() * A.length | 0]; return c; }
 function setMpStatus(t, bad) { const el = $('mpStatus'); el.textContent = t || ''; el.style.color = bad ? '#ff6b5a' : '#ffcf6b'; }
 function mpView(v) { $('mpJoin').style.display = v === 'join' ? 'block' : 'none'; $('mpLobby').style.display = v === 'lobby' ? 'block' : 'none'; }
-function meInfo() { return { name: cleanName(settings.name), tag: PROFILE.tag, cls: settings.cls, kills: 0, deaths: 0, color: 0 }; }
+function meInfo() { return { name: cleanName(settings.name), clan: cleanClan(settings.clan), tag: PROFILE.tag, cls: settings.cls, kills: 0, deaths: 0, color: 0 }; }
 function mpCleanup() {
   clearRemotes(); pubBeaconStop();
   try { if (MP.peer) MP.peer.destroy(); } catch (e) {}
@@ -147,7 +147,7 @@ function hostRecv(from, d) {
     MP.players[from] = { name: cleanName(d.name), tag: cleanTag(d.tag), cls: CLASSES[d.cls] ? d.cls : 'assault', kills: 0, deaths: 0, color: MP.nextColor++ % PCOLORS.length };
     broadcastLobby(); sfx.play('pickup'); return;
   }
-  if (d.t === 'info') { const p = MP.players[from]; if (p) { p.name = cleanName(d.name); if (d.tag !== undefined) p.tag = cleanTag(d.tag); p.cls = CLASSES[d.cls] ? d.cls : p.cls; if (CARDS.some(c => c.id === d.card)) p.card = d.card; broadcastLobby(); } return; }
+  if (d.t === 'info') { const p = MP.players[from]; if (p) { p.name = cleanName(d.name); if (d.clan !== undefined) p.clan = cleanClan(d.clan); if (d.tag !== undefined) p.tag = cleanTag(d.tag); p.cls = CLASSES[d.cls] ? d.cls : p.cls; if (CARDS.some(c => c.id === d.card)) p.card = d.card; broadcastLobby(); } return; }
   if (!MP.players[from]) return;
   d.id = from;
   if (d.t === 'po') { const rtt = performance.now() - num(d.c, 0); if (rtt >= 0 && rtt < 5000) { const p = MP.players[from]; p.ping = p.ping ? lerp(p.ping, rtt, 0.3) : rtt; } return; }
@@ -174,7 +174,7 @@ function clientRecv(d) {
     case 'pings': if (d.p && typeof d.p === 'object') { for (const id in d.p) if (MP.players[id]) MP.players[id].ping = clamp(num(d.p[id]) | 0, 0, 9999); if (!MP.active) renderLobby(); } return;
     case 'full': setMpStatus(d.why ? String(d.why).slice(0, 80) : 'Lobby unavailable.', true); return;
     case 'lobby': {
-      const ps = {}; if (d.players && typeof d.players === 'object') for (const id of Object.keys(d.players).slice(0, 8)) { const p = d.players[id] || {}; ps[id] = { name: cleanName(p.name), tag: cleanTag(p.tag), cls: CLASSES[p.cls] ? p.cls : 'assault', kills: num(p.kills) | 0, deaths: num(p.deaths) | 0, color: num(p.color) | 0, ping: num(p.ping) | 0, bot: p.bot === true && /^bot-\d$/.test(id), team: p.team === 0 || p.team === 1 ? p.team : undefined }; }
+      const ps = {}; if (d.players && typeof d.players === 'object') for (const id of Object.keys(d.players).slice(0, 8)) { const p = d.players[id] || {}; ps[id] = { name: cleanName(p.name), clan: cleanClan(p.clan), tag: cleanTag(p.tag), cls: CLASSES[p.cls] ? p.cls : 'assault', kills: num(p.kills) | 0, deaths: num(p.deaths) | 0, color: num(p.color) | 0, ping: num(p.ping) | 0, bot: p.bot === true && /^bot-\d$/.test(id), team: p.team === 0 || p.team === 1 ? p.team : undefined }; }
       MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'crank'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null;
       if (!MP.active && game.state !== 'mpover') { setMpStatus(''); mpView('lobby'); } renderLobby(); return;
     }
@@ -347,7 +347,7 @@ function handlePicked(d) {
   if (MP.pickPending === d.k) MP.pickPending = -1;
 }
 // ---- remote players
-function makeNameTag(name, color) {
+function makeNameTag(name, color, clan) { if (clan) name = '[' + clan + '] ' + name;
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
   g.font = 'bold 34px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(name, 128, 32);
@@ -364,7 +364,7 @@ class Remote {
     this.baseColor = this.bodyMat.color.getHex();
     this.s = CHAR[C.model].scale; this.h = 1.82 * this.s; this.pos = new V3(0, -50, 0); this.dead = true; this.snaps = []; this.yaw = 0; this.walk = 0;
     this.flashT = 0; this.mflash = 0; this.lastFired = -99; this.deadT = 0;
-    this.tag = makeNameTag(this.name, color); this.group.add(this.tag);
+    this.tag = makeNameTag(this.name, color, cleanClan(info.clan)); this.group.add(this.tag);
     this.group.visible = false; world.group.add(this.group);
   }
   push(d) { this.ds = !!d.ds;
@@ -494,9 +494,9 @@ function endMatchNow(d) {
 }
 function scoreTable(rows) {
   const hostId = MP.isHost ? MP.myId : MP.hostId;
-  if (MP.mode === 'surv') return `<table class="sb"><tr><th>#</th><th>PLAYER</th><th>KILLS</th><th>DOWNS</th><th>REVIVES</th><th>SCORE</th><th>PING</th></tr>` + rows.map(([id, p], i) => `<tr class="${id === MP.myId ? 'me' : ''}"><td>${i + 1}</td><td>${esc(p.name)}</td><td>${p.kills | 0}</td><td>${p.downs | 0}</td><td>${p.revives | 0}</td><td>${p.score | 0}</td><td>${pingHtml(id, hostId)}</td></tr>`).join('') + '</table>';
+  if (MP.mode === 'surv') return `<table class="sb"><tr><th>#</th><th>PLAYER</th><th>KILLS</th><th>DOWNS</th><th>REVIVES</th><th>SCORE</th><th>PING</th></tr>` + rows.map(([id, p], i) => `<tr class="${id === MP.myId ? 'me' : ''}"><td>${i + 1}</td><td>${clanHtml(p)}${esc(p.name)}</td><td>${p.kills | 0}</td><td>${p.downs | 0}</td><td>${p.revives | 0}</td><td>${p.score | 0}</td><td>${pingHtml(id, hostId)}</td></tr>`).join('') + '</table>';
   return `<table class="sb"><tr><th>#</th><th>PLAYER</th><th>CLASS</th><th>K</th><th>D</th><th>PING</th></tr>` + rows.map(([id, p], i) =>
-    `<tr class="${id === MP.myId ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:#${new THREE.Color(MP.mode === 'tdm' && p.team >= 0 ? TEAMC[p.team] : PCOLORS[p.color % PCOLORS.length]).getHexString()}"></i>${esc(p.name)}${p.bot ? ' <em class="botb">BOT</em>' : ''}</td><td>${esc(CLASSES[p.cls] ? CLASSES[p.cls].name : '')}</td><td>${p.kills}</td><td>${p.deaths}</td><td>${pingHtml(id, hostId)}</td></tr>`).join('') + '</table>';
+    `<tr class="${id === MP.myId ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:#${new THREE.Color(MP.mode === 'tdm' && p.team >= 0 ? TEAMC[p.team] : PCOLORS[p.color % PCOLORS.length]).getHexString()}"></i>${clanHtml(p)}${esc(p.name)}${p.bot ? ' <em class="botb">BOT</em>' : ''}</td><td>${esc(CLASSES[p.cls] ? CLASSES[p.cls].name : '')}</td><td>${p.kills}</td><td>${p.deaths}</td><td>${pingHtml(id, hostId)}</td></tr>`).join('') + '</table>';
 }
 function pingHtml(id, hostId) {
   if (id === hostId) return '<span class="pg g">host</span>';
@@ -642,8 +642,8 @@ function renderOnline() {
 }
 function sendInfo() {
   if (!MP.peer) return;
-  if (MP.isHost) { const p = MP.players[MP.myId]; if (p) { p.name = cleanName(settings.name); p.tag = PROFILE.tag; p.cls = settings.cls; p.card = myCard(); broadcastLobby(); } }
-  else if (MP.host && MP.host.open) MP.host.send({ t: 'info', name: settings.name, tag: PROFILE.tag, cls: settings.cls, card: myCard() });
+  if (MP.isHost) { const p = MP.players[MP.myId]; if (p) { p.name = cleanName(settings.name); p.clan = cleanClan(settings.clan); p.tag = PROFILE.tag; p.cls = settings.cls; p.card = myCard(); broadcastLobby(); } }
+  else if (MP.host && MP.host.open) MP.host.send({ t: 'info', name: settings.name, clan: cleanClan(settings.clan), tag: PROFILE.tag, cls: settings.cls, card: myCard() });
 }
 
 /* ---- text chat (online, CoD PC style): Enter opens it in a match, Enter sends, Esc cancels; Tab while typing toggles ALL / TEAM (team modes).
