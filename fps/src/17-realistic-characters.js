@@ -314,10 +314,14 @@ function setCharWeapon(o, id) {
   holder.position.set(0.12 * s, 1.24, o.troop ? 0.17 : 0.24); gm.g.position.set(gp.x, -gp.y, gp.z); // put the grip at the holder origin
   if (o.troop) holder.rotation.y = -0.3 * s; /* shouldered and angled across the chest, so the support hand reaches the handguard */
   if (gm.forePt === null || !gm.forePt) holder.rotation.x = -0.6; // melee: blade raised
+  if (gm.shieldMesh) { const sm = gm.shieldMesh; sm.scale.setScalar(1); sm.position.set(0, 0, 0); sm.rotation.set(0, 0, 0); gm.g.position.set(0, 0, 0); holder.position.set(-0.04 * s, 1.08, 0.4); holder.rotation.set(0, 0, 0); } /* riot shield: carried upright in front of the body */
   o.inner.add(holder); o.gunHolder = holder; o.gun = gm; o.weaponId = id;
   o.flash = gm.flash; gm.flash.scale.set(0.45, 0.45, 0.45);
   o.muzzlePt = gm.muzzlePt;
 }
+/* a stowed riot shield slung across the back */
+function charBackShield(o, on) { if (!o || !o.inner) return; if (on && !o.backShield) { const gm = buildGun('shield', {}, false), sm = gm.shieldMesh; if (!sm) return; sm.parent.remove(sm); sm.scale.setScalar(0.92); sm.position.set(0, 1.18, -0.2); sm.rotation.set(-0.08, 0, 0); sm.traverse(m => { if (m.isMesh) m.castShadow = true; }); o.inner.add(sm); o.backShield = sm; }
+  if (o.backShield) o.backShield.visible = !!on; }
 const _cv = new V3(), _cf = new V3(), _cr = new V3(), _aq = new THREE.Quaternion(), _bq = new THREE.Quaternion();
 const CROUCH = { u: -1.25, l: 2.1, f: -0.75, s: 0.28 };
 const SLIDE = { lu: -1.32, ll: 0.1, lf: -0.35, tu: -0.4, tl: 2.0, tf: 0.5, s: -0.42, s1: -0.2, h: 0.5, drop: 0.6, gun: -0.1 }, _sq = new THREE.Quaternion();
