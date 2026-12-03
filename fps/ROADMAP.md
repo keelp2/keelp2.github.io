@@ -471,4 +471,7 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 177. VOICES SOUND HUMAN — replace the robotic synthesized callouts with natural voice lines (licensed CC0/CC-BY recordings) or much better processing.
 - [ ] 178. HEARING GUNSHOTS — directional audio good enough to locate shooters, plus CoD's red minimap ping for unsuppressed fire.
 - [ ] 179. SNIPING LIKE CoD — quickscope timing (ADS time, sway, centred shot once ADS completes), hit registration + hitmarker on every hit, one-shot rules (head/chest) as in CoD.
+- [ ] 180. CALLOUT VOICES ARE HORRIBLE (player report) — the processed "trooper" callout clips (reloading etc.) sound bad; pull them and only use natural, licensed human recordings (or nothing).
+- [ ] 181. WHEELSON ON CONTROLLER (player report) — the drivable robot streak can't be driven/aimed/fired with a gamepad; full stick/trigger support like the other piloted streaks.
+- [ ] 182. PILOTED STREAKS: FEEDBACK + VISIBLE TO OTHERS (player report) — while flying the gunship/chopper gunner/drones etc. your kills must show (kill feed, hitmarkers, +XP, medals), and online other players must see your streak in the world (gunship/chopper/drone/Wheelson/VTOL model and its fire, plus the feed).
 

@@ -293,7 +293,7 @@ const callout = (() => { let last = 0; const L = { contact: ['Contact!', 'Enemy 
   return (kind, pos, pitch) => { try { if (!sfx.ok()) return; const now = performance.now(); if (now - last < 2600) return;
     const d = pos ? Math.hypot(pos.x - camera.position.x, pos.z - camera.position.z) : 0; if (d > 32) return;
     if (calloutVO(kind, pos, pitch)) { last = now; return; } /* #177 recorded voice actor first; the speech engine only if you switched synth voices on */
-    if (settings.voices !== true || !window.speechSynthesis) return; last = now;
+    return; /* #180 no speech-engine callouts: they sound robotic */ last = now;
     const u = new SpeechSynthesisUtterance(pick(L[kind] || [kind])); u.rate = rand(1.1, 1.3); u.pitch = clamp((pitch || 120) / 120 * rand(0.85, 1.05), 0.5, 1.6); u.volume = clamp(0.85 - d / 40, 0.1, 0.85) * (settings.sfxVol === undefined ? 1 : settings.sfxVol);
     const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); if (vs.length) u.voice = vs[Math.floor(((pitch || 120) * 7.3) % vs.length)]; speechSynthesis.speak(u); } catch (e) {} }; })();
 // distant battle (only while a match is running)

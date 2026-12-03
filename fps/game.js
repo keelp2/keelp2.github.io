@@ -618,7 +618,7 @@ const callout = (() => { let last = 0; const L = { contact: ['Contact!', 'Enemy 
   return (kind, pos, pitch) => { try { if (!sfx.ok()) return; const now = performance.now(); if (now - last < 2600) return;
     const d = pos ? Math.hypot(pos.x - camera.position.x, pos.z - camera.position.z) : 0; if (d > 32) return;
     if (calloutVO(kind, pos, pitch)) { last = now; return; } /* #177 recorded voice actor first; the speech engine only if you switched synth voices on */
-    if (settings.voices !== true || !window.speechSynthesis) return; last = now;
+    return; /* #180 no speech-engine callouts: they sound robotic */ last = now;
     const u = new SpeechSynthesisUtterance(pick(L[kind] || [kind])); u.rate = rand(1.1, 1.3); u.pitch = clamp((pitch || 120) / 120 * rand(0.85, 1.05), 0.5, 1.6); u.volume = clamp(0.85 - d / 40, 0.1, 0.85) * (settings.sfxVol === undefined ? 1 : settings.sfxVol);
     const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); if (vs.length) u.voice = vs[Math.floor(((pitch || 120) * 7.3) % vs.length)]; speechSynthesis.speak(u); } catch (e) {} }; })();
 // distant battle (only while a match is running)
@@ -9720,7 +9720,7 @@ function announce(line, key, gap = 2.2) { if (!settings.announcer || !line || !w
   if (now - ANN.last < gap && ANN.q.length < 2) { ANN.q.push(line); return; } annSay(line); }
 /* ---- recorded voice lines (VoiceBosch's SoundBiter packs, CC BY-SA 4.0 — audio/CREDITS.md): radio announcer, match calls and pain grunts ---- */
 const VO_FILES = ['r_air_support_inbound', 'r_artillery_strike_inbound', 'r_care_package_inbound', 'r_enemy_chopper_down', 'r_enemy_helicopter_inbound', 'r_enemy_on_the_move', 'r_enemy_uav_overhead', 'r_entering_hostile_territory', 'r_fire_at_will', 'r_good_work_soldier', 'r_hold_your_position', 'r_hostiles_inbound', 'r_mission_accomplished', 'r_objective_lost', 'r_objective_secured', 'r_secure_the_perimeter', 'r_tango_down', 'r_target_neutralized', 'r_were_losing_ground', 'r_were_under_attack',
-  ...Array.from({ length: 22 }, (_, i) => 'p_' + (i + 1)), ...['reloading', 'need_reload', 'grenade', 'get_down', 'incoming', 'target_acquired', 'over_there', 'see_it', 'target_destroyed', 'flanking', 'been_hit', 'move', 'fire', 'charge', 'hurry', 'affirmative'].map(n => 'c_' + n)];
+  ...Array.from({ length: 22 }, (_, i) => 'p_' + (i + 1))];
 const VO = { buf: {}, req: false };
 function voLoad() { if (VO.req || !sfx.ok()) return; VO.req = true; for (const n of VO_FILES) fetch('audio/vo/' + n + '.mp3?v=1').then(r => r.ok ? r.arrayBuffer() : null).then(a => a && sfx.ctx.decodeAudioData(a)).then(b => { if (b) VO.buf[n] = b; }).catch(() => {}); }
 function voPlay(n, o = {}) { voLoad(); const b = VO.buf[n]; if (!b || !sfx.ok()) return false; const c = sfx.ctx, src = c.createBufferSource(), g = c.createGain(); src.buffer = b; src.playbackRate.value = o.rate || 1; let node = src;
@@ -9731,7 +9731,7 @@ const VO_LINE = { 'Enemy UAV spotted!': 'r_enemy_uav_overhead', 'Enemy attack he
   'Enemy airstrike inbound!': 'r_artillery_strike_inbound', "We're losing.": 'r_were_losing_ground', "We're winning.": 'r_good_work_soldier', 'HQ secured. Defend it.': 'r_objective_secured', 'Enemy HQ established. Destroy it!': 'r_were_under_attack', 'Enemy HQ destroyed.': 'r_objective_secured', 'Our HQ is down!': 'r_objective_lost', 'Kill denied.': 'r_objective_lost', 'Sentry gun deployed.': 'r_hold_your_position', 'Attack dogs released.': 'r_fire_at_will', 'Hardpoint online.': 'r_secure_the_perimeter', 'New hardpoint online.': 'r_secure_the_perimeter', 'Headquarters online.': 'r_secure_the_perimeter' };
 const voFor = line => VO_LINE[line] || (/^We've taken|secured\.$/.test(line) ? 'r_objective_secured' : /^We've lost/.test(line) ? 'r_objective_lost' : null);
 function annSay(line) { const clip = voFor(line); if (clip && VO.buf[clip]) { ANN.last = performance.now() / 1000; annSquelch(true); const d = voPlay(clip, { radio: true, vol: 0.95, delay: 0.08 }); setTimeout(() => annSquelch(false), (d + 0.15) * 1000); return; }
-  if (settings.voices !== true) return; /* the robotic speech engine only if you switched synth voices on */ try { ANN.last = performance.now() / 1000; annSquelch(true); const u = new SpeechSynthesisUtterance(line); u.rate = 1.02; u.pitch = 0.72; u.volume = 0.9 * (settings.volume === undefined ? 1 : Math.min(1, settings.volume + 0.2));
+  return; /* #180 lines without a recorded clip stay silent: no robotic speech engine */ try { ANN.last = performance.now() / 1000; annSquelch(true); const u = new SpeechSynthesisUtterance(line); u.rate = 1.02; u.pitch = 0.72; u.volume = 0.9 * (settings.volume === undefined ? 1 : Math.min(1, settings.volume + 0.2));
     const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); const pref = vs.find(v => /male|daniel|david|george|guy|uk english male/i.test(v.name)) || vs[0]; if (pref) u.voice = pref; u.onend = () => annSquelch(false); speechSynthesis.speak(u); } catch (e) {} }
 function annTick() { if (!ANN.q.length || performance.now() / 1000 - ANN.last < 2.2) return; annSay(ANN.q.shift()); }
 { const _h = showHint; showHint = function (t, c) { _h(t, c); try { for (const [re, line] of ANN_HINT) if (re.test(String(t))) { announce(line, line); break; } } catch (e) {} };
@@ -9756,12 +9756,8 @@ const VO_SHORT = ['p_15', 'p_16', 'p_7', 'p_9', 'p_11', 'p_13', 'p_2', 'p_14', '
     if (kind !== 'death') { if (now - (VO_PAINT.get(key) || 0) < 1600 || Math.random() < 0.45) return; VO_PAINT.set(key, now); if (VO_PAINT.size > 64) VO_PAINT.clear(); }
     const n = pick(VO_SHORT); if (VO.buf[n]) { const rate = clamp((o.pitch || 120) / 120, 0.88, 1.15) * (kind === 'death' ? 0.95 : 1); voPlay(n, { rate, vol: (o.vol === undefined ? 1 : o.vol) * (kind === 'death' ? 0.5 : 0.4), pos: o.self ? null : o.pos }); } return; }
   return _v(kind, o); }; }
-/* #177 bot callouts in a recorded human voice (Angus Macnaughton's trooper voice pack, CC BY 4.0 — audio/CREDITS.md), from where the bot is,
-   pitched a touch per bot so the squad isn't one man; returns false while the clips are still loading so the caller can fall back */
-const CALL_VO = { contact: ['target_acquired', 'over_there', 'see_it'], reload: ['reloading', 'need_reload', 'reloading'], nade: ['grenade', 'fire'], nadeWarn: ['get_down', 'incoming', 'grenade'],
-  kill: ['target_destroyed', 'affirmative'], hurt: ['been_hit'], flank: ['flanking'], move: ['move', 'hurry', 'charge'] };
-function calloutVO(kind, pos, pitch) { const L = CALL_VO[kind]; if (!L) return false; voLoad(); const n = 'c_' + L[Math.floor(Math.random() * L.length)]; if (!VO.buf[n]) return false;
-  const rate = clamp(0.93 + ((pitch || 120) - 100) / 400, 0.88, 1.08) * rand(0.98, 1.02); return !!voPlay(n, { pos, vol: 0.85, rate }); }
+/* #180 the processed callout clips sounded bad and were removed: bots only speak through recorded grunts/announcer; callouts stay silent unless synth voices are switched on */
+function calloutVO() { return false; }
 // ---- FIELD UPGRADES (CoD MW-style): a fourth loadout pick that charges over time (faster with kills), used with T / D-pad left.
 //      TROPHY SYSTEM shoots down incoming throwables and rockets; MUNITIONS BOX refills ammo and a lethal; DEPLOYABLE COVER is a
 //      waist-high ballistic barricade.
