@@ -4477,6 +4477,7 @@ function playerRayHit(o, d, maxT) { const P = player.pos, hh = player.h + 0.07; 
   else { _prA.set(P.x, P.y + 0.24, P.z); _prB.set(P.x, P.y + hh * 0.8 - 0.12, P.z); _prH.set(P.x, P.y + hh * 0.9, P.z);
     tb = rayCapsule(o, d, _prA, _prB, 0.24, maxT); th = raySphere(o, d, _prH, 0.14, tb >= 0 ? tb : maxT); }
   if (th >= 0) return { t: th, head: true }; if (tb >= 0) return { t: tb, head: false }; return null; }
+const _eo2 = new V3();
 class Enemy {
   constructor(type, x, z, wave, opt = {}) {
     this.bot = type === 'bot'; this.type = type; // CoD-style bot roles: slayers push, flankers take side routes, anchors hold rooms/roofs, supports move with a teammate
@@ -4787,7 +4788,8 @@ class Enemy {
     for (let i = 0; i < n; i++) {
       const yaw = this.aimYaw + this.errX + rand(-spread, spread), pitch = this.aimPitch + this.errY + this.recoilP + rand(-spread, spread) * 0.8;
       const d = _ed.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-      const hit = raycast(o, d, 300, this.bot || !!this.netId, this, true);
+      let hit = raycast(o, d, 300, this.bot || !!this.netId, this, true);
+      if (hit.enemy && isAlly(this, hit.enemy)) { const off = hit.t + 0.05, al = hit.enemy, h2 = raycast(_eo2.copy(o).addScaledVector(d, off), d, 300 - off, this.bot || !!this.netId, al, true); hit = Object.assign({}, h2, { t: h2.t + off }); } /* #174 CoD: rounds pass through your own teammates */
       // the player's hitboxes
       let pt = -1, ph = false;
       if (player.alive && (!MP.active || this.netId) && (this.bot || this.target === PLAYER_T) && !isAlly(this, PLAYER_T)) {
