@@ -5800,10 +5800,11 @@ function abilityVMTick() { const F = player.abFx; if (!_abvm && !(F && F.t > 0 &
   A.R.visible = on; }
 // ============================================================ PERKS — three slots per loadout, CoD style (one pick from each tier)
 const PERKS = [
-  [{ id: 'flak', name: 'FLAK JACKET', desc: 'Explosives, fire and killstreaks do half damage to you' }, { id: 'martyr', name: 'MARTYRDOM', desc: 'When you go down you drop a live grenade at your feet' }, { id: 'light', name: 'LIGHTWEIGHT', desc: 'Move 8% faster' }, { id: 'scav', name: 'SCAVENGER', desc: 'Every kill refills a magazine of reserve ammo for your guns' }, { id: 'restock', name: 'RESTOCK', desc: 'Your lethal equipment recharges every 25 seconds' }],
-  [{ id: 'cold', name: 'COLD-BLOODED', desc: 'Enemies take longer to react when they spot you' }, { id: 'overkill', name: 'OVERKILL', desc: 'Carry two primary weapons: your secondary slot takes any primary' }, { id: 'hard', name: 'HARDLINE', desc: 'Every killstreak needs one kill fewer' }, { id: 'ghost', name: 'GHOST', desc: 'Enemy UAV sweeps never reveal you' }, { id: 'amped', name: 'AMPED', desc: 'Swap weapons almost twice as fast' }],
+  [{ id: 'flak', name: 'FLAK JACKET', desc: 'Explosives, fire and killstreaks do half damage to you' }, { id: 'bh', name: 'BATTLE HARDENED', desc: 'Flashbangs, stuns, gas and EMPs hit you far less' }, { id: 'shrap', name: 'SHRAPNEL', desc: 'Spawn with an extra lethal; your explosives slow whoever they hit' }, { id: 'martyr', name: 'MARTYRDOM', desc: 'When you go down you drop a live grenade at your feet' }, { id: 'light', name: 'LIGHTWEIGHT', desc: 'Move 8% faster' }, { id: 'scav', name: 'SCAVENGER', desc: 'Every kill refills a magazine of reserve ammo for your guns' }, { id: 'restock', name: 'RESTOCK', desc: 'Your lethal equipment recharges every 25 seconds' }],
+  [{ id: 'cold', name: 'COLD-BLOODED', desc: 'Enemies take longer to react when they spot you' }, { id: 'dtime', name: 'DOUBLE TIME', desc: 'Tactical sprint lasts twice as long and recharges faster; faster crouch-walk' }, { id: 'overkill', name: 'OVERKILL', desc: 'Carry two primary weapons: your secondary slot takes any primary' }, { id: 'hard', name: 'HARDLINE', desc: 'Every killstreak needs one kill fewer' }, { id: 'ghost', name: 'GHOST', desc: 'Enemy UAV sweeps never reveal you' }, { id: 'amped', name: 'AMPED', desc: 'Swap weapons almost twice as fast' }],
   [{ id: 'laststand', name: 'LAST STAND', desc: 'Instead of dying you go down on your sidearm for 10 s: get a kill to get back up' }, { id: 'silent', name: 'DEAD SILENCE', desc: 'Your footsteps make no sound to enemies' }, { id: 'quick', name: 'QUICK FIX', desc: 'Health starts coming back 2 seconds sooner' }, { id: 'tracker', name: 'TRACKER', desc: 'Enemies leave footprints you can follow for a few seconds' }, { id: 'alert', name: 'HIGH ALERT', desc: 'The edge of your screen pulses toward an unseen enemy aiming at you' }]];
 function perksOf(lo = getLO()) { const v = Array.isArray(lo.perks) ? lo.perks : []; return PERKS.map((tier, i) => tier.some(p => p.id === v[i]) ? v[i] : tier[0].id); }
+const bhK = () => (hasPerk('bh') ? 0.35 : 1); /* Battle Hardened scales tactical effects */
 const hasPerk = id => { try { return perksOf().includes(id) || modePerk(id); } catch (e) { return false; } };
 function setPerk(tier, id) { const lo = getLO(), v = perksOf(lo); v[tier] = id; setLO('perks', v); }
 function perksPanel(right, lo, rerender) { const cur = perksOf(lo), tip = document.createElement('div'); tip.className = 'kstip'; tip.innerHTML = 'Pick <b>one perk from each tier</b>.'; right.appendChild(tip);
@@ -7019,7 +7020,7 @@ function resetRun() {
   barrels.forEach(b => { b.box.dead = false; b.hp = 30; b.fuse = 0; b.mesh.visible = true; });
   const s = world.L.spawn;
   const C = cls();
-  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { lsUsed: false, downed: false, protT: 0, maxHp: HP0, hp: HP0, regenCap: HP0, abilityCD: 0, stimT: 0, shield: 0, shieldT: 0, pulseT: 0, lastDmgT: 99, alive: true, grenades: C.nades, tacticals: 2, gcd: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, slideT: 0, slideCD: 0, h: 1.75, onGround: false, stepSmooth: 0, landKick: 0, yaw: s.yaw, pitch: 0, sprintLock: 0 });
+  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { lsUsed: false, downed: false, protT: 0, maxHp: HP0, hp: HP0, regenCap: HP0, abilityCD: 0, stimT: 0, shield: 0, shieldT: 0, pulseT: 0, lastDmgT: 99, alive: true, grenades: C.nades + (hasPerk('shrap') ? 1 : 0), tacticals: 2, gcd: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, slideT: 0, slideCD: 0, h: 1.75, onGround: false, stepSmooth: 0, landKick: 0, yaw: s.yaw, pitch: 0, sprintLock: 0 });
   player.pos.set(s.x, s.y + 0.05, s.z); player.vel.set(0, 0, 0);
   inv = WEAPONS.map(w => ({ mag: w.mag, res: w.res }));
   carry = loadoutIdx(); rebuildViewmodels(); renderSlots(); setGloves();
@@ -7730,7 +7731,7 @@ function flashBang(p, owner) {
   sparks.burst ? sparks.burst(p.x, p.y, p.z, 40, 14, 1, 1, 1, 0.4, 0.3) : 0;
   if (player.alive) { aimBasis(); const d = camera.position.distanceTo(p), dir = p.clone().sub(camera.position).normalize(), facing = Math.max(0, dir.dot(_f));
     if (d < 26 && los(camera.position.x, camera.position.y, camera.position.z, p.x, p.y + 0.15, p.z) && !smokeBlocked(camera.position.x, camera.position.y, camera.position.z, p.x, p.y, p.z)) {
-      const k = (1 - d / 26) * (0.25 + 0.75 * facing); if (k > 0.04) { hud.flashT = Math.max(hud.flashT || 0, 0.4 + 3.6 * k); sfx.ring(0.4 + 3.6 * k); rumble(0.6, 0.6, 300); if (MP.active && typeof owner === 'string' && owner !== MP.myId) netSend({ t: 'hm', to: owner, k: 'stun' }); } } }
+      const k = (1 - d / 26) * (0.25 + 0.75 * facing); if (k > 0.04) { hud.flashT = Math.max(hud.flashT || 0, (0.4 + 3.6 * k) * bhK()); sfx.ring((0.4 + 3.6 * k) * bhK()); rumble(0.6, 0.6, 300); if (MP.active && typeof owner === 'string' && owner !== MP.myId) netSend({ t: 'hm', to: owner, k: 'stun' }); } } }
   for (const e of enemies) { if (e.dead) continue; const ey = e.pos.y + e.h * 0.9, d = Math.hypot(e.pos.x - p.x, ey - p.y, e.pos.z - p.z); if (d > 22) continue; if (!los(e.pos.x, ey, e.pos.z, p.x, p.y + 0.15, p.z)) continue;
     const ang = Math.abs(angDiff(e.yaw, Math.atan2(p.x - e.pos.x, p.z - e.pos.z))), k = (1 - d / 22) * (ang < 1.4 ? 1 : 0.35); if (k > 0.08) { e.blindT = Math.max(e.blindT || 0, 0.8 + 3.2 * k); e.visible = false; if (owner === 'player' || owner === MP.myId || (!MP.active && !(owner instanceof Enemy))) hitMarker(false, false, 'stun'); } }
 }
@@ -7738,7 +7739,7 @@ function flashBang(p, owner) {
 function stunBang(p, owner) {
   try { boomLight.position.copy(p); boomLight.position.y += 0.5; boomLight.intensity = 140; spawnPuff(p.clone(), new V3(0, 0.6, 0), 0.6, 4, 0.8, [0.75, 0.75, 0.72], 0.7, false, 0.1); } catch (e) {}
   const sp = spatial(p); sfx.boom(sp.dist * 0.8, sp.pan, 0.7); noise(p, 35, null); const own = clayOwnerEnt(owner), mine = owner === 'player' || (MP.active && owner === MP.myId);
-  if (player.alive && (mine || !own || !isAlly(own, PLAYER_T))) { const d = camera.position.distanceTo(p); if (d < 11 && los(camera.position.x, camera.position.y, camera.position.z, p.x, p.y + 0.2, p.z)) { const k = 1 - d / 11; player.stunT = Math.max(player.stunT || 0, 1 + 3 * k); sfx.ring(0.5 + 1.5 * k); rumble(0.8, 0.5, 400); if (MP.active && typeof owner === 'string' && owner !== MP.myId) netSend({ t: 'hm', to: owner, k: 'stun' }); } }
+  if (player.alive && (mine || !own || !isAlly(own, PLAYER_T))) { const d = camera.position.distanceTo(p); if (d < 11 && los(camera.position.x, camera.position.y, camera.position.z, p.x, p.y + 0.2, p.z)) { const k = 1 - d / 11; player.stunT = Math.max(player.stunT || 0, (1 + 3 * k) * bhK()); sfx.ring(0.5 + 1.5 * k); rumble(0.8, 0.5, 400); if (MP.active && typeof owner === 'string' && owner !== MP.myId) netSend({ t: 'hm', to: owner, k: 'stun' }); } }
   for (const e of enemies) { if (e.dead) continue; if (own && own !== e && isAlly(own, e)) continue; const ey = e.pos.y + e.h * 0.7, d = Math.hypot(e.pos.x - p.x, ey - p.y, e.pos.z - p.z); if (d > 11 || !los(e.pos.x, ey, e.pos.z, p.x, p.y + 0.2, p.z)) continue;
     e.stunT = Math.max(e.stunT || 0, 1 + 3 * (1 - d / 11)); e.aimT = Math.max(e.aimT || 0, 0); if (mine || (!MP.active && owner === 'player')) hitMarker(false, false, 'stun'); }
 }
@@ -7770,7 +7771,7 @@ function explosion0(p, radius, dmg, owner) {
       let f = (1 - d / radius) * blastExposure(p, e.pos.x, e.pos.y, e.pos.z, e.h);
       const dir = { x: (cx - p.x) / (d || 1) * 9 * f, z: (cz - p.z) / (d || 1) * 9 * f };
       if (typeof owner === 'string' && owner !== 'player' && MP.active) { if (owner === MP.myId) { /* mine, as sent back */ } else { if (MP.isHost && e.netId) { e.mpAttacker = owner; e.damage(dmg * f, false, dir, null); } continue; } } /* another player's blast: credit them, not the host */
-      const atk = owner instanceof Enemy ? owner : 'player'; if (isAlly(atk === 'player' ? PLAYER_T : atk, e)) continue; if (!e.damage(dmg * f, false, dir, atk) && f > 0 && atk === 'player') hitMarker(false, false, 'nade');
+      const atk = owner instanceof Enemy ? owner : 'player'; if (isAlly(atk === 'player' ? PLAYER_T : atk, e)) continue; if (!e.damage(dmg * f, false, dir, atk) && f > 0 && atk === 'player') hitMarker(false, false, 'nade'); if (f > 0 && atk === 'player' && !e.dead && hasPerk('shrap')) e.stunT = Math.max(e.stunT || 0, 2); /* Shrapnel: wounded and slowed */
     }
   }
   if (player.alive && dp < radius) {
@@ -7817,8 +7818,8 @@ function updatePlayer(dt) {
   const aimHeld = settings.adsToggle ? wst.adsOn : mouseR;
   P.sprinting = !P.jugg && !!(keys.ShiftLeft || keys.ShiftRight) && fwd > 0 && !mouseL && !aimHeld && wst.ads < 0.3 && !crouchKey && !P.sliding;
   { const sh = !!(keys.ShiftLeft || keys.ShiftRight || (gp.on && gp.sprint)); P.tacCD = Math.max(0, (P.tacCD || 0) - dt); /* tactical sprint: double-tap sprint while running — faster, gun up, then a recharge */
-    if (sh && !P._shPrev) { if (P.sprinting && game.time - (P._shT || -9) < 0.32 && P.tacCD <= 0 && !(P.tacT > 0)) { P.tacT = 3.0; sfx.play('switch', { vol: 0.4 }); } P._shT = game.time; } P._shPrev = sh;
-    if (P.tacT > 0) { P.tacT -= dt; if (!P.sprinting || P.tacT <= 0) { P.tacT = 0; P.tacCD = 6; P.tacOut = 1; } } }
+    if (sh && !P._shPrev) { if (P.sprinting && game.time - (P._shT || -9) < 0.32 && P.tacCD <= 0 && !(P.tacT > 0)) { P.tacT = hasPerk('dtime') ? 6.0 : 3.0; sfx.play('switch', { vol: 0.4 }); } P._shT = game.time; } P._shPrev = sh;
+    if (P.tacT > 0) { P.tacT -= dt; if (!P.sprinting || P.tacT <= 0) { P.tacT = 0; P.tacCD = hasPerk('dtime') ? 3.5 : 6; P.tacOut = 1; } } }
   { const W = WEAPONS[wst.cur]; if (P._wasSpr && !P.sprinting) { P.sprintOutT = { LMG: 0.34, SNIPER: 0.32, MARKSMAN: 0.3, SHOTGUN: 0.26, AR: 0.24, SMG: 0.18, PISTOL: 0.14 }[W.cat] || 0.2; if (P.tacOut) { P.sprintOutT *= 1.5; P.tacOut = 0; } P.pss = 1; } /* sprint-out: the gun has to come up before it fires; the aim settles after running */
     P._wasSpr = P.sprinting; P.sprintOutT = Math.max(0, (P.sprintOutT || 0) - dt); P.pss = Math.max(0, (P.pss || 0) - dt * 0.9); }
   if (P.sprinting) P.sprintLock = 0.14; else P.sprintLock = Math.max(0, P.sprintLock - dt);
@@ -7845,7 +7846,7 @@ function updatePlayer(dt) {
   P.h = lerp(lerp(1.75, 1.1, P.crouch), 0.55, P.prone || 0);
   // move
   if (P.downed || MP.revT > 0) { P.sprinting = false; P.jumpBuf = 0; }
-  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? 3.0 : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1) * (P.jugg ? 0.8 : 1);
+  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? (hasPerk('dtime') ? 3.9 : 3.0) : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1) * (P.jugg ? 0.8 : 1);
   if (P.lightw) max *= 1.08; /* Lightweight */ if (P.stunT > 0) { P.stunT = Math.max(0, P.stunT - dt); max *= 1 - 0.55 * stunK(); } /* concussed */ if (P.infected && (MP.active ? MP.obj === 'inf' : BD.mode === 'inf')) max *= 1.12; /* the infected run faster */
   max *= lerp(1, 0.62, wst.ads) * cls().speed * crankMove() * (P.stimT > 0 ? 1.3 : 1) * (keys.AltLeft && !P.sprinting ? 0.6 : 1); // Alt = slow, quiet walk
   if (P.onGround) {
@@ -9205,7 +9206,7 @@ const _empSup = supportStart; supportStart = function () { if (game.empT > 0 && 
 function empFire() { game.empFoeT = 40; showMsg('EMP DEPLOYED', 'Enemy electronics down for 40 s', 1800); sfx.play('wave'); empFlash();
   for (let i = FU.items.length - 1; i >= 0; i--) { const it = FU.items[i]; if (it.bot && !isAlly(PLAYER_T, it.bot)) { try { sparks.burst(it.x, it.y + 0.4, it.z, 12, 3, 0.6, 0.8, 1, 0.3, 0.5); } catch (e) {} fieldRemove(it); FU.items.splice(i, 1); } }
   if (MP.active) try { netSend({ t: 'emp', team: mpTeamOf(PLAYER_T), by: MP.myId }); } catch (e) {} }
-function empHit(by) { game.empT = 40; game.jamT = Math.max(game.jamT || 0, 40); empFlash(); showMsg('ENEMY EMP', (by ? String(by).toUpperCase().slice(0, 18) + ' · ' : '') + 'electronics down for 40 s', 1800); sfx.play('low');
+function empHit(by) { const T = 40 * (hasPerk('bh') ? 0.4 : 1); game.empT = T; game.jamT = Math.max(game.jamT || 0, T); empFlash(); showMsg('ENEMY EMP', (by ? String(by).toUpperCase().slice(0, 18) + ' · ' : '') + 'electronics down for 40 s', 1800); sfx.play('low');
   for (let i = FU.items.length - 1; i >= 0; i--) if (!FU.items[i].bot) { fieldRemove(FU.items[i]); FU.items.splice(i, 1); } }
 function empFlash() { const f = document.createElement('div'); f.className = 'empflash'; $('hud').appendChild(f); setTimeout(() => f.remove(), 900); }
 KSFX.push(function empTick(dt) { game.empT = Math.max(0, (game.empT || 0) - dt); game.empFoeT = Math.max(0, (game.empFoeT || 0) - dt); if (game.empT > 0) game.jamT = Math.max(game.jamT || 0, game.empT);
@@ -9513,10 +9514,10 @@ function gasTick(dt) { const P = player; let inMe = false;
         if (Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 25 && Math.random() < 0.5) sfx.play('cough', spatial(e.pos)); }
       if (c.mine && !e._gasHM) { e._gasHM = true; hitMarker(false, false, 'stun'); setTimeout(() => { e._gasHM = false; }, 2500); } } }
   P.gasT = inMe ? 0.9 : Math.max(0, (P.gasT || 0) - dt);
-  if (inMe) { P.stunT = Math.max(P.stunT || 0, 0.9); P.gasD = (P.gasD || 0) + dt * 3; if (P.gasD >= 1) { const d = Math.floor(P.gasD); P.gasD -= d; if (P.hp > 15) { P.hp -= d; P.regenT = 0; } } P.sprinting = false; P.tacT = 0;
+  if (inMe) { P.stunT = Math.max(P.stunT || 0, 0.9 * bhK()); P.gasD = (P.gasD || 0) + dt * 3; if (P.gasD >= 1) { const d = Math.floor(P.gasD); P.gasD -= d; if (P.hp > 15) { P.hp -= d; P.regenT = 0; } } P.sprinting = false; P.tacT = 0;
     if ((P.coughT = (P.coughT || 0) - dt) <= 0) { P.coughT = rand(0.9, 1.5); sfx.play('cough', { vol: 0.9 }); vm.kick = Math.max(vm.kick || 0, 0.35); P.pitch += rand(-0.012, 0.03); P.yaw += rand(-0.02, 0.02); } }
   let o = $('gasfx'); if (!o) { o = document.createElement('div'); o.id = 'gasfx'; $('hud').prepend(o); } /* first child: it blurs the world behind it, not the HUD */ const k = Math.min(1, (P.gasT || 0) / 0.9); if (Math.abs((o._k || 0) - k) > 0.02 || (k === 0) !== (o._k === 0)) { o._k = k; o.style.opacity = k.toFixed(2); o.style.display = k > 0 ? '' : 'none'; } }
-const gasAim = () => (player.gasT > 0 ? 1.8 : 1);
+const gasAim = () => (player.gasT > 0 ? 1 + 0.8 * bhK() : 1);
 // ---- CHOPPER GUNNER (MW2019, 10 kills): the gunship's little brother. A low helicopter circles tight over the map and you work its
 //      20 mm chin minigun from the thermal camera: a fast stream of small explosive rounds that overheats if you hold it down.
 //      Bots send missiles up at it like they do at the gunship (it rides on 30f-gunship's code with GS.chop set).
@@ -9561,7 +9562,7 @@ function changeClass(k) {
   else { settings.pendingCls = k; showHint(CLASSES[k].name + ' — ON NEXT SPAWN', '#ffcf6b'); }
   saveSettings(); renderPauseClasses();
 }
-function applyClassNow() { const C = cls(); player.abilityCD = 0; player.grenades = Math.min(player.grenades, C.nadeMax); setGloves(); applyLoadoutMidRun(); refreshAvatar(); if (MP.active) sendInfo(); showHint(C.name + ' DEPLOYED', '#5dff9a'); }
+function applyClassNow() { const C = cls(); player.abilityCD = 0; player.grenades = Math.min(player.grenades, C.nadeMax + (hasPerk('shrap') ? 1 : 0)); setGloves(); applyLoadoutMidRun(); refreshAvatar(); if (MP.active) sendInfo(); showHint(C.name + ' DEPLOYED', '#5dff9a'); }
 function applyPendingClass() { if (settings.pendingLO !== undefined && settings.pendingLO !== null) { applyCustom(settings.pendingLO); settings.pendingLO = null; saveSettings(); applyLoadoutMidRun(); refreshAvatar(); if (MP.active) sendInfo(); return; } if (settings.pendingCls && CLASSES[settings.pendingCls]) { settings.cls = settings.pendingCls; settings.pendingCls = null; saveSettings(); applyLoadoutMidRun(); refreshAvatar(); if (MP.active) sendInfo(); } }
 function pauseSettings(open) { // borrow the settings panels from the main menu while paused
   const sg = document.querySelector('.sgroups'), host = $('psettings'), home = document.querySelector('.mtab[data-tab="settings"]'); if (!sg || !host || !home) return;
@@ -10125,7 +10126,7 @@ function mpSpawnPointOld() {
 }
 function mpRespawn() { if (game.potg && game.potg.killcam) endPotg(); game.killcamQ = null; ng.on = false; ng.cook = -1; ng.throwT = 0; applyPendingClass();
   const TI = typeof fieldTacTake === 'function' ? fieldTacTake() : null; game.tacSpawn = !!TI; const C = cls(), [x, y, z] = TI || mpSpawnPoint();
-  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { jugg: false, lsUsed: false, downed: MP.active && MP.mode === "surv" ? player.downed : false, maxHp: HP0, hp: HP0, regenCap: HP0, alive: true, stunT: 0, grenades: C.nades, tacticals: 2, shield: 0, shieldT: 0, stimT: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, h: 1.75, onGround: false, stepSmooth: 0, pitch: 0, protT: game.time + 2.5, lastDmgT: 99 });
+  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { jugg: false, lsUsed: false, downed: MP.active && MP.mode === "surv" ? player.downed : false, maxHp: HP0, hp: HP0, regenCap: HP0, alive: true, stunT: 0, grenades: C.nades + (hasPerk('shrap') ? 1 : 0), tacticals: 2, shield: 0, shieldT: 0, stimT: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, h: 1.75, onGround: false, stepSmooth: 0, pitch: 0, protT: game.time + 2.5, lastDmgT: 99 });
   player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.yaw = Math.atan2(x, z); // face the map centre
   try { const lo = loadoutIdx(); if (!(game.mode === 'botdm' && (BD.mode === 'gun' || BD.mode === 'inf')) && !mpGg() && !mpInf() && lo.some((v, i) => carry[i] !== v)) applyLoadoutMidRun(); } catch (e) {} /* a gun picked up off the ground is gone when you die: you respawn with your own loadout */
   inv = WEAPONS.map(w => ({ mag: w.mag, res: w.res })); setGloves();

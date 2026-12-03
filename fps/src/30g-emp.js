@@ -9,7 +9,7 @@ const _empSup = supportStart; supportStart = function () { if (game.empT > 0 && 
 function empFire() { game.empFoeT = 40; showMsg('EMP DEPLOYED', 'Enemy electronics down for 40 s', 1800); sfx.play('wave'); empFlash();
   for (let i = FU.items.length - 1; i >= 0; i--) { const it = FU.items[i]; if (it.bot && !isAlly(PLAYER_T, it.bot)) { try { sparks.burst(it.x, it.y + 0.4, it.z, 12, 3, 0.6, 0.8, 1, 0.3, 0.5); } catch (e) {} fieldRemove(it); FU.items.splice(i, 1); } }
   if (MP.active) try { netSend({ t: 'emp', team: mpTeamOf(PLAYER_T), by: MP.myId }); } catch (e) {} }
-function empHit(by) { game.empT = 40; game.jamT = Math.max(game.jamT || 0, 40); empFlash(); showMsg('ENEMY EMP', (by ? String(by).toUpperCase().slice(0, 18) + ' · ' : '') + 'electronics down for 40 s', 1800); sfx.play('low');
+function empHit(by) { const T = 40 * (hasPerk('bh') ? 0.4 : 1); game.empT = T; game.jamT = Math.max(game.jamT || 0, T); empFlash(); showMsg('ENEMY EMP', (by ? String(by).toUpperCase().slice(0, 18) + ' · ' : '') + 'electronics down for 40 s', 1800); sfx.play('low');
   for (let i = FU.items.length - 1; i >= 0; i--) if (!FU.items[i].bot) { fieldRemove(FU.items[i]); FU.items.splice(i, 1); } }
 function empFlash() { const f = document.createElement('div'); f.className = 'empflash'; $('hud').appendChild(f); setTimeout(() => f.remove(), 900); }
 KSFX.push(function empTick(dt) { game.empT = Math.max(0, (game.empT || 0) - dt); game.empFoeT = Math.max(0, (game.empFoeT || 0) - dt); if (game.empT > 0) game.jamT = Math.max(game.jamT || 0, game.empT);

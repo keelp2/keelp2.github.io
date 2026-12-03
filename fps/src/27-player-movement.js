@@ -32,8 +32,8 @@ function updatePlayer(dt) {
   const aimHeld = settings.adsToggle ? wst.adsOn : mouseR;
   P.sprinting = !P.jugg && !!(keys.ShiftLeft || keys.ShiftRight) && fwd > 0 && !mouseL && !aimHeld && wst.ads < 0.3 && !crouchKey && !P.sliding;
   { const sh = !!(keys.ShiftLeft || keys.ShiftRight || (gp.on && gp.sprint)); P.tacCD = Math.max(0, (P.tacCD || 0) - dt); /* tactical sprint: double-tap sprint while running — faster, gun up, then a recharge */
-    if (sh && !P._shPrev) { if (P.sprinting && game.time - (P._shT || -9) < 0.32 && P.tacCD <= 0 && !(P.tacT > 0)) { P.tacT = 3.0; sfx.play('switch', { vol: 0.4 }); } P._shT = game.time; } P._shPrev = sh;
-    if (P.tacT > 0) { P.tacT -= dt; if (!P.sprinting || P.tacT <= 0) { P.tacT = 0; P.tacCD = 6; P.tacOut = 1; } } }
+    if (sh && !P._shPrev) { if (P.sprinting && game.time - (P._shT || -9) < 0.32 && P.tacCD <= 0 && !(P.tacT > 0)) { P.tacT = hasPerk('dtime') ? 6.0 : 3.0; sfx.play('switch', { vol: 0.4 }); } P._shT = game.time; } P._shPrev = sh;
+    if (P.tacT > 0) { P.tacT -= dt; if (!P.sprinting || P.tacT <= 0) { P.tacT = 0; P.tacCD = hasPerk('dtime') ? 3.5 : 6; P.tacOut = 1; } } }
   { const W = WEAPONS[wst.cur]; if (P._wasSpr && !P.sprinting) { P.sprintOutT = { LMG: 0.34, SNIPER: 0.32, MARKSMAN: 0.3, SHOTGUN: 0.26, AR: 0.24, SMG: 0.18, PISTOL: 0.14 }[W.cat] || 0.2; if (P.tacOut) { P.sprintOutT *= 1.5; P.tacOut = 0; } P.pss = 1; } /* sprint-out: the gun has to come up before it fires; the aim settles after running */
     P._wasSpr = P.sprinting; P.sprintOutT = Math.max(0, (P.sprintOutT || 0) - dt); P.pss = Math.max(0, (P.pss || 0) - dt * 0.9); }
   if (P.sprinting) P.sprintLock = 0.14; else P.sprintLock = Math.max(0, P.sprintLock - dt);
@@ -60,7 +60,7 @@ function updatePlayer(dt) {
   P.h = lerp(lerp(1.75, 1.1, P.crouch), 0.55, P.prone || 0);
   // move
   if (P.downed || MP.revT > 0) { P.sprinting = false; P.jumpBuf = 0; }
-  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? 3.0 : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1) * (P.jugg ? 0.8 : 1);
+  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? (hasPerk('dtime') ? 3.9 : 3.0) : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1) * (P.jugg ? 0.8 : 1);
   if (P.lightw) max *= 1.08; /* Lightweight */ if (P.stunT > 0) { P.stunT = Math.max(0, P.stunT - dt); max *= 1 - 0.55 * stunK(); } /* concussed */ if (P.infected && (MP.active ? MP.obj === 'inf' : BD.mode === 'inf')) max *= 1.12; /* the infected run faster */
   max *= lerp(1, 0.62, wst.ads) * cls().speed * crankMove() * (P.stimT > 0 ? 1.3 : 1) * (keys.AltLeft && !P.sprinting ? 0.6 : 1); // Alt = slow, quiet walk
   if (P.onGround) {

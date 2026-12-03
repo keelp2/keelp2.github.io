@@ -528,7 +528,7 @@ function flashBang(p, owner) {
   sparks.burst ? sparks.burst(p.x, p.y, p.z, 40, 14, 1, 1, 1, 0.4, 0.3) : 0;
   if (player.alive) { aimBasis(); const d = camera.position.distanceTo(p), dir = p.clone().sub(camera.position).normalize(), facing = Math.max(0, dir.dot(_f));
     if (d < 26 && los(camera.position.x, camera.position.y, camera.position.z, p.x, p.y + 0.15, p.z) && !smokeBlocked(camera.position.x, camera.position.y, camera.position.z, p.x, p.y, p.z)) {
-      const k = (1 - d / 26) * (0.25 + 0.75 * facing); if (k > 0.04) { hud.flashT = Math.max(hud.flashT || 0, 0.4 + 3.6 * k); sfx.ring(0.4 + 3.6 * k); rumble(0.6, 0.6, 300); if (MP.active && typeof owner === 'string' && owner !== MP.myId) netSend({ t: 'hm', to: owner, k: 'stun' }); } } }
+      const k = (1 - d / 26) * (0.25 + 0.75 * facing); if (k > 0.04) { hud.flashT = Math.max(hud.flashT || 0, (0.4 + 3.6 * k) * bhK()); sfx.ring((0.4 + 3.6 * k) * bhK()); rumble(0.6, 0.6, 300); if (MP.active && typeof owner === 'string' && owner !== MP.myId) netSend({ t: 'hm', to: owner, k: 'stun' }); } } }
   for (const e of enemies) { if (e.dead) continue; const ey = e.pos.y + e.h * 0.9, d = Math.hypot(e.pos.x - p.x, ey - p.y, e.pos.z - p.z); if (d > 22) continue; if (!los(e.pos.x, ey, e.pos.z, p.x, p.y + 0.15, p.z)) continue;
     const ang = Math.abs(angDiff(e.yaw, Math.atan2(p.x - e.pos.x, p.z - e.pos.z))), k = (1 - d / 22) * (ang < 1.4 ? 1 : 0.35); if (k > 0.08) { e.blindT = Math.max(e.blindT || 0, 0.8 + 3.2 * k); e.visible = false; if (owner === 'player' || owner === MP.myId || (!MP.active && !(owner instanceof Enemy))) hitMarker(false, false, 'stun'); } }
 }
@@ -536,7 +536,7 @@ function flashBang(p, owner) {
 function stunBang(p, owner) {
   try { boomLight.position.copy(p); boomLight.position.y += 0.5; boomLight.intensity = 140; spawnPuff(p.clone(), new V3(0, 0.6, 0), 0.6, 4, 0.8, [0.75, 0.75, 0.72], 0.7, false, 0.1); } catch (e) {}
   const sp = spatial(p); sfx.boom(sp.dist * 0.8, sp.pan, 0.7); noise(p, 35, null); const own = clayOwnerEnt(owner), mine = owner === 'player' || (MP.active && owner === MP.myId);
-  if (player.alive && (mine || !own || !isAlly(own, PLAYER_T))) { const d = camera.position.distanceTo(p); if (d < 11 && los(camera.position.x, camera.position.y, camera.position.z, p.x, p.y + 0.2, p.z)) { const k = 1 - d / 11; player.stunT = Math.max(player.stunT || 0, 1 + 3 * k); sfx.ring(0.5 + 1.5 * k); rumble(0.8, 0.5, 400); if (MP.active && typeof owner === 'string' && owner !== MP.myId) netSend({ t: 'hm', to: owner, k: 'stun' }); } }
+  if (player.alive && (mine || !own || !isAlly(own, PLAYER_T))) { const d = camera.position.distanceTo(p); if (d < 11 && los(camera.position.x, camera.position.y, camera.position.z, p.x, p.y + 0.2, p.z)) { const k = 1 - d / 11; player.stunT = Math.max(player.stunT || 0, (1 + 3 * k) * bhK()); sfx.ring(0.5 + 1.5 * k); rumble(0.8, 0.5, 400); if (MP.active && typeof owner === 'string' && owner !== MP.myId) netSend({ t: 'hm', to: owner, k: 'stun' }); } }
   for (const e of enemies) { if (e.dead) continue; if (own && own !== e && isAlly(own, e)) continue; const ey = e.pos.y + e.h * 0.7, d = Math.hypot(e.pos.x - p.x, ey - p.y, e.pos.z - p.z); if (d > 11 || !los(e.pos.x, ey, e.pos.z, p.x, p.y + 0.2, p.z)) continue;
     e.stunT = Math.max(e.stunT || 0, 1 + 3 * (1 - d / 11)); e.aimT = Math.max(e.aimT || 0, 0); if (mine || (!MP.active && owner === 'player')) hitMarker(false, false, 'stun'); }
 }
@@ -568,7 +568,7 @@ function explosion0(p, radius, dmg, owner) {
       let f = (1 - d / radius) * blastExposure(p, e.pos.x, e.pos.y, e.pos.z, e.h);
       const dir = { x: (cx - p.x) / (d || 1) * 9 * f, z: (cz - p.z) / (d || 1) * 9 * f };
       if (typeof owner === 'string' && owner !== 'player' && MP.active) { if (owner === MP.myId) { /* mine, as sent back */ } else { if (MP.isHost && e.netId) { e.mpAttacker = owner; e.damage(dmg * f, false, dir, null); } continue; } } /* another player's blast: credit them, not the host */
-      const atk = owner instanceof Enemy ? owner : 'player'; if (isAlly(atk === 'player' ? PLAYER_T : atk, e)) continue; if (!e.damage(dmg * f, false, dir, atk) && f > 0 && atk === 'player') hitMarker(false, false, 'nade');
+      const atk = owner instanceof Enemy ? owner : 'player'; if (isAlly(atk === 'player' ? PLAYER_T : atk, e)) continue; if (!e.damage(dmg * f, false, dir, atk) && f > 0 && atk === 'player') hitMarker(false, false, 'nade'); if (f > 0 && atk === 'player' && !e.dead && hasPerk('shrap')) e.stunT = Math.max(e.stunT || 0, 2); /* Shrapnel: wounded and slowed */
     }
   }
   if (player.alive && dp < radius) {

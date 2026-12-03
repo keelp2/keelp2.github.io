@@ -16,7 +16,7 @@ function gasTick(dt) { const P = player; let inMe = false;
         if (Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 25 && Math.random() < 0.5) sfx.play('cough', spatial(e.pos)); }
       if (c.mine && !e._gasHM) { e._gasHM = true; hitMarker(false, false, 'stun'); setTimeout(() => { e._gasHM = false; }, 2500); } } }
   P.gasT = inMe ? 0.9 : Math.max(0, (P.gasT || 0) - dt);
-  if (inMe) { P.stunT = Math.max(P.stunT || 0, 0.9); P.gasD = (P.gasD || 0) + dt * 3; if (P.gasD >= 1) { const d = Math.floor(P.gasD); P.gasD -= d; if (P.hp > 15) { P.hp -= d; P.regenT = 0; } } P.sprinting = false; P.tacT = 0;
+  if (inMe) { P.stunT = Math.max(P.stunT || 0, 0.9 * bhK()); P.gasD = (P.gasD || 0) + dt * 3; if (P.gasD >= 1) { const d = Math.floor(P.gasD); P.gasD -= d; if (P.hp > 15) { P.hp -= d; P.regenT = 0; } } P.sprinting = false; P.tacT = 0;
     if ((P.coughT = (P.coughT || 0) - dt) <= 0) { P.coughT = rand(0.9, 1.5); sfx.play('cough', { vol: 0.9 }); vm.kick = Math.max(vm.kick || 0, 0.35); P.pitch += rand(-0.012, 0.03); P.yaw += rand(-0.02, 0.02); } }
   let o = $('gasfx'); if (!o) { o = document.createElement('div'); o.id = 'gasfx'; $('hud').prepend(o); } /* first child: it blurs the world behind it, not the HUD */ const k = Math.min(1, (P.gasT || 0) / 0.9); if (Math.abs((o._k || 0) - k) > 0.02 || (k === 0) !== (o._k === 0)) { o._k = k; o.style.opacity = k.toFixed(2); o.style.display = k > 0 ? '' : 'none'; } }
-const gasAim = () => (player.gasT > 0 ? 1.8 : 1);
+const gasAim = () => (player.gasT > 0 ? 1 + 0.8 * bhK() : 1);
