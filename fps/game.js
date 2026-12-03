@@ -1385,15 +1385,18 @@ function scanRockLoad() { if (SCANROCK.req || !window.BP_GLTF) return; SCANROCK.
     g.translate(-cx, -b.min.y, -cz); const k = (j === 3 ? 1.2 : 1) / half; g.scale(k, k, k); if (!g.attributes.normal) g.computeVertexNormals(); SCANROCK.g[j] = g;
     const m0 = mesh.material; SCANROCK.mat[j] = new THREE.MeshStandardMaterial({ map: m0.map, normalMap: m0.normalMap, roughness: 0.92, metalness: 0, vertexColors: true }); { const M = SCANROCK.mat[j]; M.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.4) * vec3(1.42, 1.32, 1.18); }'); }; M.customProgramCacheKey = () => 'rockscan-desat'; } /* the granite scans are lichen-orange: keep their detail, let each map's stone tint set the colour */ if (++n === names.length) SCANROCK.ok = true; }, undefined, e => console.warn('rock scan failed', nm, e))); }
 if (window.BP_GLTF) scanRockLoad(); else window.addEventListener('bp-gltf', scanRockLoad);
+/* leaves, grass and flowers never stop a bullet */
+const PROP_SOFT = new Set(['leaf', 'foliage', 'frond', 'grassBlade', 'flower', 'lampglow', 'glass']); let PROPPARTS = [];
 function buildScenery(L, th, group) {
-  const parts = {};
+  const parts = {}; PROPPARTS = [];
   const push = (mk, geo, m, c) => (parts[mk] || (parts[mk] = [])).push({ g: geo, m, c: c || WHITE });
   const low = settings.quality === 'low';
   for (const p of L.props) {
     const f = PROPT[p.k]; if (!f) continue;
     if (low && p.bg && Math.random() < 0.6) continue; // thin out background forest on weak machines
-    const base = M4(p.x, p.y, p.z, 0, p.ry || 0, 0, p.s || 1, p.s || 1, p.s || 1);
-    for (const [mk, geo, local, c] of f(p)) push(mk, geo, base.clone().multiply(local), c);
+    const base = M4(p.x, p.y, p.z, 0, p.ry || 0, 0, p.s || 1, p.s || 1, p.s || 1), pp = [];
+    for (const [mk, geo, local, c] of f(p)) { const m = base.clone().multiply(local); push(mk, geo, m, c); if (!PROP_SOFT.has(mk)) pp.push({ g: geo, m }); }
+    if (pp.length) PROPPARTS.push({ x: p.x, y: p.y || 0, z: p.z, parts: pp }); /* the solid parts of each prop, so hit-scan can test its real shape (#163) */
   }
   // grass tufts + flowers
   const q = { low: 0, medium: 0.32, high: 0.75, ultra: 1 }[settings.quality] * (L.grass || 0);
@@ -3358,10 +3361,13 @@ function raycast(o, d, maxT, withEnemies, ignore, shoot) { // shoot: a bullet/bl
    bone-to-bone along the live animated skeleton (head sphere, neck, chest, waist, upper/fore arms, hands, thighs, shins, feet), so crouch,
    prone, lean, reload and death-pose all move the hitboxes with the body. The bone matrices are the ones last drawn, so you hit what was on
    your screen. Returns undefined (no skeleton: use the old boxes), null (missed) or { t, head }. */
-const HB_SEGS = [['Hips', 'Spine1', 0.15], ['Spine1', 'Neck', 0.165], ['Neck', 'Head', 0.075], ['LeftArm', 'LeftForeArm', 0.062], ['RightArm', 'RightForeArm', 0.062],
+const HB_SEGS = [['Neck', 'Head', 0.075], ['LeftArm', 'LeftForeArm', 0.07], ['RightArm', 'RightForeArm', 0.07],
   ['LeftForeArm', 'LeftHand', 0.052], ['RightForeArm', 'RightHand', 0.052], ['LeftShoulder', 'LeftArm', 0.075], ['RightShoulder', 'RightArm', 0.075],
-  ['LeftUpLeg', 'LeftLeg', 0.092], ['RightUpLeg', 'RightLeg', 0.092], ['LeftLeg', 'LeftFoot', 0.07], ['RightLeg', 'RightFoot', 0.07], ['LeftFoot', 'LeftToeBase', 0.055], ['RightFoot', 'RightToeBase', 0.055]];
-const _hbA = new V3(), _hbB = new V3(), _hbC = new V3();
+  ['LeftUpLeg', 'LeftLeg', 0.112], ['RightUpLeg', 'RightLeg', 0.112], ['LeftLeg', 'LeftFoot', 0.085], ['RightLeg', 'RightFoot', 0.085], ['LeftFoot', 'LeftToeBase', 0.055], ['RightFoot', 'RightToeBase', 0.055]];
+const _hbA = new V3(), _hbB = new V3(), _hbC = new V3(), _hbP = new V3(), _hbQ = new V3();
+/* the torso is chained through whichever spine bones the rig has (the troop rig has Spine + Spine2, Mixamo has Spine/1/2), starting from the
+   pelvis = the midpoint of the thighs — the troop rig's 'Hips' bone sits ~0.35 m off the body, so it can't anchor anything */
+const HB_TORSO = [['Spine', 0.15], ['Spine1', 0.155], ['Spine2', 0.165], ['Neck', 0.15]];
 const bonePos = (b, v) => { const m = b.matrixWorld.elements; return v.set(m[12], m[13], m[14]); };
 function rayCapsule(o, d, a, b, r, maxT) { /* ray vs capsule (segment a-b, radius r): nearest t or -1 */
   const bax = b.x - a.x, bay = b.y - a.y, baz = b.z - a.z, oax = o.x - a.x, oay = o.y - a.y, oaz = o.z - a.z;
@@ -3377,17 +3383,24 @@ function boneRayHit(e, o, d, maxT) { const B = e.bones; if (!B || !B.Hips || !B.
   { const ox = o.x - hp.x, oy = o.y - hp.y, oz = o.z - hp.z; if (ox * ox + oy * oy + oz * oz > 1.35 * 1.35 * s * s && raySphere(o, d, hp, 1.35 * s, maxT) < 0) return null; }
   let best = maxT, head = false, any = false;
   /* head: a sphere centred between the head bone and the top of the skull (helmet included) */
-  { const hb = bonePos(B.Head, _hbB), top = B.HeadTop_End ? bonePos(B.HeadTop_End, _hbC) : _hbC.copy(hb).add(new V3(0, 0.18 * s, 0)); const c = hb.lerp(top, 0.45), t = raySphere(o, d, c, 0.135 * s, best); if (t >= 0) { best = t; head = true; any = true; } }
+  { const hb = bonePos(B.Head, _hbB), top = B.HeadTop_End ? bonePos(B.HeadTop_End, _hbC) : _hbC.copy(hb).add(new V3(0, 0.18 * s, 0)); const c = hb.lerp(top, B.HeadTop_End ? 0.45 : 0.55), t = raySphere(o, d, c, 0.145 * s, best); if (t >= 0) { best = t; head = true; any = true; } }
+  { let p0; if (B.LeftUpLeg && B.RightUpLeg) { const l = bonePos(B.LeftUpLeg, _hbB), r = bonePos(B.RightUpLeg, _hbC); const t = rayCapsule(o, d, l, r, 0.15 * s, best); if (t >= 0) { best = t; head = false; any = true; } p0 = _hbP.copy(l).add(r).multiplyScalar(0.5); } else p0 = _hbP.copy(hp);
+    for (const [nb, r] of HB_TORSO) { const bb = B[nb]; if (!bb) continue; const q = bonePos(bb, _hbQ), t = rayCapsule(o, d, p0, q, r * s, best); if (t >= 0) { best = t; head = false; any = true; } p0.copy(q); }
+    for (const f of [B.LeftFoot, B.RightFoot]) if (f) { const t = raySphere(o, d, bonePos(f, _hbB), 0.085 * s, best); if (t >= 0) { best = t; head = false; any = true; } } }
   for (const [na, nb, r] of HB_SEGS) { const ba = B[na], bb = B[nb]; if (!ba || !bb) continue; const t = rayCapsule(o, d, bonePos(ba, _hbB), bonePos(bb, _hbC), r * s, best); if (t >= 0 && t < best) { best = t; head = false; any = true; } }
   return any ? { t: best, head } : null; }
 /* #163: a hidden collision box that stands in for a prop model (market stall, cart, palm/oak trunk, pallet...) is only as solid as the model:
    the ray is re-tested against the model's own meshes inside the box. Missing the model = the round carries on (no invisible corners on a
    rotated cart, no shot eaten by the air beside a leaning palm). Boxes with no model inside stay solid. Returns null (pass), false (keep box), {t,n}. */
-const _prRC = new THREE.Raycaster(), _prO = new V3(), _prD = new V3();
+const _prRC = new THREE.Raycaster(), _prO = new V3(), _prD = new V3(), _prMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 function propVis(b) { if (b._vis !== undefined && b._visW === world) return b._vis; b._visW = world; const L = []; const bb = new THREE.Box3(new V3(b.x0 - 0.05, b.y0 - 0.05, b.z0 - 0.05), new V3(b.x1 + 0.05, b.y1 + 0.05, b.z1 + 0.05)), wb = new THREE.Box3();
   if (world.group) { world.group.updateMatrixWorld(true); world.group.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh || !m.geometry || !m.visible) return; const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (!mt || mt.transparent && mt.opacity < 0.6) return;
     const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); const sc = m.matrixWorld.getMaxScaleOnAxis(); if (g.boundingSphere.radius * sc > 9) return; /* merged map chunks are not prop models */
     wb.copy(g.boundingBox).applyMatrix4(m.matrixWorld); if (wb.intersectsBox(bb)) L.push(m); }); }
+  /* scenery props are merged into big per-material meshes: rebuild just this prop's solid parts as stand-alone meshes for the ray test */
+  if (typeof PROPPARTS !== 'undefined') for (const P of PROPPARTS) { if (P.x < bb.min.x - 3 || P.x > bb.max.x + 3 || P.z < bb.min.z - 3 || P.z > bb.max.z + 3) continue;
+    for (const q of P.parts) { const g = q.g; if (!g.boundingBox) g.computeBoundingBox(); wb.copy(g.boundingBox).applyMatrix4(q.m); if (!wb.intersectsBox(bb)) continue;
+      const m = new THREE.Mesh(g, _prMat); m.matrixAutoUpdate = false; m.matrix.copy(q.m); m.matrixWorld.copy(q.m); L.push(m); } }
   return b._vis = L.length ? L : null; }
 function propRefine(b, o, d, t, maxT) { const V = propVis(b); if (!V) return false; const span = Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
   _prRC.set(_prO.set(o.x, o.y, o.z), _prD.set(d.x, d.y, d.z)); _prRC.near = Math.max(0, t - 0.05); _prRC.far = Math.min(maxT, t + span + 0.05); const h = _prRC.intersectObjects(V, false)[0];
@@ -4448,6 +4461,16 @@ function noise(p, radius, src) { // like CoD: the nearest two or three react (th
 }
 const _ea = new V3(), _eb = new V3(), _ed = new V3(), _eo = new V3();
 function botNadeKind() { const r = Math.random(); return r < 0.42 ? 'frag' : r < 0.6 ? 'semtex' : r < 0.78 ? 'flash' : r < 0.86 ? 'stun' : r < 0.885 ? 'snap' : r < 0.905 ? 'tgas' : r < 0.92 ? 'decoy' : r < 0.96 ? 'c4' : 'tknife'; }
+/* #163 the player's body for enemy bullets: a capsule torso/legs and a head sphere that follow stance (prone lies along the view), instead of a 0.66 m box
+   whose corners stuck out ~0.47 m — that is what made kill cams look like shots through cover */
+const _prA = new V3(), _prB = new V3(), _prH = new V3();
+function playerRayHit(o, d, maxT) { const P = player.pos, hh = player.h + 0.07; let tb, th;
+  if (player.proneOn || hh < 0.9) { const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    _prA.set(P.x - fx * 0.95, P.y + 0.17, P.z - fz * 0.95); _prB.set(P.x + fx * 0.3, P.y + 0.2, P.z + fz * 0.3); _prH.set(P.x + fx * 0.52, P.y + 0.3, P.z + fz * 0.52);
+    tb = rayCapsule(o, d, _prA, _prB, 0.19, maxT); th = raySphere(o, d, _prH, 0.13, tb >= 0 ? tb : maxT); }
+  else { _prA.set(P.x, P.y + 0.24, P.z); _prB.set(P.x, P.y + hh * 0.8 - 0.12, P.z); _prH.set(P.x, P.y + hh * 0.9, P.z);
+    tb = rayCapsule(o, d, _prA, _prB, 0.24, maxT); th = raySphere(o, d, _prH, 0.14, tb >= 0 ? tb : maxT); }
+  if (th >= 0) return { t: th, head: true }; if (tb >= 0) return { t: tb, head: false }; return null; }
 class Enemy {
   constructor(type, x, z, wave, opt = {}) {
     this.bot = type === 'bot'; this.type = type; // CoD-style bot roles: slayers push, flankers take side routes, anchors hold rooms/roofs, supports move with a teammate
@@ -4762,16 +4785,13 @@ class Enemy {
       // the player's hitboxes
       let pt = -1, ph = false;
       if (player.alive && (!MP.active || this.netId) && (this.bot || this.target === PLAYER_T) && !isAlly(this, PLAYER_T)) {
-        const P = player.pos, hh = player.h + 0.07;
-        const th = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.2, P.y + hh * 0.8, P.z - 0.2, P.x + 0.2, P.y + hh * 1.02, P.z + 0.2, hit.t);
-        if (th >= 0) { pt = th; ph = true; } const tb = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.33, P.y, P.z - 0.33, P.x + 0.33, P.y + hh * 0.8, P.z + 0.33, pt >= 0 ? pt : hit.t); if (tb >= 0) { pt = tb; ph = false; }
+        const ph0 = playerRayHit(o, d, hit.t); if (ph0) { pt = ph0.t; ph = ph0.head; }
       }
       const range = pt >= 0 ? pt : hit.t, [r0, r1, rmin] = W.range, fall = range <= r0 ? 1 : range >= r1 ? rmin : lerp(1, rmin, (range - r0) / (r1 - r0));
       if (!end) end = o.clone().addScaledVector(d, Math.min(range, 120));
       if (pt < 0 && hit.box && FABRIC_M.has(hit.box.m) && player.alive && (!MP.active || this.netId) && (this.bot || this.target === PLAYER_T) && !isAlly(this, PLAYER_T)) { const pen = penetrate(hit.box, o, d, hit.t, wPower(this.W));
-        if (pen) { const eo = _eo.copy(o).addScaledVector(d, pen.exitT), h2 = raycast(eo, d, 300, false, this, true), lim = pen.exitT + h2.t, P = player.pos, hh = player.h + 0.07;
-          const th = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.2, P.y + hh * 0.8, P.z - 0.2, P.x + 0.2, P.y + hh * 1.02, P.z + 0.2, lim), tb = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.33, P.y, P.z - 0.33, P.x + 0.33, P.y + hh * 0.8, P.z + 0.33, lim);
-          const tt = th >= 0 ? th : tb; if (tt > pen.exitT - 0.05) { const f2 = tt <= W.range[0] ? 1 : tt >= W.range[1] ? W.range[2] : lerp(1, W.range[2], (tt - W.range[0]) / (W.range[1] - W.range[0])); hitP = true; headP = headP || th >= 0; dmgP += W.dmg * f2 * (th >= 0 ? 1.6 : 1) * this.dmgMul * pen.mul; } } } /* shot through thin cover */
+        if (pen) { const eo = _eo.copy(o).addScaledVector(d, pen.exitT), h2 = raycast(eo, d, 300, false, this, true), lim = pen.exitT + h2.t;
+          const pr = playerRayHit(o, d, lim), th = pr && pr.head ? pr.t : -1, tt = pr ? pr.t : -1; if (tt > pen.exitT - 0.05) { const f2 = tt <= W.range[0] ? 1 : tt >= W.range[1] ? W.range[2] : lerp(1, W.range[2], (tt - W.range[0]) / (W.range[1] - W.range[0])); hitP = true; headP = headP || th >= 0; dmgP += W.dmg * f2 * (th >= 0 ? 1.6 : 1) * this.dmgMul * pen.mul; } } } /* shot through thin cover */
       if (pt >= 0) { hitP = true; headP = headP || ph; dmgP += W.dmg * fall * (ph ? 1.6 : 1) * this.dmgMul; }
       else if (hit.enemy && !isAlly(this, hit.enemy) && (bloodHit(o.clone().addScaledVector(d, hit.t), d, hit.head), true)) hit.enemy.damage(W.dmg * fall * (hit.head ? W.head : 1) * (this.bot ? BOT_DMG[settings.botDiff || 'normal'] : 1), hit.head, { x: d.x * 1.5, z: d.z * 1.5 }, this);
       else if (hit.box && hit.t < 300 && i < 2) { _eo.copy(o).addScaledVector(d, hit.t); if (hit.box.barrel) hit.box.barrel.hit(W.dmg); else if (hit.box.board) hitPane(hit.box.board, W.dmg); else if (Math.random() < 0.6) { impactFx(_eo, hit.nx, hit.ny, hit.nz, hit.box, false); if (Math.random() < 0.5) addDecal(_eo, hit.nx, hit.ny, hit.nz, hit.box); } }
@@ -11065,10 +11085,10 @@ function charmMesh(id) { const g = new THREE.Group(), S = (c, m = 0.6, r = 0.4) 
   g.scale.setScalar(1.7); g.traverse(o => { if (o.isMesh) { o.renderOrder = 1; o.userData.charm = 1; } }); return g; }
 /* where the charm clips on: the left face of the receiver, behind the magwell, found by casting a ray at the gun's own meshes */
 function charmAnchor(m) { const g = m.g, meshes = [], prev = g.matrix.clone(); g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), bb = new THREE.Box3();
-  g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry || o.userData.optic || o.userData.charm || (o.parent && (o.parent.userData.hand || o.parent.userData.arm)) || o.userData.hand || o.userData.arm || (o.material && (o.material.blending === THREE.AdditiveBlending || o.material.transparent))) return; meshes.push(o); o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld))); });
+  g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry || o.userData.optic || o.userData.charm || (o.parent && (o.parent.userData.hand || o.parent.userData.arm)) || o.userData.hand || o.userData.arm || (o.material && (o.material.blending === THREE.AdditiveBlending || o.material.transparent && o.material.opacity < 0.9))) return; meshes.push(o); o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld))); });
   if (!meshes.length || bb.isEmpty()) return null; const len = bb.max.z - bb.min.z, sy = m.sightY != null ? m.sightY : (bb.max.y + bb.min.y) / 2, rc = new THREE.Raycaster();
   for (const fz of [0.6, 0.55, 0.66, 0.5, 0.72]) for (const dy of [0.04, 0.03, 0.055, 0.02, 0.07]) { const z = bb.min.z + len * fz, y = sy - dy; const o = new V3(bb.min.x - 0.3, y, z).applyMatrix4(g.matrixWorld), d = new V3(1, 0, 0).transformDirection(g.matrixWorld);
-      rc.set(o, d); rc.far = 1; const h = rc.intersectObjects(meshes, false)[0]; if (h) { const p = h.point.clone().applyMatrix4(inv); if (p.x < 0.02) return new V3(p.x - 0.006, y, z); } }
+      rc.set(o, d); rc.far = 1; const h = rc.intersectObjects(meshes, false)[0]; if (h) { const p = h.point.clone().applyMatrix4(inv); if (p.x < 0.02) return new V3(p.x - 0.013, y, z); } }
   return new V3(bb.min.x - 0.002, sy - 0.04, bb.min.z + len * 0.6); }
 function charmAttach(m, w) { const cid = (settings.charm || {})[w.id], C = CHARMS.find(c => c.id === cid); if (!C || C.id === 'none' || w.melee || !charmUnlocked(C)) return; const at = charmAnchor(m); if (!at) return;
   const pivot = new THREE.Object3D(); pivot.position.copy(at); m.g.add(pivot); const hang = charmMesh(C.id); pivot.add(hang); m.charm = { pivot, hang, id: C.id, L: 0.05 }; }
@@ -11084,11 +11104,12 @@ KSFX.push(function charmTick(dt) { const m = vmModels[wst.cur], C = m && m.charm
   /* moving: the frame's acceleration (strafe, jump, land) is an inertial push the other way; recoil kicks the gun up and back */
   _chA.copy(P.vel).sub(CH.pv).multiplyScalar(-1 / Math.max(dt, 1e-3)); CH.pv.copy(P.vel); _chA.clampLength(0, 60); _chA.applyQuaternion(_chI.setFromEuler(_chE.set(-P.pitch, -P.yaw, 0, 'XYZ')));
   const kick = vm.kick || 0; if (kick > CH.kick0 + 0.02) _chA.add(_chD.set((Math.random() - 0.5) * 30, 25, 40).multiplyScalar(Math.min(1, (kick - CH.kick0) * 4))); CH.kick0 = kick;
-  _chG.set(0, -Math.cos(P.pitch), Math.sin(P.pitch)).multiplyScalar(9.8).add(_chA);
-  CH.acc += dt; const h = 1 / 120; let n = 0; while (CH.acc >= h && n++ < 8) { CH.acc -= h; const vx = (CH.b.x - CH.bp.x) * 0.982, vy = (CH.b.y - CH.bp.y) * 0.982, vz = (CH.b.z - CH.bp.z) * 0.982; CH.bp.copy(CH.b); CH.b.x += vx + _chG.x * h * h; CH.b.y += vy + _chG.y * h * h; CH.b.z += vz + _chG.z * h * h;
+  _chG.set(0, -Math.cos(P.pitch), Math.sin(P.pitch)).multiplyScalar(9.8).add(_chA); CH.g = _chG; CH.a = _chA.length();
+  CH.acc += dt; const h = 1 / 120; let n = 0; while (CH.acc >= h && n++ < 8) { CH.acc -= h; const vx = (CH.b.x - CH.bp.x) * 0.975, vy = (CH.b.y - CH.bp.y) * 0.975, vz = (CH.b.z - CH.bp.z) * 0.975; CH.bp.copy(CH.b); CH.b.x += vx + _chG.x * h * h; CH.b.y += vy + _chG.y * h * h; CH.b.z += vz + _chG.z * h * h;
     _chD.copy(CH.b).sub(pw); const l = _chD.length() || 1; CH.b.copy(pw).addScaledVector(_chD, C.L / l); }
   /* never swing into the gun: keep the bob on the outside (left) of the receiver */
-  const inv = m.g.matrixWorld.clone().invert(), lb = CH.b.clone().applyMatrix4(inv); if (lb.x > C.pivot.position.x - 0.006) { lb.x = C.pivot.position.x - 0.006; CH.b.copy(lb.applyMatrix4(m.g.matrixWorld)); }
+  const inv = m.g.matrixWorld.clone().invert(), lb = CH.b.clone().applyMatrix4(inv); if (lb.x > C.pivot.position.x) { lb.x = C.pivot.position.x; CH.b.copy(lb.applyMatrix4(m.g.matrixWorld));
+    const lp = CH.bp.clone().applyMatrix4(inv); lp.x = Math.min(lp.x, C.pivot.position.x); CH.bp.copy(lp.applyMatrix4(m.g.matrixWorld)); } /* inelastic: the wall takes the swing's sideways speed, it doesn't feed it */
   /* point the charm (built hanging along -y) from the pivot toward the bob, in the gun's local frame */
   _chD.copy(CH.b).sub(pw).normalize(); m.g.getWorldQuaternion(_chQ); _chD.applyQuaternion(_chQ.invert()); C.hang.quaternion.setFromUnitVectors(_chA.set(0, -1, 0), _chD); });
 /* gunsmith: a CHARM row under the camo row */

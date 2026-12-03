@@ -63,6 +63,16 @@ function noise(p, radius, src) { // like CoD: the nearest two or three react (th
 }
 const _ea = new V3(), _eb = new V3(), _ed = new V3(), _eo = new V3();
 function botNadeKind() { const r = Math.random(); return r < 0.42 ? 'frag' : r < 0.6 ? 'semtex' : r < 0.78 ? 'flash' : r < 0.86 ? 'stun' : r < 0.885 ? 'snap' : r < 0.905 ? 'tgas' : r < 0.92 ? 'decoy' : r < 0.96 ? 'c4' : 'tknife'; }
+/* #163 the player's body for enemy bullets: a capsule torso/legs and a head sphere that follow stance (prone lies along the view), instead of a 0.66 m box
+   whose corners stuck out ~0.47 m — that is what made kill cams look like shots through cover */
+const _prA = new V3(), _prB = new V3(), _prH = new V3();
+function playerRayHit(o, d, maxT) { const P = player.pos, hh = player.h + 0.07; let tb, th;
+  if (player.proneOn || hh < 0.9) { const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    _prA.set(P.x - fx * 0.95, P.y + 0.17, P.z - fz * 0.95); _prB.set(P.x + fx * 0.3, P.y + 0.2, P.z + fz * 0.3); _prH.set(P.x + fx * 0.52, P.y + 0.3, P.z + fz * 0.52);
+    tb = rayCapsule(o, d, _prA, _prB, 0.19, maxT); th = raySphere(o, d, _prH, 0.13, tb >= 0 ? tb : maxT); }
+  else { _prA.set(P.x, P.y + 0.24, P.z); _prB.set(P.x, P.y + hh * 0.8 - 0.12, P.z); _prH.set(P.x, P.y + hh * 0.9, P.z);
+    tb = rayCapsule(o, d, _prA, _prB, 0.24, maxT); th = raySphere(o, d, _prH, 0.14, tb >= 0 ? tb : maxT); }
+  if (th >= 0) return { t: th, head: true }; if (tb >= 0) return { t: tb, head: false }; return null; }
 class Enemy {
   constructor(type, x, z, wave, opt = {}) {
     this.bot = type === 'bot'; this.type = type; // CoD-style bot roles: slayers push, flankers take side routes, anchors hold rooms/roofs, supports move with a teammate
@@ -377,16 +387,13 @@ class Enemy {
       // the player's hitboxes
       let pt = -1, ph = false;
       if (player.alive && (!MP.active || this.netId) && (this.bot || this.target === PLAYER_T) && !isAlly(this, PLAYER_T)) {
-        const P = player.pos, hh = player.h + 0.07;
-        const th = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.2, P.y + hh * 0.8, P.z - 0.2, P.x + 0.2, P.y + hh * 1.02, P.z + 0.2, hit.t);
-        if (th >= 0) { pt = th; ph = true; } const tb = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.33, P.y, P.z - 0.33, P.x + 0.33, P.y + hh * 0.8, P.z + 0.33, pt >= 0 ? pt : hit.t); if (tb >= 0) { pt = tb; ph = false; }
+        const ph0 = playerRayHit(o, d, hit.t); if (ph0) { pt = ph0.t; ph = ph0.head; }
       }
       const range = pt >= 0 ? pt : hit.t, [r0, r1, rmin] = W.range, fall = range <= r0 ? 1 : range >= r1 ? rmin : lerp(1, rmin, (range - r0) / (r1 - r0));
       if (!end) end = o.clone().addScaledVector(d, Math.min(range, 120));
       if (pt < 0 && hit.box && FABRIC_M.has(hit.box.m) && player.alive && (!MP.active || this.netId) && (this.bot || this.target === PLAYER_T) && !isAlly(this, PLAYER_T)) { const pen = penetrate(hit.box, o, d, hit.t, wPower(this.W));
-        if (pen) { const eo = _eo.copy(o).addScaledVector(d, pen.exitT), h2 = raycast(eo, d, 300, false, this, true), lim = pen.exitT + h2.t, P = player.pos, hh = player.h + 0.07;
-          const th = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.2, P.y + hh * 0.8, P.z - 0.2, P.x + 0.2, P.y + hh * 1.02, P.z + 0.2, lim), tb = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, P.x - 0.33, P.y, P.z - 0.33, P.x + 0.33, P.y + hh * 0.8, P.z + 0.33, lim);
-          const tt = th >= 0 ? th : tb; if (tt > pen.exitT - 0.05) { const f2 = tt <= W.range[0] ? 1 : tt >= W.range[1] ? W.range[2] : lerp(1, W.range[2], (tt - W.range[0]) / (W.range[1] - W.range[0])); hitP = true; headP = headP || th >= 0; dmgP += W.dmg * f2 * (th >= 0 ? 1.6 : 1) * this.dmgMul * pen.mul; } } } /* shot through thin cover */
+        if (pen) { const eo = _eo.copy(o).addScaledVector(d, pen.exitT), h2 = raycast(eo, d, 300, false, this, true), lim = pen.exitT + h2.t;
+          const pr = playerRayHit(o, d, lim), th = pr && pr.head ? pr.t : -1, tt = pr ? pr.t : -1; if (tt > pen.exitT - 0.05) { const f2 = tt <= W.range[0] ? 1 : tt >= W.range[1] ? W.range[2] : lerp(1, W.range[2], (tt - W.range[0]) / (W.range[1] - W.range[0])); hitP = true; headP = headP || th >= 0; dmgP += W.dmg * f2 * (th >= 0 ? 1.6 : 1) * this.dmgMul * pen.mul; } } } /* shot through thin cover */
       if (pt >= 0) { hitP = true; headP = headP || ph; dmgP += W.dmg * fall * (ph ? 1.6 : 1) * this.dmgMul; }
       else if (hit.enemy && !isAlly(this, hit.enemy) && (bloodHit(o.clone().addScaledVector(d, hit.t), d, hit.head), true)) hit.enemy.damage(W.dmg * fall * (hit.head ? W.head : 1) * (this.bot ? BOT_DMG[settings.botDiff || 'normal'] : 1), hit.head, { x: d.x * 1.5, z: d.z * 1.5 }, this);
       else if (hit.box && hit.t < 300 && i < 2) { _eo.copy(o).addScaledVector(d, hit.t); if (hit.box.barrel) hit.box.barrel.hit(W.dmg); else if (hit.box.board) hitPane(hit.box.board, W.dmg); else if (Math.random() < 0.6) { impactFx(_eo, hit.nx, hit.ny, hit.nz, hit.box, false); if (Math.random() < 0.5) addDecal(_eo, hit.nx, hit.ny, hit.nz, hit.box); } }

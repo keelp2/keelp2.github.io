@@ -46,10 +46,13 @@ function raycast(o, d, maxT, withEnemies, ignore, shoot) { // shoot: a bullet/bl
    bone-to-bone along the live animated skeleton (head sphere, neck, chest, waist, upper/fore arms, hands, thighs, shins, feet), so crouch,
    prone, lean, reload and death-pose all move the hitboxes with the body. The bone matrices are the ones last drawn, so you hit what was on
    your screen. Returns undefined (no skeleton: use the old boxes), null (missed) or { t, head }. */
-const HB_SEGS = [['Hips', 'Spine1', 0.15], ['Spine1', 'Neck', 0.165], ['Neck', 'Head', 0.075], ['LeftArm', 'LeftForeArm', 0.062], ['RightArm', 'RightForeArm', 0.062],
+const HB_SEGS = [['Neck', 'Head', 0.075], ['LeftArm', 'LeftForeArm', 0.07], ['RightArm', 'RightForeArm', 0.07],
   ['LeftForeArm', 'LeftHand', 0.052], ['RightForeArm', 'RightHand', 0.052], ['LeftShoulder', 'LeftArm', 0.075], ['RightShoulder', 'RightArm', 0.075],
-  ['LeftUpLeg', 'LeftLeg', 0.092], ['RightUpLeg', 'RightLeg', 0.092], ['LeftLeg', 'LeftFoot', 0.07], ['RightLeg', 'RightFoot', 0.07], ['LeftFoot', 'LeftToeBase', 0.055], ['RightFoot', 'RightToeBase', 0.055]];
-const _hbA = new V3(), _hbB = new V3(), _hbC = new V3();
+  ['LeftUpLeg', 'LeftLeg', 0.112], ['RightUpLeg', 'RightLeg', 0.112], ['LeftLeg', 'LeftFoot', 0.085], ['RightLeg', 'RightFoot', 0.085], ['LeftFoot', 'LeftToeBase', 0.055], ['RightFoot', 'RightToeBase', 0.055]];
+const _hbA = new V3(), _hbB = new V3(), _hbC = new V3(), _hbP = new V3(), _hbQ = new V3();
+/* the torso is chained through whichever spine bones the rig has (the troop rig has Spine + Spine2, Mixamo has Spine/1/2), starting from the
+   pelvis = the midpoint of the thighs — the troop rig's 'Hips' bone sits ~0.35 m off the body, so it can't anchor anything */
+const HB_TORSO = [['Spine', 0.15], ['Spine1', 0.155], ['Spine2', 0.165], ['Neck', 0.15]];
 const bonePos = (b, v) => { const m = b.matrixWorld.elements; return v.set(m[12], m[13], m[14]); };
 function rayCapsule(o, d, a, b, r, maxT) { /* ray vs capsule (segment a-b, radius r): nearest t or -1 */
   const bax = b.x - a.x, bay = b.y - a.y, baz = b.z - a.z, oax = o.x - a.x, oay = o.y - a.y, oaz = o.z - a.z;
@@ -65,17 +68,24 @@ function boneRayHit(e, o, d, maxT) { const B = e.bones; if (!B || !B.Hips || !B.
   { const ox = o.x - hp.x, oy = o.y - hp.y, oz = o.z - hp.z; if (ox * ox + oy * oy + oz * oz > 1.35 * 1.35 * s * s && raySphere(o, d, hp, 1.35 * s, maxT) < 0) return null; }
   let best = maxT, head = false, any = false;
   /* head: a sphere centred between the head bone and the top of the skull (helmet included) */
-  { const hb = bonePos(B.Head, _hbB), top = B.HeadTop_End ? bonePos(B.HeadTop_End, _hbC) : _hbC.copy(hb).add(new V3(0, 0.18 * s, 0)); const c = hb.lerp(top, 0.45), t = raySphere(o, d, c, 0.135 * s, best); if (t >= 0) { best = t; head = true; any = true; } }
+  { const hb = bonePos(B.Head, _hbB), top = B.HeadTop_End ? bonePos(B.HeadTop_End, _hbC) : _hbC.copy(hb).add(new V3(0, 0.18 * s, 0)); const c = hb.lerp(top, B.HeadTop_End ? 0.45 : 0.55), t = raySphere(o, d, c, 0.145 * s, best); if (t >= 0) { best = t; head = true; any = true; } }
+  { let p0; if (B.LeftUpLeg && B.RightUpLeg) { const l = bonePos(B.LeftUpLeg, _hbB), r = bonePos(B.RightUpLeg, _hbC); const t = rayCapsule(o, d, l, r, 0.15 * s, best); if (t >= 0) { best = t; head = false; any = true; } p0 = _hbP.copy(l).add(r).multiplyScalar(0.5); } else p0 = _hbP.copy(hp);
+    for (const [nb, r] of HB_TORSO) { const bb = B[nb]; if (!bb) continue; const q = bonePos(bb, _hbQ), t = rayCapsule(o, d, p0, q, r * s, best); if (t >= 0) { best = t; head = false; any = true; } p0.copy(q); }
+    for (const f of [B.LeftFoot, B.RightFoot]) if (f) { const t = raySphere(o, d, bonePos(f, _hbB), 0.085 * s, best); if (t >= 0) { best = t; head = false; any = true; } } }
   for (const [na, nb, r] of HB_SEGS) { const ba = B[na], bb = B[nb]; if (!ba || !bb) continue; const t = rayCapsule(o, d, bonePos(ba, _hbB), bonePos(bb, _hbC), r * s, best); if (t >= 0 && t < best) { best = t; head = false; any = true; } }
   return any ? { t: best, head } : null; }
 /* #163: a hidden collision box that stands in for a prop model (market stall, cart, palm/oak trunk, pallet...) is only as solid as the model:
    the ray is re-tested against the model's own meshes inside the box. Missing the model = the round carries on (no invisible corners on a
    rotated cart, no shot eaten by the air beside a leaning palm). Boxes with no model inside stay solid. Returns null (pass), false (keep box), {t,n}. */
-const _prRC = new THREE.Raycaster(), _prO = new V3(), _prD = new V3();
+const _prRC = new THREE.Raycaster(), _prO = new V3(), _prD = new V3(), _prMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 function propVis(b) { if (b._vis !== undefined && b._visW === world) return b._vis; b._visW = world; const L = []; const bb = new THREE.Box3(new V3(b.x0 - 0.05, b.y0 - 0.05, b.z0 - 0.05), new V3(b.x1 + 0.05, b.y1 + 0.05, b.z1 + 0.05)), wb = new THREE.Box3();
   if (world.group) { world.group.updateMatrixWorld(true); world.group.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh || !m.geometry || !m.visible) return; const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (!mt || mt.transparent && mt.opacity < 0.6) return;
     const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); const sc = m.matrixWorld.getMaxScaleOnAxis(); if (g.boundingSphere.radius * sc > 9) return; /* merged map chunks are not prop models */
     wb.copy(g.boundingBox).applyMatrix4(m.matrixWorld); if (wb.intersectsBox(bb)) L.push(m); }); }
+  /* scenery props are merged into big per-material meshes: rebuild just this prop's solid parts as stand-alone meshes for the ray test */
+  if (typeof PROPPARTS !== 'undefined') for (const P of PROPPARTS) { if (P.x < bb.min.x - 3 || P.x > bb.max.x + 3 || P.z < bb.min.z - 3 || P.z > bb.max.z + 3) continue;
+    for (const q of P.parts) { const g = q.g; if (!g.boundingBox) g.computeBoundingBox(); wb.copy(g.boundingBox).applyMatrix4(q.m); if (!wb.intersectsBox(bb)) continue;
+      const m = new THREE.Mesh(g, _prMat); m.matrixAutoUpdate = false; m.matrix.copy(q.m); m.matrixWorld.copy(q.m); L.push(m); } }
   return b._vis = L.length ? L : null; }
 function propRefine(b, o, d, t, maxT) { const V = propVis(b); if (!V) return false; const span = Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
   _prRC.set(_prO.set(o.x, o.y, o.z), _prD.set(d.x, d.y, d.z)); _prRC.near = Math.max(0, t - 0.05); _prRC.far = Math.min(maxT, t + span + 0.05); const h = _prRC.intersectObjects(V, false)[0];

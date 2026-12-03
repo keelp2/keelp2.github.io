@@ -170,15 +170,18 @@ function scanRockLoad() { if (SCANROCK.req || !window.BP_GLTF) return; SCANROCK.
     g.translate(-cx, -b.min.y, -cz); const k = (j === 3 ? 1.2 : 1) / half; g.scale(k, k, k); if (!g.attributes.normal) g.computeVertexNormals(); SCANROCK.g[j] = g;
     const m0 = mesh.material; SCANROCK.mat[j] = new THREE.MeshStandardMaterial({ map: m0.map, normalMap: m0.normalMap, roughness: 0.92, metalness: 0, vertexColors: true }); { const M = SCANROCK.mat[j]; M.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.4) * vec3(1.42, 1.32, 1.18); }'); }; M.customProgramCacheKey = () => 'rockscan-desat'; } /* the granite scans are lichen-orange: keep their detail, let each map's stone tint set the colour */ if (++n === names.length) SCANROCK.ok = true; }, undefined, e => console.warn('rock scan failed', nm, e))); }
 if (window.BP_GLTF) scanRockLoad(); else window.addEventListener('bp-gltf', scanRockLoad);
+/* leaves, grass and flowers never stop a bullet */
+const PROP_SOFT = new Set(['leaf', 'foliage', 'frond', 'grassBlade', 'flower', 'lampglow', 'glass']); let PROPPARTS = [];
 function buildScenery(L, th, group) {
-  const parts = {};
+  const parts = {}; PROPPARTS = [];
   const push = (mk, geo, m, c) => (parts[mk] || (parts[mk] = [])).push({ g: geo, m, c: c || WHITE });
   const low = settings.quality === 'low';
   for (const p of L.props) {
     const f = PROPT[p.k]; if (!f) continue;
     if (low && p.bg && Math.random() < 0.6) continue; // thin out background forest on weak machines
-    const base = M4(p.x, p.y, p.z, 0, p.ry || 0, 0, p.s || 1, p.s || 1, p.s || 1);
-    for (const [mk, geo, local, c] of f(p)) push(mk, geo, base.clone().multiply(local), c);
+    const base = M4(p.x, p.y, p.z, 0, p.ry || 0, 0, p.s || 1, p.s || 1, p.s || 1), pp = [];
+    for (const [mk, geo, local, c] of f(p)) { const m = base.clone().multiply(local); push(mk, geo, m, c); if (!PROP_SOFT.has(mk)) pp.push({ g: geo, m }); }
+    if (pp.length) PROPPARTS.push({ x: p.x, y: p.y || 0, z: p.z, parts: pp }); /* the solid parts of each prop, so hit-scan can test its real shape (#163) */
   }
   // grass tufts + flowers
   const q = { low: 0, medium: 0.32, high: 0.75, ultra: 1 }[settings.quality] * (L.grass || 0);

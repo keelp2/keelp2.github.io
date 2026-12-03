@@ -31,10 +31,10 @@ function charmMesh(id) { const g = new THREE.Group(), S = (c, m = 0.6, r = 0.4) 
   g.scale.setScalar(1.7); g.traverse(o => { if (o.isMesh) { o.renderOrder = 1; o.userData.charm = 1; } }); return g; }
 /* where the charm clips on: the left face of the receiver, behind the magwell, found by casting a ray at the gun's own meshes */
 function charmAnchor(m) { const g = m.g, meshes = [], prev = g.matrix.clone(); g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), bb = new THREE.Box3();
-  g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry || o.userData.optic || o.userData.charm || (o.parent && (o.parent.userData.hand || o.parent.userData.arm)) || o.userData.hand || o.userData.arm || (o.material && (o.material.blending === THREE.AdditiveBlending || o.material.transparent))) return; meshes.push(o); o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld))); });
+  g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.geometry || o.userData.optic || o.userData.charm || (o.parent && (o.parent.userData.hand || o.parent.userData.arm)) || o.userData.hand || o.userData.arm || (o.material && (o.material.blending === THREE.AdditiveBlending || o.material.transparent && o.material.opacity < 0.9))) return; meshes.push(o); o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld))); });
   if (!meshes.length || bb.isEmpty()) return null; const len = bb.max.z - bb.min.z, sy = m.sightY != null ? m.sightY : (bb.max.y + bb.min.y) / 2, rc = new THREE.Raycaster();
   for (const fz of [0.6, 0.55, 0.66, 0.5, 0.72]) for (const dy of [0.04, 0.03, 0.055, 0.02, 0.07]) { const z = bb.min.z + len * fz, y = sy - dy; const o = new V3(bb.min.x - 0.3, y, z).applyMatrix4(g.matrixWorld), d = new V3(1, 0, 0).transformDirection(g.matrixWorld);
-      rc.set(o, d); rc.far = 1; const h = rc.intersectObjects(meshes, false)[0]; if (h) { const p = h.point.clone().applyMatrix4(inv); if (p.x < 0.02) return new V3(p.x - 0.006, y, z); } }
+      rc.set(o, d); rc.far = 1; const h = rc.intersectObjects(meshes, false)[0]; if (h) { const p = h.point.clone().applyMatrix4(inv); if (p.x < 0.02) return new V3(p.x - 0.013, y, z); } }
   return new V3(bb.min.x - 0.002, sy - 0.04, bb.min.z + len * 0.6); }
 function charmAttach(m, w) { const cid = (settings.charm || {})[w.id], C = CHARMS.find(c => c.id === cid); if (!C || C.id === 'none' || w.melee || !charmUnlocked(C)) return; const at = charmAnchor(m); if (!at) return;
   const pivot = new THREE.Object3D(); pivot.position.copy(at); m.g.add(pivot); const hang = charmMesh(C.id); pivot.add(hang); m.charm = { pivot, hang, id: C.id, L: 0.05 }; }
@@ -50,11 +50,12 @@ KSFX.push(function charmTick(dt) { const m = vmModels[wst.cur], C = m && m.charm
   /* moving: the frame's acceleration (strafe, jump, land) is an inertial push the other way; recoil kicks the gun up and back */
   _chA.copy(P.vel).sub(CH.pv).multiplyScalar(-1 / Math.max(dt, 1e-3)); CH.pv.copy(P.vel); _chA.clampLength(0, 60); _chA.applyQuaternion(_chI.setFromEuler(_chE.set(-P.pitch, -P.yaw, 0, 'XYZ')));
   const kick = vm.kick || 0; if (kick > CH.kick0 + 0.02) _chA.add(_chD.set((Math.random() - 0.5) * 30, 25, 40).multiplyScalar(Math.min(1, (kick - CH.kick0) * 4))); CH.kick0 = kick;
-  _chG.set(0, -Math.cos(P.pitch), Math.sin(P.pitch)).multiplyScalar(9.8).add(_chA);
-  CH.acc += dt; const h = 1 / 120; let n = 0; while (CH.acc >= h && n++ < 8) { CH.acc -= h; const vx = (CH.b.x - CH.bp.x) * 0.982, vy = (CH.b.y - CH.bp.y) * 0.982, vz = (CH.b.z - CH.bp.z) * 0.982; CH.bp.copy(CH.b); CH.b.x += vx + _chG.x * h * h; CH.b.y += vy + _chG.y * h * h; CH.b.z += vz + _chG.z * h * h;
+  _chG.set(0, -Math.cos(P.pitch), Math.sin(P.pitch)).multiplyScalar(9.8).add(_chA); CH.g = _chG; CH.a = _chA.length();
+  CH.acc += dt; const h = 1 / 120; let n = 0; while (CH.acc >= h && n++ < 8) { CH.acc -= h; const vx = (CH.b.x - CH.bp.x) * 0.975, vy = (CH.b.y - CH.bp.y) * 0.975, vz = (CH.b.z - CH.bp.z) * 0.975; CH.bp.copy(CH.b); CH.b.x += vx + _chG.x * h * h; CH.b.y += vy + _chG.y * h * h; CH.b.z += vz + _chG.z * h * h;
     _chD.copy(CH.b).sub(pw); const l = _chD.length() || 1; CH.b.copy(pw).addScaledVector(_chD, C.L / l); }
   /* never swing into the gun: keep the bob on the outside (left) of the receiver */
-  const inv = m.g.matrixWorld.clone().invert(), lb = CH.b.clone().applyMatrix4(inv); if (lb.x > C.pivot.position.x - 0.006) { lb.x = C.pivot.position.x - 0.006; CH.b.copy(lb.applyMatrix4(m.g.matrixWorld)); }
+  const inv = m.g.matrixWorld.clone().invert(), lb = CH.b.clone().applyMatrix4(inv); if (lb.x > C.pivot.position.x) { lb.x = C.pivot.position.x; CH.b.copy(lb.applyMatrix4(m.g.matrixWorld));
+    const lp = CH.bp.clone().applyMatrix4(inv); lp.x = Math.min(lp.x, C.pivot.position.x); CH.bp.copy(lp.applyMatrix4(m.g.matrixWorld)); } /* inelastic: the wall takes the swing's sideways speed, it doesn't feed it */
   /* point the charm (built hanging along -y) from the pivot toward the bob, in the gun's local frame */
   _chD.copy(CH.b).sub(pw).normalize(); m.g.getWorldQuaternion(_chQ); _chD.applyQuaternion(_chQ.invert()); C.hang.quaternion.setFromUnitVectors(_chA.set(0, -1, 0), _chD); });
 /* gunsmith: a CHARM row under the camo row */
