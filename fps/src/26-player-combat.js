@@ -8,7 +8,7 @@ function damagePlayer(d, from, attacker, head) {
   if (!player.alive || game.time < player.protT) return;
   if (shieldBlocks(from)) return;
   if (oitcOn() && !game.nadeDmg && attacker !== 'world' && from !== 'fire') d = Math.max(d, player.hp + 50); /* One in the Chamber */
-  if (hasPerk('flak') && (game.nadeDmg || game.ksKind || from === 'fire' || from === 'blast' || attacker === 'world')) d *= 0.5; /* Flak Jacket */
+  if (hasPerk('flak') && (game.nadeDmg || game.ksKind || from === 'fire' || from === 'blast' || attacker === 'world')) d *= 0.5; /* Flak Jacket */ if (hasPerk('eod') && game.nadeDmg && !game.ksKind) d *= 0.5; /* E.O.D. */
   if (attacker instanceof Enemy) { BD.lastAttacker = attacker; BD.lastHead = !!head; }
   if (MP.active && attacker && attacker.netId) attacker = attacker.netId; // an online bot
   if (MP.active && attacker) { MP.lastAttacker = attacker; MP.lastAttackT = game.time; MP.lastHead = !!head; if (game.nadeDmg) MP.lastWeapon = game.ksKind || 'nade'; if (!MP.viaHit && typeof attacker === 'string' && attacker !== MP.myId && d > 0.5) { const t = performance.now(); if (t - (MP.hmT || 0) > 120) { MP.hmT = t; netSend({ t: 'hm', to: attacker }); } } }
