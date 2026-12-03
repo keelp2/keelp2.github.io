@@ -51,6 +51,7 @@
 21-classes.js
 21a-perks.js
 22-weapons.js
+22b-blueprints.js
 22a-fps-arms.js
 23-input.js
 24-game-state.js

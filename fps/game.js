@@ -7064,7 +7064,7 @@ const WLV = [0, 5, 15, 30, 50, 80, 120], ATT_REQ = { reddot: 2, comp: 2, holo: 3
 const CAMOS = [{ id: 'none', name: 'FACTORY' }, { id: 'desert', name: 'DESERT', kills: 25, tint: 0xc8b48a }, { id: 'woodland', name: 'WOODLAND', kills: 50, tint: 0x7a8456 }, { id: 'arctic', name: 'ARCTIC', heads: 25, tint: 0xd8dde2 }, { id: 'gold', name: 'GOLD', kills: 100, heads: 50, gold: true }];
 function wLevel(id) { const k = (typeof STATS !== 'undefined' && STATS.weapons[id] ? STATS.weapons[id].kills : 0); let l = 1; for (let i = 1; i < WLV.length; i++) if (k >= WLV[i]) l = i + 1; return { l, k, next: WLV[l] || null }; }
 const attUnlocked = (id, opt) => settings.unlockAll === true || wLevel(id).l >= (ATT_REQ[opt] || 1);
-function camoUnlocked(id, c) { if (settings.unlockAll === true || !c.kills && !c.heads) return true; const S = typeof STATS !== 'undefined' && STATS.weapons[id] || {}; return (S.kills || 0) >= (c.kills || 0) && (S.heads || 0) >= (c.heads || 0); }
+function camoUnlocked(id, c) { if (c.lvl) return settings.unlockAll === true || wLevel(id).l >= c.lvl; /* blueprint camos come with the weapon's max level */ if (settings.unlockAll === true || !c.kills && !c.heads) return true; const S = typeof STATS !== 'undefined' && STATS.weapons[id] || {}; return (S.kills || 0) >= (c.kills || 0) && (S.heads || 0) >= (c.heads || 0); }
 function applyCamo(g, id) { const cid = (settings.camo || {})[id], C = CAMOS.find(c => c.id === cid); if (!C || C.id === 'none' || !camoUnlocked(id, C)) return; const arm = new Set([sleeveMat, gloveMat, cuffMat]), done = new Map();
   g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.material || arm.has(o.material) || (o.material.transparent && o.material.opacity < 0.9) || o.material.blending === THREE.AdditiveBlending || o.userData.optic || (o.parent && o.parent.userData.hand)) return;
     let m = done.get(o.material); if (!m) { m = o.material.clone(); const lum = m.color ? (m.color.r + m.color.g + m.color.b) / 3 : 0.5; m.map = null; /* the camo coats the gun: drop the colour texture, keep its normal/roughness detail */
@@ -7094,6 +7094,27 @@ function applyAttachments(w) {
 
 let muzzleLight;
 
+// ---- #148 WEAPON BLUEPRINTS: named preset builds per gun — pick one and every attachment slot (and, for the legendary, the camo) is set in
+//      one click. A preset only offers parts that gun can take; it's locked until all its parts are unlocked. Each gun's LEGENDARY blueprint
+//      unlocks at max weapon level and brings its own OBSIDIAN camo.
+CAMOS.push({ id: 'obsidian', name: 'OBSIDIAN', lvl: WLV.length, tint: 0x24222c });
+const BP_LEGEND = ['REAPER', 'NIGHTFALL', 'WARDEN', 'BASILISK', 'HALCYON', 'GRAVEDIGGER', 'TEMPEST', 'IRONSIDE', 'VANDAL', 'MONARCH'];
+function bpList(id) { const W = WEAPONS[widx(id)]; if (!W || W.melee || W.launcher) return [];
+  const op = ATT_OPTS.optic[id] || [], hasM = !!ATT_OPTS.muzzle[id], hasMag = !!ATT_OPTS.mag[id], hasAmmo = !!ATT_OPTS.ammo[id], pick = (...xs) => xs.find(x => op.includes(x)) || op[0];
+  const mk = (name, o, mz, mg, am, extra) => { const a = {}; if (op.length) a.optic = o; if (hasM) a.muzzle = mz; if (hasMag) a.mag = mg; if (hasAmmo) a.ammo = am; return Object.assign({ name, att: a }, extra || {}); };
+  const L = [mk('FACTORY', op[0], 'none', 'std', 'stdammo')];
+  if (W.scope) { L.push(mk('OVERWATCH', pick('scope'), 'supp', 'std', 'stdammo'), mk('HEATSEEKER', pick('thermal', 'scope'), 'comp', 'ext', 'stdammo')); }
+  else { L.push(mk('CQB', pick('holo', 'reddot'), 'comp', 'ext', hasAmmo ? 'dragon' : 'stdammo'), mk('RECON', pick('acog', 'thermal', 'holo'), 'supp', 'std', 'stdammo'), mk('GHOST', pick('reddot', 'holo'), 'supp', 'ext', 'stdammo')); }
+  L.push(mk(BP_LEGEND[Math.abs(hashStr(id)) % BP_LEGEND.length], pick('holo', 'acog', 'scope', 'reddot'), hasM ? 'supp' : 'none', 'ext', hasAmmo ? 'dragon' : 'stdammo', { legend: true, camo: 'obsidian' }));
+  const seen = new Set(); return L.filter(b => { const k = JSON.stringify(b.att) + (b.camo || ''); if (seen.has(k)) return false; seen.add(k); return true; }); }
+function bpLocked(id, b) { if (b.legend && !(settings.unlockAll === true || wLevel(id).l >= WLV.length)) return 'MAX LEVEL'; for (const v of Object.values(b.att)) if (v && !attUnlocked(id, v)) return 'LV ' + (ATT_REQ[v] || 1); return ''; }
+function bpCurrent(id, b) { const a = settings.att[id] || {}, ops = { optic: (ATT_OPTS.optic[id] || [])[0], muzzle: 'none', mag: 'std', ammo: 'stdammo' }; for (const k of Object.keys(b.att)) if ((a[k] || ops[k]) !== b.att[k]) return false; return !b.camo || (settings.camo || {})[id] === b.camo; }
+function bpApply(id, b) { settings.att[id] = Object.assign({}, b.att); if (b.camo) settings.camo = Object.assign({}, settings.camo, { [id]: b.camo }); saveSettings(); const W = WEAPONS[widx(id)]; try { applyAttachments(W); } catch (e) {} try { rebuildViewmodels(); } catch (e) {} }
+function bpPanel(right, sel, redraw) { const L = bpList(sel.id); if (L.length < 2) return; const row = document.createElement('div'); row.className = 'attrow'; row.innerHTML = `<small>${sel.short} BLUEPRINTS</small>`; const grp = document.createElement('div'); grp.className = 'seg sm';
+  for (const b of L) { const lk = bpLocked(sel.id, b), bt = document.createElement('button'); bt.className = (bpCurrent(sel.id, b) ? 'on' : '') + (lk ? ' locked' : ''); bt.textContent = (b.legend ? '★ ' : '') + b.name + (lk ? ' · ' + lk : ''); if (b.legend) bt.style.color = lk ? '' : '#ffcf6b';
+    bt.title = Object.values(b.att).map(v => ATT_NAMES[v] || v).join(' · ') + (b.camo ? ' · OBSIDIAN CAMO' : '');
+    bt.onclick = () => { if (lk) { sfx.play('hit'); showMenuToast(`${b.name}: unlocks at ${lk === 'MAX LEVEL' ? sel.short + ' max level' : sel.short + ' ' + lk}`); return; } bpApply(sel.id, b); sfx.play('switch'); showMenuToast(`${sel.short} · ${b.name} BLUEPRINT EQUIPPED`); redraw(); }; grp.appendChild(bt); }
+  row.appendChild(grp); right.appendChild(row); }
 // ============================================================ FIRST-PERSON ARMS (rigged, CC-BY — models/arms/CREDITS.md)
 // One skinned arms rig per viewmodel gun. Every frame both arms are solved with two-bone IK in the gun's space: the shoulder
 // is pinned behind the grip, the wrist goes to the grip (right) and to the support-hand target (left — which the reload / inspect
@@ -10750,6 +10771,7 @@ function renderLoadout(el, onChange) {
     right.appendChild(grid);
     const sel = WEAPONS[widx(lo[LO_SLOT])], kinds = [['optic', ATT_OPTS.optic[sel.id] || []], ['muzzle', ATT_OPTS.muzzle[sel.id] ? ['none', 'supp', 'comp'] : []], ['mag', ATT_OPTS.mag[sel.id] ? ['std', 'ext'] : []], ['ammo', ATT_OPTS.ammo[sel.id] ? ['stdammo', 'dragon'] : []]].filter(k => k[1].length > 1);
     { const L = wLevel(sel.id), S = STATS.weapons[sel.id] || {}, lvb = mk('div', 'wlvl'); lvb.innerHTML = `<b>${sel.short} · LEVEL ${L.l}${L.next ? '' : ' (MAX)'}</b><i><u style="width:${L.next ? Math.round(100 * (L.k - WLV[L.l - 1]) / (L.next - WLV[L.l - 1])) : 100}%"></u></i><small>${L.next ? `${L.k} / ${L.next} kills to level ${L.l + 1}` : `${L.k} kills`} · ${S.heads || 0} headshots</small>`; right.appendChild(lvb); }
+    try { bpPanel(right, sel, () => { renderLoadout(el, onChange); onChange && onChange(); previewSelect(sel.id, true); }); } catch (e) {}
     if (kinds.length) { const ab = mk('div', 'attrow'); ab.innerHTML = `<small>${sel.short} ATTACHMENTS</small>`;
       for (const [kind, opts] of kinds) { const cur = (settings.att[sel.id] || {})[kind] || opts[0], grp = mk('div', 'seg sm');
         for (const o of opts) { const lk = !attUnlocked(sel.id, o), bt = mk('button', (o === cur ? 'on' : '') + (lk ? ' locked' : '')); bt.textContent = ATT_NAMES[o] + (lk ? ' · LV ' + ATT_REQ[o] : ''); bt.onclick = () => { if (lk) { sfx.play('hit'); showMenuToast(`${ATT_NAMES[o]} unlocks at ${sel.short} level ${ATT_REQ[o]}`); return; } settings.att[sel.id] = Object.assign({}, settings.att[sel.id], { [kind]: o }); saveSettings(); applyAttachments(sel); renderLoadout(el, onChange); onChange && onChange(); previewSelect(sel.id, true); }; grp.appendChild(bt); }
