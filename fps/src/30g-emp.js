@@ -14,7 +14,7 @@ function empHit(by) { game.empT = 40; game.jamT = Math.max(game.jamT || 0, 40); 
 function empFlash() { const f = document.createElement('div'); f.className = 'empflash'; $('hud').appendChild(f); setTimeout(() => f.remove(), 900); }
 KSFX.push(function empTick(dt) { game.empT = Math.max(0, (game.empT || 0) - dt); game.empFoeT = Math.max(0, (game.empFoeT || 0) - dt); if (game.empT > 0) game.jamT = Math.max(game.jamT || 0, game.empT);
   const h = $('hud'); if (h) h.classList.toggle('emp', game.empT > 0); return true; });
-function empReset() { game.empT = game.empFoeT = game.auavT = 0; const h = $('hud'); if (h) h.classList.remove('emp'); }
+function empReset() { game.empT = game.empFoeT = game.auavT = 0; player.jugg = false; const h = $('hud'); if (h) h.classList.remove('emp'); }
 
 // ---- ADVANCED UAV (12 kills): a satellite pass for 30 s — every enemy on your minimap, all the time, with a facing arrow.
 KS_DEFS.auav = { n: 12, name: 'ADVANCED UAV', desc: 'A satellite sweep for 30 s: every enemy on your minimap constantly, with the way they face' };

@@ -7474,7 +7474,7 @@ function updatePlayer(dt) {
   const crouchKey = !!(keys.KeyC || (kbLocked && keys.ControlLeft));
   const speed = Math.hypot(P.vel.x, P.vel.z);
   const aimHeld = settings.adsToggle ? wst.adsOn : mouseR;
-  P.sprinting = !!(keys.ShiftLeft || keys.ShiftRight) && fwd > 0 && !mouseL && !aimHeld && wst.ads < 0.3 && !crouchKey && !P.sliding;
+  P.sprinting = !P.jugg && !!(keys.ShiftLeft || keys.ShiftRight) && fwd > 0 && !mouseL && !aimHeld && wst.ads < 0.3 && !crouchKey && !P.sliding;
   { const sh = !!(keys.ShiftLeft || keys.ShiftRight || (gp.on && gp.sprint)); P.tacCD = Math.max(0, (P.tacCD || 0) - dt); /* tactical sprint: double-tap sprint while running — faster, gun up, then a recharge */
     if (sh && !P._shPrev) { if (P.sprinting && game.time - (P._shT || -9) < 0.32 && P.tacCD <= 0 && !(P.tacT > 0)) { P.tacT = 3.0; sfx.play('switch', { vol: 0.4 }); } P._shT = game.time; } P._shPrev = sh;
     if (P.tacT > 0) { P.tacT -= dt; if (!P.sprinting || P.tacT <= 0) { P.tacT = 0; P.tacCD = 6; P.tacOut = 1; } } }
@@ -7504,7 +7504,7 @@ function updatePlayer(dt) {
   P.h = lerp(lerp(1.75, 1.1, P.crouch), 0.55, P.prone || 0);
   // move
   if (P.downed || MP.revT > 0) { P.sprinting = false; P.jumpBuf = 0; }
-  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? 3.0 : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1);
+  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? 3.0 : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1) * (P.jugg ? 0.8 : 1);
   if (P.lightw) max *= 1.08; /* Lightweight */ if (P.stunT > 0) { P.stunT = Math.max(0, P.stunT - dt); max *= 1 - 0.55 * stunK(); } /* concussed */ if (P.infected && (MP.active ? MP.obj === 'inf' : BD.mode === 'inf')) max *= 1.12; /* the infected run faster */
   max *= lerp(1, 0.62, wst.ads) * cls().speed * crankMove() * (P.stimT > 0 ? 1.3 : 1) * (keys.AltLeft && !P.sprinting ? 0.6 : 1); // Alt = slow, quiet walk
   if (P.onGround) {
@@ -8612,6 +8612,7 @@ function botStreak(e) { if (MP.active || game.mode !== 'botdm' || !e || e.dead |
     return; }
   if (foe && game.empFoeT > 0) return; /* your EMP has their side offline */
   if (n === 12 && foe) { empHit(e.name); return; }
+  if (n === 10) { try { botJugg(e); } catch (er) {} return; }
   if (n === 6 && foe && player.alive) { const at = player.pos.clone().add(new V3(rand(-4, 4), 0, rand(-4, 4))); callAirstrike(at, 'air', e, null, new V3(Math.sin(rand(0, 6.28)), 0, Math.cos(rand(0, 6.28)))); } }
 // ============================================================ WEAPON DROPS (CoD): a soldier who dies drops their gun where they fell.
 // Walk over it and hold F / X to swap the weapon in your hands for it (with a full mag and spare ammo); yours is left lying there in its place.
@@ -8813,7 +8814,7 @@ function empHit(by) { game.empT = 40; game.jamT = Math.max(game.jamT || 0, 40); 
 function empFlash() { const f = document.createElement('div'); f.className = 'empflash'; $('hud').appendChild(f); setTimeout(() => f.remove(), 900); }
 KSFX.push(function empTick(dt) { game.empT = Math.max(0, (game.empT || 0) - dt); game.empFoeT = Math.max(0, (game.empFoeT || 0) - dt); if (game.empT > 0) game.jamT = Math.max(game.jamT || 0, game.empT);
   const h = $('hud'); if (h) h.classList.toggle('emp', game.empT > 0); return true; });
-function empReset() { game.empT = game.empFoeT = game.auavT = 0; const h = $('hud'); if (h) h.classList.remove('emp'); }
+function empReset() { game.empT = game.empFoeT = game.auavT = 0; player.jugg = false; const h = $('hud'); if (h) h.classList.remove('emp'); }
 
 // ---- ADVANCED UAV (12 kills): a satellite pass for 30 s — every enemy on your minimap, all the time, with a facing arrow.
 KS_DEFS.auav = { n: 12, name: 'ADVANCED UAV', desc: 'A satellite sweep for 30 s: every enemy on your minimap constantly, with the way they face' };
@@ -8821,6 +8822,22 @@ KS_ORDER.splice(KS_ORDER.indexOf('gunship'), 0, 'auav');
 KS_ICON.auav = '<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M3 7h5v10H3zM16 7h5v10h-5z"/><path d="M8 12h1M15 12h1M12 15v4M9.5 21h5"/></g></svg>';
 const _auavSup = supportStart; supportStart = function () { if (SURV.support[0] === 'auav' && supOn() && player.alive && game.state === 'play' && !(game.empT > 0)) { SURV.support.shift(); game.auavT = 30; showHint('ADVANCED UAV ONLINE', '#7ac4ff'); sfx.play('wave'); if (MP.active) try { netSend({ t: 'auav', team: mpTeamOf(PLAYER_T), by: MP.myId }); } catch (e) {} return; } return _auavSup(); };
 KSFX.push(function auavTick(dt) { game.auavT = Math.max(0, (game.auavT || 0) - dt); if (game.empT > 0) game.auavT = 0; return true; });
+// ---- JUGGERNAUT (15-kill streak): you suit up in heavy bomb-disposal armour — six times the health, a belt-fed GPMG with
+//      bottomless ammo, no sprinting, slow and loud. Lasts until you die. Bots on a 10-streak can suit up too.
+KS_DEFS.jugg = { n: 15, name: 'JUGGERNAUT', desc: 'Suit up in heavy armour: 6x health, a belt-fed GPMG with endless ammo, slow and no sprint, until you die' };
+KS_ORDER.splice(KS_ORDER.indexOf('emp'), 0, 'jugg');
+KS_ICON.jugg = '<svg viewBox="0 0 24 24"><g fill="currentColor"><path d="M8 2h8l2 3v4l-2 1H8L6 9V5z"/><rect x="9" y="5" width="6" height="2" fill="#000" opacity=".55"/><path d="M5 11h14l1 6-3 1v4h-3v-4h-4v4H7v-4l-3-1z"/></g></svg>';
+KS_FEED.jugg = 'JUGGERNAUT';
+const _juggSup = supportStart; supportStart = function () { if (SURV.support[0] === 'jugg' && supOn() && player.alive && game.state === 'play' && !(game.empT > 0)) { SURV.support.shift(); return juggSuit(); } return _juggSup(); };
+function juggSuit() { const hp = Math.round(player.maxHp * 6); Object.assign(player, { jugg: true, maxHp: hp, hp, regenCap: hp });
+  const mi = widx('mg'); if (mi >= 0) { carry = carry.slice(); carry[0] = mi; inv[mi] = { mag: WEAPONS[mi].mag, res: Infinity }; try { rebuildViewmodels(); } catch (e) {} try { switchTo(mi); } catch (e) { wst.cur = mi; } }
+  const f = document.createElement('div'); f.className = 'juggfade'; $('hud').appendChild(f); setTimeout(() => f.remove(), 1300);
+  showMsg('JUGGERNAUT', 'Heavy armour on · GPMG · no sprint', 1800); sfx.play('switch'); sfx.play('land', { vol: 1 }); camPunch.v -= 4; }
+KSFX.push(function juggTick(dt) { const h = $('hud'); if (player.jugg && (!player.alive || game.state === 'menu')) player.jugg = false; if (h) h.classList.toggle('jugg', !!player.jugg && player.alive);
+  if (player.jugg && player.alive) { const mi = carry[0], s = inv[mi]; if (s && WEAPONS[mi] && WEAPONS[mi].id === 'mg') s.res = Infinity; player.jbT = (player.jbT || 0) - dt; if (player.jbT <= 0) { player.jbT = 3.2; sfx.play('low', { vol: 0.25 }); } } return true; });
+/* bot juggernauts: a 10-kill bot gets the suit — far more health, a GPMG and a bulkier silhouette */
+function botJugg(e) { if (!e || e.dead || e.jugg) return; e.jugg = true; e.hp += 500; const mi = widx('mg'); if (mi >= 0) { e.W = WEAPONS[mi]; e.mag = e.W.mag; try { setCharWeapon(e, 'mg'); } catch (er) {} } if (e.inner) e.inner.scale.multiplyScalar(1.12);
+  showHint((isAlly(PLAYER_T, e) ? 'FRIENDLY' : 'ENEMY') + ' JUGGERNAUT · ' + String(e.name || '').toUpperCase(), isAlly(PLAYER_T, e) ? '#7ac4ff' : '#ff6b5a'); }
 // ============================================================ FLOW
 function showScreen(id) { for (const s of ['menu', 'pause', 'over', 'armory', 'mp', 'mpover']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === null || id === 'pause'); if (id) setTimeout(syncSpins, 0); }
 function survivalStart() { // MW3-style: pistol + knife, one frag, $500 — everything else is bought on the map
@@ -9414,7 +9431,7 @@ function mpSpawnPointOld() {
 }
 function mpRespawn() { if (game.potg && game.potg.killcam) endPotg(); game.killcamQ = null; ng.on = false; ng.cook = -1; ng.throwT = 0; applyPendingClass();
   const TI = typeof fieldTacTake === 'function' ? fieldTacTake() : null; game.tacSpawn = !!TI; const C = cls(), [x, y, z] = TI || mpSpawnPoint();
-  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { maxHp: HP0, hp: HP0, regenCap: HP0, alive: true, stunT: 0, grenades: C.nades, tacticals: 2, shield: 0, shieldT: 0, stimT: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, h: 1.75, onGround: false, stepSmooth: 0, pitch: 0, protT: game.time + 2.5, lastDmgT: 99 });
+  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { jugg: false, maxHp: HP0, hp: HP0, regenCap: HP0, alive: true, stunT: 0, grenades: C.nades, tacticals: 2, shield: 0, shieldT: 0, stimT: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, h: 1.75, onGround: false, stepSmooth: 0, pitch: 0, protT: game.time + 2.5, lastDmgT: 99 });
   player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.yaw = Math.atan2(x, z); // face the map centre
   try { const lo = loadoutIdx(); if (!(game.mode === 'botdm' && (BD.mode === 'gun' || BD.mode === 'inf')) && !mpGg() && !mpInf() && lo.some((v, i) => carry[i] !== v)) applyLoadoutMidRun(); } catch (e) {} /* a gun picked up off the ground is gone when you die: you respawn with your own loadout */
   inv = WEAPONS.map(w => ({ mag: w.mag, res: w.res })); setGloves();

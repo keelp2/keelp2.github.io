@@ -132,4 +132,5 @@ function botStreak(e) { if (MP.active || game.mode !== 'botdm' || !e || e.dead |
     return; }
   if (foe && game.empFoeT > 0) return; /* your EMP has their side offline */
   if (n === 12 && foe) { empHit(e.name); return; }
+  if (n === 10) { try { botJugg(e); } catch (er) {} return; }
   if (n === 6 && foe && player.alive) { const at = player.pos.clone().add(new V3(rand(-4, 4), 0, rand(-4, 4))); callAirstrike(at, 'air', e, null, new V3(Math.sin(rand(0, 6.28)), 0, Math.cos(rand(0, 6.28)))); } }
