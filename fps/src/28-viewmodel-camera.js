@@ -32,8 +32,11 @@ function updateCamera(dt) {
     if (hold && P.breath > 0 && !(P.breathOut > 0)) { P.breath = Math.max(0, P.breath - dt / 4); if (P.breath <= 0) { P.breathOut = 2.5; sfx.voice('breath', { self: true, vol: 0.9 }); } } else P.breath = Math.min(1, P.breath + dt / 3); P.breathOut = Math.max(0, (P.breathOut || 0) - dt);
     if (w.scope && wst.ads > 0.9) { const k = P.breathOut > 0 ? 1.9 : hold && P.breath > 0 ? 0.15 : 1; breathe = Math.sin(game.time * 1.3) * 0.004 * k; breatheY = Math.sin(game.time * 0.9) * 0.003 * k; }
     if (P.pss > 0 && !P.sprinting) { breathe += Math.sin(game.time * 6.5) * 0.005 * P.pss * (1 - wst.ads * 0.4); breatheY += Math.sin(game.time * 8.3) * 0.004 * P.pss * (1 - wst.ads * 0.4); } }
+  { /* #199 prone like CoD: crawling (moving while prone) lowers the gun and rocks the view side to side with each pull; you can't fire mid-crawl; looking down is limited */
+    const crawling = (P.prone || 0) > 0.8 && P.onGround && speed > 0.35; P.crawlK = damp(P.crawlK || 0, crawling && wst.ads < 0.5 ? 1 : 0, crawling ? 6 : 9, dt); if (crawling) P.crawlPh = (P.crawlPh || 0) + dt * speed * 4.2;
+    P.proneRoll = Math.sin(P.crawlPh || 0) * 0.035 * (P.crawlK || 0); if ((P.prone || 0) > 0.6) P.pitch = Math.max(P.pitch, -0.55); }
   camera.position.set(P.pos.x, P.pos.y + P.h - 0.12 + P.stepSmooth + by - P.landKick - P.slK * 0.2 + (P.sliding ? rand(-1, 1) * 0.0035 * Math.min(1, speed / 9) : 0), P.pos.z); /* sliding: lower, and the ground buzzes through the camera */
-  camera.rotation.set(clamp(P.pitch + recoil.p + rand(-sh, sh) + breatheY - (P.revK || 0) * 0.55 - (vm.mant || 0) * 0.07, -1.55, 1.55), P.yaw + recoil.y + rand(-sh, sh) + breathe, P.tilt + camPunch.x * 0.02 + (P.dnK || 0) * 0.22); if (P.stunT > 0) { const k = stunK(); camera.rotation.z += Math.sin(game.time * 2.3) * 0.06 * k; camera.rotation.x += Math.sin(game.time * 1.7) * 0.025 * k; camera.rotation.y += Math.sin(game.time * 1.3) * 0.02 * k; } /* stun wobble */
+  camera.rotation.set(clamp(P.pitch + recoil.p + rand(-sh, sh) + breatheY - (P.revK || 0) * 0.55 - (vm.mant || 0) * 0.07, -1.55, 1.55), P.yaw + recoil.y + rand(-sh, sh) + breathe, P.tilt + camPunch.x * 0.02 + (P.dnK || 0) * 0.22 + (P.proneRoll || 0)); if (P.stunT > 0) { const k = stunK(); camera.rotation.z += Math.sin(game.time * 2.3) * 0.06 * k; camera.rotation.x += Math.sin(game.time * 1.7) * 0.025 * k; camera.rotation.y += Math.sin(game.time * 1.3) * 0.02 * k; } /* stun wobble */
   if (P.dnK) camera.position.y -= P.dnK * 0.55; if (P.revK) camera.position.y -= P.revK * 0.45; // downed: on the ground, tilted · reviving: kneel over them
   if (!P.alive) deathCam(game.state === 'dying' ? 1.6 - game.dieT : (game.deadT || 0)); if (!P.alive) spectCam(dt); else game.specOn = false; { const on = !!game.specOn; if (game._specCls !== on) { game._specCls = on; const H = $('hud'), B = $('blood'); if (H) H.classList.toggle('specmode', on); if (B) B.classList.toggle('specmode', on); } }
   if (game.nukeEnd && !game.outro && NUKE.gz) nukeCam(); else outroCam();
@@ -127,6 +130,7 @@ function updateCamera(dt) {
     if (bm && bm.bolt) bm.bolt.position.z = k * 0.08; rz -= k * 0.25; y -= k * 0.03; }
   { const L = abilityVMLower(); if (L) { y -= 0.14 * L; x += 0.05 * L; rx -= 0.35 * L; rz -= 0.2 * L; } } /* the gun dips while you stim / plate up */
   { const k = TS.k * (1 - wst.ads); if (k > 0.001) { x -= 0.075 * k; y += 0.025 * k; z += 0.02 * k; rz += 0.72 * k; ry -= 0.04 * k; } } /* #146 tactical stance: the gun cants over */
+  { const P = player, k = P.crawlK || 0; if (k > 0.001) { const c = Math.sin(P.crawlPh || 0); x += 0.07 * k + 0.025 * c * k; y -= 0.11 * k + 0.02 * Math.abs(c) * k; z += 0.06 * k; rx -= 0.42 * k; ry += 0.55 * k; rz -= 0.5 * k + 0.08 * c * k; } } /* #199 CoD crawl: the gun comes off target and swings with each pull */
   vmRoot.position.set(x, y, z); vmRoot.rotation.set(rx, ry, rz);
   { const bm = vmModels[wst.cur]; if (bm && bm.belt && inv[wst.cur]) beltTick(bm, dt, inv[wst.cur].mag); }
   const m = vmModels[wst.cur];

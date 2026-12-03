@@ -8292,7 +8292,7 @@ function updateWeapon(dt) {
     if (s.mag <= 0 || wst.reloading || !player.alive || wst.switchT > 0) wst.burstLeft = 0;
     else if (wst.fireCD <= 0) { fire(); if (--wst.burstLeft <= 0 || s.mag <= 0) { wst.burstLeft = 0; wst.fireCD += 60 / w.rpm; } }
     if (!mouseL) wst.held = false; return; }
-  if (mouseL && player.alive && wst.switchT <= 0 && player.sprintLock <= 0 && wst.boltT <= 0) {
+  if (mouseL && player.alive && wst.switchT <= 0 && player.sprintLock <= 0 && wst.boltT <= 0 && !((player.crawlK || 0) > 0.5)) { /* #199 no firing mid-crawl, like CoD */
     if (!w.auto && !w.burst && wst.held) return;
     if (wst.reloading && w.shell && s.mag > 0) { wst.reloading = false; }
     if (wst.reloading) return;
@@ -8726,7 +8726,7 @@ function updatePlayer(dt) {
     /* dolphin dive: prone while sprinting (or sliding) launches you forward and you land on your belly */
     if (px && !P.pxPrev && !P.proneOn && !P.diving && P.onGround && !P.onLadder && (P.sprinting || P.sliding) && speed > 5.5) { const f = Math.min(Math.max(speed * 1.15, 8), 10.5) / speed; P.vel.x *= f; P.vel.z *= f; P.vel.y = 3.4; P.onGround = false; P.diving = true; P.diveT = 0; P.sliding = false; P.sprinting = false; sfx.play('jump'); camPunch.v += 2; vm.kick = 0.35; }
     if (P.diving) { P.diveT += dt; P.sprinting = false; if (P.onGround && P.diveT > 0.12) { P.diving = false; P.proneOn = true; P.vel.x *= 0.35; P.vel.z *= 0.35; sfx.play('land', { vol: 1 }); camPunch.v -= 5; try { debris.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, 14, 2.4, 0.5, 0.45, 0.38, 0.7, 0.4, 0, 0.3, 0); } catch (e) {} } else if (P.onLadder || P.diveT > 2.5) P.diving = false; }
-    else if (px && !P.pxPrev) { if (!P.proneOn) { if (P.onGround && !P.sliding && !P.onLadder) { P.proneOn = true; sfx.play('land', { vol: 0.35 }); } } else if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; }
+    else if (px && !P.pxPrev) { if (!P.proneOn) { if (P.onGround && !P.sliding && !P.onLadder) { P.proneOn = true; sfx.play('land', { vol: 0.35 }); camPunch.v -= 2.2; P.landKick = Math.max(P.landKick || 0, 0.05); } } else if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; }
     if (P.proneOn && P.jumpBuf > 0) { if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; P.jumpBuf = 0; } P.pxPrev = px; if (P.proneOn) P.sprinting = false;
     P.prone = damp(P.prone || 0, P.proneOn || P.diving ? 1 : 0, P.diving ? 9 : 7, dt); }
   const wantCrouch = crouchKey || P.sliding || P.proneOn || P.diving;
@@ -8735,7 +8735,7 @@ function updatePlayer(dt) {
   P.h = lerp(lerp(1.75, 1.1, P.crouch), 0.55, P.prone || 0);
   // move
   if (P.downed || MP.revT > 0) { P.sprinting = false; P.jumpBuf = 0; }
-  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? (hasPerk('dtime') ? 3.9 : 3.0) : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1) * (P.jugg ? 0.8 : 1);
+  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.25 : P.crouch > 0.5 ? (hasPerk('dtime') ? 3.9 : 3.0) : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1) * (P.jugg ? 0.8 : 1);
   if (P.lightw) max *= 1.08; /* Lightweight */ if (P.stunT > 0) { P.stunT = Math.max(0, P.stunT - dt); max *= 1 - 0.55 * stunK(); } /* concussed */ if (P.infected && (MP.active ? MP.obj === 'inf' : BD.mode === 'inf')) max *= 1.12; /* the infected run faster */
   max *= lerp(1, 0.62, wst.ads) * cls().speed * crankMove() * (P.stimT > 0 ? 1.3 : 1) * (keys.AltLeft && !P.sprinting ? 0.6 : 1); // Alt = slow, quiet walk
   if (P.onGround) {
@@ -8821,8 +8821,11 @@ function updateCamera(dt) {
     if (hold && P.breath > 0 && !(P.breathOut > 0)) { P.breath = Math.max(0, P.breath - dt / 4); if (P.breath <= 0) { P.breathOut = 2.5; sfx.voice('breath', { self: true, vol: 0.9 }); } } else P.breath = Math.min(1, P.breath + dt / 3); P.breathOut = Math.max(0, (P.breathOut || 0) - dt);
     if (w.scope && wst.ads > 0.9) { const k = P.breathOut > 0 ? 1.9 : hold && P.breath > 0 ? 0.15 : 1; breathe = Math.sin(game.time * 1.3) * 0.004 * k; breatheY = Math.sin(game.time * 0.9) * 0.003 * k; }
     if (P.pss > 0 && !P.sprinting) { breathe += Math.sin(game.time * 6.5) * 0.005 * P.pss * (1 - wst.ads * 0.4); breatheY += Math.sin(game.time * 8.3) * 0.004 * P.pss * (1 - wst.ads * 0.4); } }
+  { /* #199 prone like CoD: crawling (moving while prone) lowers the gun and rocks the view side to side with each pull; you can't fire mid-crawl; looking down is limited */
+    const crawling = (P.prone || 0) > 0.8 && P.onGround && speed > 0.35; P.crawlK = damp(P.crawlK || 0, crawling && wst.ads < 0.5 ? 1 : 0, crawling ? 6 : 9, dt); if (crawling) P.crawlPh = (P.crawlPh || 0) + dt * speed * 4.2;
+    P.proneRoll = Math.sin(P.crawlPh || 0) * 0.035 * (P.crawlK || 0); if ((P.prone || 0) > 0.6) P.pitch = Math.max(P.pitch, -0.55); }
   camera.position.set(P.pos.x, P.pos.y + P.h - 0.12 + P.stepSmooth + by - P.landKick - P.slK * 0.2 + (P.sliding ? rand(-1, 1) * 0.0035 * Math.min(1, speed / 9) : 0), P.pos.z); /* sliding: lower, and the ground buzzes through the camera */
-  camera.rotation.set(clamp(P.pitch + recoil.p + rand(-sh, sh) + breatheY - (P.revK || 0) * 0.55 - (vm.mant || 0) * 0.07, -1.55, 1.55), P.yaw + recoil.y + rand(-sh, sh) + breathe, P.tilt + camPunch.x * 0.02 + (P.dnK || 0) * 0.22); if (P.stunT > 0) { const k = stunK(); camera.rotation.z += Math.sin(game.time * 2.3) * 0.06 * k; camera.rotation.x += Math.sin(game.time * 1.7) * 0.025 * k; camera.rotation.y += Math.sin(game.time * 1.3) * 0.02 * k; } /* stun wobble */
+  camera.rotation.set(clamp(P.pitch + recoil.p + rand(-sh, sh) + breatheY - (P.revK || 0) * 0.55 - (vm.mant || 0) * 0.07, -1.55, 1.55), P.yaw + recoil.y + rand(-sh, sh) + breathe, P.tilt + camPunch.x * 0.02 + (P.dnK || 0) * 0.22 + (P.proneRoll || 0)); if (P.stunT > 0) { const k = stunK(); camera.rotation.z += Math.sin(game.time * 2.3) * 0.06 * k; camera.rotation.x += Math.sin(game.time * 1.7) * 0.025 * k; camera.rotation.y += Math.sin(game.time * 1.3) * 0.02 * k; } /* stun wobble */
   if (P.dnK) camera.position.y -= P.dnK * 0.55; if (P.revK) camera.position.y -= P.revK * 0.45; // downed: on the ground, tilted · reviving: kneel over them
   if (!P.alive) deathCam(game.state === 'dying' ? 1.6 - game.dieT : (game.deadT || 0)); if (!P.alive) spectCam(dt); else game.specOn = false; { const on = !!game.specOn; if (game._specCls !== on) { game._specCls = on; const H = $('hud'), B = $('blood'); if (H) H.classList.toggle('specmode', on); if (B) B.classList.toggle('specmode', on); } }
   if (game.nukeEnd && !game.outro && NUKE.gz) nukeCam(); else outroCam();
@@ -8916,6 +8919,7 @@ function updateCamera(dt) {
     if (bm && bm.bolt) bm.bolt.position.z = k * 0.08; rz -= k * 0.25; y -= k * 0.03; }
   { const L = abilityVMLower(); if (L) { y -= 0.14 * L; x += 0.05 * L; rx -= 0.35 * L; rz -= 0.2 * L; } } /* the gun dips while you stim / plate up */
   { const k = TS.k * (1 - wst.ads); if (k > 0.001) { x -= 0.075 * k; y += 0.025 * k; z += 0.02 * k; rz += 0.72 * k; ry -= 0.04 * k; } } /* #146 tactical stance: the gun cants over */
+  { const P = player, k = P.crawlK || 0; if (k > 0.001) { const c = Math.sin(P.crawlPh || 0); x += 0.07 * k + 0.025 * c * k; y -= 0.11 * k + 0.02 * Math.abs(c) * k; z += 0.06 * k; rx -= 0.42 * k; ry += 0.55 * k; rz -= 0.5 * k + 0.08 * c * k; } } /* #199 CoD crawl: the gun comes off target and swings with each pull */
   vmRoot.position.set(x, y, z); vmRoot.rotation.set(rx, ry, rz);
   { const bm = vmModels[wst.cur]; if (bm && bm.belt && inv[wst.cur]) beltTick(bm, dt, inv[wst.cur].mag); }
   const m = vmModels[wst.cur];

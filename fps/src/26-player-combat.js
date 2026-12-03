@@ -222,7 +222,7 @@ function updateWeapon(dt) {
     if (s.mag <= 0 || wst.reloading || !player.alive || wst.switchT > 0) wst.burstLeft = 0;
     else if (wst.fireCD <= 0) { fire(); if (--wst.burstLeft <= 0 || s.mag <= 0) { wst.burstLeft = 0; wst.fireCD += 60 / w.rpm; } }
     if (!mouseL) wst.held = false; return; }
-  if (mouseL && player.alive && wst.switchT <= 0 && player.sprintLock <= 0 && wst.boltT <= 0) {
+  if (mouseL && player.alive && wst.switchT <= 0 && player.sprintLock <= 0 && wst.boltT <= 0 && !((player.crawlK || 0) > 0.5)) { /* #199 no firing mid-crawl, like CoD */
     if (!w.auto && !w.burst && wst.held) return;
     if (wst.reloading && w.shell && s.mag > 0) { wst.reloading = false; }
     if (wst.reloading) return;

@@ -491,3 +491,5 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 196. WEATHER AUDIO TOO LOUD, RAIN SOUNDS LIKE STATIC (player report) — rain/sandstorm beds drown the fight; rain must sound like rain (droplets, patter on surfaces), not white noise; sandstorm gusts and the wind bed sit under the action.
 - [ ] 197. NEW SCOPES HAVE A BLACK BOX IN THE SIGHT (player report: "can't see through it") — the #192 optics must be see-through when aiming with picture-in-picture on or off, on every quality tier.
 - [ ] 198. WHITE BLOB FOLLOWS THE PLAYER, BLOCKS THE SCREEN (player report) — find what new object is stuck to the camera/view and remove it.
+- [ ] 199. PRONE LIKE CoD (player report: "prone seems weird") — crawling lowers the gun and rocks the view with each pull, no firing mid-crawl, slower crawl, limited look-down, a dip as you drop; stand/crouch/prone transitions feel like MW.
+- [ ] 200. KILLCAM SHOWS ME INVISIBLE (player report) — in the enemy's kill cam the victim (you) must be drawn, in your operator's look, and fall when killed.

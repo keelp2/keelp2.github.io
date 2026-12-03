@@ -55,7 +55,7 @@ function updatePlayer(dt) {
     /* dolphin dive: prone while sprinting (or sliding) launches you forward and you land on your belly */
     if (px && !P.pxPrev && !P.proneOn && !P.diving && P.onGround && !P.onLadder && (P.sprinting || P.sliding) && speed > 5.5) { const f = Math.min(Math.max(speed * 1.15, 8), 10.5) / speed; P.vel.x *= f; P.vel.z *= f; P.vel.y = 3.4; P.onGround = false; P.diving = true; P.diveT = 0; P.sliding = false; P.sprinting = false; sfx.play('jump'); camPunch.v += 2; vm.kick = 0.35; }
     if (P.diving) { P.diveT += dt; P.sprinting = false; if (P.onGround && P.diveT > 0.12) { P.diving = false; P.proneOn = true; P.vel.x *= 0.35; P.vel.z *= 0.35; sfx.play('land', { vol: 1 }); camPunch.v -= 5; try { debris.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, 14, 2.4, 0.5, 0.45, 0.38, 0.7, 0.4, 0, 0.3, 0); } catch (e) {} } else if (P.onLadder || P.diveT > 2.5) P.diving = false; }
-    else if (px && !P.pxPrev) { if (!P.proneOn) { if (P.onGround && !P.sliding && !P.onLadder) { P.proneOn = true; sfx.play('land', { vol: 0.35 }); } } else if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; }
+    else if (px && !P.pxPrev) { if (!P.proneOn) { if (P.onGround && !P.sliding && !P.onLadder) { P.proneOn = true; sfx.play('land', { vol: 0.35 }); camPunch.v -= 2.2; P.landKick = Math.max(P.landKick || 0, 0.05); } } else if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; }
     if (P.proneOn && P.jumpBuf > 0) { if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; P.jumpBuf = 0; } P.pxPrev = px; if (P.proneOn) P.sprinting = false;
     P.prone = damp(P.prone || 0, P.proneOn || P.diving ? 1 : 0, P.diving ? 9 : 7, dt); }
   const wantCrouch = crouchKey || P.sliding || P.proneOn || P.diving;
@@ -64,7 +64,7 @@ function updatePlayer(dt) {
   P.h = lerp(lerp(1.75, 1.1, P.crouch), 0.55, P.prone || 0);
   // move
   if (P.downed || MP.revT > 0) { P.sprinting = false; P.jumpBuf = 0; }
-  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.6 : P.crouch > 0.5 ? (hasPerk('dtime') ? 3.9 : 3.0) : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1) * (P.jugg ? 0.8 : 1);
+  let max = (P.downed ? 1.2 : MP.revT > 0 ? 0 : P.prone > 0.5 ? 1.25 : P.crouch > 0.5 ? (hasPerk('dtime') ? 3.9 : 3.0) : P.sprinting ? (P.tacT > 0 ? 9.4 : 7.8) : 5.8) * (WEAPONS[wst.cur].speedMul || 1) * (P.jugg ? 0.8 : 1);
   if (P.lightw) max *= 1.08; /* Lightweight */ if (P.stunT > 0) { P.stunT = Math.max(0, P.stunT - dt); max *= 1 - 0.55 * stunK(); } /* concussed */ if (P.infected && (MP.active ? MP.obj === 'inf' : BD.mode === 'inf')) max *= 1.12; /* the infected run faster */
   max *= lerp(1, 0.62, wst.ads) * cls().speed * crankMove() * (P.stimT > 0 ? 1.3 : 1) * (keys.AltLeft && !P.sprinting ? 0.6 : 1); // Alt = slow, quiet walk
   if (P.onGround) {
