@@ -3342,6 +3342,7 @@ function raycast(o, d, maxT, withEnemies, ignore, shoot) { // shoot: a bullet/bl
   }
   if (withEnemies) for (const list of [enemies, remoteList]) for (const e of list) {
     if (e.dead || e === ignore) continue;
+    { const bh = boneRayHit(e, o, d, best); if (bh !== undefined) { if (bh) { best = bh.t; he = e; head = bh.head; hb = null; nx = -d.x; ny = -d.y; nz = -d.z; } continue; } } /* skinned characters: per-bone capsules that follow the animation */
     const s = e.s, x = e.pos.x, y = e.pos.y, z = e.pos.z, hy = y + e.h * 0.8;
     let t = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, x - 0.2 * s, hy, z - 0.2 * s, x + 0.2 * s, y + e.h * 1.02, z + 0.2 * s, best);
     if (t >= 0 && t < best) { best = t; he = e; head = true; hb = null; nx = RN[0]; ny = RN[1]; nz = RN[2]; }
@@ -3352,6 +3353,32 @@ function raycast(o, d, maxT, withEnemies, ignore, shoot) { // shoot: a bullet/bl
   if (shoot) for (const [t, g] of _glassHits) if (t < best) breakPane(g, RAY_SEND);
   return { t: best, box: hb, enemy: he, head, nx, ny, nz };
 }
+/* ---- #163 HITBOXES (CoD-style): a skinned soldier is hit where you SEE them, not by a box around their spawn height. Capsules run
+   bone-to-bone along the live animated skeleton (head sphere, neck, chest, waist, upper/fore arms, hands, thighs, shins, feet), so crouch,
+   prone, lean, reload and death-pose all move the hitboxes with the body. The bone matrices are the ones last drawn, so you hit what was on
+   your screen. Returns undefined (no skeleton: use the old boxes), null (missed) or { t, head }. */
+const HB_SEGS = [['Hips', 'Spine1', 0.15], ['Spine1', 'Neck', 0.165], ['Neck', 'Head', 0.075], ['LeftArm', 'LeftForeArm', 0.062], ['RightArm', 'RightForeArm', 0.062],
+  ['LeftForeArm', 'LeftHand', 0.052], ['RightForeArm', 'RightHand', 0.052], ['LeftShoulder', 'LeftArm', 0.075], ['RightShoulder', 'RightArm', 0.075],
+  ['LeftUpLeg', 'LeftLeg', 0.092], ['RightUpLeg', 'RightLeg', 0.092], ['LeftLeg', 'LeftFoot', 0.07], ['RightLeg', 'RightFoot', 0.07], ['LeftFoot', 'LeftToeBase', 0.055], ['RightFoot', 'RightToeBase', 0.055]];
+const _hbA = new V3(), _hbB = new V3(), _hbC = new V3();
+const bonePos = (b, v) => { const m = b.matrixWorld.elements; return v.set(m[12], m[13], m[14]); };
+function rayCapsule(o, d, a, b, r, maxT) { /* ray vs capsule (segment a-b, radius r): nearest t or -1 */
+  const bax = b.x - a.x, bay = b.y - a.y, baz = b.z - a.z, oax = o.x - a.x, oay = o.y - a.y, oaz = o.z - a.z;
+  const baba = bax * bax + bay * bay + baz * baz, bard = bax * d.x + bay * d.y + baz * d.z, baoa = bax * oax + bay * oay + baz * oaz, rdoa = d.x * oax + d.y * oay + d.z * oaz, oaoa = oax * oax + oay * oay + oaz * oaz;
+  const A = baba - bard * bard, B = baba * rdoa - baoa * bard, C = baba * oaoa - baoa * baoa - r * r * baba; let best = -1;
+  if (A > 1e-9) { const h = B * B - A * C; if (h >= 0) { const t = (-B - Math.sqrt(h)) / A, y = baoa + t * bard; if (y > 0 && y < baba && t >= 0 && t < maxT) return t; } }
+  for (const c of [a, b]) { const ox = o.x - c.x, oy = o.y - c.y, oz = o.z - c.z, bb = ox * d.x + oy * d.y + oz * d.z, cc = ox * ox + oy * oy + oz * oz - r * r, h = bb * bb - cc; if (h >= 0) { const t = -bb - Math.sqrt(h); if (t >= 0 && t < maxT && (best < 0 || t < best)) best = t; } }
+  return best; }
+function raySphere(o, d, c, r, maxT) { const ox = o.x - c.x, oy = o.y - c.y, oz = o.z - c.z, bb = ox * d.x + oy * d.y + oz * d.z, cc = ox * ox + oy * oy + oz * oz - r * r, h = bb * bb - cc; if (h < 0) return -1; const t = -bb - Math.sqrt(h); return t >= 0 && t < maxT ? t : -1; }
+function boneRayHit(e, o, d, maxT) { const B = e.bones; if (!B || !B.Hips || !B.Head || !e.skinned || e.hbOff) return undefined;
+  const s = e.s || 1, hp = bonePos(B.Hips, _hbA); if (!e.group || !e.group.visible) return null;
+  /* broad phase: a sphere round the hips that holds any pose */
+  { const ox = o.x - hp.x, oy = o.y - hp.y, oz = o.z - hp.z; if (ox * ox + oy * oy + oz * oz > 1.35 * 1.35 * s * s && raySphere(o, d, hp, 1.35 * s, maxT) < 0) return null; }
+  let best = maxT, head = false, any = false;
+  /* head: a sphere centred between the head bone and the top of the skull (helmet included) */
+  { const hb = bonePos(B.Head, _hbB), top = B.HeadTop_End ? bonePos(B.HeadTop_End, _hbC) : _hbC.copy(hb).add(new V3(0, 0.18 * s, 0)); const c = hb.lerp(top, 0.45), t = raySphere(o, d, c, 0.135 * s, best); if (t >= 0) { best = t; head = true; any = true; } }
+  for (const [na, nb, r] of HB_SEGS) { const ba = B[na], bb = B[nb]; if (!ba || !bb) continue; const t = rayCapsule(o, d, bonePos(ba, _hbB), bonePos(bb, _hbC), r * s, best); if (t >= 0 && t < best) { best = t; head = false; any = true; } }
+  return any ? { t: best, head } : null; }
 function los(ax, ay, az, bx, by, bz) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.hypot(dx, dy, dz); if (d < 1e-3) return true;
   const ix = dx / d, iy = dy / d, iz = dz / d;
