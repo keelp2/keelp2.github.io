@@ -72,6 +72,7 @@ function updateCamera(dt) {
     else if (st === 'belt') { ry += sp * 0.2; rz += sp * 0.12; y -= sp * 0.035; rx -= sp * 0.08; }
     else if (st === 'launcher') { rx += sp * 0.3; ry -= sp * 0.3; y += sp * 0.03; }
     if (w.cat === 'SHOTGUN' || w.cat === 'SNIPER') { z += K * 0.035; rx += K * 0.06; } else if (w.cat === 'SMG') { x += Math.sin(game.time * 90) * K * 0.002; } }
+  if (pipOn && a > 0.2) z = Math.min(z, lerp(hip[2], ap[2] + pull, a) + 0.004); /* #186 a 3x optic never kicks back into your eye: the eyepiece went through the near clip and the screen showed the scope body (black) on every shot */
   if (P.slK > 0.01) { const k = P.slK * (1 - a * 0.85); rz += 0.42 * k; ry -= 0.1 * k; rx += 0.06 * k; x -= 0.035 * k; y -= 0.025 * k; z += 0.03 * k; } /* slide: gun canted over, tucked in to the body */
   if (wst.reloading) {
     const p = 1 - wst.reloadT / wst.reloadTotal, k = Math.sin(Math.PI * clamp(p, 0, 1));

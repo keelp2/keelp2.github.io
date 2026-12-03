@@ -6908,7 +6908,7 @@ function buildGun(id, att = {}, withHands = true) {
       LZ([[0, 0.03], [0.0148, 0.03], [0.0148, 0.045], [0.0198, 0.07], [0.0205, 0.097], [0.0195, 0.101], [0.0172, 0.101], [0.0172, 0.096]].map(([r, x]) => [r, x + cx]), M.black, y); /* objective bell */
       KN(0.0068, 0.006, M.black, cx - 0.005, y + 0.02, 0); KN(0.0068, 0.006, M.black, cx - 0.005, y, 0.0198, 'x');
       CY(0.0027, 0.075, M.black, cx + 0.005, y + 0.0195, 0, 'z', 10); CY(0.0022, 0.07, OPT.fibre, cx + 0.005, y + 0.0205, 0, 'z', 10); /* fibre optic */
-      glass(0.0172, cx + 0.098, y, OPT.coat);
+      glass(0.0172, cx + 0.098, y, OPT.coat); glass(0.0168, cx - 0.094, y, OPT.dark); /* ocular glass under the live lens */
       const e = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipLensMat())); e.position.set(0, y, -(cx - 0.0962)); e.renderOrder = 2; const rt = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipReticleMat())); rt.position.set(0, y, -(cx - 0.0966)); rt.renderOrder = 3; parts.pip = [e, rt]; parts.pipEye = cx - 0.0962; e.visible = rt.visible = false; /* the eyepiece: live magnified picture-in-picture */
       return y; }
     if (kind === 'scope' || kind === 'thermal') { const y = ry + 0.042;
@@ -8841,6 +8841,7 @@ function updateCamera(dt) {
     else if (st === 'belt') { ry += sp * 0.2; rz += sp * 0.12; y -= sp * 0.035; rx -= sp * 0.08; }
     else if (st === 'launcher') { rx += sp * 0.3; ry -= sp * 0.3; y += sp * 0.03; }
     if (w.cat === 'SHOTGUN' || w.cat === 'SNIPER') { z += K * 0.035; rx += K * 0.06; } else if (w.cat === 'SMG') { x += Math.sin(game.time * 90) * K * 0.002; } }
+  if (pipOn && a > 0.2) z = Math.min(z, lerp(hip[2], ap[2] + pull, a) + 0.004); /* #186 a 3x optic never kicks back into your eye: the eyepiece went through the near clip and the screen showed the scope body (black) on every shot */
   if (P.slK > 0.01) { const k = P.slK * (1 - a * 0.85); rz += 0.42 * k; ry -= 0.1 * k; rx += 0.06 * k; x -= 0.035 * k; y -= 0.025 * k; z += 0.03 * k; } /* slide: gun canted over, tucked in to the body */
   if (wst.reloading) {
     const p = 1 - wst.reloadT / wst.reloadTotal, k = Math.sin(Math.PI * clamp(p, 0, 1));

@@ -389,7 +389,7 @@ function buildGun(id, att = {}, withHands = true) {
       LZ([[0, 0.03], [0.0148, 0.03], [0.0148, 0.045], [0.0198, 0.07], [0.0205, 0.097], [0.0195, 0.101], [0.0172, 0.101], [0.0172, 0.096]].map(([r, x]) => [r, x + cx]), M.black, y); /* objective bell */
       KN(0.0068, 0.006, M.black, cx - 0.005, y + 0.02, 0); KN(0.0068, 0.006, M.black, cx - 0.005, y, 0.0198, 'x');
       CY(0.0027, 0.075, M.black, cx + 0.005, y + 0.0195, 0, 'z', 10); CY(0.0022, 0.07, OPT.fibre, cx + 0.005, y + 0.0205, 0, 'z', 10); /* fibre optic */
-      glass(0.0172, cx + 0.098, y, OPT.coat);
+      glass(0.0172, cx + 0.098, y, OPT.coat); glass(0.0168, cx - 0.094, y, OPT.dark); /* ocular glass under the live lens */
       const e = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipLensMat())); e.position.set(0, y, -(cx - 0.0962)); e.renderOrder = 2; const rt = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipReticleMat())); rt.position.set(0, y, -(cx - 0.0966)); rt.renderOrder = 3; parts.pip = [e, rt]; parts.pipEye = cx - 0.0962; e.visible = rt.visible = false; /* the eyepiece: live magnified picture-in-picture */
       return y; }
     if (kind === 'scope' || kind === 'thermal') { const y = ry + 0.042;
