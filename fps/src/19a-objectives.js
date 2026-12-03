@@ -5,7 +5,7 @@
 const OBJ = { tags: [], flags: [], tickT: 0, steerT: 0, group: null };
 function objMode() { return game.mode === 'botdm' ? BD.mode : null; }
 function objReset() { if (OBJ.group && OBJ.group.parent) OBJ.group.parent.remove(OBJ.group); OBJ.group = new THREE.Group(); world.group.add(OBJ.group); OBJ.tags = []; OBJ.flags = []; OBJ.tickT = 0; const h = $('objhud'); if (h) h.innerHTML = '';
-  if (BD.mode === 'dom') objMakeFlags(); OBJ.hp = null; if (BD.mode === 'hp' || BD.mode === 'hq') hpInit(); OBJ.sd = null; if (BD.mode === 'sd') sdInit(); }
+  if (BD.mode === 'dom') objMakeFlags(); OBJ.hp = null; if (BD.mode === 'hp' || BD.mode === 'hq') hpInit(); OBJ.sd = null; if (BD.mode === 'sd') sdInit(); OBJ.gf = null; if (BD.mode === 'gf' && game.mode === 'botdm' && !MP.active) gfInit(); }
 const objTeamOf = c => (c === PLAYER_T ? 0 : c && c.team !== undefined ? c.team : -1);
 function objColor(t) { return t === 0 ? 0x3fa7ff : t === 1 ? 0xff5a5a : 0xe8e8e8; }
 /* ---------- Kill Confirmed ---------- */
@@ -61,7 +61,7 @@ function objSteer() { const nav = world.nav; if (BD.mode === 'dom' && OBJ.flags.
       const onIt = e.roam && Math.hypot(e.roam.x - F.x, e.roam.z - F.z) <= (def ? 11 : 3.5);
       if (def) { if (!onIt || (d < 11 && !(e.holdT > 0) && Math.random() < 0.3)) objGo(e, objSpot(F.x, F.y, F.z, 4, 9), rand(6, 12), true); }
       else if (!onIt || (d < 3 && F.owner === e.team)) { if (d < 3 && F.owner === e.team) e.objF = null; else objGo(e, objSpot(F.x, F.y, F.z, 0.3, 2), F.owner !== e.team ? rand(6, 10) : 0); } } } }
-function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp') hpTick(dt); else if (m === 'hq') hqTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
+function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'gf') { gfTick(dt); gfHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp') hpTick(dt); else if (m === 'hq') hqTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
 function objHud() { const h = $('objhud'); if (!h) return; if (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq') return OBJ.hp && OBJ.hp.hq ? hqHud(h) : hpHud(h);
   if (!MP.active && (BD.mode === 'gun' || BD.mode === 'inf')) { let html = '';
     if (BD.mode === 'gun') html = ggHudHtml(BD.stats);

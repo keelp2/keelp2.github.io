@@ -6,7 +6,7 @@ const ARMORY = {
   support: { name: 'AIR SUPPORT', col: 0xff5a5a, items: () => [['air', 'Precision airstrike', 2500, 'Stored · Z / D-pad right opens the tablet: pick the spot, click / RT'], ['air3', 'Carpet bombing run', 4500, 'Stored · tablet: place and rotate the bombing run'], ['pred', 'Predator missile', 3200, 'Stored · Z / D-pad right: fly it down yourself'], ['heli', 'Attack helicopter', 6500, 'Stored · a gunship hunts for 45 s']] },
 };
 const survOn = () => game.mode === 'survival' && world && SURV.stations.length;
-const eqKind = slot => (game.mode === 'survival' && SURV.eq[slot]) || getLO()[slot];
+const eqKind = slot => (typeof gfOn === 'function' && gfOn() && OBJ.gf && OBJ.gf.lo && OBJ.gf.lo[slot === 'lethal' ? 'l' : 't']) || (game.mode === 'survival' && SURV.eq[slot]) || getLO()[slot];
 // HUD equipment icons (white silhouettes, CoD style)
 const EQ_ICON = { tknife: '<svg viewBox="0 0 24 24" fill="#eee"><path d="M3 21l2-4 9-9 4-5 2 1-3 6-9 9z"/><path d="M2.5 18.5l3 3" stroke="#eee" stroke-width="2"/></svg>', frag: '<svg viewBox="0 0 24 24" fill="#eee"><ellipse cx="12" cy="14.5" rx="6.5" ry="7.5"/><rect x="9.5" y="3.5" width="5" height="4" rx="1"/><path d="M14 4.5h3.5l2 6-1.2.4L16.6 6H14z"/><circle cx="7" cy="5" r="2" fill="none" stroke="#eee" stroke-width="1.3"/></svg>',
   semtex: '<svg viewBox="0 0 24 24" fill="#eee"><rect x="4" y="8" width="16" height="11" rx="1.5"/><rect x="10" y="4" width="4" height="5"/><circle cx="16.5" cy="11.5" r="1.4" fill="#ff3a2a"/></svg>',
@@ -74,7 +74,7 @@ const DPAD_R = '<svg class="dpad" viewBox="0 0 30 30"><path d="M11 2h8v9h9v8h-9v
 const supKey = () => gp.on ? DPAD_R : '<kbd class="kbig">Z</kbd>';
 const supFire = () => gp.on ? '<kbd class="kbig">RT</kbd>' : '<kbd class="kbig">CLICK</kbd>';
 const supBack = () => gp.on ? '<kbd>B</kbd>' : '<kbd>RIGHT-CLICK</kbd>';
-function ksKill() { if (!pvpOn() || game.ksKind) return; game.ks = (game.ks || 0) + 1; /* a killstreak's own kills don't feed the next one */
+function ksKill() { if (!pvpOn() || game.ksKind || gfOn()) return; /* no killstreaks in gunfight */ game.ks = (game.ks || 0) + 1; /* a killstreak's own kills don't feed the next one */
   const L = STREAKS(); for (const [id, n, name, desc] of L) if (game.ks === n) { if (SURV.support.length < 3) SURV.support.push(id); ksBanner(id, name, desc); }
   if (L.length && game.ks >= L[L.length - 1][1]) game.ks = 0; /* top streak earned: the counter starts over, so you can earn them again without dying */ }
 function ksReset() { game.ks = 0; game.lifeK = 0; }
@@ -175,7 +175,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
     else { let lead = null; const gk = (bd ? BD.mode === 'gun' : mpGg()) ? p => (p.gg || 0) * 1000 + p.kills : p => p.kills; for (const p of bd ? BD.stats : Object.values(MP.players)) if (!lead || gk(p) > gk(lead)) lead = p;
     setText('leftl', 'LEADER'); setText('left', lead ? esc(lead.name.slice(0, 10)) + ' ' + lead.kills : '–');
     const gg = bd ? BD.mode === 'gun' : mpGg(), myG = bd ? BD.stats[0].gg || 0 : (MP.players[MP.myId] || {}).gg || 0; setText('scorel', gg ? 'YOUR GUN' : 'YOUR KILLS'); setText('score', gg ? (myG + 1) + ' / ' + ggLadder().length : (bd ? BD.stats[0].kills : game.kills) + ' / ' + (bd ? BD.limit : MP.limit)); }
-    if (!player.alive && ((!MP.active && BD.mode === 'sd' && game.mode === 'botdm') || (MP.active && MP.obj === 'sd'))) { if (!game.specOn) $('hint').textContent = 'OUT FOR THE ROUND'; else if (game.specE) $('hint').textContent = 'SPECTATING ' + String(game.specE.name || 'TEAMMATE').toUpperCase() + ' · CLICK: NEXT'; }
+    if (!player.alive && ((!MP.active && (BD.mode === 'sd' || BD.mode === 'gf') && game.mode === 'botdm') || (MP.active && MP.obj === 'sd'))) { if (!game.specOn) $('hint').textContent = 'OUT FOR THE ROUND'; else if (game.specE) $('hint').textContent = 'SPECTATING ' + String(game.specE.name || 'TEAMMATE').toUpperCase() + ' · CLICK: NEXT'; }
     else if (!player.alive && ((game.mode === 'botdm' && BD.mode === 'hq') || (MP.active && MP.obj === 'hq')) && hqHeld(hqMe()) && MP.respawnT <= 0) { $('hint').textContent = 'YOUR HQ STANDS · NO RESPAWN UNTIL IT FALLS'; $('hint').style.color = '#ffcf6b'; hud.hintT = 0.3; }
     else if (!player.alive) { $('hint').textContent = 'RESPAWNING IN ' + Math.max(0, Math.ceil(MP.respawnT)) + (settings.pendingLO !== undefined && settings.pendingLO !== null ? ' WITH ' + customs()[settings.pendingLO].name : '') + (gp.on ? '  ·  Y — CHANGE LOADOUT' : '  ·  C — CHANGE LOADOUT'); $('hint').style.color = '#ffcf6b'; hud.hintT = 0.3; }
   } else { setText('wavel', 'WAVE'); setText('scorel', 'SCORE'); setText('wave', String(game.wave || '–')); }

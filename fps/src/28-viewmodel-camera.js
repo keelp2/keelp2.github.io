@@ -7,7 +7,7 @@ function deathCam(t) { // knees buckle, then the body tips over sideways and hit
   camera.rotation.z += P.fallSide * (0.15 * k1 + 1.15 * k2); camera.rotation.x += 0.35 * k1 - 0.1 * k2;
 }
 function spectCam(dt) { /* Search & Destroy: out for the round — watch a living teammate over the shoulder; click for the next one */
-  const sd = (!MP.active && game.mode === 'botdm' && BD.mode === 'sd') || (MP.active && MP.obj === 'sd'); if (!sd || (game.deadT || 0) < 3 || game.potg) { game.specOn = false; return; }
+  const sd = (!MP.active && game.mode === 'botdm' && (BD.mode === 'sd' || BD.mode === 'gf')) || (MP.active && MP.obj === 'sd'); if (!sd || (game.deadT || 0) < 3 || game.potg) { game.specOn = false; return; }
   const mates = [...enemies.filter(e => !e.dead && e.group && isAlly(PLAYER_T, e)), ...remoteList.filter(r => !r.dead && r.group && isAlly(PLAYER_T, r))]; if (!mates.length) { game.specOn = false; return; }
   const click = mouseL && !game.specClk; game.specClk = mouseL; if (click) game.specI = (game.specI || 0) + 1; const e = mates[(game.specI || 0) % mates.length];
   if (!game.specOn || game.specE !== e) { game.specOn = true; game.specE = e; showHint('SPECTATING ' + (e.name || 'TEAMMATE').toUpperCase() + (mates.length > 1 ? ' · CLICK: NEXT' : ''), '#9fd0ff'); }

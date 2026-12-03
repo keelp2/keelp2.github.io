@@ -4819,8 +4819,9 @@ function startBotMatch() {
   if (!world || world.def !== MAPS[settings.map] || world.shadows !== QUALITY[settings.quality].shadows || (vehReady() && !world.vehOK)) { loadMap(settings.map); world.shadows = QUALITY[settings.quality].shadows; }
   resetRun(); game.mode = 'botdm'; game.phase = 'dm'; potgReset();
   BD.startT = game.time; BD.time = settings.botTime === undefined ? 600 : +settings.botTime; BD.matchT = BD.time || 1e9; BD.respawn = [];
-  const n = clamp(settings.bots || 5, 1, 11); BD.mode = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gun', 'inf'].includes(settings.botMode) ? settings.botMode : 'ffa'; const teams = BD.teams = BD.mode !== 'ffa' && BD.mode !== 'gun'; BD.teamKills = [0, 0];
-  BD.limit = BD.mode === 'sd' ? 4 : BD.mode === 'hp' || BD.mode === 'hq' ? 250 : BD.mode === 'dom' ? 2 * +(settings.botLimitT || 50) : +(teams ? settings.botLimitT || 50 : settings.botLimitF || 30);
+  let n = clamp(settings.bots || 5, 1, 11); BD.mode = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gun', 'inf', 'gf'].includes(settings.botMode) ? settings.botMode : 'ffa'; const teams = BD.teams = BD.mode !== 'ffa' && BD.mode !== 'gun'; BD.teamKills = [0, 0];
+  if (BD.mode === 'gf') n = 3; /* gunfight is always 2v2 */
+  BD.limit = BD.mode === 'gf' ? 6 : BD.mode === 'sd' ? 4 : BD.mode === 'hp' || BD.mode === 'hq' ? 250 : BD.mode === 'dom' ? 2 * +(settings.botLimitT || 50) : +(teams ? settings.botLimitT || 50 : settings.botLimitF || 30);
   BD.stats = [{ name: settings.name || 'You', me: true, cls: settings.cls, kills: 0, deaths: 0, color: teams ? TEAMC[0] : PCOLORS[0], team: teams ? 0 : -1 }];
   const allies = teams ? Math.floor(n / 2) : 0;
   for (let i = 0; i < n; i++) { const p = botProfile(i + Math.floor(Math.random() * 6)); p.name = BOT_NAMES[(i * 3 + 5) % BOT_NAMES.length]; p.T.name = p.name; p.kills = 0; p.deaths = 0; p.team = teams ? (i < allies ? 0 : 1) : -1; if (teams) p.color = TEAMC[p.team]; BD.stats.push(p); }
@@ -4830,7 +4831,7 @@ function startBotMatch() {
   for (const st of BD.stats) if (!st.me && st.team !== 1) spawnBot(st);
   player.yaw = Math.atan2(player.pos.x, player.pos.z); player.protT = game.time + 2.5; objReset();
   game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock(); hudCache = {};
-  const MN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }[BD.mode], obj = BD.mode === 'sd' ? 'one life per round · plant or defuse the bomb at A / B · first to 4 rounds' : BD.mode === 'kc' ? `collect enemy dog tags to score · first side to ${BD.limit}` : BD.mode === 'dom' ? `capture and hold flags A, B and C · first side to ${BD.limit} points` : BD.mode === 'hp' ? `hold the hardpoint to score · it moves every minute · first side to ${BD.limit}` : `first side to ${BD.limit} kills`;
+  const MN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', gf: 'GUNFIGHT', ffa: 'FREE-FOR-ALL' }[BD.mode], obj = BD.mode === 'gf' ? '2v2 · one life per round · everyone gets the same random loadout · overtime flag after 40 s · first to 6 rounds' : BD.mode === 'sd' ? 'one life per round · plant or defuse the bomb at A / B · first to 4 rounds' : BD.mode === 'kc' ? `collect enemy dog tags to score · first side to ${BD.limit}` : BD.mode === 'dom' ? `capture and hold flags A, B and C · first side to ${BD.limit} points` : BD.mode === 'hp' ? `hold the hardpoint to score · it moves every minute · first side to ${BD.limit}` : `first side to ${BD.limit} kills`;
   if (BD.mode === 'gun') ggStart(); if (BD.mode === 'inf') infStart();
   startIntro(MN, teams ? `Coalition (${allies + 1}) vs Republican Guard (${n - allies}) · ${obj}` : (BD.mode === 'gun' ? `${BD.limit} weapons, one kill each · knife kills set them back · ${n} bots` : `First to ${BD.limit} kills · ${n} bots`));
   if (!game.intro) showMsg(teams ? MN : 'BOT DEATHMATCH', teams ? `COALITION (${allies + 1}) vs REPUBLICAN GUARD (${n - allies}) · FIRST TO ${BD.limit}` : `FIRST TO ${BD.limit} KILLS · ${n} BOTS`, 3.5);
@@ -4849,7 +4850,7 @@ function botKilled(victim, killer, head) {
   { const kt = killer === PLAYER_T ? 0 : killer && killer.team; if (BD.teams && killer && kt >= 0 && kt !== victim.team) { if (BD.mode === 'kc') objDropTag(victim.pos, victim.team, kt); else if (BD.mode === 'tdm') BD.teamKills[kt]++; } }
   const tc = t => (BD.teams && t >= 0 ? (t ? '#ff7a7a' : '#7ac4ff') : null), mine = killer === PLAYER_T;
   killFeed(kname, tc(killer ? (mine ? 0 : killer.team) : -1), mine ? killLabel() : killer && killer.W ? killer.W.short : '', head, victim.name, tc(victim.team), mine);
-  if (vs && BD.mode !== 'sd') BD.respawn.push({ st: vs, t: BD.mode === 'inf' && vs.team === 1 ? 1.2 : 3 }); /* S&D: one life per round */
+  if (vs && BD.mode !== 'sd' && BD.mode !== 'gf') BD.respawn.push({ st: vs, t: BD.mode === 'inf' && vs.team === 1 ? 1.2 : 3 }); /* S&D: one life per round */
   checkBotEnd();
 }
 function botPlayerDie() {
@@ -4862,12 +4863,12 @@ function botPlayerDie() {
   if (k && k._pid) potgKillcam(k._pid);
   if (k) { killedByCard({ name: k.name, card: botCard(k.name), lvl: 3 + Math.abs([...String(k.name)].reduce((h, c) => h * 7 + c.charCodeAt(0) | 0, 0)) % 48, color: BD.teams ? (k.team ? '#ff7a7a' : '#7ac4ff') : '#ff7a7a', weapon: k.W ? k.W.name : '', dist: k.pos.distanceTo(player.pos), head: !!BD.lastHead, hp: k.hp, maxHp: k.maxHp, nemesis: game.nemesis === k && (k.lifeK || 0) >= 2 }); showMsg('', '', 0.01); } else showMsg('ELIMINATED', '', 3); checkBotEnd(); if (k && k._pid) potgKillcam(k._pid);
 }
-function checkBotEnd() { if (BD.mode === 'gun' || BD.mode === 'inf') return; /* gun game ends on the knife kill */ if (BD.teams) { for (const t of [0, 1]) if (BD.teamKills[t] >= BD.limit) endBotMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + BD.limit + (BD.mode === 'sd' ? ' rounds' : BD.mode === 'dom' ? ' points' : BD.mode === 'kc' ? ' confirmed kills' : ' kills')); return; } const top = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); if (top.kills >= BD.limit) endBotMatch(top.name + ' reached the kill limit'); }
+function checkBotEnd() { if (BD.mode === 'gun' || BD.mode === 'inf') return; /* gun game ends on the knife kill */ if (BD.teams) { for (const t of [0, 1]) if (BD.teamKills[t] >= BD.limit) endBotMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + BD.limit + (BD.mode === 'sd' || BD.mode === 'gf' ? ' rounds' : BD.mode === 'dom' ? ' points' : BD.mode === 'kc' ? ' confirmed kills' : ' kills')); return; } const top = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); if (top.kills >= BD.limit) endBotMatch(top.name + ' reached the kill limit'); }
 function updateBotMatch(dt) {
   BD.matchT -= dt; infTick(); if (BD.matchT <= 0) return endBotMatch(BD.mode === 'inf' ? 'The survivors held out' : 'Time limit reached'); objTick(dt);
   for (let i = BD.respawn.length - 1; i >= 0; i--) { BD.respawn[i].t -= dt; if (BD.respawn[i].t <= 0 && !(BD.mode === 'hq' && hqHeld(BD.respawn[i].st.team))) { spawnBot(BD.respawn[i].st); BD.respawn.splice(i, 1); } }
-  if (!player.alive && BD.mode === 'sd') game.deadT = (game.deadT || 0) + dt;
-  if (!player.alive && BD.mode !== 'sd' && !(BD.mode === 'hq' && hqHeld(0) && MP.respawnT <= 0)) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0) { mpRespawn(); if (ggOn()) ggGive(BD.stats[0]); if (infOn() && BD.stats[0].team === 1) infArm(BD.stats[0]); const myT = BD.mode === 'inf' ? BD.stats[0].team : 0; const [x, y, z] = teamSpawn(myT); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); } }
+  if (!player.alive && (BD.mode === 'sd' || BD.mode === 'gf')) game.deadT = (game.deadT || 0) + dt;
+  if (!player.alive && BD.mode !== 'sd' && BD.mode !== 'gf' && !(BD.mode === 'hq' && hqHeld(0) && MP.respawnT <= 0)) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0) { mpRespawn(); if (ggOn()) ggGive(BD.stats[0]); if (infOn() && BD.stats[0].team === 1) infArm(BD.stats[0]); const myT = BD.mode === 'inf' ? BD.stats[0].team : 0; const [x, y, z] = teamSpawn(myT); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); } }
 }
 function endBotMatch(why) {
   if (game.outro || game.finalKC || (game.state !== 'play' && game.state !== 'paused')) return;
@@ -4902,7 +4903,7 @@ function botTable(rows) {
 const OBJ = { tags: [], flags: [], tickT: 0, steerT: 0, group: null };
 function objMode() { return game.mode === 'botdm' ? BD.mode : null; }
 function objReset() { if (OBJ.group && OBJ.group.parent) OBJ.group.parent.remove(OBJ.group); OBJ.group = new THREE.Group(); world.group.add(OBJ.group); OBJ.tags = []; OBJ.flags = []; OBJ.tickT = 0; const h = $('objhud'); if (h) h.innerHTML = '';
-  if (BD.mode === 'dom') objMakeFlags(); OBJ.hp = null; if (BD.mode === 'hp' || BD.mode === 'hq') hpInit(); OBJ.sd = null; if (BD.mode === 'sd') sdInit(); }
+  if (BD.mode === 'dom') objMakeFlags(); OBJ.hp = null; if (BD.mode === 'hp' || BD.mode === 'hq') hpInit(); OBJ.sd = null; if (BD.mode === 'sd') sdInit(); OBJ.gf = null; if (BD.mode === 'gf' && game.mode === 'botdm' && !MP.active) gfInit(); }
 const objTeamOf = c => (c === PLAYER_T ? 0 : c && c.team !== undefined ? c.team : -1);
 function objColor(t) { return t === 0 ? 0x3fa7ff : t === 1 ? 0xff5a5a : 0xe8e8e8; }
 /* ---------- Kill Confirmed ---------- */
@@ -4958,7 +4959,7 @@ function objSteer() { const nav = world.nav; if (BD.mode === 'dom' && OBJ.flags.
       const onIt = e.roam && Math.hypot(e.roam.x - F.x, e.roam.z - F.z) <= (def ? 11 : 3.5);
       if (def) { if (!onIt || (d < 11 && !(e.holdT > 0) && Math.random() < 0.3)) objGo(e, objSpot(F.x, F.y, F.z, 4, 9), rand(6, 12), true); }
       else if (!onIt || (d < 3 && F.owner === e.team)) { if (d < 3 && F.owner === e.team) e.objF = null; else objGo(e, objSpot(F.x, F.y, F.z, 0.3, 2), F.owner !== e.team ? rand(6, 10) : 0); } } } }
-function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp') hpTick(dt); else if (m === 'hq') hqTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
+function objTick(dt) { const m = objMode(); if (m === 'gun' || m === 'inf') { objHud(); return; } if (!m || m === 'tdm' || m === 'ffa') return; if (m === 'sd') { sdTick(dt); sdHud(); return; } if (m === 'gf') { gfTick(dt); gfHud(); return; } if (m === 'kc') objTagTick(dt); else if (m === 'dom') objFlagTick(dt); else if (m === 'hp') hpTick(dt); else if (m === 'hq') hqTick(dt); OBJ.steerT -= dt; if (OBJ.steerT <= 0) { OBJ.steerT = 0.6; objSteer(); } objHud(); }
 function objHud() { const h = $('objhud'); if (!h) return; if (MP.active ? MP.obj === 'hp' || MP.obj === 'hq' : BD.mode === 'hp' || BD.mode === 'hq') return OBJ.hp && OBJ.hp.hq ? hqHud(h) : hpHud(h);
   if (!MP.active && (BD.mode === 'gun' || BD.mode === 'inf')) { let html = '';
     if (BD.mode === 'gun') html = ggHudHtml(BD.stats);
@@ -5282,7 +5283,7 @@ function infPlayerThrow() { if (!infOn() || !player.infected || !player.alive) r
   const h = raycast(o, _f, 30, true, null, true), to = ent ? new V3(ent.pos.x + (ent.vel ? ent.vel.x : 0) * 0.15, ent.pos.y + 1.2, ent.pos.z + (ent.vel ? ent.vel.z : 0) * 0.15) : o.clone().addScaledVector(_f, Math.min(h.t, 30));
   infKnifeThrow(o.clone().addScaledVector(_f, 0.5).addScaledVector(_r, 0.2), to, 'player', ent); vm.kick = 0.5; return true; }
 /* ===== map & mode vote between bot matches (CoD lobby): two map/mode picks plus RANDOM, bots vote over a 15 s timer, then straight into the next match ===== */
-const VMN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
+const VMN = { tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED', gf: 'GUNFIGHT', ffa: 'FREE-FOR-ALL' }, VMODES = Object.keys(VMN);
 let VOTE = { on: false };
 function voteOpts() { const cur = settings.map, mode = VMN[settings.botMode] ? settings.botMode : 'ffa', maps = liveMaps().filter(i => i !== cur).sort(() => Math.random() - 0.5);
   return [{ map: maps[0], mode }, { map: maps[1], mode: pick(VMODES.filter(m => m !== mode)) }, { rand: true }]; }
@@ -5314,6 +5315,49 @@ function voteGo() {
   voteStop(); settings.map = o.map; settings.botMode = o.mode; saveSettings(); try { const s = $('botMode'); if (s) s.value = o.mode; } catch (e) {}
   $('botbtn').onclick();
 }
+// ---- GUNFIGHT (CoD-style 2v2): you + one bot vs two bots, one life per round, both teams get the same random loadout (a new one every
+//      two rounds), 40 s rounds then an overtime flag in the middle of the map (stand on it with no enemy on it for 3 s), first to 6 rounds.
+const gfOn = () => !MP.active && game.mode === 'botdm' && BD.mode === 'gf';
+const GF_PRIM = () => WEAPONS.filter(w => w.slot === 'primary' && !w.melee && w.cat !== 'LAUNCHER').map(w => w.id), GF_SEC = () => WEAPONS.filter(w => w.slot === 'secondary' && w.cat === 'PISTOL').map(w => w.id);
+function gfInit() { OBJ.gf = { round: 0, wins: [0, 0], roundT: 0, endT: 0, ot: false, cap: 0, capTeam: -1, lo: null, flag: null, steerT: 0 }; gfNextRound(); }
+function gfRoll() { OBJ.gf.lo = { p: pick(GF_PRIM()), s: pick(GF_SEC()), l: pick(['frag', 'semtex', 'tknife', 'molotov']), t: pick(['flash', 'stun', 'smoke']) }; }
+function gfArmMe() { const L = OBJ.gf.lo, p = widx(L.p), s = widx(L.s), kn = widx('knife') >= 0 ? widx('knife') : carry[2]; carry = [p, s, kn];
+  for (const i of [p, s]) inv[i] = { mag: WEAPONS[i].mag, res: isFinite(WEAPONS[i].res) ? WEAPONS[i].mag * 2 : WEAPONS[i].res }; /* a tight ammo budget, like the real mode */
+  try { rebuildViewmodels(); } catch (e) {} wst.cur = p; wst.switchT = 0.35; wst.reloading = false; vmModels.forEach((m, k) => { if (m) m.g.visible = k === p; }); try { renderSlots(); } catch (e) {} player.grenades = 1; player.tacticals = 1; }
+function gfFlagPos() { const [x0, z0, x1, z1] = world.L.bounds, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; /* open ground nearest the middle: nothing solid within 1.6 m at waist height */
+  for (let r = 0; r <= 24; r += 1.5) for (let a = 0; a < 6.28; a += r ? 1.2 / r : 7) { const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, q = objSpot(x, 0, z, 0, 0.8);
+    if (q && !pointInBox(q.x, q.y + 1, q.z, 1.6) && !pointInBox(q.x, q.y + 0.4, q.z, 1.2)) return q; }
+  return objSpot(cx, 0, cz, 0, 1.5); }
+function gfNextRound() { const G = OBJ.gf; G.round++; if ((G.round - 1) % 2 === 0) gfRoll(); G.roundT = 40; G.endT = 0; G.ot = false; G.cap = 0; G.capTeam = -1; if (G.flag) { OBJ.group.remove(G.flag.g); G.flag = null; }
+  for (const st of BD.stats) if (!st.me && st.T) st.T.weapon = G.lo.p;
+  for (const e of enemies) { if (e.group && e.group.parent) e.group.parent.remove(e.group); } enemies.length = 0; BD.respawn = [];
+  for (const st of BD.stats) if (!st.me) { spawnBot(st); const e = enemies[enemies.length - 1]; if (e) { e.grenades = 1; e.nadeKind = G.lo.l === 'tknife' || G.lo.l === 'molotov' ? (G.lo.l === 'tknife' ? 'tknife' : 'frag') : G.lo.l; } }
+  if (!player.alive) mpRespawn(); { const [x, y, z] = teamSpawn(0); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); player.hp = player.maxHp; } player.protT = game.time + 1.5; gfArmMe();
+  const W = n => (WEAPONS[widx(n)] || {}).short || n; showMsg('ROUND ' + G.round, `${W(G.lo.p)} · ${W(G.lo.s)} · ${EQUIP[G.lo.l].short} · ${EQUIP[G.lo.t].short}`, 3.2); sfx.play('cdhit'); }
+function gfRoundEnd(win, why) { const G = OBJ.gf; if (G.endT > 0) return; if (win >= 0) G.wins[win]++; BD.teamKills = G.wins.slice(); G.endT = 4;
+  showMsg(win < 0 ? 'ROUND DRAW' : win === 0 ? 'ROUND WON' : 'ROUND LOST', why, 3.5); sfx.play(win === 0 ? 'levelup' : 'wave'); }
+function gfAlive(t) { return (t === 0 && player.alive ? 1 : 0) + enemies.filter(e => !e.dead && e.team === t).length; }
+function gfHpFrac(t) { let s = t === 0 && player.alive ? player.hp / player.maxHp : 0; for (const e of enemies) if (!e.dead && e.team === t) s += e.hp / e.maxHp; return s; }
+function gfTick(dt) { const G = OBJ.gf; if (!G) return;
+  if (G.endT > 0) { G.endT -= dt; if (G.endT <= 0) { if (G.wins[0] >= BD.limit || G.wins[1] >= BD.limit) checkBotEnd(); else gfNextRound(); } return; }
+  const a0 = gfAlive(0), a1 = gfAlive(1); if (!a1) return gfRoundEnd(0, 'Enemy team eliminated'); if (!a0) return gfRoundEnd(1, 'Your team was eliminated');
+  G.roundT -= dt;
+  if (!G.ot && G.roundT <= 0) { G.ot = true; G.roundT = 12; const p = gfFlagPos(), g = new THREE.Group(); g.position.copy(p).y += 0.03;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; g.add(ring);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 0.8, roughness: 0.4 })); pole.position.y = 1.3; g.add(pole);
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.9 })); cloth.position.set(0.47, 2.3, 0); g.add(cloth);
+    OBJ.group.add(g); G.flag = { g, ring, cloth, p }; showMsg('OVERTIME', 'Capture the flag in the middle', 2.6); sfx.play('cd'); }
+  if (G.ot && G.flag) { const F = G.flag, inR = (x, z) => Math.hypot(x - F.p.x, z - F.p.z) < 3;
+    const n0 = (player.alive && inR(player.pos.x, player.pos.z) ? 1 : 0) + enemies.filter(e => !e.dead && e.team === 0 && inR(e.pos.x, e.pos.z)).length, n1 = enemies.filter(e => !e.dead && e.team === 1 && inR(e.pos.x, e.pos.z)).length;
+    const who = n0 && !n1 ? 0 : n1 && !n0 ? 1 : -1; if (who >= 0) { if (G.capTeam !== who) { G.capTeam = who; G.cap = 0; } G.cap += dt / 3; if (G.cap >= 1) return gfRoundEnd(who, 'Overtime flag captured'); } else if (!n0 && !n1) G.cap = Math.max(0, G.cap - dt / 3);
+    const col = G.capTeam < 0 || G.cap <= 0 ? 0xffffff : G.capTeam === 0 ? 0x5aa8ff : 0xff5a4a; F.ring.material.color.setHex(col); F.cloth.material.color.setHex(col); F.cloth.rotation.y = Math.sin(game.time * 2) * 0.3;
+    if ((G.steerT -= dt) <= 0) { G.steerT = 0.8; for (const e of enemies) if (!e.dead) objGo(e, objSpot(F.p.x, 0, F.p.z, 0, 2), 6); } /* everyone rushes the flag */
+    if (G.roundT <= 0) { const h0 = gfHpFrac(0), h1 = gfHpFrac(1); return h0 > h1 + 0.01 ? gfRoundEnd(0, 'More health left at the end of overtime') : h1 > h0 + 0.01 ? gfRoundEnd(1, 'The enemy had more health left') : gfRoundEnd(-1, 'Dead even'); } } }
+function gfHud() { const h = $('objhud'), G = OBJ.gf; if (!h || !G) return; const m = Math.max(0, Math.ceil(G.roundT)), tm = Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+  const pip = (t, n) => Array.from({ length: 2 }, (_, i) => `<i style="display:inline-block;width:9px;height:9px;margin:0 2px;border-radius:50%;background:${i < n ? (t ? '#ff6a5a' : '#6ab0ff') : 'rgba(255,255,255,.2)'}"></i>`).join('');
+  const cap = G.ot && G.cap > 0 ? `<em class="sdp">${G.capTeam === 0 ? 'CAPTURING' : 'ENEMY CAPTURING'} <i style="width:${Math.round(G.cap * 100)}%"></i></em>` : G.ot ? '<em class="sdp">OVERTIME · TAKE THE FLAG</em>' : '';
+  const html = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px">${pip(0, gfAlive(0))}</span><span class="of sd" style="color:#7ac4ff">R${G.round}</span><span class="of sd${G.ot ? ' con' : ''}" style="width:62px;border-radius:8px">${tm}</span><span class="of sd" style="width:auto;padding:0 10px;border-radius:8px">${pip(1, gfAlive(1))}</span>` + cap;
+  if (h._h !== html) { h._h = html; h.innerHTML = html; } }
 // ============================================================ PLAYER
 const player = {
   pos: new V3(), vel: new V3(), r: 0.33, h: 1.75, onGround: false, ground: null, stepSmooth: 0, yaw: 0, pitch: 0,
@@ -7449,7 +7493,7 @@ function deathCam(t) { // knees buckle, then the body tips over sideways and hit
   camera.rotation.z += P.fallSide * (0.15 * k1 + 1.15 * k2); camera.rotation.x += 0.35 * k1 - 0.1 * k2;
 }
 function spectCam(dt) { /* Search & Destroy: out for the round — watch a living teammate over the shoulder; click for the next one */
-  const sd = (!MP.active && game.mode === 'botdm' && BD.mode === 'sd') || (MP.active && MP.obj === 'sd'); if (!sd || (game.deadT || 0) < 3 || game.potg) { game.specOn = false; return; }
+  const sd = (!MP.active && game.mode === 'botdm' && (BD.mode === 'sd' || BD.mode === 'gf')) || (MP.active && MP.obj === 'sd'); if (!sd || (game.deadT || 0) < 3 || game.potg) { game.specOn = false; return; }
   const mates = [...enemies.filter(e => !e.dead && e.group && isAlly(PLAYER_T, e)), ...remoteList.filter(r => !r.dead && r.group && isAlly(PLAYER_T, r))]; if (!mates.length) { game.specOn = false; return; }
   const click = mouseL && !game.specClk; game.specClk = mouseL; if (click) game.specI = (game.specI || 0) + 1; const e = mates[(game.specI || 0) % mates.length];
   if (!game.specOn || game.specE !== e) { game.specOn = true; game.specE = e; showHint('SPECTATING ' + (e.name || 'TEAMMATE').toUpperCase() + (mates.length > 1 ? ' · CLICK: NEXT' : ''), '#9fd0ff'); }
@@ -7786,7 +7830,7 @@ const ARMORY = {
   support: { name: 'AIR SUPPORT', col: 0xff5a5a, items: () => [['air', 'Precision airstrike', 2500, 'Stored · Z / D-pad right opens the tablet: pick the spot, click / RT'], ['air3', 'Carpet bombing run', 4500, 'Stored · tablet: place and rotate the bombing run'], ['pred', 'Predator missile', 3200, 'Stored · Z / D-pad right: fly it down yourself'], ['heli', 'Attack helicopter', 6500, 'Stored · a gunship hunts for 45 s']] },
 };
 const survOn = () => game.mode === 'survival' && world && SURV.stations.length;
-const eqKind = slot => (game.mode === 'survival' && SURV.eq[slot]) || getLO()[slot];
+const eqKind = slot => (typeof gfOn === 'function' && gfOn() && OBJ.gf && OBJ.gf.lo && OBJ.gf.lo[slot === 'lethal' ? 'l' : 't']) || (game.mode === 'survival' && SURV.eq[slot]) || getLO()[slot];
 // HUD equipment icons (white silhouettes, CoD style)
 const EQ_ICON = { tknife: '<svg viewBox="0 0 24 24" fill="#eee"><path d="M3 21l2-4 9-9 4-5 2 1-3 6-9 9z"/><path d="M2.5 18.5l3 3" stroke="#eee" stroke-width="2"/></svg>', frag: '<svg viewBox="0 0 24 24" fill="#eee"><ellipse cx="12" cy="14.5" rx="6.5" ry="7.5"/><rect x="9.5" y="3.5" width="5" height="4" rx="1"/><path d="M14 4.5h3.5l2 6-1.2.4L16.6 6H14z"/><circle cx="7" cy="5" r="2" fill="none" stroke="#eee" stroke-width="1.3"/></svg>',
   semtex: '<svg viewBox="0 0 24 24" fill="#eee"><rect x="4" y="8" width="16" height="11" rx="1.5"/><rect x="10" y="4" width="4" height="5"/><circle cx="16.5" cy="11.5" r="1.4" fill="#ff3a2a"/></svg>',
@@ -7854,7 +7898,7 @@ const DPAD_R = '<svg class="dpad" viewBox="0 0 30 30"><path d="M11 2h8v9h9v8h-9v
 const supKey = () => gp.on ? DPAD_R : '<kbd class="kbig">Z</kbd>';
 const supFire = () => gp.on ? '<kbd class="kbig">RT</kbd>' : '<kbd class="kbig">CLICK</kbd>';
 const supBack = () => gp.on ? '<kbd>B</kbd>' : '<kbd>RIGHT-CLICK</kbd>';
-function ksKill() { if (!pvpOn() || game.ksKind) return; game.ks = (game.ks || 0) + 1; /* a killstreak's own kills don't feed the next one */
+function ksKill() { if (!pvpOn() || game.ksKind || gfOn()) return; /* no killstreaks in gunfight */ game.ks = (game.ks || 0) + 1; /* a killstreak's own kills don't feed the next one */
   const L = STREAKS(); for (const [id, n, name, desc] of L) if (game.ks === n) { if (SURV.support.length < 3) SURV.support.push(id); ksBanner(id, name, desc); }
   if (L.length && game.ks >= L[L.length - 1][1]) game.ks = 0; /* top streak earned: the counter starts over, so you can earn them again without dying */ }
 function ksReset() { game.ks = 0; game.lifeK = 0; }
@@ -7955,7 +7999,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
     else { let lead = null; const gk = (bd ? BD.mode === 'gun' : mpGg()) ? p => (p.gg || 0) * 1000 + p.kills : p => p.kills; for (const p of bd ? BD.stats : Object.values(MP.players)) if (!lead || gk(p) > gk(lead)) lead = p;
     setText('leftl', 'LEADER'); setText('left', lead ? esc(lead.name.slice(0, 10)) + ' ' + lead.kills : '–');
     const gg = bd ? BD.mode === 'gun' : mpGg(), myG = bd ? BD.stats[0].gg || 0 : (MP.players[MP.myId] || {}).gg || 0; setText('scorel', gg ? 'YOUR GUN' : 'YOUR KILLS'); setText('score', gg ? (myG + 1) + ' / ' + ggLadder().length : (bd ? BD.stats[0].kills : game.kills) + ' / ' + (bd ? BD.limit : MP.limit)); }
-    if (!player.alive && ((!MP.active && BD.mode === 'sd' && game.mode === 'botdm') || (MP.active && MP.obj === 'sd'))) { if (!game.specOn) $('hint').textContent = 'OUT FOR THE ROUND'; else if (game.specE) $('hint').textContent = 'SPECTATING ' + String(game.specE.name || 'TEAMMATE').toUpperCase() + ' · CLICK: NEXT'; }
+    if (!player.alive && ((!MP.active && (BD.mode === 'sd' || BD.mode === 'gf') && game.mode === 'botdm') || (MP.active && MP.obj === 'sd'))) { if (!game.specOn) $('hint').textContent = 'OUT FOR THE ROUND'; else if (game.specE) $('hint').textContent = 'SPECTATING ' + String(game.specE.name || 'TEAMMATE').toUpperCase() + ' · CLICK: NEXT'; }
     else if (!player.alive && ((game.mode === 'botdm' && BD.mode === 'hq') || (MP.active && MP.obj === 'hq')) && hqHeld(hqMe()) && MP.respawnT <= 0) { $('hint').textContent = 'YOUR HQ STANDS · NO RESPAWN UNTIL IT FALLS'; $('hint').style.color = '#ffcf6b'; hud.hintT = 0.3; }
     else if (!player.alive) { $('hint').textContent = 'RESPAWNING IN ' + Math.max(0, Math.ceil(MP.respawnT)) + (settings.pendingLO !== undefined && settings.pendingLO !== null ? ' WITH ' + customs()[settings.pendingLO].name : '') + (gp.on ? '  ·  Y — CHANGE LOADOUT' : '  ·  C — CHANGE LOADOUT'); $('hint').style.color = '#ffcf6b'; hud.hintT = 0.3; }
   } else { setText('wavel', 'WAVE'); setText('scorel', 'SCORE'); setText('wave', String(game.wave || '–')); }
@@ -10022,7 +10066,7 @@ function initUI() {
   $('play').onclick = () => deploy('SURVIVAL · ' + { easy: 'RECRUIT', normal: 'VETERAN', hard: 'ELITE' }[settings.difficulty], startGame);
   $('botMode').addEventListener('change', () => setTimeout(botOpts, 0));
   $('mpbtn').onclick = openMpScreen;
-  $('botbtn').onclick = () => deploy(settings.botMode === 'gun' ? 'GUN GAME' : settings.botMode === 'inf' ? 'INFECTED' : ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq'].includes(settings.botMode) ? ({ tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS' }[settings.botMode]) + ' · ' + ((+settings.bots + 1) / 2) + ' VS ' + ((+settings.bots + 1) / 2) : 'FREE-FOR-ALL · ' + (+settings.bots + 1) + ' PLAYERS', startBotMatch);
+  $('botbtn').onclick = () => deploy(settings.botMode === 'gun' ? 'GUN GAME' : settings.botMode === 'inf' ? 'INFECTED' : ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gf'].includes(settings.botMode) ? ({ tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gf: 'GUNFIGHT' }[settings.botMode]) + ' · ' + (settings.botMode === 'gf' ? '2 VS 2' : ((+settings.bots + 1) / 2) + ' VS ' + ((+settings.bots + 1) / 2)) : 'FREE-FOR-ALL · ' + (+settings.bots + 1) + ' PLAYERS', startBotMatch);
   // ---- tabs
   const tabs = [...document.querySelectorAll('#mtabs button')];
   const showTab = name => { tabs.forEach(t => t.classList.toggle('on', t.dataset.tab === name)); document.querySelectorAll('.mtab').forEach(s => s.classList.toggle('on', s.dataset.tab === name));
@@ -10033,7 +10077,7 @@ function initUI() {
   customs(); $('psetBtn').onclick = () => pauseSettings(true); $('psetBack').onclick = () => pauseSettings(false);
   if (cloudCfg()) cloudInit();
   renderCareer(); renderRank(); mapInfo(); menuRefresh(); $('mclass').textContent = cls().name + ' · ' + WEAPONS[widx(getLO().primary)].short;
-  const botOpts = () => { const tdm = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'inf'].includes(settings.botMode), el = $('bots'), lim = $('botLimit'), cur = +settings.bots || (tdm ? 7 : 5);
+  const botOpts = () => { const tdm = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'gf'].includes(settings.botMode), el = $('bots'), lim = $('botLimit'), cur = +settings.bots || (tdm ? 7 : 5);
     el.innerHTML = (tdm ? [2, 3, 4, 5, 6].map(n => `<option value="${2 * n - 1}">${n} vs ${n}</option>`) : [4, 6, 8, 10, 12].map(n => `<option value="${n - 1}">${n} players</option>`)).join('');
     el.value = String(cur); if (el.selectedIndex < 0) { el.selectedIndex = 1; } settings.bots = +el.value;
     lim.innerHTML = (tdm ? [25, 50, 75, 100, 150] : [10, 20, 30, 50, 75]).map(n => `<option value="${n}">${n} kills</option>`).join(''); lim.value = String(tdm ? settings.botLimitT || 50 : settings.botLimitF || 30);
