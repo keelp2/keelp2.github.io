@@ -11231,7 +11231,7 @@ const KSY_BOOM = new Set(['GUNSHIP', 'CHOPPER GUNNER', 'bdrone', 'cruise', 'vtol
     return _x.apply(this, arguments); }; }
 const r2y = v => Math.round(v * 100) / 100;
 function ksyState() { const out = [];
-  if (typeof GS !== 'undefined' && GS.on && GS.pos) out.push([GS.chop ? 'ch' : 'gs', v3a(GS.pos), r2y(GS.ang || 0)]);
+  if (typeof GS !== 'undefined' && GS.on && GS.pos && GS.t > 0) out.push([GS.chop ? 'ch' : 'gs', v3a(GS.pos), r2y(GS.ang || 0)]);
   if (PRED.on && PRED.cruise && PRED.pos) out.push(['cm', v3a(PRED.pos), r2y(PRED.yaw || 0), r2y(PRED.pitch || 0)]);
   if (typeof DR !== 'undefined' && DR.on && DR.pos) out.push([typeof WH !== 'undefined' && WH.on ? 'wh' : 'dr', v3a(DR.pos), r2y(DR.yaw || 0)]);
   if (typeof VT !== 'undefined' && VT.on && VT.pos && VT.owner === MP.myId) out.push(['vt', v3a(VT.pos), r2y(VT.g ? VT.g.rotation.y : 0)]);
