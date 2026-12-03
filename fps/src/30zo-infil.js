@@ -2,8 +2,12 @@
 //      your fireteam down lifts off over their heads and noses away across the map, its rotor wash kicking up dust and swaying the camera.
 //      Indoors (no open sky above the squad) it is skipped. The heli keeps flying off through the deploy swoop, then is removed.
 const INF = { g: null, t: 0 };
-function infilMake(c, yaw) { if (INF.g) { scene.remove(INF.g); INF.g = null; } const up = raycast(new V3(c.x, c.y + 1, c.z), new V3(0, 1, 0), 30, false); if (up.t < 25) return null; { const f = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)), r = new V3(Math.cos(yaw), 0, -Math.sin(yaw)), s0 = c.clone().addScaledVector(f, -11).addScaledVector(r, 2.5); s0.y += 3; const up2 = raycast(s0, new V3(0, 1, 0), 30, false); if (up2.t < 25 || !los(c.x, c.y + 1.6, c.z, s0.x, s0.y, s0.z)) return null; } /* the heli's own spot must be open too */
-  const g = makeHeli(); g.scale.setScalar(1.25); g.rotation.y = yaw + Math.PI; scene.add(g); INF.g = g; INF.t = 0; INF.c = c.clone(); INF.yaw = yaw; INF.dust = 0; return g; }
+function infilMake(c, yaw) { if (INF.g) { scene.remove(INF.g); INF.g = null; } const up = raycast(new V3(c.x, c.y + 1, c.z), new V3(0, 1, 0), 30, false); if (up.t < 25) return null;
+  /* the heli sits ~11 m from the squad: behind them first, else swing round until there is open sky and a clear line to it */
+  let dir = null; for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI]) { const a = yaw + Math.PI + da, d = new V3(-Math.sin(a), 0, -Math.cos(a)), s0 = c.clone().addScaledVector(d, 11); s0.y += 3;
+    const u2 = raycast(s0, new V3(0, 1, 0), 30, false); if (u2.t >= 25 && los(c.x, c.y + 1.6, c.z, s0.x, s0.y, s0.z) && raycast(new V3(s0.x, s0.y, s0.z), new V3(0, -1, 0), 6, false).t > 1.2) { dir = d; break; } }
+  if (!dir) return null; const h = dir.clone().negate(), hy = Math.atan2(-h.x, -h.z);
+  const g = makeHeli(); g.scale.setScalar(1.25); g.rotation.y = hy + Math.PI; scene.add(g); INF.g = g; INF.t = 0; INF.c = c.clone(); INF.yaw = hy; INF.dust = 0; return g; }
 function infilStep(dt) { const g = INF.g; if (!g) return; INF.t += dt; const t = INF.t, f = new V3(-Math.sin(INF.yaw), 0, -Math.cos(INF.yaw)), r = new V3(Math.cos(INF.yaw), 0, -Math.sin(INF.yaw));
   const lift = smooth(0.2, 2.4, t), fwd = Math.max(0, t - 1.0); /* hover a beat, climb, then dip the nose and accelerate away */
   g.position.copy(INF.c).addScaledVector(f, -11 + fwd * fwd * 3.2).addScaledVector(r, 2.5).add(new V3(0, 2.4 + lift * 5 + fwd * 1.8, 0)); /* behind the squad in the shot's frame: skids just off the ground, then up and over them */
