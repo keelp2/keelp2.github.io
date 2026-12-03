@@ -262,7 +262,7 @@ function updateSunShadow() {
   sun.target.position.set(cx, 0, cz); sun.position.set(cx, 0, cz).addScaledVector(world.sunDir, 120); sun.target.updateMatrixWorld();
 }
 function resetRun() {
-  try { fieldReset(); } catch (e) {} try { crankReset(); } catch (e) {} try { gunshipReset(); } catch (e) {} try { empReset(); } catch (e) {} try { finEnd(); } catch (e) {} try { decoyReset(); } catch (e) {} try { wpReset(); } catch (e) {} try { droneReset(); } catch (e) {} try { thermalReset(); } catch (e) {}
+  try { fieldReset(); } catch (e) {} try { crankReset(); } catch (e) {} try { gunshipReset(); } catch (e) {} try { empReset(); } catch (e) {} try { finEnd(); } catch (e) {} try { decoyReset(); } catch (e) {} try { wpReset(); } catch (e) {} try { droneReset(); } catch (e) {} try { thermalReset(); } catch (e) {} try { vestReset(); } catch (e) {}
   closeBuy(); for (const st of SURV.stations) { if (world) world.group.remove(st.g); const i = world ? world.boxes.indexOf(st.box) : -1; if (i >= 0) world.boxes.splice(i, 1); } SURV.stations = []; SURV.eq = {}; for (const m of SURV.markers) m.style.display = 'none'; SURV.support = []; SURV.tgt = null; if (SURV.mk) SURV.mk.visible = false;
   ng.on = false; ng.cook = -1; ng.throwT = 0; ng.pending = null; if (settings.pendingLO !== undefined && settings.pendingLO !== null) { applyCustom(settings.pendingLO); settings.pendingLO = null; }
   for (const e of enemies) { world.group.remove(e.group); if (e.laser) world.group.remove(e.laser); }
