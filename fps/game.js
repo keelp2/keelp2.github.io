@@ -2964,7 +2964,7 @@ function gdTextures() {
   T.leaves = mk(S, S, (g, w, h, R) => { const cols = ['#8a5a22', '#a8742c', '#6a4a20', '#b8902e', '#5a5226', '#93441e']; for (let i = 0; i < 70; i++) { const x = w / 2 + (R() - 0.5) * w * 0.9 * Math.sqrt(R()), y = h / 2 + (R() - 0.5) * h * 0.9 * Math.sqrt(R()), a = R() * 6.28, s = 4 + R() * 5;
       g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(1, 1, s, s * 0.5, 0, 0, 7); g.fill(); g.fillStyle = cols[R() * cols.length | 0]; g.beginPath(); g.ellipse(0, 0, s, s * 0.5, 0, 0, 7); g.fill();
       g.strokeStyle = 'rgba(40,24,10,0.6)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-s, 0); g.lineTo(s, 0); g.stroke(); g.restore(); } });
-  T.puddle = mk(S, S, (g, w, h, R) => { blob(g, w / 2, h / 2, w * 0.34, R, '255,255,255', 0.9); });
+  T.puddle = mk(S, S, (g, w, h, R) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); blob(g, w / 2, h / 2, w * 0.3, R, '255,255,255', 0.9); g.fillStyle = '#000'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h); }); T.puddle.colorSpace = THREE.NoColorSpace; /* #198 an alpha map is read from the colour channel: white puddle on solid black with a black border, or the whole square shows (the white squares in the rain) */
   T.damp = mk(S, S, (g, w, h, R) => { blob(g, w / 2, h / 2, w * 0.32, R, '30,26,22', 0.3); });
   return (GD.tex = T);
 }
@@ -2996,8 +2996,8 @@ function groundDetail(L, group) {
   }
   const geo = new THREE.PlaneGeometry(1, 1);
   for (const k in lists) { const D = GD_KIND[k] || {}, puddle = k === 'puddle';
-    const mat = MAT({ map: puddle ? null : T[k], alphaMap: puddle ? T.puddle : null, color: puddle ? 0x2a2b2c : 0xffffff, roughness: puddle ? 0.06 : D.r, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    if (puddle) { mat.opacity = 0.7; mat.envMapIntensity = 0.9; } else mat.envMapIntensity = 0.3; /* dull grime, never a sky-blue sheen */
+    const mat = MAT({ map: puddle ? null : T[k], alphaMap: puddle ? T.puddle : null, color: puddle ? 0x2a2b2c : 0xffffff, roughness: puddle ? 0.14 : D.r, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    if (puddle) { mat.opacity = 0.62; mat.envMapIntensity = 0.6; } else mat.envMapIntensity = 0.3; /* dull grime, never a sky-blue sheen */
     const im = new THREE.InstancedMesh(geo, mat, lists[k].length); lists[k].forEach((M, j) => im.setMatrixAt(j, M)); im.receiveShadow = true; im.renderOrder = 1; im.frustumCulled = false; im.userData.gd = k; group.add(im); }
   GD.last = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
 }
@@ -3733,7 +3733,7 @@ function weatherStart() { weatherStop(); if ((settings.weather || 'clear') !== '
   for (let i = 0; i < N; i++) { const x = rand(-22, 22), y = rand(-2, 18), z = rand(-22, 22); pos.set([x, y, z, x + 0.03, y - 0.55, z + 0.02], i * 6); RAIN.v[i] = rand(16, 22); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   RAIN.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xc8d4e0, transparent: true, opacity: 0.32, depthWrite: false, fog: true })); RAIN.mesh.frustumCulled = false; scene.add(RAIN.mesh);
-  for (const o of [world.group]) o.traverse(m => { if (m.isMesh && m.material && m.material.isMeshStandardMaterial && !m.userData.wet) { m.userData.wet = true; m.material.roughness *= 0.55; m.material.envMapIntensity = (m.material.envMapIntensity || 1) * 1.5; } }); /* everything glistens */
+  for (const o of [world.group]) o.traverse(m => { const M = m.isMesh && m.material; if (M && M.isMeshStandardMaterial && !M.userData.wet && !m.userData.gd && !M.transparent) { M.userData.wet = true; M.roughness = Math.max(0.3, M.roughness * 0.7); M.envMapIntensity = Math.min(1.2, (M.envMapIntensity || 1) * 1.25); } }); /* everything glistens — once per MATERIAL (#198: shared materials were wetted once per mesh, roughness fell to 0 and reflections blew out to white squares) */
   try { if (sfx.ok()) { const c = sfx.ctx, n = c.createBufferSource(), lp = c.createBiquadFilter(), g2 = c.createGain(); n.buffer = rainBuffer(c); n.loop = true; lp.type = 'lowpass'; lp.frequency.value = 6500; lp.Q.value = 0.5; g2.gain.setValueAtTime(0.0001, c.currentTime); g2.gain.linearRampToValueAtTime(0.03, c.currentTime + 2.5); n.connect(lp); lp.connect(g2); g2.connect(sfx.sfxBus || c.destination); n.start(); RAIN.snd = { n, g2 }; } } catch (e) {} /* #196 quiet bed under the fight, not a wall of static */
   RAIN.nextThunder = game.time + rand(8, 25); }
 function weatherStop() { RAIN.on = false; if (RAIN.mesh) { scene.remove(RAIN.mesh); RAIN.mesh.geometry.dispose(); RAIN.mesh = null; } if (RAIN.snd) { try { RAIN.snd.n.stop(); } catch (e) {} RAIN.snd = null; } }

@@ -31,7 +31,7 @@ function gdTextures() {
   T.leaves = mk(S, S, (g, w, h, R) => { const cols = ['#8a5a22', '#a8742c', '#6a4a20', '#b8902e', '#5a5226', '#93441e']; for (let i = 0; i < 70; i++) { const x = w / 2 + (R() - 0.5) * w * 0.9 * Math.sqrt(R()), y = h / 2 + (R() - 0.5) * h * 0.9 * Math.sqrt(R()), a = R() * 6.28, s = 4 + R() * 5;
       g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(1, 1, s, s * 0.5, 0, 0, 7); g.fill(); g.fillStyle = cols[R() * cols.length | 0]; g.beginPath(); g.ellipse(0, 0, s, s * 0.5, 0, 0, 7); g.fill();
       g.strokeStyle = 'rgba(40,24,10,0.6)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-s, 0); g.lineTo(s, 0); g.stroke(); g.restore(); } });
-  T.puddle = mk(S, S, (g, w, h, R) => { blob(g, w / 2, h / 2, w * 0.34, R, '255,255,255', 0.9); });
+  T.puddle = mk(S, S, (g, w, h, R) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); blob(g, w / 2, h / 2, w * 0.3, R, '255,255,255', 0.9); g.fillStyle = '#000'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h); }); T.puddle.colorSpace = THREE.NoColorSpace; /* #198 an alpha map is read from the colour channel: white puddle on solid black with a black border, or the whole square shows (the white squares in the rain) */
   T.damp = mk(S, S, (g, w, h, R) => { blob(g, w / 2, h / 2, w * 0.32, R, '30,26,22', 0.3); });
   return (GD.tex = T);
 }
@@ -63,8 +63,8 @@ function groundDetail(L, group) {
   }
   const geo = new THREE.PlaneGeometry(1, 1);
   for (const k in lists) { const D = GD_KIND[k] || {}, puddle = k === 'puddle';
-    const mat = MAT({ map: puddle ? null : T[k], alphaMap: puddle ? T.puddle : null, color: puddle ? 0x2a2b2c : 0xffffff, roughness: puddle ? 0.06 : D.r, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    if (puddle) { mat.opacity = 0.7; mat.envMapIntensity = 0.9; } else mat.envMapIntensity = 0.3; /* dull grime, never a sky-blue sheen */
+    const mat = MAT({ map: puddle ? null : T[k], alphaMap: puddle ? T.puddle : null, color: puddle ? 0x2a2b2c : 0xffffff, roughness: puddle ? 0.14 : D.r, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    if (puddle) { mat.opacity = 0.62; mat.envMapIntensity = 0.6; } else mat.envMapIntensity = 0.3; /* dull grime, never a sky-blue sheen */
     const im = new THREE.InstancedMesh(geo, mat, lists[k].length); lists[k].forEach((M, j) => im.setMatrixAt(j, M)); im.receiveShadow = true; im.renderOrder = 1; im.frustumCulled = false; im.userData.gd = k; group.add(im); }
   GD.last = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
 }
