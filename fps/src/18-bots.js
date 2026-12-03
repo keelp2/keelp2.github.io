@@ -79,6 +79,7 @@ class Enemy {
     this.path = null; this.pi = 0; this.repathT = 0; this.goal = null;
     this.target = this.bot ? null : PLAYER_T; this.visible = false; this.seeT = 0; this.lostT = 0; this.losT = rand(0, 0.2); this.alertT = 0;
     this.lastKnown = new V3(player.pos.x + rand(-8, 8), player.pos.y, player.pos.z + rand(-8, 8)); this.investigate = this.bot ? null : this.lastKnown.clone();
+    if (this.W && this.W.shield && this.bot) { this.shieldW = this.W; this.sideW = WEAPONS[widx('pistol')] || WEAPONS.find(w => w.cat === 'PISTOL'); if (!this.sideW) this.shieldW = null; }
     this.mag = this.W.mag; this.reloadT = 0; this.fireT = rand(0.3, 0.8); this.burst = 0; this.aimT = 0;
     this.grenades = this.bot ? 1 : Math.random() < (T.nades || 0) ? 1 : 0; this.nadeCD = rand(4, 8);
     this.state = 'hunt'; this.cover = null; this.coverT = 0; this.strafe = Math.random() < 0.5 ? 1 : -1; this.strafeT = 0; this.jumpCD = rand(1, 3);
@@ -180,6 +181,7 @@ class Enemy {
       if (this.deadT > 4) { world.group.remove(this.group); if (this.glint) world.group.remove(this.glint); if (this.laser) world.group.remove(this.laser); return false; }
       return true;
     }
+    if (this.shieldW) this.shieldSwap(dt);
     const T = this.T, W = this.W;
     if (this.spawnT > 0) { this.spawnT -= dt; this.group.scale.set(1, clamp(1 - this.spawnT / 0.5, 0.05, 1), 1); }
     if (this.bot && !this.dead && !this.target && (this.role === 'anchor' || this.role === 'support') && (this.clayCD = (this.clayCD === undefined ? rand(10, 30) : this.clayCD) - dt) <= 0) { this.clayCD = rand(35, 70); if (Math.hypot(this.vel.x, this.vel.z) < 1.5 && game.mode === 'botdm' && BD.mode !== 'gun' && BD.mode !== 'inf') botPlantClaymore(this); }
@@ -330,6 +332,13 @@ class Enemy {
     }
     return true;
   }
+  /* riot-shield bots: at mid range with a clear shot they sling the shield across their back and pull a sidearm; once you close in
+     (or they lose you) the shield comes back round and they rush again */
+  shieldSwap(dt) { this.swapCD = (this.swapCD || 0) - dt; if (this.swapCD > 0 || this.dead) return; const t = this.target, d = t ? Math.hypot(t.pos.x - this.pos.x, t.pos.z - this.pos.z) : 99, sh = this.W.shield;
+    if (sh && t && this.visible && d > 10 && d < 30 && Math.random() < dt * 1.5) this.swapTo(false);
+    else if (!sh && (!t || d < 7 || (!this.visible && this.lostT > 3))) this.swapTo(true); }
+  swapTo(shield) { if (!shield) this.shieldMag = this.mag; else this.sideMag = this.mag; this.W = shield ? this.shieldW : this.sideW; this.mag = shield ? this.W.mag : (this.sideMag != null ? this.sideMag : this.W.mag); this.reloadT = 0; this.fireT = Math.max(this.fireT || 0, 0.45); this.T.rush = shield; this.swapCD = 1.6;
+    try { setCharWeapon(this, this.W.id); charBackShield(this, !shield); } catch (e) {} if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 25) sfx.play('switch', spatial(this.pos)); }
   startReload() { if (this.reloadT > 0 || this.mag >= this.W.mag) return; if (Math.random() < 0.45) callout('reload', this.pos, this.vpitch); this.reloadT = this.W.reload * rand(1.0, 1.25) * (this.W.shell ? 3 : 1); if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 18) sfx.play('magout', spatial(this.pos)); }
   throwKnife(t) { const tp = t.pos || t, from = this.eye(new V3()), aim = new V3(tp.x, tp.y + (t.h || 1.75) * 0.6, tp.z).sub(from), d = aim.length(); aim.normalize().multiplyScalar(30); aim.y += G * 0.35 * (d / 30) * 0.5; /* lead the slight drop */
     this.grenades--; this.nadeCD = rand(6, 10); const nm = nadeMesh('tknife'); nm.g.position.copy(from); fx.add(nm.g); grenades.push({ pos: from, vel: aim, mesh: nm.g, em: null, t: 25, owner: this, kind: 'tknife' });
@@ -396,6 +405,8 @@ class Enemy {
     if (isAlly(src, this)) { this.hp += d; return false; } // friendly fire is off
     if (this.W && this.W.shield && src && src.pos && !game.nadeDmg) { const dx = src.pos.x - this.pos.x, dz = src.pos.z - this.pos.z, L = Math.hypot(dx, dz) || 1; if ((Math.sin(this.yaw) * dx + Math.cos(this.yaw) * dz) / L > 0.57) { /* riot shield takes it */
       this.hp += d; this.flashT = 0; const p = this.pos.clone().add(new V3(dx / L * 0.55, 1.1, dz / L * 0.55)); try { sparks.burst(p.x, p.y, p.z, 6, 3, 1, 0.85, 0.5, 0.25, 0.5); } catch (e) {} const sp = spatial(p); sfx.play('clang', { vol: 0.5, pan: sp.pan }); return false; } }
+    if (this.backShield && this.W && !this.W.shield && src && src.pos && !game.nadeDmg) { const dx = src.pos.x - this.pos.x, dz = src.pos.z - this.pos.z, L = Math.hypot(dx, dz) || 1; if ((Math.sin(this.yaw) * dx + Math.cos(this.yaw) * dz) / L < -0.6) { /* the slung shield covers their back */
+      this.hp += d; this.flashT = 0; const p = this.pos.clone().add(new V3(dx / L * 0.3, 1.2, dz / L * 0.3)); try { sparks.burst(p.x, p.y, p.z, 6, 3, 1, 0.85, 0.5, 0.25, 0.5); } catch (e) {} sfx.play('clang', { vol: 0.5, pan: spatial(p).pan }); return false; } }
     if (src && !this.visible && (this.bot || src === PLAYER_T)) { this.target = src; this.attacker = src; this.lastKnown.copy(src.pos); this.investigate = src.pos.clone(); this.lostT = 0; this.repathT = 0; this.yaw += angDiff(this.yaw, Math.atan2(src.pos.x - this.pos.x, src.pos.z - this.pos.z)) * 0.5; }
     if (impulse) { this.vel.x += impulse.x; this.vel.z += impulse.z; }
     if (this.aimT > 0 && head) this.aimT += 0.35;
