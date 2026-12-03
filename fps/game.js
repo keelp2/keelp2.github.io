@@ -4505,6 +4505,7 @@ class Enemy {
       return true;
     }
     if (this.shieldW) this.shieldSwap(dt);
+    if (this.lsT > 0) { this.lsT -= dt; this.wantCrouch = 1; if (this.lsT <= 0 && !this.dead) { this.hp = 0; this.die(false, false, this.lsBy || null); return true; } }
     const T = this.T, W = this.W;
     if (this.spawnT > 0) { this.spawnT -= dt; this.group.scale.set(1, clamp(1 - this.spawnT / 0.5, 0.05, 1), 1); }
     if (this.bot && !this.dead && !this.target && (this.role === 'anchor' || this.role === 'support') && (this.clayCD = (this.clayCD === undefined ? rand(10, 30) : this.clayCD) - dt) <= 0) { this.clayCD = rand(35, 70); if (Math.hypot(this.vel.x, this.vel.z) < 1.5 && game.mode === 'botdm' && BD.mode !== 'gun' && BD.mode !== 'inf') botPlantClaymore(this); }
@@ -4735,6 +4736,7 @@ class Enemy {
     if (this.aimT > 0 && head) this.aimT += 0.35;
     this.errX += rand(-1, 1) * 0.05; this.errY += rand(-0.5, 1) * 0.04; // flinch
     { const from = src && src.pos ? src.pos : camera.position; charHit(this, from, head, d); this.lastHitFrom = from.clone ? from.clone() : null; this.lastHitHead = !!head; }
+    if (this.hp <= 0 && this.bot && this.T && this.T.laststand && !this.lsUsed && !game.fin) { this.lsUsed = true; this.lsBy = src; this.hp = 1; this.lsT = 10; this.T.speed *= 0.22; this.wantCrouch = 1; this.state = 'engage'; { const pi = widx('pistol'); if (pi >= 0 && !this.W.shield) { this.W = WEAPONS[pi]; this.mag = this.W.mag; this.reloadT = 0; try { setCharWeapon(this, 'pistol'); } catch (e) {} } } return false; } /* LAST STAND: down, not out — on a pistol for 10 s */
     if (this.hp <= 0) { if (src instanceof Enemy) try { crankBot(src); } catch (e) {} this.die(head, false, src); return true; }
     if (!this.vT || game.time - this.vT > 0.45) { this.vT = game.time; const sp = spatial(this.pos); sfx.voice(d > 30 ? 'hurt' : 'pain', { pos: sp.pos, vol: sp.vol * 1.6, pitch: this.vpitch || (this.vpitch = rand(95, 155)), occl: true }); if (this.hp < this.maxHp * 0.5 && Math.random() < 0.3) callout('hurt', this.pos, this.vpitch); }
     return false;
@@ -4774,7 +4776,7 @@ const BD = { stats: [], limit: 20, time: 480, matchT: 0, respawn: [], lastAttack
 function botProfile(i) {
   const keys = Object.keys(CLASSES), c = keys[i % keys.length], C = CLASSES[c], lo = DEFAULT_LO[c];
   const prims = WEAPONS.filter(w => w.slot === 'primary').map(w => w.id), shield = Math.random() < 0.08 && widx('shield') >= 0, weapon = shield ? 'shield' : Math.random() < 0.2 ? lo[0] : pick(prims); // bots carry the whole arsenal; the odd one runs a riot shield
-  return { name: BOT_NAMES[i % BOT_NAMES.length], cls: c, color: PCOLORS[(i + 1) % PCOLORS.length], T: { model: C.model, name: BOT_NAMES[i % BOT_NAMES.length], hp: C.hp, speed: 4.6 * C.speed, scale: CHAR[C.model].scale, weapon, sight: 90, reaction: 0.35, score: 0, rush: shield || undefined, martyr: Math.random() < 0.1 || undefined } };
+  return { name: BOT_NAMES[i % BOT_NAMES.length], cls: c, color: PCOLORS[(i + 1) % PCOLORS.length], T: { model: C.model, name: BOT_NAMES[i % BOT_NAMES.length], hp: C.hp, speed: 4.6 * C.speed, scale: CHAR[C.model].scale, weapon, sight: 90, reaction: 0.35, score: 0, rush: shield || undefined, martyr: Math.random() < 0.1 || undefined, laststand: Math.random() < 0.1 || undefined } };
 }
 // Spawn selection: never in an enemy's line of sight, not too close, near teammates in TDM, and spread across the map
 // Interior rooms, upper floors and rooftops worth holding: bots go there and use the stairs to get there.
@@ -5524,7 +5526,7 @@ function abilityVMTick() { const F = player.abFx; if (!_abvm && !(F && F.t > 0 &
 const PERKS = [
   [{ id: 'flak', name: 'FLAK JACKET', desc: 'Explosives, fire and killstreaks do half damage to you' }, { id: 'martyr', name: 'MARTYRDOM', desc: 'When you go down you drop a live grenade at your feet' }, { id: 'light', name: 'LIGHTWEIGHT', desc: 'Move 8% faster' }, { id: 'scav', name: 'SCAVENGER', desc: 'Every kill refills a magazine of reserve ammo for your guns' }, { id: 'restock', name: 'RESTOCK', desc: 'Your lethal equipment recharges every 25 seconds' }],
   [{ id: 'cold', name: 'COLD-BLOODED', desc: 'Enemies take longer to react when they spot you' }, { id: 'overkill', name: 'OVERKILL', desc: 'Carry two primary weapons: your secondary slot takes any primary' }, { id: 'hard', name: 'HARDLINE', desc: 'Every killstreak needs one kill fewer' }, { id: 'ghost', name: 'GHOST', desc: 'Enemy UAV sweeps never reveal you' }, { id: 'amped', name: 'AMPED', desc: 'Swap weapons almost twice as fast' }],
-  [{ id: 'silent', name: 'DEAD SILENCE', desc: 'Your footsteps make no sound to enemies' }, { id: 'quick', name: 'QUICK FIX', desc: 'Health starts coming back 2 seconds sooner' }, { id: 'tracker', name: 'TRACKER', desc: 'Enemies leave footprints you can follow for a few seconds' }, { id: 'alert', name: 'HIGH ALERT', desc: 'The edge of your screen pulses toward an unseen enemy aiming at you' }]];
+  [{ id: 'laststand', name: 'LAST STAND', desc: 'Instead of dying you go down on your sidearm for 10 s: get a kill to get back up' }, { id: 'silent', name: 'DEAD SILENCE', desc: 'Your footsteps make no sound to enemies' }, { id: 'quick', name: 'QUICK FIX', desc: 'Health starts coming back 2 seconds sooner' }, { id: 'tracker', name: 'TRACKER', desc: 'Enemies leave footprints you can follow for a few seconds' }, { id: 'alert', name: 'HIGH ALERT', desc: 'The edge of your screen pulses toward an unseen enemy aiming at you' }]];
 function perksOf(lo = getLO()) { const v = Array.isArray(lo.perks) ? lo.perks : []; return PERKS.map((tier, i) => tier.some(p => p.id === v[i]) ? v[i] : tier[0].id); }
 const hasPerk = id => { try { return perksOf().includes(id); } catch (e) { return false; } };
 function setPerk(tier, id) { const lo = getLO(), v = perksOf(lo); v[tier] = id; setLO('perks', v); }
@@ -5555,6 +5557,19 @@ function perkKill() { try { fieldKill(); } catch (e) {} if (!hasPerk('scav')) re
 function martyrDrop() { if (!hasPerk('martyr') || game.mode === 'survival') return; const pos = new V3(player.pos.x, player.pos.y + 0.6, player.pos.z), vel = new V3(rand(-0.6, 0.6), 1.2, rand(-0.6, 0.6)), fuse = 2.2, own = MP.active ? MP.myId : 'player';
   const nm = nadeMesh('frag'); nm.g.position.copy(pos); fx.add(nm.g); grenades.push({ pos, vel, mesh: nm.g, em: nm.em, t: fuse, owner: own, kind: 'frag', martyr: true, spin: new V3(rand(4, 9), rand(-3, 3), rand(-2, 2)) });
   if (MP.active) netSend({ t: 'nade', p: v3a(pos), v: v3a(vel), f: fuse, k: 'frag', y: 0 }); sfx.play('pin', { vol: 0.8 }); }
+
+/* LAST STAND: the killing hit drops you to the floor on your sidearm for 10 s instead (crawl, shoot). Any hit finishes you, the timer
+   bleeds you out, a kill gets you back on your feet at 30 HP. Once per life. Uses the co-op downed plumbing (sidearm only, crawl speed). */
+const LS = { on: false };
+function lsCan() { return hasPerk('laststand') && !player.lsUsed && game.mode !== 'survival' && !(MP.active && MP.mode === 'surv') && !player.jugg && !game.fin; }
+function lsDown() { Object.assign(LS, { on: true, t: 10, k0: game.kills }); player.lsUsed = true; player.downed = true; player.hp = 1; player.regenCap = 1; player.sprinting = false; player.lastDmgT = 0;
+  const pi = carry[1]; if (pi !== undefined && wst.cur !== pi) switchTo(pi); sfx.play('fallhurt'); rumble(0.8, 0.8, 300); showMsg('LAST STAND', 'Get a kill to get back up', 2); }
+function lsTick(dt) { if (!LS.on) { player.dnK = damp(player.dnK || 0, player.downed ? 1 : 0, player.downed ? 6 : 2.2, dt); return; }
+  if (!player.alive || game.state === 'menu') { LS.on = false; player.downed = false; return; }
+  LS.t -= dt; player.crouch = 1; player.dnK = damp(player.dnK || 0, 1, 6, dt); player.hp = Math.min(player.hp, 1); player.regenCap = 1;
+  if (game.kills > LS.k0) { LS.on = false; player.downed = false; player.hp = player.regenCap = 30; player.protT = Math.max(player.protT || 0, game.time + 0.6); showHint('BACK ON YOUR FEET', '#5dff9a'); sfx.play('levelup'); return; }
+  if (Math.ceil(LS.t) !== Math.ceil(LS.t + dt)) showHint('LAST STAND · ' + Math.max(0, Math.ceil(LS.t)) + ' s', '#ff6b5a');
+  if (LS.t <= 0) { LS.on = false; player.downed = false; player.hp = 0; die(); } }
 // ============================================================ WEAPONS
 const WEAPONS = [
   { id: 'pistol', cat: 'PISTOL', slot: 'secondary', vkick: 0.9, desc: 'Accurate semi-auto 9mm. Infinite reserve ammo.', short: 'PISTOL', name: '9MM SERVICE PISTOL', dmg: 30, head: 1.5, rpm: 420, auto: false, mag: 12, res: Infinity, reload: 1.15, spread: 0.006, bloom: 0.012, maxBloom: 0.045, move: 0.022, air: 0.05, ads: 0.45, zoom: 1.2, kick: 0.016, kickYaw: 0.006, range: [20, 45, 0.6], snd: 'pistol', hip: [0.12, -0.12, -0.38], adsPos: [0, -0.05, -0.34], adsSpeed: 13, swap: 0.25 },
@@ -6725,7 +6740,7 @@ function resetRun() {
   barrels.forEach(b => { b.box.dead = false; b.hp = 30; b.fuse = 0; b.mesh.visible = true; });
   const s = world.L.spawn;
   const C = cls();
-  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { protT: 0, maxHp: HP0, hp: HP0, regenCap: HP0, abilityCD: 0, stimT: 0, shield: 0, shieldT: 0, pulseT: 0, lastDmgT: 99, alive: true, grenades: C.nades, tacticals: 2, gcd: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, slideT: 0, slideCD: 0, h: 1.75, onGround: false, stepSmooth: 0, landKick: 0, yaw: s.yaw, pitch: 0, sprintLock: 0 });
+  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { lsUsed: false, downed: false, protT: 0, maxHp: HP0, hp: HP0, regenCap: HP0, abilityCD: 0, stimT: 0, shield: 0, shieldT: 0, pulseT: 0, lastDmgT: 99, alive: true, grenades: C.nades, tacticals: 2, gcd: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, slideT: 0, slideCD: 0, h: 1.75, onGround: false, stepSmooth: 0, landKick: 0, yaw: s.yaw, pitch: 0, sprintLock: 0 });
   player.pos.set(s.x, s.y + 0.05, s.z); player.vel.set(0, 0, 0);
   inv = WEAPONS.map(w => ({ mag: w.mag, res: w.res }));
   carry = loadoutIdx(); rebuildViewmodels(); renderSlots(); setGloves();
@@ -6927,6 +6942,7 @@ function damagePlayer(d, from, attacker, head) {
   sfx.play('hurt', { vol: 0.7 });
   if (from) { const a = Math.atan2(from.x - player.pos.x, from.z - player.pos.z); addDmgDir(a); }
   if (player.hp <= 0 && MP.active && MP.mode === 'surv') { if (!player.downed) goDown(); else { player.bleedT -= d * 0.15; } player.hp = 1; return; }
+  if (player.hp <= 0 && !player.downed && lsCan()) { lsDown(); return; }
   if (player.hp <= 0) { player.hp = 0; if (attacker instanceof Enemy) try { crankBot(attacker); } catch (e) {} die(); }
 }
 const recoil = { p: 0, y: 0 };
@@ -9633,7 +9649,7 @@ function mpSpawnPointOld() {
 }
 function mpRespawn() { if (game.potg && game.potg.killcam) endPotg(); game.killcamQ = null; ng.on = false; ng.cook = -1; ng.throwT = 0; applyPendingClass();
   const TI = typeof fieldTacTake === 'function' ? fieldTacTake() : null; game.tacSpawn = !!TI; const C = cls(), [x, y, z] = TI || mpSpawnPoint();
-  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { jugg: false, maxHp: HP0, hp: HP0, regenCap: HP0, alive: true, stunT: 0, grenades: C.nades, tacticals: 2, shield: 0, shieldT: 0, stimT: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, h: 1.75, onGround: false, stepSmooth: 0, pitch: 0, protT: game.time + 2.5, lastDmgT: 99 });
+  const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { jugg: false, lsUsed: false, downed: MP.active && MP.mode === "surv" ? player.downed : false, maxHp: HP0, hp: HP0, regenCap: HP0, alive: true, stunT: 0, grenades: C.nades, tacticals: 2, shield: 0, shieldT: 0, stimT: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, h: 1.75, onGround: false, stepSmooth: 0, pitch: 0, protT: game.time + 2.5, lastDmgT: 99 });
   player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.yaw = Math.atan2(x, z); // face the map centre
   try { const lo = loadoutIdx(); if (!(game.mode === 'botdm' && (BD.mode === 'gun' || BD.mode === 'inf')) && !mpGg() && !mpInf() && lo.some((v, i) => carry[i] !== v)) applyLoadoutMidRun(); } catch (e) {} /* a gun picked up off the ground is gone when you die: you respawn with your own loadout */
   inv = WEAPONS.map(w => ({ mag: w.mag, res: w.res })); setGloves();
@@ -10439,7 +10455,7 @@ function frameStep(now) {
     enemies = enemies.filter(e => e.update(dt)); potgRecord(dt);
     barrels.forEach(b => b.update(dt));
     pickups = pickups.filter(p => p.update(dt, game.time));
-    updateGrenades(dt); try { decoyTick(dt); } catch (e) {} updateRockets(dt); updateClouds(dt);
+    updateGrenades(dt); try { decoyTick(dt); } catch (e) {} try { if (!(MP.active && MP.mode === 'surv')) lsTick(dt); } catch (e) {} updateRockets(dt); updateClouds(dt);
     updateCamera(dt); const third = updateAvatar(dt); killcamTick(dt);
     if (game.state === 'dying') {
       game.dieT -= dt;

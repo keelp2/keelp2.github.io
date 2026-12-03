@@ -182,6 +182,7 @@ class Enemy {
       return true;
     }
     if (this.shieldW) this.shieldSwap(dt);
+    if (this.lsT > 0) { this.lsT -= dt; this.wantCrouch = 1; if (this.lsT <= 0 && !this.dead) { this.hp = 0; this.die(false, false, this.lsBy || null); return true; } }
     const T = this.T, W = this.W;
     if (this.spawnT > 0) { this.spawnT -= dt; this.group.scale.set(1, clamp(1 - this.spawnT / 0.5, 0.05, 1), 1); }
     if (this.bot && !this.dead && !this.target && (this.role === 'anchor' || this.role === 'support') && (this.clayCD = (this.clayCD === undefined ? rand(10, 30) : this.clayCD) - dt) <= 0) { this.clayCD = rand(35, 70); if (Math.hypot(this.vel.x, this.vel.z) < 1.5 && game.mode === 'botdm' && BD.mode !== 'gun' && BD.mode !== 'inf') botPlantClaymore(this); }
@@ -412,6 +413,7 @@ class Enemy {
     if (this.aimT > 0 && head) this.aimT += 0.35;
     this.errX += rand(-1, 1) * 0.05; this.errY += rand(-0.5, 1) * 0.04; // flinch
     { const from = src && src.pos ? src.pos : camera.position; charHit(this, from, head, d); this.lastHitFrom = from.clone ? from.clone() : null; this.lastHitHead = !!head; }
+    if (this.hp <= 0 && this.bot && this.T && this.T.laststand && !this.lsUsed && !game.fin) { this.lsUsed = true; this.lsBy = src; this.hp = 1; this.lsT = 10; this.T.speed *= 0.22; this.wantCrouch = 1; this.state = 'engage'; { const pi = widx('pistol'); if (pi >= 0 && !this.W.shield) { this.W = WEAPONS[pi]; this.mag = this.W.mag; this.reloadT = 0; try { setCharWeapon(this, 'pistol'); } catch (e) {} } } return false; } /* LAST STAND: down, not out — on a pistol for 10 s */
     if (this.hp <= 0) { if (src instanceof Enemy) try { crankBot(src); } catch (e) {} this.die(head, false, src); return true; }
     if (!this.vT || game.time - this.vT > 0.45) { this.vT = game.time; const sp = spatial(this.pos); sfx.voice(d > 30 ? 'hurt' : 'pain', { pos: sp.pos, vol: sp.vol * 1.6, pitch: this.vpitch || (this.vpitch = rand(95, 155)), occl: true }); if (this.hp < this.maxHp * 0.5 && Math.random() < 0.3) callout('hurt', this.pos, this.vpitch); }
     return false;

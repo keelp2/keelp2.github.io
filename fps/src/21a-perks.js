@@ -2,7 +2,7 @@
 const PERKS = [
   [{ id: 'flak', name: 'FLAK JACKET', desc: 'Explosives, fire and killstreaks do half damage to you' }, { id: 'martyr', name: 'MARTYRDOM', desc: 'When you go down you drop a live grenade at your feet' }, { id: 'light', name: 'LIGHTWEIGHT', desc: 'Move 8% faster' }, { id: 'scav', name: 'SCAVENGER', desc: 'Every kill refills a magazine of reserve ammo for your guns' }, { id: 'restock', name: 'RESTOCK', desc: 'Your lethal equipment recharges every 25 seconds' }],
   [{ id: 'cold', name: 'COLD-BLOODED', desc: 'Enemies take longer to react when they spot you' }, { id: 'overkill', name: 'OVERKILL', desc: 'Carry two primary weapons: your secondary slot takes any primary' }, { id: 'hard', name: 'HARDLINE', desc: 'Every killstreak needs one kill fewer' }, { id: 'ghost', name: 'GHOST', desc: 'Enemy UAV sweeps never reveal you' }, { id: 'amped', name: 'AMPED', desc: 'Swap weapons almost twice as fast' }],
-  [{ id: 'silent', name: 'DEAD SILENCE', desc: 'Your footsteps make no sound to enemies' }, { id: 'quick', name: 'QUICK FIX', desc: 'Health starts coming back 2 seconds sooner' }, { id: 'tracker', name: 'TRACKER', desc: 'Enemies leave footprints you can follow for a few seconds' }, { id: 'alert', name: 'HIGH ALERT', desc: 'The edge of your screen pulses toward an unseen enemy aiming at you' }]];
+  [{ id: 'laststand', name: 'LAST STAND', desc: 'Instead of dying you go down on your sidearm for 10 s: get a kill to get back up' }, { id: 'silent', name: 'DEAD SILENCE', desc: 'Your footsteps make no sound to enemies' }, { id: 'quick', name: 'QUICK FIX', desc: 'Health starts coming back 2 seconds sooner' }, { id: 'tracker', name: 'TRACKER', desc: 'Enemies leave footprints you can follow for a few seconds' }, { id: 'alert', name: 'HIGH ALERT', desc: 'The edge of your screen pulses toward an unseen enemy aiming at you' }]];
 function perksOf(lo = getLO()) { const v = Array.isArray(lo.perks) ? lo.perks : []; return PERKS.map((tier, i) => tier.some(p => p.id === v[i]) ? v[i] : tier[0].id); }
 const hasPerk = id => { try { return perksOf().includes(id); } catch (e) { return false; } };
 function setPerk(tier, id) { const lo = getLO(), v = perksOf(lo); v[tier] = id; setLO('perks', v); }
@@ -33,3 +33,16 @@ function perkKill() { try { fieldKill(); } catch (e) {} if (!hasPerk('scav')) re
 function martyrDrop() { if (!hasPerk('martyr') || game.mode === 'survival') return; const pos = new V3(player.pos.x, player.pos.y + 0.6, player.pos.z), vel = new V3(rand(-0.6, 0.6), 1.2, rand(-0.6, 0.6)), fuse = 2.2, own = MP.active ? MP.myId : 'player';
   const nm = nadeMesh('frag'); nm.g.position.copy(pos); fx.add(nm.g); grenades.push({ pos, vel, mesh: nm.g, em: nm.em, t: fuse, owner: own, kind: 'frag', martyr: true, spin: new V3(rand(4, 9), rand(-3, 3), rand(-2, 2)) });
   if (MP.active) netSend({ t: 'nade', p: v3a(pos), v: v3a(vel), f: fuse, k: 'frag', y: 0 }); sfx.play('pin', { vol: 0.8 }); }
+
+/* LAST STAND: the killing hit drops you to the floor on your sidearm for 10 s instead (crawl, shoot). Any hit finishes you, the timer
+   bleeds you out, a kill gets you back on your feet at 30 HP. Once per life. Uses the co-op downed plumbing (sidearm only, crawl speed). */
+const LS = { on: false };
+function lsCan() { return hasPerk('laststand') && !player.lsUsed && game.mode !== 'survival' && !(MP.active && MP.mode === 'surv') && !player.jugg && !game.fin; }
+function lsDown() { Object.assign(LS, { on: true, t: 10, k0: game.kills }); player.lsUsed = true; player.downed = true; player.hp = 1; player.regenCap = 1; player.sprinting = false; player.lastDmgT = 0;
+  const pi = carry[1]; if (pi !== undefined && wst.cur !== pi) switchTo(pi); sfx.play('fallhurt'); rumble(0.8, 0.8, 300); showMsg('LAST STAND', 'Get a kill to get back up', 2); }
+function lsTick(dt) { if (!LS.on) { player.dnK = damp(player.dnK || 0, player.downed ? 1 : 0, player.downed ? 6 : 2.2, dt); return; }
+  if (!player.alive || game.state === 'menu') { LS.on = false; player.downed = false; return; }
+  LS.t -= dt; player.crouch = 1; player.dnK = damp(player.dnK || 0, 1, 6, dt); player.hp = Math.min(player.hp, 1); player.regenCap = 1;
+  if (game.kills > LS.k0) { LS.on = false; player.downed = false; player.hp = player.regenCap = 30; player.protT = Math.max(player.protT || 0, game.time + 0.6); showHint('BACK ON YOUR FEET', '#5dff9a'); sfx.play('levelup'); return; }
+  if (Math.ceil(LS.t) !== Math.ceil(LS.t + dt)) showHint('LAST STAND · ' + Math.max(0, Math.ceil(LS.t)) + ' s', '#ff6b5a');
+  if (LS.t <= 0) { LS.on = false; player.downed = false; player.hp = 0; die(); } }

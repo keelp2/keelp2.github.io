@@ -3,7 +3,7 @@ const BD = { stats: [], limit: 20, time: 480, matchT: 0, respawn: [], lastAttack
 function botProfile(i) {
   const keys = Object.keys(CLASSES), c = keys[i % keys.length], C = CLASSES[c], lo = DEFAULT_LO[c];
   const prims = WEAPONS.filter(w => w.slot === 'primary').map(w => w.id), shield = Math.random() < 0.08 && widx('shield') >= 0, weapon = shield ? 'shield' : Math.random() < 0.2 ? lo[0] : pick(prims); // bots carry the whole arsenal; the odd one runs a riot shield
-  return { name: BOT_NAMES[i % BOT_NAMES.length], cls: c, color: PCOLORS[(i + 1) % PCOLORS.length], T: { model: C.model, name: BOT_NAMES[i % BOT_NAMES.length], hp: C.hp, speed: 4.6 * C.speed, scale: CHAR[C.model].scale, weapon, sight: 90, reaction: 0.35, score: 0, rush: shield || undefined, martyr: Math.random() < 0.1 || undefined } };
+  return { name: BOT_NAMES[i % BOT_NAMES.length], cls: c, color: PCOLORS[(i + 1) % PCOLORS.length], T: { model: C.model, name: BOT_NAMES[i % BOT_NAMES.length], hp: C.hp, speed: 4.6 * C.speed, scale: CHAR[C.model].scale, weapon, sight: 90, reaction: 0.35, score: 0, rush: shield || undefined, martyr: Math.random() < 0.1 || undefined, laststand: Math.random() < 0.1 || undefined } };
 }
 // Spawn selection: never in an enemy's line of sight, not too close, near teammates in TDM, and spread across the map
 // Interior rooms, upper floors and rooftops worth holding: bots go there and use the stairs to get there.
