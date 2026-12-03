@@ -425,7 +425,7 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [x] 131. Sticks and Stones mode (BO-style) — crossbow, combat knife and throwing knives only; a throwing-knife kill also resets the victim's score ("bankrupt"). — DONE — bot FFA: crossbow, knife and three throwing knives only; a throwing-knife kill bankrupts the victim's score to zero (BANKRUPT banner); first to 20.
 - [ ] 132. Ballistic Knife (BO) — a knife whose blade can be fired once (silent, slight drop, one-hit kill), then picked back up or reloaded.
 - [ ] 133. Infil cinematics (MW2019) — at the start of a bot team match your squad arrives on screen: a helicopter flare-in or a truck drop-off, seen in third person for a few seconds, then control blends back to first person.
-- [ ] 134. Armor Box field upgrade (MW2023) — drop a crate of armor plates; you and teammates (bots too) who walk up to it get a full plate carrier.
+- [x] 134. Armor Box field upgrade (MW2023) — drop a crate of armor plates; you and teammates (bots too) who walk up to it get a full plate carrier. — DONE — field upgrade: an olive crate stacked with plates; you and teammate bots (who walk over to it) get a plate carrier (+50% health until death); 60 s.
 - [ ] 135. Hunter Killer Drone killstreak (BO2, 3 kills) — a small drone launches upward, picks the nearest visible enemy and dives onto it as a guided explosive.
 - [ ] 136. Napalm Strike killstreak (BO/Vanguard, 9 kills) — a jet lays a line of burning napalm along the marked direction; the fire lingers ~10 s and denies the area.
 - [ ] 137. Dragon's Breath shotgun rounds — an ammo attachment for shotguns: incendiary pellets with fiery tracers that set targets burning, at the cost of range.
