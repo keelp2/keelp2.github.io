@@ -915,6 +915,9 @@ class LevelBuilder {
     if (k === 'lantern' && typeof vehReady === 'function' && vehReady()) { (this.vehicles || (this.vehicles = [])).push({ kind: 'streetlamp', x, z, y, ry: o.ry !== undefined ? o.ry : Math.random() * 6.28, fitH: 4.4 * s, lamp: true }); { const b = this.box(x - 0.085, y - 0.3, z - 0.085, x + 0.085, y + 4.1 * s, z + 0.085, 'metal'); b.noRender = true; b.pole = true; } return; } /* the post stops bullets and bodies like the art says it should */ /* real street lamp model */
     const fixed = ['log', 'gable', 'octo', 'coneroof', 'house', 'tower', 'mountain', 'chimney', 'wire', 'laundry'].includes(k);
     const p = Object.assign({ k, x, y, z, s, ry: fixed ? 0 : rand(0, 6.28) }, o); this.props.push(p);
+    if (k === 'gable' && !o.noCol) { /* #164 the roof has a body: stepped slabs under the slopes, so rounds and sightlines stop at the tiles */
+      const sc = s || 1, h = (o.h || 1) * sc, hw = (o.w || 1) / 2 * sc, hd = ((o.d || 1) / 2 + (o.oh || 0.35)) * sc, n = Math.max(2, Math.min(12, Math.ceil(h / 0.3))), ax = o.axis === 'z';
+      for (let i = 0; i < n; i++) { const e = hd * (1 - (i + 1) / n) + 0.05; /* slab top edge sits just under the slope: nothing invisible pokes above the tiles */ const b = ax ? this.box(x - e, y + h * i / n, z - hw, x + e, y + h * (i + 1) / n, z + hw, o.mat || 'roof') : this.box(x - hw, y + h * i / n, z - e, x + hw, y + h * (i + 1) / n, z + e, o.mat || 'roof'); b.noRender = true; b.roofCol = true; } }
     if (k === 'keg') this.B(x, z, 0.62, 0.62, 0.9 * s, y, 'wood').noRender = true; // you can't walk through barrels
     if (k === 'lantern') this.glow(x + 0.42 * s * Math.cos(p.ry), y + 2.1 * s, z - 0.42 * s * Math.sin(p.ry), 0xffc070, 1.2 * s);
     if (k === 'torch') this.glow(x + 0.2 * s * Math.sin(p.ry), y + 0.6 * s, z + 0.2 * s * Math.cos(p.ry), 0xff8a30, 1.7, true);
