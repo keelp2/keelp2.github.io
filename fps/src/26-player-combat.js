@@ -59,7 +59,7 @@ function switchTo(i) {
   if (player.downed && i !== carry[1]) return; // downed: sidearm only
   if (ng.on && ng.throwT <= 0) { if (ng.cook >= 0) { ng.cook = -1; showHint('THROW CANCELLED', '#ffcf6b'); } nadeExit(); if (i === wst.cur) { sfx.play('switch'); return; } } else if (ng.on) return; // switching cancels a held throw
   if (i === wst.cur || !carry.includes(i) || !player.alive) return;
-  wst.last = wst.cur; wst.cur = i; wst.switchT = WEAPONS[i].swap * (hasPerk('amped') ? 0.55 : 1); wst.reloading = false; wst.reloadT = 0; wst.consec = 0;
+  wst.last = wst.cur; wst.cur = i; wst.switchT = WEAPONS[i].swap * (hasPerk('amped') ? 0.55 : 1) * crankFast(); wst.reloading = false; wst.reloadT = 0; wst.consec = 0;
   vmModels.forEach((m, k) => { m.g.visible = k === i; m.flash.visible = false; });
   sfx.play('switch');
 }
@@ -67,7 +67,7 @@ function startReload() {
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.melee) return;
   if (!wst.reloading && s.mag >= w.mag && wst.switchT <= 0) { startInspect(); return; } /* reloading a full mag looks the gun over instead, like CoD */
   if (wst.reloading || s.mag >= w.mag || s.res <= 0 || wst.switchT > 0) return;
-  wst.reloading = true; wst.reloadT = w.shell ? w.reload + 0.15 : w.reload * (s.mag > 0 ? 0.85 : 1); wst.reloadTotal = wst.reloadT; wst.rlEmpty = s.mag === 0 && !w.shell; wst.rlEv = 0;
+  wst.reloading = true; wst.reloadT = (w.shell ? w.reload + 0.15 : w.reload * (s.mag > 0 ? 0.85 : 1)) * crankFast(); wst.reloadTotal = wst.reloadT; wst.rlEmpty = s.mag === 0 && !w.shell; wst.rlEv = 0;
   sfx.play(w.shell ? 'shell' : 'magout');
 }
 function updateReload(dt) {
