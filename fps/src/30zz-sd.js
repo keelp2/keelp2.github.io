@@ -21,3 +21,12 @@ KSFX.push(function nadeWarnTick() { if (game.state !== 'play') return; for (cons
     let best = null, bd = 7; const own = g.owner === 'player' || g.owner === MP.myId ? PLAYER_T : g.owner && g.owner.team !== undefined ? g.owner : null;
     for (const e of enemies) { if (e.dead || !e.bot || e === g.owner || (own && isAlly(own, e))) continue; const d = Math.hypot(e.pos.x - g.pos.x, e.pos.z - g.pos.z); if (d < bd) { bd = d; best = e; } }
     g.warned = true; if (best) try { callout('nadeWarn', best.pos, best.vpitch || (best.vpitch = rand(95, 155))); } catch (er) {} } });
+/* test hook: how far a point is outside the game's real hitboxes for this character (negative = inside), and which shape is nearest */
+function hbDist(e, P) { const B = e.bones; if (!B || !B.Hips || !B.Head) return null; const s = (e.s || 1) * (e.jugg ? 1.3 : 1), bp = b => new V3().setFromMatrixPosition(b.matrixWorld); let best = 1e9, nm = '';
+  const seg = (a, b, r, n) => { const ab = b.clone().sub(a), t = clamp(P.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()), 0, 1), d = P.distanceTo(a.clone().addScaledVector(ab, t)) - r * s; if (d < best) { best = d; nm = n; } };
+  const hb = bp(B.Head), top = B.HeadTop_End ? bp(B.HeadTop_End) : hb.clone().add(new V3(0, 0.18 * s, 0)), c = hb.clone().lerp(top, B.HeadTop_End ? 0.45 : 0.55); seg(c, c, 0.145, 'head');
+  let p0 = bp(B.Hips); if (B.LeftUpLeg && B.RightUpLeg) { const l = bp(B.LeftUpLeg), r = bp(B.RightUpLeg); seg(l, r, 0.15, 'pelvis'); p0 = l.clone().add(r).multiplyScalar(0.5); }
+  for (const [nb, r] of HB_TORSO) { const bb = B[nb]; if (!bb) continue; const q = bp(bb); seg(p0, q, r, 'torso-' + nb); p0 = q; }
+  for (const f of ['LeftFoot', 'RightFoot']) if (B[f]) { const q = bp(B[f]); seg(q, q, 0.085, f); }
+  for (const [na, nb, r] of HB_SEGS) if (B[na] && B[nb]) seg(bp(B[na]), bp(B[nb]), r, na);
+  const L = P.clone().sub(hb); return { d: best, nm, rel: [L.x, L.y, L.z].map(v => +v.toFixed(2)), up: +(P.y - e.pos.y).toFixed(2) }; }
