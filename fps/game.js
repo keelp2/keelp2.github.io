@@ -4484,6 +4484,11 @@ function playerRayHit(o, d, maxT) { const P = player.pos, hh = player.h + 0.07; 
     tb = rayCapsule(o, d, _prA, _prB, 0.24, maxT); th = raySphere(o, d, _prH, 0.14, tb >= 0 ? tb : maxT); }
   if (th >= 0) return { t: th, head: true }; if (tb >= 0) return { t: tb, head: false }; return null; }
 const _eo2 = new V3();
+const _vpp = new V3();
+/* #174 the parts of a body you can be seen (and shot) by besides the chest and head: both shoulders, the hips, the knees. Returns the
+   offset from the chest aim point to the first part with a clear line, or null */
+function visPart(e, p, fx, fz) { const rx = fz, rz = -fx; for (const [s, dy] of [[0.27, 0], [-0.27, 0], [0, -0.45], [0.12, -0.85], [-0.12, -0.85]]) { _vpp.set(p.x + rx * s, p.y + dy, p.z + rz * s);
+    if (los(e.x, e.y, e.z, _vpp.x, _vpp.y, _vpp.z)) return new V3(rx * s, dy, rz * s); } return null; }
 class Enemy {
   constructor(type, x, z, wave, opt = {}) {
     this.bot = type === 'bot'; this.type = type; // CoD-style bot roles: slayers push, flankers take side routes, anchors hold rooms/roofs, supports move with a teammate
@@ -4526,10 +4531,10 @@ class Enemy {
       const ang = Math.abs(angDiff(this.yaw, Math.atan2(dx, dz)));
       if (ang > (this.alertT > 0 ? 2.4 : 1.25) && d > 4) continue;
       if (smokeBlocked(e.x, e.y, e.z, p.x, p.y, p.z)) continue;
-      let headOnly = false; if (!los(e.x, e.y, e.z, p.x, p.y, p.z)) { const hp = this.aimPoint(c, _ed, true); if (!los(e.x, e.y, e.z, hp.x, hp.y, hp.z)) continue; headOnly = true; }
-      const sc = d * (c === this.target ? 0.6 : 1) * (c === this.attacker ? 0.5 : 1); if (sc < bs) { bs = sc; best = c; this._ho = headOnly; }
+      let headOnly = false, vo = null; if (!los(e.x, e.y, e.z, p.x, p.y, p.z)) { const hp = this.aimPoint(c, _ed, true); if (!los(e.x, e.y, e.z, hp.x, hp.y, hp.z)) { vo = visPart(e, p, dx / Math.max(d, 1e-3), dz / Math.max(d, 1e-3)); if (!vo) continue; } else headOnly = true; } /* #174 symmetric sight: a shoulder, hip or knee that shows is enough, as it is for you */
+      const sc = d * (c === this.target ? 0.6 : 1) * (c === this.attacker ? 0.5 : 1); if (sc < bs) { bs = sc; best = c; this._ho = headOnly; this._vo = vo; }
     }
-    if (best) { if (best !== this.target) { this.seeT = 0; this.errX = rand(-1, 1) * 0.09 / this.skill; this.errY = rand(-1, 1) * 0.05 / this.skill; } this.target = best; this.visible = true; this.headOnly = !!this._ho; /* only the head shows over cover: aim at what can be seen, never into the wall */ this.lastKnown.copy(best.pos); this.lostT = 0; }
+    if (best) { if (best !== this.target) { this.seeT = 0; this.errX = rand(-1, 1) * 0.09 / this.skill; this.errY = rand(-1, 1) * 0.05 / this.skill; } this.target = best; this.visible = true; this.headOnly = !!this._ho; this.visOff = this._vo || null; /* only the head shows over cover: aim at what can be seen, never into the wall */ this.lastKnown.copy(best.pos); this.lostT = 0; }
     else this.visible = false;
   }
   findCover() { // a nearby reachable spot the target cannot see
@@ -4721,7 +4726,7 @@ class Enemy {
     const hs = Math.hypot(this.vel.x, this.vel.z);
     let dYaw, dPitch;
     if (t && (this.visible || this.lostT < 1.2)) {
-      const ap = this.aimPoint(t, _eb, this.headPref || (this.visible && this.headOnly)), e = this.eye(_ea), lead = 0.08 + (1.2 - this.skill) * 0.05;
+      const ap = this.aimPoint(t, _eb, this.headPref || (this.visible && this.headOnly)); if (this.visible && this.visOff && !this.headOnly) ap.add(this.visOff); const e = this.eye(_ea), lead = 0.08 + (1.2 - this.skill) * 0.05;
       if (t.vel) { ap.x += t.vel.x * lead; ap.z += t.vel.z * lead; }
       dYaw = Math.atan2(ap.x - e.x, ap.z - e.z); dPitch = Math.atan2(ap.y - e.y, Math.hypot(ap.x - e.x, ap.z - e.z));
       if (t.vel) { const lat = Math.abs(t.vel.x * Math.cos(dYaw) - t.vel.z * Math.sin(dYaw)) / Math.max(4, dist); this.errX += rand(-1, 1) * lat * dt * 1.6 / this.skill; }
