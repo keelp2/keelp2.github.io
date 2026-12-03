@@ -49,7 +49,7 @@ for (const [id, o] of Object.entries({
   fifty: { dmg: 100, rpm: 75, desc: 'Semi-auto .50, no damage drop-off. Two to the body, one to the head. Heavy.' },
 })) { const w = WEAPONS.find(q => q.id === id); if (w) Object.assign(w, o); }
 // ---- CoD-style unlock ladder (level each item becomes available)
-const UNLOCK = { shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
+const UNLOCK = { decoy: 4, shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
   scar: 9, mpistol: 10, bullpup: 11, p90: 12, krig: 13, semi: 14, vector: 15, mg: 16, db: 17, bolt: 18, deagle: 19, fifty: 20, rpg: 22,
   blackout: 4, mini: 6, slug: 9, burst: 10, lever: 12, rpk: 14 };
 const unlockLvl = id => UNLOCK[id] || 1, isUnlocked = id => { try { return settings.unlockAll === true || (STATS.prestige | 0) > 0 || lvlOf(STATS.xp).l >= unlockLvl(id); } catch (e) { return unlockLvl(id) <= 1; } };
@@ -65,6 +65,7 @@ const EQUIP = {
   molotov: { slot: 'lethal', name: 'MOLOTOV', short: 'MOLOTOV', desc: 'Shatters on impact and sets the area ablaze for 6 s.', fuse: 6, impact: true },
   smoke: { slot: 'tactical', name: 'SMOKE GRENADE', short: 'SMOKE', desc: 'A thick smoke screen for 15 s. Blocks line of sight — bots can\'t see through it.', fuse: 1.6 },
   stun: { slot: 'tactical', name: 'STUN GRENADE', short: 'STUN', desc: 'Concussion blast: anyone caught in it moves, turns and aims slowly for up to 4 s, bots too.', fuse: 1.4 },
+  decoy: { slot: 'tactical', name: 'DECOY GRENADE', short: 'DECOY', desc: 'Lands and fakes gunfire for 8 s: your gun\'s sound, fake red blips on the enemy minimap. Bots go to check it out.', fuse: 1.2 },
   flash: { slot: 'tactical', name: 'FLASHBANG', short: 'FLASH', desc: 'Blinds and deafens anyone looking toward it, including bots.', fuse: 1.4 },
 };
 const DEFAULT_EQ = { assault: ['frag', 'flash'], scout: ['semtex', 'smoke'], heavy: ['frag', 'smoke'], recon: ['semtex', 'smoke'], wolf: ['frag', 'flash'], witch: ['molotov', 'flash'] };

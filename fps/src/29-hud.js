@@ -73,6 +73,7 @@ function drawRadar() {
     if (game.auavT > 0) { auavArrow(g, dx * R, dz * R, e.yaw || 0); continue; } /* advanced UAV: everyone, with where they face */
     if (game.time - e.lastFired < 2 || (settings.cls === 'wolf' && d < 20) || player.pulseT > 0 || game.uavT > 0) /* CoD rules: unsuppressed fire, heartbeat, or UAV (no free proximity / 'he is aiming at you' pings) */ { g.fillStyle = e.T.sniper ? '#ff3030' : '#ff5a4a'; blip(dx * R, dz * R, e.T.scale > 1.1 ? 4.5 : 3.2); }
   }
+  if (typeof decoyPips === 'function') decoyPips((x, z) => { g.fillStyle = '#ff5a4a'; blip((x - player.pos.x) * R, (z - player.pos.z) * R, 3.5); }); /* an enemy decoy's fake contacts */
   g.restore();
   if (game.auavT > 0) { g.save(); g.translate(S / 2, S / 2); g.strokeStyle = `rgba(255,90,74,${0.35 + 0.25 * Math.sin(game.time * 4)})`; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, S / 2 - 2, 0, 7); g.stroke(); g.restore(); }
   if (game.uavT > 0) { const a = game.time * 3.2; g.save(); g.translate(S / 2, S / 2); const gr = g.createConicGradient ? g.createConicGradient(a, 0, 0) : null; if (gr) { gr.addColorStop(0, 'rgba(122,196,255,0.45)'); gr.addColorStop(0.12, 'rgba(122,196,255,0)'); gr.addColorStop(1, 'rgba(122,196,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, S / 2, 0, 7); g.fill(); } g.strokeStyle = 'rgba(122,196,255,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, S / 2 - 2, 0, 7); g.stroke(); g.restore(); }

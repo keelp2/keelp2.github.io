@@ -36,7 +36,7 @@ function frameStep(now) {
     enemies = enemies.filter(e => e.update(dt)); potgRecord(dt);
     barrels.forEach(b => b.update(dt));
     pickups = pickups.filter(p => p.update(dt, game.time));
-    updateGrenades(dt); updateRockets(dt); updateClouds(dt);
+    updateGrenades(dt); try { decoyTick(dt); } catch (e) {} updateRockets(dt); updateClouds(dt);
     updateCamera(dt); const third = updateAvatar(dt); killcamTick(dt);
     if (game.state === 'dying') {
       game.dieT -= dt;

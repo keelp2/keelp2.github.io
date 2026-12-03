@@ -62,7 +62,7 @@ function noise(p, radius, src) { // like CoD: the nearest two or three react (th
   }
 }
 const _ea = new V3(), _eb = new V3(), _ed = new V3(), _eo = new V3();
-function botNadeKind() { const r = Math.random(); return r < 0.42 ? 'frag' : r < 0.6 ? 'semtex' : r < 0.78 ? 'flash' : r < 0.92 ? 'stun' : 'tknife'; }
+function botNadeKind() { const r = Math.random(); return r < 0.42 ? 'frag' : r < 0.6 ? 'semtex' : r < 0.78 ? 'flash' : r < 0.88 ? 'stun' : r < 0.93 ? 'decoy' : 'tknife'; }
 class Enemy {
   constructor(type, x, z, wave, opt = {}) {
     this.bot = type === 'bot'; this.type = type; // CoD-style bot roles: slayers push, flankers take side routes, anchors hold rooms/roofs, supports move with a teammate
@@ -350,7 +350,7 @@ class Enemy {
     if (!this.nadeKind) this.nadeKind = botNadeKind(); /* each bot carries one kind, like a loadout */ if (this.nadeKind === 'tknife') return; /* knives are for targets in sight (throwKnife) */
     const kind = this.nadeKind, nm = nadeMesh(kind); nm.g.position.copy(from); fx.add(nm.g);
     grenades.push({ pos: from, vel, mesh: nm.g, em: nm.em, t: kind === 'frag' ? 2.0 : EQUIP[kind].fuse, owner: this, kind, spin: new V3(rand(4, 9), rand(-3, 3), rand(-2, 2)) });
-    if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) { sfx.play('throw', spatial(this.pos)); if (this.target === PLAYER_T) showHint(kind === 'flash' ? 'FLASHBANG!' : kind === 'stun' ? 'STUN!' : 'GRENADE!', '#ff6b5a'); }
+    if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) { sfx.play('throw', spatial(this.pos)); if (this.target === PLAYER_T && kind !== 'decoy') showHint(kind === 'flash' ? 'FLASHBANG!' : kind === 'stun' ? 'STUN!' : 'GRENADE!', '#ff6b5a'); }
   }
   /* scope glint: a sniper looking through his scope flashes sunlight at whoever he's aiming toward, brightest when it's you */
   glintTick(dt) { if (!this.glint) { this.glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.dot, color: 0xfff4d8, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); this.glint.renderOrder = 4; world.group.add(this.glint); }
