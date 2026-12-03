@@ -31,7 +31,7 @@ function frameStep(now) {
     if (player.shieldT > 0) { player.shieldT -= dt; if (player.shieldT <= 0) player.shield = 0; }
     if (player.alive) updateWeapon(dt);
     if (MP.active) updateMP(dt); else if (game.mode === 'botdm') updateBotMatch(dt); else updateWaves(dt);
-    try { crankTick(dt); } catch (e) {}
+    try { crankTick(dt); } catch (e) {} try { finTick(dt); } catch (e) {}
     if (game.state === 'play') ambience.update(dt); else if (ambience.wind) ambience.stopWind();
     enemies = enemies.filter(e => e.update(dt)); potgRecord(dt);
     barrels.forEach(b => b.update(dt));
@@ -64,7 +64,7 @@ function frameStep(now) {
   if (composer && !menuFrame) { cinTick(); if (composer.grade) { composer.grade.uniforms.time.value = (game.time * 7.13) % 1; gradeTick(composer.grade); } composer.render(dt); renderer.setRenderTarget(null); }
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;
-  if ((game.state === 'play' || game.state === 'paused' || game.state === 'dying' || game.state === 'armory') && settings.view !== 'third' && !(game.intro && (game.intro.showAvatar || game.intro.t < 3.95)) && !(game.outro && game.outro.t > 1.4) && !game.potg && !PRED.on && !game.nukeEnd) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
+  if ((game.state === 'play' || game.state === 'paused' || game.state === 'dying' || game.state === 'armory') && settings.view !== 'third' && !(game.intro && (game.intro.showAvatar || game.intro.t < 3.95)) && !(game.outro && game.outro.t > 1.4) && !game.potg && !PRED.on && !game.nukeEnd && !game.fin) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
   else if (game.potg && game.potg.vm && game.potg.vm.visible) { vmRoot.visible = false; if (typeof nadeVM !== 'undefined') nadeVM.visible = false; vmCam.fov = 60; vmCam.updateProjectionMatrix(); renderer.clearDepth(); renderer.render(vmScene, vmCam); } /* replays use the live viewmodel pass */
 
   prof.render += performance.now() - tB;

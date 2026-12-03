@@ -55,6 +55,7 @@ addEventListener('mousemove', e => {
   if (!locked || game.state !== 'play' || !player.alive) return;
   const dx = clamp(e.movementX, -300, 300), dy = clamp(e.movementY, -300, 300);
   if (SURV.tgt) { const k = tabletScale() / 520 * settings.sens; tabletMove(dx * k, dy * k); return; }
+  if (game.fin) return; /* the takedown owns the camera */
   if (PRED.on) { const k = 0.0016 * settings.sens; predSteer(dx * k, dy * k * (settings.invertY ? -1 : 1)); return; } /* holding the tablet: the mouse moves the marker, not your view */
   const zoom = lerp(1, WEAPONS[wst.cur].zoom, wst.ads);
   const s = 0.0022 * settings.sens / zoom * (1 - 0.65 * stunK());

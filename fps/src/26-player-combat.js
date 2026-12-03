@@ -50,7 +50,8 @@ function meleeHit(w) {
   cands.sort((a, b) => a[0] - b[0]); let hits = 0;
   for (const [, e] of cands.slice(0, w.cleave || 1)) {
     const fy = e.isRemote ? e.yaw + Math.PI : e.yaw, tx = player.pos.x - e.pos.x, tz = player.pos.z - e.pos.z, tl = Math.hypot(tx, tz) || 1;
-    const behind = (Math.sin(fy) * tx + Math.cos(fy) * tz) / tl < -0.4, dmg = Math.max(behind ? w.backstab : w.dmg, e.maxHp ? e.maxHp + 1 : 250), kb = w.knock || 4; /* CoD rule: melee is a one-hit kill, every melee weapon, from any side */
+    const behind = (Math.sin(fy) * tx + Math.cos(fy) * tz) / tl < -0.4, dmg = w.shield ? (behind ? w.backstab : w.dmg) : Math.max(behind ? w.backstab : w.dmg, e.maxHp ? e.maxHp + 1 : 250), kb = w.knock || 4;
+    if (finOk(e, w, behind)) { finStart(e); hits++; game.hits++; continue; } /* takedown from behind */ /* CoD rule: melee is a one-hit kill, every melee weapon, from any side */
     const hp = new V3(e.pos.x, e.pos.y + e.h * 0.6, e.pos.z);
     game.lastBackstab = behind; let killed; try { killed = e.damage(dmg, false, { x: _f.x * kb, z: _f.z * kb }, 'player'); } finally { game.lastBackstab = false; } hits++; game.hits++;
     dmgNumber(hp, dmg, behind); if (!killed) hitMarker(false, behind); debris.burst(hp.x, hp.y, hp.z, 18, 3.5, 0.62, 0.04, 0.03, 0.55, 1, _f.x * 0.8, 0.2, _f.z * 0.8); bloodHit(hp.clone(), _f.clone(), false);
@@ -112,7 +113,7 @@ function currentSpread(w) {
   return s;
 }
 function fire() {
-  if (SURV.tgt || PRED.on || game.nukeEnd) return; /* holding the tablet / flying the missile */
+  if (SURV.tgt || PRED.on || game.nukeEnd || game.fin) return; /* holding the tablet / flying the missile */
   if (player.sprintOutT > 0) return; /* still bringing the gun up from a sprint */
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.launcher) return fireRocket(w, s); rumble(w.vkick > 1.5 ? 0.5 : 0.25, w.vkick > 1.5 ? 0.9 : 0.35, w.vkick > 1.5 ? 140 : 70);
   s.mag--; wst.consec++; wst.sinceShot = 0; game.shots++; if (player.protT > game.time) player.protT = 0; // firing ends spawn protection wstat(w.id).shots++;
