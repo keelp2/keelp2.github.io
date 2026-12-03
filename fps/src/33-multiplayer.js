@@ -429,7 +429,7 @@ function mpSpawnPointOld() {
   return best;
 }
 function mpRespawn() { if (game.potg && game.potg.killcam) endPotg(); game.killcamQ = null; ng.on = false; ng.cook = -1; ng.throwT = 0; applyPendingClass();
-  const C = cls(), [x, y, z] = mpSpawnPoint();
+  const TI = typeof fieldTacTake === 'function' ? fieldTacTake() : null; game.tacSpawn = !!TI; const C = cls(), [x, y, z] = TI || mpSpawnPoint();
   const HP0 = Math.round(C.hp * hpMul()); Object.assign(player, { maxHp: HP0, hp: HP0, regenCap: HP0, alive: true, stunT: 0, grenades: C.nades, tacticals: 2, shield: 0, shieldT: 0, stimT: 0, crouch: 0, prone: 0, proneOn: false, sliding: false, h: 1.75, onGround: false, stepSmooth: 0, pitch: 0, protT: game.time + 2.5, lastDmgT: 99 });
   player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.yaw = Math.atan2(x, z); // face the map centre
   try { const lo = loadoutIdx(); if (!(game.mode === 'botdm' && (BD.mode === 'gun' || BD.mode === 'inf')) && !mpGg() && !mpInf() && lo.some((v, i) => carry[i] !== v)) applyLoadoutMidRun(); } catch (e) {} /* a gun picked up off the ground is gone when you die: you respawn with your own loadout */

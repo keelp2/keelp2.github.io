@@ -115,7 +115,7 @@ function updateBotMatch(dt) {
   BD.matchT -= dt; infTick(); if (BD.matchT <= 0) return endBotMatch(BD.mode === 'inf' ? 'The survivors held out' : 'Time limit reached'); objTick(dt);
   for (let i = BD.respawn.length - 1; i >= 0; i--) { BD.respawn[i].t -= dt; if (BD.respawn[i].t <= 0 && !(BD.mode === 'hq' && hqHeld(BD.respawn[i].st.team))) { spawnBot(BD.respawn[i].st); BD.respawn.splice(i, 1); } }
   if (!player.alive && (BD.mode === 'sd' || BD.mode === 'gf')) game.deadT = (game.deadT || 0) + dt;
-  if (!player.alive && BD.mode !== 'sd' && BD.mode !== 'gf' && !(BD.mode === 'hq' && hqHeld(0) && MP.respawnT <= 0)) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0) { mpRespawn(); if (ggOn()) ggGive(BD.stats[0]); if (infOn() && BD.stats[0].team === 1) infArm(BD.stats[0]); const myT = BD.mode === 'inf' ? BD.stats[0].team : 0; const [x, y, z] = teamSpawn(myT); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); } }
+  if (!player.alive && BD.mode !== 'sd' && BD.mode !== 'gf' && !(BD.mode === 'hq' && hqHeld(0) && MP.respawnT <= 0)) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0) { mpRespawn(); if (ggOn()) ggGive(BD.stats[0]); if (infOn() && BD.stats[0].team === 1) infArm(BD.stats[0]); const myT = BD.mode === 'inf' ? BD.stats[0].team : 0; if (!game.tacSpawn) { const [x, y, z] = teamSpawn(myT); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); } } }
 }
 function endBotMatch(why) {
   if (game.outro || game.finalKC || (game.state !== 'play' && game.state !== 'paused')) return;
