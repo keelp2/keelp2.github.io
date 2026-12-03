@@ -17,7 +17,7 @@ function potgRecord(dt) {
     const rs = r.recState && r.recState(); a.push([id, rs ? rs.x : r.pos.x, rs ? rs.y : r.pos.y, rs ? rs.z : r.pos.z, (rs ? rs.yaw : r.yaw) + Math.PI, rs ? rs.pitch : r.pitch || 0, r.dead ? 0 : 1, r.weaponId || 'rifle', r.lastAd || 0, r.lastH ? clamp((1.75 - r.lastH) / 0.6, 0, 1) : 0, r.lastSl || 0]); }
   { const A = POTG.actors.me; (A.att || (A.att = {}))[WEAPONS[wst.cur].id] = Object.assign({}, settings.att[WEAPONS[wst.cur].id]); }
   for (const r of remoteList) if (r.att && r.weaponId) { const A = POTG.actors['r' + r.id]; if (A) (A.att || (A.att = {}))[r.weaponId] = r.att; }
-  const k = []; if (HELI.on) k.push(['h', HELI.pos.x, HELI.pos.y, HELI.pos.z, HELI.g.rotation.y]); for (const id in HELI.ghosts) { const G = HELI.ghosts[id].g; k.push(['h', G.position.x, G.position.y, G.position.z, G.rotation.y]); } if (PRED.on && !GS.on) k.push(['p', PRED.pos.x, PRED.pos.y, PRED.pos.z, PRED.yaw, PRED.pitch]);
+  const k = []; if (HELI.on) k.push(['h', HELI.pos.x, HELI.pos.y, HELI.pos.z, HELI.g.rotation.y]); for (const id in HELI.ghosts) { const G = HELI.ghosts[id].g; k.push(['h', G.position.x, G.position.y, G.position.z, G.rotation.y]); } if (PRED.on && !GS.on && !DR.on && PRED.pos) k.push(['p', PRED.pos.x, PRED.pos.y, PRED.pos.z, PRED.yaw, PRED.pitch]);
   POTG.frames.push(k.length ? { t: POTG.t, a, k } : { t: POTG.t, a });
 }
 const potgEvent = (type, o) => { if (POTG.on && !game.outro && game.state === 'play' && !game.potg) POTG.ev.push(Object.assign({ t: POTG.t, type }, o)); };
