@@ -128,6 +128,6 @@ function botStreak(e) { if (MP.active || game.mode !== 'botdm' || !e || e.dead |
     showHint('ENEMY UAV SPOTTED', '#ff6b5a'); let t = 30, a = Math.random() * 6.28, sweep = 0; const g = makeUAV(); g.scale.setScalar(1.6); scene.add(g);
     KSFX.push(function eUavTick(dt) { t -= dt; if (t <= 0 || game.state === 'menu' || !world) { scene.remove(g); return false; } const [x0, z0, x1, z1] = world.L.bounds, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, R = Math.max(40, Math.min(x1 - x0, z1 - z0) * 0.45); a -= dt * 14 / R;
       g.position.set(cx + Math.cos(a) * R, 92, cz + Math.sin(a) * R); g.rotation.set(0, Math.atan2(Math.sin(a), -Math.cos(a)), 0); g.rotateZ(-0.22); g.userData.prop.rotation.z += dt * 60; g.userData.lt.visible = (game.time % 1.2) < 0.12;
-      if ((sweep -= dt) <= 0) { sweep = 3; if (player.alive) for (const b of enemies) if (!b.dead && !isAlly(PLAYER_T, b) && !(b.visible && b.target) && Math.random() < 0.6) b.investigate = player.pos.clone(); } }); /* every sweep their side learns where you are */
+      if ((sweep -= dt) <= 0) { sweep = 3; if (player.alive && !hasPerk('ghost')) for (const b of enemies) if (!b.dead && !isAlly(PLAYER_T, b) && !(b.visible && b.target) && Math.random() < 0.6) b.investigate = player.pos.clone(); } }); /* every sweep their side learns where you are */
     return; }
   if (n === 6 && foe && player.alive) { const at = player.pos.clone().add(new V3(rand(-4, 4), 0, rand(-4, 4))); callAirstrike(at, 'air', e, null, new V3(Math.sin(rand(0, 6.28)), 0, Math.cos(rand(0, 6.28)))); } }
