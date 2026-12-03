@@ -444,3 +444,6 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 150. Clan tags (CoD) — set a short tag in the profile that shows in brackets in the kill feed, scoreboard and nameplates; bots carry squad tags too.
 - [ ] 151. Ziplines (MW2019/Warzone) — a couple of ziplines on the bigger maps: hold use to ride up/down, can shoot a pistol while riding, bots use them.
 - [ ] 152. Weapon level-up mid-match (MW2019) — a toast when your gun levels up during a match, with the unlocked attachment, and a weapon XP bar on the after-action screen.
+- [ ] 153. Blitz mode (MW3 2011) — teams score by running into the enemy's portal zone; the scorer is sent back to spawn and that portal closes for 10 s; first to 15.
+- [ ] 154. Sprays (MW2019/BO) — press a key to tag the wall in front of you with your chosen spray (a few CC0/drawn designs, picked in the profile); bots tag walls too.
+- [ ] 155. Accolades (MW2019/BO) — after the scoreboard, a strip of 3 accolade cards for you (Most Kills, Longest Streak, Headhunter, Marathon, Medic, Stationary…) earned from match stats, with a bit of XP each.
