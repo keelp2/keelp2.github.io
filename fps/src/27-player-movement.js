@@ -18,7 +18,7 @@ function ladderTick(P, fwd, dt) { /* CoD ladders: walk into one facing it to gra
   if (P.pos.y >= l.y1 - 0.05) { P.onLadder = null; P.mantle = { a: P.pos.clone(), b: new V3(l.x - l.nx * 0.85, l.y1 + 0.02, l.z - l.nz * 0.85), t: 0, dur: 0.4, peak: l.y1 + 0.35 }; }
   return true; }
 function updatePlayer(dt) {
-  try { perkTick(dt); } catch (e) {}
+  try { perkTick(dt); } catch (e) {} try { fieldTick(dt); } catch (e) {}
   const P = player; if (!(game.time < P._pkT)) { P._pkT = game.time + 0.5; const v = perksOf(); P.lightw = v.includes('light'); P.coldB = v.includes('cold'); P.qfix = v.includes('quick'); P.silentP = v.includes('silent'); }
   if (game.outro && P.alive) { P.vel.x *= 0.85; P.vel.z *= 0.85; P.sprinting = false; moveBody(P, dt); return; }
   if (!P.alive) { P.vel.x *= 0.9; P.vel.z *= 0.9; P.stepSmooth = 0; moveBody(P, dt); return; }
