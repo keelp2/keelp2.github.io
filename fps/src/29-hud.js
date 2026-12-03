@@ -24,7 +24,7 @@ const killLabel = () => game.ksKind ? game.ksKind : game.knifeKill ? 'THROWING K
 const wShort = id => { if (KS_FEED[id]) return id; const w = WEAPONS.find(x => x.id === id); return w ? w.short : id === 'nade' ? 'GRENADE' : ''; };
 function hitCap(w, head) { const W = typeof w === 'string' && WEAPONS.find(x => x.id === w); if (!W || W.melee || W.launcher) return 250; return Math.ceil(W.dmg * (W.pellets || 1) * (head ? (W.head || 2) * 1.2 : 1) * 1.1) + 1; }
 function killFeed(killer, kc, weapon, head, victim, vc, mine) {
-  potgEvent('kill', { k: killer, v: String(victim || '').replace(/\s+\+\d+$/, ''), h: !!head, w: weapon, kc, vc, vn: victim });
+  potgEvent('kill', { lowHp: mine && player.alive && player.hp < player.maxHp * 0.35 ? 1 : 0, k: killer, v: String(victim || '').replace(/\s+\+\d+$/, ''), h: !!head, w: weapon, kc, vc, vn: victim });
   feedLine(killer, kc, weapon, head, victim, vc, mine);
 }
 function feedLine(killer, kc, weapon, head, victim, vc, mine) {
@@ -35,6 +35,8 @@ function feedLine(killer, kc, weapon, head, victim, vc, mine) {
 const dmgDirs = [...document.querySelectorAll('#dirs div')].map(el => ({ el, t: 0, a: 0 })); let dmgI = 0;
 function addDmgDir(a) { const d = dmgDirs[dmgI]; dmgI = (dmgI + 1) % dmgDirs.length; d.a = a; d.t = 1.2; }
 const radarCtx = $('radar').getContext('2d');
+/* #178 CoD: unsuppressed fire puts a red dot where the shot came from (not where the shooter runs to) that fades over 2 s */
+function fireBlip(g, e, R, r, col, blip) { const a = e.fireAt || e.pos, age = game.time - e.lastFired; g.save(); g.globalAlpha = clamp(1.15 - age / 2, 0.15, 1); g.fillStyle = col; blip((a.x - player.pos.x) * R, (a.z - player.pos.z) * R, r); g.restore(); }
 function drawRadar() {
   const g = radarCtx, S = 170, R = hasPerk('beye') ? 1.5 : 2.2, BE = hasPerk('beye') && game.uavT > 0; /* #145 Birds-Eye: wider minimap, UAV shows facing */ g.clearRect(0, 0, S, S);
   g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 1, 0, 7); g.clip();
@@ -66,14 +68,14 @@ function drawRadar() {
     if (r.dead) continue; const dx = r.pos.x - player.pos.x, dz = r.pos.z - player.pos.z;
     if (isAlly(PLAYER_T, r)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; } /* online teammates are always on your radar, like CoD */
     if (game.auavT > 0 || BE) { auavArrow(g, dx * R, dz * R, r.yaw || 0); continue; }
-    if (game.time - r.lastFired < 2 || (settings.cls === 'wolf' && Math.hypot(dx, dz) < 20) || player.pulseT > 0 || game.uavT > 0) { g.fillStyle = '#ff5a4a'; blip(dx * R, dz * R, 3.5); }
+    if ((settings.cls === 'wolf' && Math.hypot(dx, dz) < 20) || player.pulseT > 0 || game.uavT > 0) { g.fillStyle = '#ff5a4a'; blip(dx * R, dz * R, 3.5); } else if (game.time - r.lastFired < 2) fireBlip(g, r, R, 3.5, "#ff5a4a", blip);
   }
   for (const e of enemies) {
     if (e.dead) continue; const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz);
     if (e.prop !== undefined && !isAlly(PLAYER_T, e)) { if (game.time - PH.lastW < 2) { g.fillStyle = '#ffcf6b'; blip(dx * R, dz * R, 3.5); } continue; } /* prop hunt: a prop only shows when it whistles */
     if (isAlly(PLAYER_T, e)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; }
     if (game.auavT > 0 || BE) { auavArrow(g, dx * R, dz * R, e.yaw || 0); continue; } /* advanced UAV: everyone, with where they face */
-    if (game.time - e.lastFired < 2 || (settings.cls === 'wolf' && d < 20) || player.pulseT > 0 || game.uavT > 0 || e.radarT > game.time) /* CoD rules: unsuppressed fire, heartbeat, or UAV (no free proximity / 'he is aiming at you' pings) */ { g.fillStyle = e.T.sniper ? '#ff3030' : '#ff5a4a'; blip(dx * R, dz * R, e.T.scale > 1.1 ? 4.5 : 3.2); }
+    if (game.time - e.lastFired < 2 && !((settings.cls === 'wolf' && d < 20) || player.pulseT > 0 || game.uavT > 0 || e.radarT > game.time)) fireBlip(g, e, R, e.T.scale > 1.1 ? 4.5 : 3.2, e.T.sniper ? "#ff3030" : "#ff5a4a", blip); else if ((settings.cls === 'wolf' && d < 20) || player.pulseT > 0 || game.uavT > 0 || e.radarT > game.time) /* CoD rules: unsuppressed fire, heartbeat, or UAV (no free proximity / 'he is aiming at you' pings) */ { g.fillStyle = e.T.sniper ? '#ff3030' : '#ff5a4a'; blip(dx * R, dz * R, e.T.scale > 1.1 ? 4.5 : 3.2); }
   }
   if (typeof decoyPips === 'function') decoyPips((x, z) => { g.fillStyle = '#ff5a4a'; blip((x - player.pos.x) * R, (z - player.pos.z) * R, 3.5); }); /* an enemy decoy's fake contacts */
   g.restore();

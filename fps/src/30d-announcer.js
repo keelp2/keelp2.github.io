@@ -16,7 +16,7 @@ function announce(line, key, gap = 2.2) { if (!settings.announcer || !line || !w
   if (now - ANN.last < gap && ANN.q.length < 2) { ANN.q.push(line); return; } annSay(line); }
 /* ---- recorded voice lines (VoiceBosch's SoundBiter packs, CC BY-SA 4.0 — audio/CREDITS.md): radio announcer, match calls and pain grunts ---- */
 const VO_FILES = ['r_air_support_inbound', 'r_artillery_strike_inbound', 'r_care_package_inbound', 'r_enemy_chopper_down', 'r_enemy_helicopter_inbound', 'r_enemy_on_the_move', 'r_enemy_uav_overhead', 'r_entering_hostile_territory', 'r_fire_at_will', 'r_good_work_soldier', 'r_hold_your_position', 'r_hostiles_inbound', 'r_mission_accomplished', 'r_objective_lost', 'r_objective_secured', 'r_secure_the_perimeter', 'r_tango_down', 'r_target_neutralized', 'r_were_losing_ground', 'r_were_under_attack',
-  ...Array.from({ length: 22 }, (_, i) => 'p_' + (i + 1))];
+  ...Array.from({ length: 22 }, (_, i) => 'p_' + (i + 1)), ...['reloading', 'need_reload', 'grenade', 'get_down', 'incoming', 'target_acquired', 'over_there', 'see_it', 'target_destroyed', 'flanking', 'been_hit', 'move', 'fire', 'charge', 'hurry', 'affirmative'].map(n => 'c_' + n)];
 const VO = { buf: {}, req: false };
 function voLoad() { if (VO.req || !sfx.ok()) return; VO.req = true; for (const n of VO_FILES) fetch('audio/vo/' + n + '.mp3?v=1').then(r => r.ok ? r.arrayBuffer() : null).then(a => a && sfx.ctx.decodeAudioData(a)).then(b => { if (b) VO.buf[n] = b; }).catch(() => {}); }
 function voPlay(n, o = {}) { voLoad(); const b = VO.buf[n]; if (!b || !sfx.ok()) return false; const c = sfx.ctx, src = c.createBufferSource(), g = c.createGain(); src.buffer = b; src.playbackRate.value = o.rate || 1; let node = src;
@@ -52,3 +52,9 @@ const VO_SHORT = ['p_15', 'p_16', 'p_7', 'p_9', 'p_11', 'p_13', 'p_2', 'p_14', '
     if (kind !== 'death') { if (now - (VO_PAINT.get(key) || 0) < 1600 || Math.random() < 0.45) return; VO_PAINT.set(key, now); if (VO_PAINT.size > 64) VO_PAINT.clear(); }
     const n = pick(VO_SHORT); if (VO.buf[n]) { const rate = clamp((o.pitch || 120) / 120, 0.88, 1.15) * (kind === 'death' ? 0.95 : 1); voPlay(n, { rate, vol: (o.vol === undefined ? 1 : o.vol) * (kind === 'death' ? 0.5 : 0.4), pos: o.self ? null : o.pos }); } return; }
   return _v(kind, o); }; }
+/* #177 bot callouts in a recorded human voice (Angus Macnaughton's trooper voice pack, CC BY 4.0 — audio/CREDITS.md), from where the bot is,
+   pitched a touch per bot so the squad isn't one man; returns false while the clips are still loading so the caller can fall back */
+const CALL_VO = { contact: ['target_acquired', 'over_there', 'see_it'], reload: ['reloading', 'need_reload', 'reloading'], nade: ['grenade', 'fire'], nadeWarn: ['get_down', 'incoming', 'grenade'],
+  kill: ['target_destroyed', 'affirmative'], hurt: ['been_hit'], flank: ['flanking'], move: ['move', 'hurry', 'charge'] };
+function calloutVO(kind, pos, pitch) { const L = CALL_VO[kind]; if (!L) return false; voLoad(); const n = 'c_' + L[Math.floor(Math.random() * L.length)]; if (!VO.buf[n]) return false;
+  const rate = clamp(0.93 + ((pitch || 120) - 100) / 400, 0.88, 1.08) * rand(0.98, 1.02); return !!voPlay(n, { pos, vol: 0.85, rate }); }

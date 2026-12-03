@@ -116,12 +116,14 @@
 30zw-silhouette.js
 30zx-charms.js
 30zy-bounty.js
+30zz-sd.js
 30zz-wrecord.js
 31-flow.js
 32-damage-numbers.js
 33-multiplayer.js
 34-menu-tabs-map-info-loading-screen.js
 35-play-of-the-game.js
+35a-replay-objs.js
 35b-podium.js
 36-menu-preview.js
 37-gamepad.js

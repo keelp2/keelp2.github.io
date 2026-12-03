@@ -192,7 +192,7 @@ function gunModelsLoad() { if (!window.BP_GLTF || gunModelsLoad.on) return; gunM
       if (fr && cy) { const fz = new THREE.Box3().setFromObject(fr).getCenter(new V3()).z, cz = new THREE.Box3().setFromObject(cy).getCenter(new V3()).z, dz = fz - cz; /* the model ships with the cylinder swung out: close it into the frame window */
         for (const n of ['REV_Cylinder', 'LOW_CHamberLock', 'LOW_CHamberRotate']) { const o = by(n); if (!o) continue; const wp = o.getWorldPosition(new V3()); wp.z += n === 'LOW_CHamberRotate' ? dz * 0.55 : dz; o.position.copy(o.parent.worldToLocal(wp)); } gl.scene.updateMatrixWorld(true); } }
     GUNMDL[k] = gl.scene;
-    try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) { console.warn('gun model rebuild', e); } }, undefined, e => console.warn('gun model failed', f, e)); }
+    try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); refreshCharGuns(); } catch (e) { console.warn('gun model rebuild', e); } }, undefined, e => console.warn('gun model failed', f, e)); }
 /* Sketchfab gun models (CC-BY, credited in models/guns/CREDITS.md): normalised once at load — barrel along z with the muzzle at -z, up = +y,
    length 1, bore at y = 0 — so buildGun can drop any of them over the procedural layout (which still supplies hands, sights and muzzle point). */
 const SFGUN = {}, SFGUN_IDS = ['smg', 'mp5', 'ump', 'vector', 'p90', 'mini', 'lmg', 'mg', 'rpk', 'shotgun', 'autoshotgun', 'slug', 'sniper', 'fifty', 'dmr', 'semi', 'scar', 'grau', 'burst', 'blackout', 'bullpup', 'krig', 'mpistol', 'rpg'];
@@ -230,9 +230,13 @@ function gunMatTreat(scene) { scene.traverse(o => { if (o.isMesh && o.material) 
     if (m.isMeshStandardMaterial && !m.transparent) { const hsl = {}; m.color.getHSL(hsl); const lum = m.map ? 0.3 : hsl.l, metalLike = (m.metalness || 0) > 0.3 || lum < 0.18;
       if (!m.normalMap) { m.normalMap = GTEX.nor; m.normalScale = new THREE.Vector2(0.14, 0.14); } if (metalLike) { m.metalness = Math.max(m.metalness || 0, 0.55); m.roughness = clamp(m.roughness !== undefined ? m.roughness : 0.5, 0.32, 0.6); if (!m.roughnessMap) m.roughnessMap = GTEX.rough; }
       if (!m.onBeforeCompile || m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile) gunWear(m, metalLike ? 0x9a9ea4 : 0x8a7a60, metalLike ? 0.55 : 0.35, metalLike ? 1 : 0); } } }); }
+/* #173 characters (bots, online players, your third-person body, menu models) built before a real gun model streamed in were stuck with
+   the procedural stand-in for the whole match: swap their guns for the real thing as soon as it arrives */
+function refreshCharGuns() { try { const list = [...(typeof enemies !== 'undefined' ? enemies : []), ...(typeof remoteList !== 'undefined' ? remoteList : [])]; if (typeof avatar !== 'undefined' && avatar) list.push(avatar);
+    for (const o of list) if (o && o.gunHolder && o.weaponId && !o.dead) { const id = o.weaponId; o.weaponId = null; try { setCharWeapon(o, id); } catch (e) { o.weaponId = id; } } } catch (e) {} }
 function sfGunsLoad() { if (!window.BP_GLTF || sfGunsLoad.on) return; sfGunsLoad.on = true; let pending = 0, t = null;
   for (const id of SFGUN_IDS) window.BP_GLTF.load('models/guns/sf/' + id + '.glb?v=1', gl => { try { gunMatTreat(gl.scene); SFGUN[id] = sfNormalise(gl.scene, id); } catch (e) { console.warn('sf gun', id, e); }
-    clearTimeout(t); t = setTimeout(() => { try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); } catch (e) {} }, 300); }, undefined, e => console.warn('sf gun failed', id, e)); }
+    clearTimeout(t); t = setTimeout(() => { try { if (typeof rebuildViewmodels === 'function' && vmModels && vmModels.length) rebuildViewmodels(); refreshCharGuns(); } catch (e) {} }, 300); }, undefined, e => console.warn('sf gun failed', id, e)); }
 addEventListener('bp-gltf', gunModelsLoad); setTimeout(gunModelsLoad, 0); addEventListener('bp-gltf', sfGunsLoad); setTimeout(sfGunsLoad, 0);
 // Build a weapon. Coordinates: x = forward along the bore (metres), y = up. Converted to three.js (-z forward).
 /* every AR-family rifle built to its own pattern, so no two look alike: handguard, stock, magazine, barrel length, sights */

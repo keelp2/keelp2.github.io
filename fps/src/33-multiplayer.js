@@ -206,7 +206,7 @@ function handleGame(d) {
       const a = arrV3(d.a), b = arrV3(d.b); if (!a || !b) break;
       spawnTracer(a, b, 0xffd27a, 750, 0.014); if (r) r.mflash = 0.06; nearMiss(a, b); { const dv = b.clone().sub(a), L = dv.length(); if (L > 0.1) { RAY_SEND = false; try { raycast(a, dv.divideScalar(L), L + 0.15, false, null, true); } finally { RAY_SEND = true; } } }
       const w = WEAPONS.find(x => x.id === d.w); const sp = spatial(a); sfx.gun(w ? w.snd : 'rifle', { dist: sp.dist, pan: sp.pan, pos: sp.pos, supp: !!d.s, occl: !los(camera.position.x, camera.position.y, camera.position.z, a.x, a.y, a.z) });
-      if (r && !d.s) r.lastFired = game.time; /* suppressed fire stays off the radar */
+      if (r && !d.s) { r.lastFired = game.time; r.fireAt = { x: r.pos.x, z: r.pos.z }; } /* suppressed fire stays off the radar */
       break;
     }
     case 'hit': d.dmg = Math.min(clamp(num(d.dmg), 0, 250), hitCap(d.w, !!d.head)); /* no gun can do more than its own max per hit */
@@ -367,7 +367,7 @@ class Remote {
     this.tag = makeNameTag(this.name, color, cleanClan(info.clan)); this.group.add(this.tag);
     this.group.visible = false; world.group.add(this.group);
   }
-  push(d) { this.ds = !!d.ds;
+  push(d) { this.ds = !!d.ds; this.jugg = !!d.jg;
     const p = arrV3(d.p); if (!p) return;
     const q = num(d.q, 0); if (q && q <= (this.lastQ || 0)) return; this.lastQ = q; // unordered channel + mesh/relay duplicates
     const now = performance.now();
@@ -513,7 +513,7 @@ function updateMP(dt) {
   MP.sendT -= dt;
   if (MP.sendT <= 0) {
     MP.sendT = 1 / 30;
-    netSend({ t: 'st', ds: player.silentP ? 1 : 0, p: v3a(player.pos), yaw: Math.round(player.yaw * 1000) / 1000, pt: Math.round(player.pitch * 100) / 100, h: Math.round(player.h * 100) / 100, alive: player.alive, w: WEAPONS[wst.cur].id, dn: player.downed ? 1 : 0, ad: Math.round(wst.ads * 10) / 10, sl: player.sliding ? 1 : 0, at: attCode(settings.att[WEAPONS[wst.cur].id]) });
+    netSend({ t: 'st', ds: player.silentP ? 1 : 0, p: v3a(player.pos), yaw: Math.round(player.yaw * 1000) / 1000, pt: Math.round(player.pitch * 100) / 100, h: Math.round(player.h * 100) / 100, alive: player.alive, w: WEAPONS[wst.cur].id, dn: player.downed ? 1 : 0, ad: Math.round(wst.ads * 10) / 10, sl: player.sliding ? 1 : 0, jg: player.jugg ? 1 : 0, at: attCode(settings.att[WEAPONS[wst.cur].id]) });
   }
   if (!player.alive) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0 && MP.mode !== 'surv' && MP.obj !== 'sd' && !(MP.obj === 'hq' && hqHeld(mpTeamOf(PLAYER_T)))) mpRespawn(); } /* S&D: one life per round */
   MP.matchT -= dt;

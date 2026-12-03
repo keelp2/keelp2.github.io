@@ -460,3 +460,15 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 166. NO INVISIBLE BARRIERS (player report, top priority) — sweep every map, esp. the new water maps: walk/shoot rays vs visible geometry, find colliders with nothing rendered (water edges, piers, shore), remove or match them.
 - [ ] 167. KILLSTREAKS ACTUALLY WORK (player request, top priority) — earn and call in every streak in a real match; verify each spawns, does damage/kills, scores to the owner, ends cleanly, and bots' streaks too.
 - [ ] 168. REPLAYS MATCH GAMEPLAY (player report, top priority) — kill cam, final kill cam and play of the game must show everything that was in the world: killstreak vehicles/drones (VTOL, swarm, gunship, chopper, heli, UAV, missiles, dogs, sentries, airstrikes) recorded and played back exactly as they looked live.
+- [ ] 169. FIRING IN A PILOTED KILLSTREAK MUST NOT FIRE YOUR GUN (player report) — predator/gunship/chopper/drones/cruise/Wheelson/VTOL controls swallow fire input; your weapon's ammo is untouched afterwards.
+- [ ] 170. JUGGERNAUT — looks like a Juggernaut (bulky armoured suit + helmet, GPMG) to everyone incl. bots/online/replays; Juggernaut kills don't count toward killstreaks (MW2019 rule: streak kills don't chain streaks).
+- [ ] 171. KILLSTREAK POWER RANKING — measure kills per streak vs bots, tune so cost order = power order (gunship/chopper/VTOL clearly strong, low tiers modest), nothing absurd; account for real players being harder than bots.
+- [ ] 172. END OF MATCH = PLAY OF THE GAME ONLY — drop the final killcam; a short beat after the match ends (result banner) before the POTG; CoD-style POTG selection (scored by multi-kills in a short window, objective plays, streak kills, clutch/last-alive, with bias toward the winning team), documented.
+- [ ] 173. BOT LOADOUTS — review how bots get class + weapon; no old boxy placeholder guns (shotgun etc.); every bot gun is the proper model, spread across classes like real players.
+- [ ] 174. PENETRATION RULES LIKE CoD — fabric/foliage/teammates are shoot-through, thin wood/sheet metal wallbangable with damage falloff, concrete/stone/thick metal stops rounds; symmetric visibility: if you can see them they can see and shoot you.
+- [ ] 175. SEARCH & DESTROY CLARITY — where the bomb is picked up (marker + HUD), a clear ATTACKING / DEFENDING banner every round and on the HUD.
+- [ ] 176. SMARTER BOTS PER MODE — objective play in every mode (S&D plant/defuse/hold, Dom capture/hold, HQ, CTF etc.), not just deathmatch hunting.
+- [ ] 177. VOICES SOUND HUMAN — replace the robotic synthesized callouts with natural voice lines (licensed CC0/CC-BY recordings) or much better processing.
+- [ ] 178. HEARING GUNSHOTS — directional audio good enough to locate shooters, plus CoD's red minimap ping for unsuppressed fire.
+- [ ] 179. SNIPING LIKE CoD — quickscope timing (ADS time, sway, centred shot once ADS completes), hit registration + hitmarker on every hit, one-shot rules (head/chest) as in CoD.
+

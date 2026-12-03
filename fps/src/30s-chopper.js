@@ -1,7 +1,7 @@
 // ---- CHOPPER GUNNER (MW2019, 10 kills): the gunship's little brother. A low helicopter circles tight over the map and you work its
 //      20 mm chin minigun from the thermal camera: a fast stream of small explosive rounds that overheats if you hold it down.
 //      Bots send missiles up at it like they do at the gunship (it rides on 30f-gunship's code with GS.chop set).
-KS_DEFS.chopper = { n: 10, name: 'CHOPPER GUNNER', desc: 'Work the 20 mm minigun of a helicopter circling low over the map: thermal view, rapid splash rounds that overheat, 30 s' };
+KS_DEFS.chopper = { n: 10, name: 'CHOPPER GUNNER', desc: 'Work the 20 mm minigun of a helicopter circling low over the map: thermal view, rapid splash rounds that overheat, 35 s' };
 KS_ORDER.splice(KS_ORDER.indexOf('heli') + 1, 0, 'chopper');
 KS_ICON.chopper = '<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="2" y="5" width="20" height="1.6" rx=".8"/><rect x="11.2" y="5.8" width="1.6" height="3"/><path d="M6 10h9a4 4 0 0 1 4 4v1H9l-3-2z"/><rect x="15" y="11.5" width="7" height="1.4"/><path d="M8 16h9l-1 2H9z"/><rect x="5" y="15" width="3" height="1" /></g></svg>';
 KS_FEED.chopper = 'CHOPPER GUNNER';

@@ -63,3 +63,5 @@ function charmPanel(right, sel, redraw) { if (sel.melee) return; const cb = docu
   for (const C of CHARMS) { const lk = !charmUnlocked(C), bt = document.createElement('button'); bt.className = (C.id === cur ? 'on' : '') + (lk ? ' locked' : ''); bt.textContent = C.name; if (lk) bt.title = `${Math.min(K, C.kills)}/${C.kills} career kills`;
     bt.onclick = () => { if (lk) { sfx.play('hit'); showMenuToast(`${C.name} charm: ${bt.title}`); return; } settings.charm = Object.assign({}, settings.charm, { [sel.id]: C.id }); saveSettings(); try { rebuildViewmodels(); } catch (e) {} redraw(); }; grp.appendChild(bt); }
   cb.appendChild(grp); right.appendChild(cb); }
+/* #169: watch for entering/leaving a piloted killstreak (or the shield turret / tablet) and lock the trigger until it is released */
+KSFX.push(function ksLockTick() { const piloting = !!(PRED.on || SURV.tgt || (typeof STU !== 'undefined' && STU.on)); if (piloting !== KSLOCK.was) { KSLOCK.on = true; KSLOCK.was = piloting; } if (!mouseL && !piloting) KSLOCK.on = false; });

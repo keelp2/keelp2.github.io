@@ -36,3 +36,10 @@ Recorded voice acting by **VoiceBosch** (SoundBiter SFX library), licensed **CC 
 |---|---|
 | `r_*.mp3` (radio announcer: UAV/chopper/care package/air support/objective lines…) | [RADIO SOLDIER - Video Game Announcer](https://opengameart.org/content/radio-soldier-video-game-announcer) |
 | `p_1…22.mp3` (pain / death grunts) | [DAMAGE SOUNDS (Male) - Audio Pack](https://opengameart.org/content/damage-sounds-male-audio-pack) |
+
+### Squad callouts (`audio/vo/c_*.mp3`)
+
+Bot callouts ("Reloading", "Grenade!", "Get down!", "Incoming", "Target acquired", "Over there", "There, do you see it?", "Target has been destroyed",
+"They're flanking us", "We've been hit!", "Move", "Fire!", "Charge!", "Hurry!", "Affirmative", "I need to reload") are from
+[Sci-Fi Trooper Voice Pack (54 lines)](https://opengameart.org/content/sci-fi-trooper-voice-pack-54-lines) by **Angus Macnaughton**, licensed **CC BY 4.0**.
+Trimmed, made mono, loudness-normalised and converted to MP3; nothing else was changed.

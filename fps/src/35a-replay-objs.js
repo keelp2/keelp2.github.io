@@ -1,0 +1,39 @@
+// ---- #168 REPLAYS SHOW EVERYTHING: anything put into the world mid-match (VTOL, swarm drones, gunship ghosts, attack helicopters, UAVs,
+//      care-package choppers and crates, dogs, sentries, shield turrets, Wheelson, bomb/HK drones, cruise missiles, vests, ammo boxes...)
+//      is tracked from the moment it is added to the scene. Every recorded replay frame stores each one's transform, and kill cams /
+//      final kill / play of the game draw a clone of the real model on that path, so replays look like the match did.
+//      Airstrike jets and bombs are left to the replay's own 'ks' event (it re-flies them with their explosions).
+const RO = { live: [], tpl: {}, nid: 0, mute: 0 };
+function roTrackable(o) { if (!o || o.isLight || o.isSprite || o.isPoints || o.isLine || o.isCamera || (o.userData && o.userData.noRec)) return false;
+  let mesh = false; o.traverse(q => { if (q.isMesh && !q.isSprite) mesh = true; }); return mesh; }
+{ const _add = scene.add; scene.add = function (...objs) {
+    if (!RO.mute && !game.potg && game.state === 'play' && !game.outro) for (const o of objs) { try { if (!o.userData._ro && roTrackable(o) && !enemies.some(e => e.group === o)) { o.userData._ro = 'o' + (RO.nid++); RO.live.push(o); } } catch (e) {} }
+    return _add.apply(this, objs); }; }
+{ const _f = flyover; flyover = function () { RO.mute++; try { return _f.apply(this, arguments); } finally { RO.mute--; } }; }
+{ const _d = dropBomb; dropBomb = function () { RO.mute++; try { return _d.apply(this, arguments); } finally { RO.mute--; } }; }
+function roClone(o) { try { let has = false; o.traverse(q => { if (q.isSkinnedMesh) has = true; }); const c = has && window.BP_SkeletonUtils ? window.BP_SkeletonUtils.clone(o) : o.clone(true); c.userData = { noRec: true }; return c; } catch (e) { return null; } }
+const roJugg = () => { const j = []; if (player.jugg) j.push('me'); for (const e of enemies) if (e.jugg && e._pid) j.push(e._pid); for (const r of remoteList) if (r.jugg) j.push('r' + r.id); return j; };
+const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+{ const _r = potgRecord; potgRecord = function (dt) { const n = POTG.frames.length; const res = _r.apply(this, arguments); if (POTG.frames.length === n) return res; { const j = roJugg(); if (j.length) POTG.frames[POTG.frames.length - 1].j = j; } if (!RO.live.length) return res;
+    const f = POTG.frames[POTG.frames.length - 1], out = [];
+    for (let i = RO.live.length - 1; i >= 0; i--) { const o = RO.live[i]; if (o.parent !== scene) { if (!o.userData._roGone) o.userData._roGone = POTG.t; if (POTG.t - o.userData._roGone > 1) RO.live.splice(i, 1); continue; } o.userData._roGone = 0;
+      const id = o.userData._ro; if (!RO.tpl[id]) { const c = roClone(o); if (!c) { RO.live.splice(i, 1); continue; } RO.tpl[id] = c; }
+      const p = o.position, q = o.quaternion; out.push([id, r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r3(o.scale.x), o.visible ? 1 : 0]); }
+    if (out.length) f.o = out; return res; }; }
+const _roQa = new THREE.Quaternion(), _roQb = new THREE.Quaternion();
+function roPlay(G) { const fr = G.fr || POTG.frames, i = G.fi || 0, f0 = fr[i], f1 = fr[i + 1] || f0; if (!f0) return; const k = clamp((G.t - f0.t) / Math.max(1e-3, f1.t - f0.t), 0, 1);
+  for (const id in G.ghosts || {}) { const ch = G.ghosts[id], jg = !!(f0.j && f0.j.includes(id)); if (jg && !ch.juggA && ch.group.visible) { ch.jugg = true; juggArmor(ch); } else if (!jg && ch.juggA) { ch.jugg = false; juggArmorOff(ch); } } /* #170 */
+  G.ro = G.ro || {}; const seen = {};
+  for (const a of f0.o || []) { const tp = RO.tpl[a[0]]; if (!tp) continue; let m = G.ro[a[0]]; if (!m) { m = G.ro[a[0]] = roClone(tp); if (!m) continue; scene.add(m); }
+    const b = (f1.o || []).find(x => x[0] === a[0]) || a, jump = Math.abs(b[1] - a[1]) + Math.abs(b[3] - a[3]) > 40; seen[a[0]] = 1;
+    m.position.set(lerp(a[1], jump ? a[1] : b[1], k), lerp(a[2], jump ? a[2] : b[2], k), lerp(a[3], jump ? a[3] : b[3], k)); _roQa.set(a[4], a[5], a[6], a[7]); _roQb.set(b[4], b[5], b[6], b[7]); m.quaternion.copy(_roQa).slerp(_roQb, jump ? 0 : k); m.scale.setScalar(a[8]); m.visible = !!a[9];
+    m.traverse(q => { if (/rotor|blade|prop/i.test(q.name || '')) q.rotation.y += 0.9; }); }
+  for (const id in G.ro) if (!seen[id]) G.ro[id].visible = false;
+  /* the live streaks of the present aren't in the past: hide them while the replay plays */
+  G.roHid = G.roHid || []; for (const o of RO.live) if (o.visible) { o.visible = false; G.roHid.push(o); } }
+{ const _u = updatePotg; updatePotg = function (dt) { const r = _u.apply(this, arguments); const G = game.potg; if (G) { try { roPlay(G); } catch (e) {} } return r; }; }
+{ const _e = endPotg; endPotg = function () { const G = game.potg; if (G) { try { for (const id in G.ro || {}) { const m = G.ro[id]; if (m.parent) m.parent.remove(m); } for (const o of G.roHid || []) o.visible = true; } catch (e) {} } return _e.apply(this, arguments); }; }
+{ const _pr = potgReset; potgReset = function () { RO.live.length = 0; RO.tpl = {}; return _pr.apply(this, arguments); }; }
+/* #172 POTG inputs: the result (winning side bias), objective plays (from the XP you get for them), and kills made on low health (clutch) */
+{ const _so = startOutro; startOutro = function (res) { game.potgRes = res; return _so.apply(this, arguments); }; }
+{ const _gx = gainXP; gainXP = function (n, why) { try { const w = String(why || ''); if (/PLANT|DEFUS|CAPTUR|RESCUE|SECURE|DELIVER|RETURN|HACK|UPLINK|POINT SCORED|EXTRACT/.test(w)) potgEvent('obj', { k: 'You', big: /PLANT|DEFUS|RESCUE/.test(w), why: w }); } catch (e) {} return _gx.apply(this, arguments); }; }

@@ -114,8 +114,10 @@ function currentSpread(w) {
   if (player.crouch > 0.5 && player.onGround && !player.sliding) s *= 0.75;
   return s * gasAim(); /* coughing in gas */
 }
+const KSLOCK = { on: false, was: false };
 function fire() {
   if (SURV.tgt || PRED.on || game.nukeEnd || game.fin) return; /* holding the tablet / flying the missile */
+  if (KSLOCK.on) { if (mouseL) return; KSLOCK.on = false; } /* #169 leaving a piloted streak: the trigger you were holding for it doesn't fire your gun — let go first */
   if (player.sprintOutT > 0) return; /* still bringing the gun up from a sprint */
   if (HB.on || HB.up > 0.3 || STIM.t > 0) return; /* the heartbeat sensor / stim is in your off hand */
   if (propOn() && (PH.me !== null || (PH.phase === 'hide' && PH.hide === 1))) { if (propMe() && game.time - (PH.lastC || -9) > 0.5) { PH.lastC = game.time; propClick(); } return; } /* prop hunt: props can't shoot; the click changes your prop */

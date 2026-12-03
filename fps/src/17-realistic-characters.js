@@ -308,7 +308,7 @@ function topHat(o) { /* a proper silk top hat, sat on the helmet and riding the 
 function setCharWeapon(o, id) {
   const ak = o.showAtt ? JSON.stringify(settings.att[id] || {}) : ''; if (o.weaponId === id && o.gunHolder && o.attKey === ak) return; o.attKey = ak;
   if (o.gunHolder) o.inner.remove(o.gunHolder);
-  const gm = buildGun(id, o.showAtt ? settings.att[id] || {} : {}, false); gm.g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  const gm = buildGun(id, o.showAtt ? settings.att[id] || {} : {}, false); gm.g.traverse(m => { if (m.isMesh) m.castShadow = true; }); o.gunReal = !!gm.model;
   const holder = new THREE.Group(); gm.g.rotation.y = Math.PI; holder.add(gm.g);
   const gp = gm.gripPt.position, s = o.rsign || 1;
   holder.position.set(0.12 * s, 1.24, o.troop ? 0.17 : 0.24); gm.g.position.set(gp.x, -gp.y, gp.z); // put the grip at the holder origin
