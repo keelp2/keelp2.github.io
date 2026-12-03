@@ -29,13 +29,22 @@ function weatherTheme(th) { const w = settings.weather || 'clear'; if (w === 'cl
       sunDir: [sd[0], 0.16, sd[2]], shadowSun: [sd[0], 0.22, sd[2]] }); }
   return t; }
 const RAIN = { on: false, mesh: null, snd: null, nextThunder: 0 };
+/* #196 rain that sounds like rain: thousands of single droplets (short decaying 'plips' of random pitch and loudness) over a soft low wash, built once into a seamless 6 s stereo loop. White noise alone reads as static. */
+function rainBuffer(c) { if (RAIN.buf && RAIN.buf.sampleRate === c.sampleRate) return RAIN.buf; const sr = c.sampleRate, L = sr * 6, X = (sr * 0.25) | 0, b = c.createBuffer(2, L, sr);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch), wash = new Float32Array(L + X); let br = 0, lp = 0;
+    for (let i = 0; i < L + X; i++) { const w = Math.random() * 2 - 1; br = (br + 0.02 * w) / 1.02; lp += (w - lp) * 0.12; wash[i] = br * 2.2 + lp * 0.35; }
+    for (let i = 0; i < L; i++) d[i] = i < X ? wash[i] * (i / X) + wash[L + i] * (1 - i / X) : wash[i];
+    for (let k = 0; k < 6 * 650; k++) { const t0 = (Math.random() * L) | 0, big = Math.random() < 0.06, f = (big ? 900 : 2200) + Math.random() * (big ? 1600 : 4800), dec = (big ? 0.004 : 0.0012) + Math.random() * 0.004, a = (0.03 + Math.random() * 0.12) * (big ? 2.2 : 1), n = Math.min((dec * 7 * sr) | 0, L), w = 2 * Math.PI * f / sr, ph = Math.random() * 6.28, fd = 1 - 0.3 * Math.random() / n;
+      let ff = w; for (let j = 0; j < n; j++) { d[(t0 + j) % L] += a * Math.sin(ph + ff * j) * Math.exp(-j / (dec * sr)); ff *= fd; } }
+    let pk = 0; for (let i = 0; i < L; i++) pk = Math.max(pk, Math.abs(d[i])); const s = 0.9 / (pk || 1); for (let i = 0; i < L; i++) d[i] *= s; }
+  return RAIN.buf = b; }
 function weatherStart() { weatherStop(); if ((settings.weather || 'clear') !== 'rain' || !world) return; RAIN.on = true;
   const N = settings.quality === 'low' ? 600 : 1500, pos = new Float32Array(N * 6); RAIN.v = new Float32Array(N);
   for (let i = 0; i < N; i++) { const x = rand(-22, 22), y = rand(-2, 18), z = rand(-22, 22); pos.set([x, y, z, x + 0.03, y - 0.55, z + 0.02], i * 6); RAIN.v[i] = rand(16, 22); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   RAIN.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xc8d4e0, transparent: true, opacity: 0.32, depthWrite: false, fog: true })); RAIN.mesh.frustumCulled = false; scene.add(RAIN.mesh);
   for (const o of [world.group]) o.traverse(m => { if (m.isMesh && m.material && m.material.isMeshStandardMaterial && !m.userData.wet) { m.userData.wet = true; m.material.roughness *= 0.55; m.material.envMapIntensity = (m.material.envMapIntensity || 1) * 1.5; } }); /* everything glistens */
-  try { if (sfx.ok()) { const c = sfx.ctx, n = c.createBufferSource(), bp = c.createBiquadFilter(), g2 = c.createGain(); n.buffer = sfx.nb; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.4; g2.gain.value = 0.07; n.connect(bp); bp.connect(g2); g2.connect(sfx.sfxBus || c.destination); n.start(); RAIN.snd = { n, g2 }; } } catch (e) {}
+  try { if (sfx.ok()) { const c = sfx.ctx, n = c.createBufferSource(), lp = c.createBiquadFilter(), g2 = c.createGain(); n.buffer = rainBuffer(c); n.loop = true; lp.type = 'lowpass'; lp.frequency.value = 6500; lp.Q.value = 0.5; g2.gain.setValueAtTime(0.0001, c.currentTime); g2.gain.linearRampToValueAtTime(0.03, c.currentTime + 2.5); n.connect(lp); lp.connect(g2); g2.connect(sfx.sfxBus || c.destination); n.start(); RAIN.snd = { n, g2 }; } } catch (e) {} /* #196 quiet bed under the fight, not a wall of static */
   RAIN.nextThunder = game.time + rand(8, 25); }
 function weatherStop() { RAIN.on = false; if (RAIN.mesh) { scene.remove(RAIN.mesh); RAIN.mesh.geometry.dispose(); RAIN.mesh = null; } if (RAIN.snd) { try { RAIN.snd.n.stop(); } catch (e) {} RAIN.snd = null; } }
 function weatherTick(dt) { if (!RAIN.on || !RAIN.mesh) return; const P = RAIN.mesh.geometry.attributes.position, a = P.array, cp = camera.position;

@@ -123,7 +123,7 @@ const GMAT = {
 /* #192 optic glass and finishes */
 const OPT = { clear: new THREE.MeshBasicMaterial({ color: 0x9fc8e0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }),
   amber: new THREE.MeshBasicMaterial({ color: 0xd8a050, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }),
-  coat: new THREE.MeshStandardMaterial({ color: 0x0c1a24, metalness: 0.95, roughness: 0.06, transparent: true, opacity: 0.92, emissive: 0x081a30, emissiveIntensity: 0.6 }),
+  coat: new THREE.MeshStandardMaterial({ color: 0x0c1a24, metalness: 0.95, roughness: 0.06, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0x081a30, emissiveIntensity: 0.35 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x06090c, metalness: 0.8, roughness: 0.1 }), germ: new THREE.MeshStandardMaterial({ color: 0x24202a, metalness: 1, roughness: 0.04, emissive: 0x1a0c22, emissiveIntensity: 0.5 }),
   fibre: new THREE.MeshBasicMaterial({ color: 0xff3a1a }), cera: GM(0x2a2b2a, 0.0, 0.78) };
 const KNURL = {}; function knurlGeo(r, h) { const k = r.toFixed(4) + h.toFixed(4); if (KNURL[k]) return KNURL[k]; const n = Math.max(24, Math.round(r * 2600)), geo = new THREE.CylinderGeometry(r, r, h, n, 1);
@@ -373,7 +373,7 @@ function buildGun(id, att = {}, withHands = true) {
       clamp(cx - 0.024, cx + 0.02, ry, ry + 0.011, 0.025);
       prism([[-0.0105, ry + 0.011], [0.0105, ry + 0.011], [0.0125, y - 0.012], [-0.0125, y - 0.012]], cx - 0.022, cx + 0.018, M.black); /* riser web */
       LZ([[0.0146, -0.024], [0.0168, -0.024], [0.0178, -0.021], [0.0178, 0.018], [0.0186, 0.021], [0.0192, 0.029], [0.0168, 0.03], [0.0158, 0.027], [0.0146, 0.026], [0.0146, -0.024]].map(([r, x]) => [r, x + cx]), M.black, y);
-      prism([[-0.0105, y - 0.004], [0.0105, y - 0.004], [0.0105, y + 0.0215], [-0.0105, y + 0.0215]], cx - 0.012, cx + 0.008, M.black); /* turret housing block */
+      prism([[-0.0105, y + 0.0138], [0.0105, y + 0.0138], [0.0105, y + 0.0215], [-0.0105, y + 0.0215]], cx - 0.012, cx + 0.008, M.black); /* turret housing block: sits on top of the tube, never across the sight line (#197) */
       KN(0.0072, 0.0065, M.black, cx - 0.002, y + 0.025, 0); KN(0.0072, 0.0065, M.black, cx - 0.002, y, 0.0215, 'x'); KN(0.0092, 0.009, M.black, cx - 0.002, y, -0.022, 'x');
       CY(0.0022, 0.001, M.steel, cx - 0.002, y + 0.0285, 0, null, 10); /* coin slot */
       glass(0.0152, cx + 0.0268, y, OPT.amber); glass(0.0146, cx - 0.0235, y, OPT.clear);
@@ -392,12 +392,12 @@ function buildGun(id, att = {}, withHands = true) {
       clamp(cx - 0.04, cx + 0.035, ry, ry + 0.01, 0.028);
       prism([[-0.012, ry + 0.01], [0.012, ry + 0.01], [0.0135, y - 0.012], [-0.0135, y - 0.012]], cx - 0.04, cx + 0.035, M.black);
       for (const sd of [-1, 1]) { CY(0.006, 0.006, M.black, cx - 0.022 + (sd + 1) * 0.022, ry + 0.005, -0.017, 'x', 8); }
-      prism(oct(0.0168, 0.0175, 0.006), cx - 0.05, cx + 0.04, M.black, g, y); /* housing */
-      LZ([[0.0168, -0.096], [0.0192, -0.095], [0.0196, -0.088], [0.0185, -0.07], [0.0148, -0.06], [0.0148, -0.045], [0, -0.045]].map(([r, x]) => [r, x + cx]), M.black, y); /* ocular bell */
-      LZ([[0, 0.03], [0.0148, 0.03], [0.0148, 0.045], [0.0198, 0.07], [0.0205, 0.097], [0.0195, 0.101], [0.0172, 0.101], [0.0172, 0.096]].map(([r, x]) => [r, x + cx]), M.black, y); /* objective bell */
+      prismH(oct(0.0168, 0.0175, 0.006), Array.from({ length: 20 }, (_, i) => [Math.cos(-i / 20 * Math.PI * 2) * 0.0145, Math.sin(-i / 20 * Math.PI * 2) * 0.0145]), cx - 0.05, cx + 0.04, M.black, y); /* housing, bored through so you can see down it (#197) */
+      LZ([[0.0168, -0.096], [0.0192, -0.095], [0.0196, -0.088], [0.0185, -0.07], [0.0148, -0.06], [0.0148, -0.045], [0.0145, -0.045]].map(([r, x]) => [r, x + cx]), M.black, y); /* ocular bell (open) */
+      LZ([[0.0145, 0.03], [0.0148, 0.03], [0.0148, 0.045], [0.0198, 0.07], [0.0205, 0.097], [0.0195, 0.101], [0.0172, 0.101], [0.0172, 0.096]].map(([r, x]) => [r, x + cx]), M.black, y); /* objective bell */
       KN(0.0068, 0.006, M.black, cx - 0.005, y + 0.02, 0); KN(0.0068, 0.006, M.black, cx - 0.005, y, 0.0198, 'x');
       CY(0.0027, 0.075, M.black, cx + 0.005, y + 0.0195, 0, 'z', 10); CY(0.0022, 0.07, OPT.fibre, cx + 0.005, y + 0.0205, 0, 'z', 10); /* fibre optic */
-      glass(0.0172, cx + 0.098, y, OPT.coat); glass(0.0168, cx - 0.094, y, OPT.dark); /* ocular glass under the live lens */
+      glass(0.0172, cx + 0.098, y, OPT.coat); glass(0.0168, cx - 0.094, y, OPT.clear); /* ocular glass under the live lens */
       const e = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipLensMat())); e.position.set(0, y, -(cx - 0.0962)); e.renderOrder = 2; const rt = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipReticleMat())); rt.position.set(0, y, -(cx - 0.0966)); rt.renderOrder = 3; parts.pip = [e, rt]; parts.pipEye = cx - 0.0962; e.visible = rt.visible = false; /* the eyepiece: live magnified picture-in-picture */
       return y; }
     if (kind === 'scope' || kind === 'thermal') { const y = ry + 0.042;
@@ -409,11 +409,11 @@ function buildGun(id, att = {}, withHands = true) {
         for (const i of [0, 1, 2]) X(cx - 0.05 + i * 0.016, cx - 0.04 + i * 0.016, y + 0.02, y + 0.023, 0.01, M.poly); KN(0.008, 0.01, M.black, cx - 0.02, y, -0.024, 'x'); CY(0.0035, 0.002, OPT.fibre, cx - 0.06, y + 0.0205, 0.012, null, 10);
         glass(0.02, cx + 0.108, y, OPT.germ); return y; }
       /* rifle scope: ocular with diopter ring, power ring, 30 mm tube, saddle and three turrets, objective bell and sunshade */
-      LZ([[0, -0.118], [0.0185, -0.118], [0.0215, -0.116], [0.0218, -0.1], [0.0205, -0.095], [0.0185, -0.09], [0.0172, -0.08], [0.0172, -0.062], [0.016, -0.058], [0.016, 0.065], [0.0185, 0.07], [0.0262, 0.098], [0.0268, 0.104], [0.0262, 0.106], [0.0262, 0.13], [0.0268, 0.132], [0.0244, 0.132], [0.0236, 0.122]].map(([r, x]) => [r, x + cx]), M.black, y);
+      LZ([[0.017, -0.118], [0.0185, -0.118], [0.0215, -0.116], [0.0218, -0.1], [0.0205, -0.095], [0.0185, -0.09], [0.0172, -0.08], [0.0172, -0.062], [0.016, -0.058], [0.016, 0.065], [0.0185, 0.07], [0.0262, 0.098], [0.0268, 0.104], [0.0262, 0.106], [0.0262, 0.13], [0.0268, 0.132], [0.0244, 0.132], [0.0236, 0.122]].map(([r, x]) => [r, x + cx]), M.black, y);
       KN(0.0222, 0.012, M.black, cx - 0.108, y, 0, 'z'); KN(0.0178, 0.014, M.black, cx - 0.072, y, 0, 'z'); X(cx - 0.072, cx - 0.064, y + 0.017, y + 0.021, 0.004, M.black); /* diopter, power ring + throw lever */
       prism(RR(0.036, 0.036, 0.009, y), cx - 0.02, cx + 0.02, M.black); /* turret saddle */
       KN(0.0115, 0.018, M.black, cx, y + 0.026, 0); CY(0.0118, 0.002, M.steel, cx, y + 0.0355, 0, null, 24); KN(0.0105, 0.015, M.black, cx, y, 0.0255, 'x'); KN(0.0125, 0.012, M.black, cx, y, -0.025, 'x');
-      glass(0.0236, cx + 0.123, y, OPT.coat); glass(0.0185, cx - 0.117, y, OPT.dark); return y; }
+      glass(0.0236, cx + 0.123, y, OPT.coat); glass(0.0185, cx - 0.117, y, OPT.clear); return y; }
     return 0;
   };
   const muzzle = (kind, ...a) => { if (kind) keepD++; try { return muzzleRaw(kind, ...a); } finally { if (kind) keepD--; } };

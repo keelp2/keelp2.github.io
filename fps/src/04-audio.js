@@ -316,7 +316,7 @@ const ambience = { t: 2,
   },
   startWind() { // soft, slowly breathing wind bed under the battle (stops with the match)
     const c = sfx.ctx, n = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain(), W = SAMPLES.amb_wind; n.buffer = W ? W[0] : sfx.nb; n.loop = true;
-    if (W) { g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.linearRampToValueAtTime(0.35, c.currentTime + 3); n.connect(g); g.connect(sfx.sfxBus); n.start(); this.wind = { n, lfo: { stop() {} }, g }; return; }
+    if (W) { g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.linearRampToValueAtTime(0.2, c.currentTime + 3); n.connect(g); g.connect(sfx.sfxBus); n.start(); this.wind = { n, lfo: { stop() {} }, g }; return; }
     lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 0.5; lfo.frequency.value = 0.07; lg.gain.value = 220; lfo.connect(lg); lg.connect(lp.frequency);
     g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.linearRampToValueAtTime(0.07, c.currentTime + 3); n.connect(lp); lp.connect(g); g.connect(sfx.sfxBus); n.start(); lfo.start(); this.wind = { n, lfo, g };
   },

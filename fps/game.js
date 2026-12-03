@@ -641,7 +641,7 @@ const ambience = { t: 2,
   },
   startWind() { // soft, slowly breathing wind bed under the battle (stops with the match)
     const c = sfx.ctx, n = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain(), W = SAMPLES.amb_wind; n.buffer = W ? W[0] : sfx.nb; n.loop = true;
-    if (W) { g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.linearRampToValueAtTime(0.35, c.currentTime + 3); n.connect(g); g.connect(sfx.sfxBus); n.start(); this.wind = { n, lfo: { stop() {} }, g }; return; }
+    if (W) { g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.linearRampToValueAtTime(0.2, c.currentTime + 3); n.connect(g); g.connect(sfx.sfxBus); n.start(); this.wind = { n, lfo: { stop() {} }, g }; return; }
     lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 0.5; lfo.frequency.value = 0.07; lg.gain.value = 220; lfo.connect(lg); lg.connect(lp.frequency);
     g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.linearRampToValueAtTime(0.07, c.currentTime + 3); n.connect(lp); lp.connect(g); g.connect(sfx.sfxBus); n.start(); lfo.start(); this.wind = { n, lfo, g };
   },
@@ -3719,13 +3719,22 @@ function weatherTheme(th) { const w = settings.weather || 'clear'; if (w === 'cl
       sunDir: [sd[0], 0.16, sd[2]], shadowSun: [sd[0], 0.22, sd[2]] }); }
   return t; }
 const RAIN = { on: false, mesh: null, snd: null, nextThunder: 0 };
+/* #196 rain that sounds like rain: thousands of single droplets (short decaying 'plips' of random pitch and loudness) over a soft low wash, built once into a seamless 6 s stereo loop. White noise alone reads as static. */
+function rainBuffer(c) { if (RAIN.buf && RAIN.buf.sampleRate === c.sampleRate) return RAIN.buf; const sr = c.sampleRate, L = sr * 6, X = (sr * 0.25) | 0, b = c.createBuffer(2, L, sr);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch), wash = new Float32Array(L + X); let br = 0, lp = 0;
+    for (let i = 0; i < L + X; i++) { const w = Math.random() * 2 - 1; br = (br + 0.02 * w) / 1.02; lp += (w - lp) * 0.12; wash[i] = br * 2.2 + lp * 0.35; }
+    for (let i = 0; i < L; i++) d[i] = i < X ? wash[i] * (i / X) + wash[L + i] * (1 - i / X) : wash[i];
+    for (let k = 0; k < 6 * 650; k++) { const t0 = (Math.random() * L) | 0, big = Math.random() < 0.06, f = (big ? 900 : 2200) + Math.random() * (big ? 1600 : 4800), dec = (big ? 0.004 : 0.0012) + Math.random() * 0.004, a = (0.03 + Math.random() * 0.12) * (big ? 2.2 : 1), n = Math.min((dec * 7 * sr) | 0, L), w = 2 * Math.PI * f / sr, ph = Math.random() * 6.28, fd = 1 - 0.3 * Math.random() / n;
+      let ff = w; for (let j = 0; j < n; j++) { d[(t0 + j) % L] += a * Math.sin(ph + ff * j) * Math.exp(-j / (dec * sr)); ff *= fd; } }
+    let pk = 0; for (let i = 0; i < L; i++) pk = Math.max(pk, Math.abs(d[i])); const s = 0.9 / (pk || 1); for (let i = 0; i < L; i++) d[i] *= s; }
+  return RAIN.buf = b; }
 function weatherStart() { weatherStop(); if ((settings.weather || 'clear') !== 'rain' || !world) return; RAIN.on = true;
   const N = settings.quality === 'low' ? 600 : 1500, pos = new Float32Array(N * 6); RAIN.v = new Float32Array(N);
   for (let i = 0; i < N; i++) { const x = rand(-22, 22), y = rand(-2, 18), z = rand(-22, 22); pos.set([x, y, z, x + 0.03, y - 0.55, z + 0.02], i * 6); RAIN.v[i] = rand(16, 22); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   RAIN.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xc8d4e0, transparent: true, opacity: 0.32, depthWrite: false, fog: true })); RAIN.mesh.frustumCulled = false; scene.add(RAIN.mesh);
   for (const o of [world.group]) o.traverse(m => { if (m.isMesh && m.material && m.material.isMeshStandardMaterial && !m.userData.wet) { m.userData.wet = true; m.material.roughness *= 0.55; m.material.envMapIntensity = (m.material.envMapIntensity || 1) * 1.5; } }); /* everything glistens */
-  try { if (sfx.ok()) { const c = sfx.ctx, n = c.createBufferSource(), bp = c.createBiquadFilter(), g2 = c.createGain(); n.buffer = sfx.nb; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.4; g2.gain.value = 0.07; n.connect(bp); bp.connect(g2); g2.connect(sfx.sfxBus || c.destination); n.start(); RAIN.snd = { n, g2 }; } } catch (e) {}
+  try { if (sfx.ok()) { const c = sfx.ctx, n = c.createBufferSource(), lp = c.createBiquadFilter(), g2 = c.createGain(); n.buffer = rainBuffer(c); n.loop = true; lp.type = 'lowpass'; lp.frequency.value = 6500; lp.Q.value = 0.5; g2.gain.setValueAtTime(0.0001, c.currentTime); g2.gain.linearRampToValueAtTime(0.03, c.currentTime + 2.5); n.connect(lp); lp.connect(g2); g2.connect(sfx.sfxBus || c.destination); n.start(); RAIN.snd = { n, g2 }; } } catch (e) {} /* #196 quiet bed under the fight, not a wall of static */
   RAIN.nextThunder = game.time + rand(8, 25); }
 function weatherStop() { RAIN.on = false; if (RAIN.mesh) { scene.remove(RAIN.mesh); RAIN.mesh.geometry.dispose(); RAIN.mesh = null; } if (RAIN.snd) { try { RAIN.snd.n.stop(); } catch (e) {} RAIN.snd = null; } }
 function weatherTick(dt) { if (!RAIN.on || !RAIN.mesh) return; const P = RAIN.mesh.geometry.attributes.position, a = P.array, cp = camera.position;
@@ -3780,7 +3789,7 @@ function sandTick(dt) { if (!SAND.pts) return; const a = SAND.pts.geometry.attri
   for (let i = 0, n = SAND.v.length; i < n; i++) { const k = i * 3, s = SAND.v[i] * dt * (0.6 + gust); a[k] += d.x * s; a[k + 2] += d.z * s; a[k + 1] += Math.sin(SAND.t * 3 + i) * dt * 0.6;
     if (a[k] > 24 || a[k + 2] > 24) { a[k] = -24 + rand(0, 4); a[k + 2] = rand(-24, 24); a[k + 1] = rand(-1, 9); if (Math.random() < 0.5) { a[k] = rand(-24, 24); a[k + 2] = -24; } } }
   SAND.pts.geometry.attributes.position.needsUpdate = true; if (scene.fog) { scene.fog.far = SAND.f0 * (1.25 - gust * 0.5); scene.fog.near = 1.5; }
-  if (ambience.wind && ambience.wind.g && sfx.ok()) ambience.wind.g.gain.setTargetAtTime(0.35 + gust * 0.8, sfx.ctx.currentTime, 0.5); }
+  if (ambience.wind && ambience.wind.g && sfx.ok()) ambience.wind.g.gain.setTargetAtTime(0.13 + gust * 0.22, sfx.ctx.currentTime, 0.8); }
 // ============================================================ BARRELS / PICKUPS
 // ---------------------------------------------------------------- WINDOWS: clear / frosted glass (shatters), boards (splinter), shutters, already-broken
 let panes = []; const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _ps = new V3(), _pp = new V3(), ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -6642,7 +6651,7 @@ const GMAT = {
 /* #192 optic glass and finishes */
 const OPT = { clear: new THREE.MeshBasicMaterial({ color: 0x9fc8e0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }),
   amber: new THREE.MeshBasicMaterial({ color: 0xd8a050, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }),
-  coat: new THREE.MeshStandardMaterial({ color: 0x0c1a24, metalness: 0.95, roughness: 0.06, transparent: true, opacity: 0.92, emissive: 0x081a30, emissiveIntensity: 0.6 }),
+  coat: new THREE.MeshStandardMaterial({ color: 0x0c1a24, metalness: 0.95, roughness: 0.06, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0x081a30, emissiveIntensity: 0.35 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x06090c, metalness: 0.8, roughness: 0.1 }), germ: new THREE.MeshStandardMaterial({ color: 0x24202a, metalness: 1, roughness: 0.04, emissive: 0x1a0c22, emissiveIntensity: 0.5 }),
   fibre: new THREE.MeshBasicMaterial({ color: 0xff3a1a }), cera: GM(0x2a2b2a, 0.0, 0.78) };
 const KNURL = {}; function knurlGeo(r, h) { const k = r.toFixed(4) + h.toFixed(4); if (KNURL[k]) return KNURL[k]; const n = Math.max(24, Math.round(r * 2600)), geo = new THREE.CylinderGeometry(r, r, h, n, 1);
@@ -6892,7 +6901,7 @@ function buildGun(id, att = {}, withHands = true) {
       clamp(cx - 0.024, cx + 0.02, ry, ry + 0.011, 0.025);
       prism([[-0.0105, ry + 0.011], [0.0105, ry + 0.011], [0.0125, y - 0.012], [-0.0125, y - 0.012]], cx - 0.022, cx + 0.018, M.black); /* riser web */
       LZ([[0.0146, -0.024], [0.0168, -0.024], [0.0178, -0.021], [0.0178, 0.018], [0.0186, 0.021], [0.0192, 0.029], [0.0168, 0.03], [0.0158, 0.027], [0.0146, 0.026], [0.0146, -0.024]].map(([r, x]) => [r, x + cx]), M.black, y);
-      prism([[-0.0105, y - 0.004], [0.0105, y - 0.004], [0.0105, y + 0.0215], [-0.0105, y + 0.0215]], cx - 0.012, cx + 0.008, M.black); /* turret housing block */
+      prism([[-0.0105, y + 0.0138], [0.0105, y + 0.0138], [0.0105, y + 0.0215], [-0.0105, y + 0.0215]], cx - 0.012, cx + 0.008, M.black); /* turret housing block: sits on top of the tube, never across the sight line (#197) */
       KN(0.0072, 0.0065, M.black, cx - 0.002, y + 0.025, 0); KN(0.0072, 0.0065, M.black, cx - 0.002, y, 0.0215, 'x'); KN(0.0092, 0.009, M.black, cx - 0.002, y, -0.022, 'x');
       CY(0.0022, 0.001, M.steel, cx - 0.002, y + 0.0285, 0, null, 10); /* coin slot */
       glass(0.0152, cx + 0.0268, y, OPT.amber); glass(0.0146, cx - 0.0235, y, OPT.clear);
@@ -6911,12 +6920,12 @@ function buildGun(id, att = {}, withHands = true) {
       clamp(cx - 0.04, cx + 0.035, ry, ry + 0.01, 0.028);
       prism([[-0.012, ry + 0.01], [0.012, ry + 0.01], [0.0135, y - 0.012], [-0.0135, y - 0.012]], cx - 0.04, cx + 0.035, M.black);
       for (const sd of [-1, 1]) { CY(0.006, 0.006, M.black, cx - 0.022 + (sd + 1) * 0.022, ry + 0.005, -0.017, 'x', 8); }
-      prism(oct(0.0168, 0.0175, 0.006), cx - 0.05, cx + 0.04, M.black, g, y); /* housing */
-      LZ([[0.0168, -0.096], [0.0192, -0.095], [0.0196, -0.088], [0.0185, -0.07], [0.0148, -0.06], [0.0148, -0.045], [0, -0.045]].map(([r, x]) => [r, x + cx]), M.black, y); /* ocular bell */
-      LZ([[0, 0.03], [0.0148, 0.03], [0.0148, 0.045], [0.0198, 0.07], [0.0205, 0.097], [0.0195, 0.101], [0.0172, 0.101], [0.0172, 0.096]].map(([r, x]) => [r, x + cx]), M.black, y); /* objective bell */
+      prismH(oct(0.0168, 0.0175, 0.006), Array.from({ length: 20 }, (_, i) => [Math.cos(-i / 20 * Math.PI * 2) * 0.0145, Math.sin(-i / 20 * Math.PI * 2) * 0.0145]), cx - 0.05, cx + 0.04, M.black, y); /* housing, bored through so you can see down it (#197) */
+      LZ([[0.0168, -0.096], [0.0192, -0.095], [0.0196, -0.088], [0.0185, -0.07], [0.0148, -0.06], [0.0148, -0.045], [0.0145, -0.045]].map(([r, x]) => [r, x + cx]), M.black, y); /* ocular bell (open) */
+      LZ([[0.0145, 0.03], [0.0148, 0.03], [0.0148, 0.045], [0.0198, 0.07], [0.0205, 0.097], [0.0195, 0.101], [0.0172, 0.101], [0.0172, 0.096]].map(([r, x]) => [r, x + cx]), M.black, y); /* objective bell */
       KN(0.0068, 0.006, M.black, cx - 0.005, y + 0.02, 0); KN(0.0068, 0.006, M.black, cx - 0.005, y, 0.0198, 'x');
       CY(0.0027, 0.075, M.black, cx + 0.005, y + 0.0195, 0, 'z', 10); CY(0.0022, 0.07, OPT.fibre, cx + 0.005, y + 0.0205, 0, 'z', 10); /* fibre optic */
-      glass(0.0172, cx + 0.098, y, OPT.coat); glass(0.0168, cx - 0.094, y, OPT.dark); /* ocular glass under the live lens */
+      glass(0.0172, cx + 0.098, y, OPT.coat); glass(0.0168, cx - 0.094, y, OPT.clear); /* ocular glass under the live lens */
       const e = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipLensMat())); e.position.set(0, y, -(cx - 0.0962)); e.renderOrder = 2; const rt = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipReticleMat())); rt.position.set(0, y, -(cx - 0.0966)); rt.renderOrder = 3; parts.pip = [e, rt]; parts.pipEye = cx - 0.0962; e.visible = rt.visible = false; /* the eyepiece: live magnified picture-in-picture */
       return y; }
     if (kind === 'scope' || kind === 'thermal') { const y = ry + 0.042;
@@ -6928,11 +6937,11 @@ function buildGun(id, att = {}, withHands = true) {
         for (const i of [0, 1, 2]) X(cx - 0.05 + i * 0.016, cx - 0.04 + i * 0.016, y + 0.02, y + 0.023, 0.01, M.poly); KN(0.008, 0.01, M.black, cx - 0.02, y, -0.024, 'x'); CY(0.0035, 0.002, OPT.fibre, cx - 0.06, y + 0.0205, 0.012, null, 10);
         glass(0.02, cx + 0.108, y, OPT.germ); return y; }
       /* rifle scope: ocular with diopter ring, power ring, 30 mm tube, saddle and three turrets, objective bell and sunshade */
-      LZ([[0, -0.118], [0.0185, -0.118], [0.0215, -0.116], [0.0218, -0.1], [0.0205, -0.095], [0.0185, -0.09], [0.0172, -0.08], [0.0172, -0.062], [0.016, -0.058], [0.016, 0.065], [0.0185, 0.07], [0.0262, 0.098], [0.0268, 0.104], [0.0262, 0.106], [0.0262, 0.13], [0.0268, 0.132], [0.0244, 0.132], [0.0236, 0.122]].map(([r, x]) => [r, x + cx]), M.black, y);
+      LZ([[0.017, -0.118], [0.0185, -0.118], [0.0215, -0.116], [0.0218, -0.1], [0.0205, -0.095], [0.0185, -0.09], [0.0172, -0.08], [0.0172, -0.062], [0.016, -0.058], [0.016, 0.065], [0.0185, 0.07], [0.0262, 0.098], [0.0268, 0.104], [0.0262, 0.106], [0.0262, 0.13], [0.0268, 0.132], [0.0244, 0.132], [0.0236, 0.122]].map(([r, x]) => [r, x + cx]), M.black, y);
       KN(0.0222, 0.012, M.black, cx - 0.108, y, 0, 'z'); KN(0.0178, 0.014, M.black, cx - 0.072, y, 0, 'z'); X(cx - 0.072, cx - 0.064, y + 0.017, y + 0.021, 0.004, M.black); /* diopter, power ring + throw lever */
       prism(RR(0.036, 0.036, 0.009, y), cx - 0.02, cx + 0.02, M.black); /* turret saddle */
       KN(0.0115, 0.018, M.black, cx, y + 0.026, 0); CY(0.0118, 0.002, M.steel, cx, y + 0.0355, 0, null, 24); KN(0.0105, 0.015, M.black, cx, y, 0.0255, 'x'); KN(0.0125, 0.012, M.black, cx, y, -0.025, 'x');
-      glass(0.0236, cx + 0.123, y, OPT.coat); glass(0.0185, cx - 0.117, y, OPT.dark); return y; }
+      glass(0.0236, cx + 0.123, y, OPT.coat); glass(0.0185, cx - 0.117, y, OPT.clear); return y; }
     return 0;
   };
   const muzzle = (kind, ...a) => { if (kind) keepD++; try { return muzzleRaw(kind, ...a); } finally { if (kind) keepD--; } };

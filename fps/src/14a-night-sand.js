@@ -44,4 +44,4 @@ function sandTick(dt) { if (!SAND.pts) return; const a = SAND.pts.geometry.attri
   for (let i = 0, n = SAND.v.length; i < n; i++) { const k = i * 3, s = SAND.v[i] * dt * (0.6 + gust); a[k] += d.x * s; a[k + 2] += d.z * s; a[k + 1] += Math.sin(SAND.t * 3 + i) * dt * 0.6;
     if (a[k] > 24 || a[k + 2] > 24) { a[k] = -24 + rand(0, 4); a[k + 2] = rand(-24, 24); a[k + 1] = rand(-1, 9); if (Math.random() < 0.5) { a[k] = rand(-24, 24); a[k + 2] = -24; } } }
   SAND.pts.geometry.attributes.position.needsUpdate = true; if (scene.fog) { scene.fog.far = SAND.f0 * (1.25 - gust * 0.5); scene.fog.near = 1.5; }
-  if (ambience.wind && ambience.wind.g && sfx.ok()) ambience.wind.g.gain.setTargetAtTime(0.35 + gust * 0.8, sfx.ctx.currentTime, 0.5); }
+  if (ambience.wind && ambience.wind.g && sfx.ok()) ambience.wind.g.gain.setTargetAtTime(0.13 + gust * 0.22, sfx.ctx.currentTime, 0.8); }
