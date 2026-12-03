@@ -10797,18 +10797,21 @@ function ssReset() { SS.on = false; SS.hold.clear(); if (SS.el) SS.el.classList.
 //      your fireteam down lifts off over their heads and noses away across the map, its rotor wash kicking up dust and swaying the camera.
 //      Indoors (no open sky above the squad) it is skipped. The heli keeps flying off through the deploy swoop, then is removed.
 const INF = { g: null, t: 0 };
-function infilMake(c, yaw) { if (INF.g) { scene.remove(INF.g); INF.g = null; } const up = raycast(new V3(c.x, c.y + 1, c.z), new V3(0, 1, 0), 30, false); if (up.t < 25) return null;
+function infilMake(c, yaw) { INF.blk = ''; if (INF.g) { scene.remove(INF.g); INF.g = null; } INF.why = '';
   /* the squad shot looks back at the squad from ~5 m in front of them, so the heli goes behind them, in frame: over the street, or hovering
      above the rooftop if a building stands there, nudged sideways only if the camera can't see it */
-  const f = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)), cam = c.clone().addScaledVector(f, 5); let pick = null;
-  for (const da of [0, 0.3, -0.3, 0.6, -0.6]) { const a = yaw + Math.PI + da, d = new V3(-Math.sin(a), 0, -Math.cos(a)), s0 = c.clone().addScaledVector(d, 11);
+  const f = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)), c135 = new V3(c.x, c.y + 1.35, c.z), camT = raycast(c135, f, 6, false).t, cam = c.clone().addScaledVector(f, Math.max(1.2, Math.min(5, camT - 0.3))); if (typeof TERR !== 'undefined' && TERR) { const gy = TH(cam.x, cam.z); if (cam.y + 1.3 < gy + 1.2) cam.y = gy - 0.1; } let pick = null;
+  let bestS = 1e9; for (const dist of [11, 15, 20, 26, 8]) for (const da of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) { const a = yaw + Math.PI + da, d = new V3(-Math.sin(a), 0, -Math.cos(a)), s0 = c.clone().addScaledVector(d, dist);
     const dn = raycast(new V3(s0.x, c.y + 45, s0.z), new V3(0, -1, 0), 60, false), floor = c.y + 45 - dn.t, hy = Math.max(c.y + 2.4, floor + 3.2); s0.y = hy;
-    if (raycast(s0, new V3(0, 1, 0), 25, false).t >= 24 && los(cam.x, cam.y + 1.3, cam.z, s0.x, s0.y, s0.z)) { pick = { d, y0: hy - c.y }; break; } }
-  if (!pick) return null; const h = pick.d.clone().negate(), hy = Math.atan2(-h.x, -h.z);
+    const sky = raycast(s0, new V3(0, 1, 0), 25, false).t >= 24, see = sky && los(cam.x, cam.y + 1.3, cam.z, s0.x, s0.y, s0.z); if (see) { /* framing: how far off the shot's centre (the camera looks back along -f at chest height) and how high it sits */
+        const vx = s0.x - cam.x, vz = s0.z - cam.z, hd = Math.hypot(vx, vz) || 1, ha = Math.acos(clamp(-(vx * f.x + vz * f.z) / hd, -1, 1)), va = Math.atan2(s0.y + 1.2 - (cam.y + 1.3), hd);
+        const sc = ha * 1.4 + Math.max(0, va - 0.1) * 3 + Math.abs(dist - 12) * 0.02; if (ha > 0.5 || va > 0.27) INF.why += 'F'; else if (sc < bestS) { bestS = sc; pick = { d, y0: hy - c.y, dist }; } } else { INF.why += (sky ? 'L' : 'S'); if (sky && !INF.blk) { const cp = new V3(cam.x, cam.y + 1.3, cam.z), dv = s0.clone().sub(cp), dl = dv.length(), r = raycast(cp, dv.normalize(), dl, false), B = r.box; INF.blk = 't ' + r.t.toFixed(1) + '/' + dl.toFixed(1) + ' cam ' + [cp.x, cp.y, cp.z].map(v => v.toFixed(1)) + ' s0 ' + [s0.x, s0.y, s0.z].map(v => v.toFixed(1)) + ' ' + (B ? B.m + ' ' + [B.x0, B.y0, B.z0, B.x1, B.y1, B.z1].map(v => v.toFixed(1)) + (B.noRender ? ' nR' : '') : 'none'); } } }
+  INF.score = bestS;
+  if (!pick) return null; INF.dist = pick.dist; const h = pick.d.clone().negate(), hy = Math.atan2(-h.x, -h.z);
   const g = makeHeli(); g.scale.setScalar(1.25); g.rotation.y = hy + Math.PI; scene.add(g); INF.g = g; INF.t = 0; INF.c = c.clone(); INF.yaw = hy; INF.y0 = pick.y0; INF.dust = 0; return g; }
 function infilStep(dt) { const g = INF.g; if (!g) return; INF.t += dt; const t = INF.t, f = new V3(-Math.sin(INF.yaw), 0, -Math.cos(INF.yaw)), r = new V3(Math.cos(INF.yaw), 0, -Math.sin(INF.yaw));
   const lift = smooth(0.2, 2.4, t), fwd = Math.max(0, t - 1.0); /* hover a beat, climb, then dip the nose and accelerate away */
-  g.position.copy(INF.c).addScaledVector(f, -11 + fwd * fwd * 3.2).add(new V3(0, (INF.y0 || 2.4) + lift * 5 + fwd * 1.8, 0)); /* behind the squad in the shot's frame: skids just off the ground, then up and over them */
+  g.position.copy(INF.c).addScaledVector(f, -(INF.dist || 11) + fwd * fwd * 3.2).add(new V3(0, (INF.y0 || 2.4) + lift * 5 + fwd * 1.8, 0)); /* behind the squad in the shot's frame: skids just off the ground, then up and over them */
   g.rotation.set(-0.06 + Math.min(0.28, fwd * 0.18), INF.yaw + Math.PI, Math.sin(t * 1.3) * 0.04, 'YXZ');
   const U = g.userData; if (U.rotor) U.rotor.rotation.y += dt * 34; if (U.tr) U.tr.rotation.x += dt * 50;
   const h = g.position.y - TH(g.position.x, g.position.z); INF.dust -= dt; if (h < 22 && INF.dust <= 0) { INF.dust = 0.05; const a = Math.random() * 6.28, R = rand(1.5, 6), gx = g.position.x + Math.cos(a) * R, gz = g.position.z + Math.sin(a) * R;
