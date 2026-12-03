@@ -62,7 +62,7 @@ function noise(p, radius, src) { // like CoD: the nearest two or three react (th
   }
 }
 const _ea = new V3(), _eb = new V3(), _ed = new V3(), _eo = new V3();
-function botNadeKind() { const r = Math.random(); return r < 0.42 ? 'frag' : r < 0.6 ? 'semtex' : r < 0.78 ? 'flash' : r < 0.86 ? 'stun' : r < 0.9 ? 'snap' : r < 0.92 ? 'decoy' : r < 0.96 ? 'c4' : 'tknife'; }
+function botNadeKind() { const r = Math.random(); return r < 0.42 ? 'frag' : r < 0.6 ? 'semtex' : r < 0.78 ? 'flash' : r < 0.86 ? 'stun' : r < 0.885 ? 'snap' : r < 0.905 ? 'tgas' : r < 0.92 ? 'decoy' : r < 0.96 ? 'c4' : 'tknife'; }
 class Enemy {
   constructor(type, x, z, wave, opt = {}) {
     this.bot = type === 'bot'; this.type = type; // CoD-style bot roles: slayers push, flankers take side routes, anchors hold rooms/roofs, supports move with a teammate

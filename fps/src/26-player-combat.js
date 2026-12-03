@@ -112,7 +112,7 @@ function currentSpread(w) {
   s += w.move * clamp(sp / 6, 0, 1.4) * lerp(1, w.scope ? 0.08 : 0.5, ea); /* moving while scoped costs sway, not a cone of misses */
   if (!player.onGround) s += w.air;
   if (player.crouch > 0.5 && player.onGround && !player.sliding) s *= 0.75;
-  return s;
+  return s * gasAim(); /* coughing in gas */
 }
 function fire() {
   if (SURV.tgt || PRED.on || game.nukeEnd || game.fin) return; /* holding the tablet / flying the missile */
@@ -294,7 +294,7 @@ function nadeMesh(kind) {
   else if (kind === 'decoy') { add(new THREE.CylinderGeometry(0.028, 0.028, 0.11, 18), M.dark); for (const y of [-0.03, 0.0, 0.03]) add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.008, 18), M.green, 0, y, 0); add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.016, 18), M.yellow, 0, -0.048, 0);
     add(new THREE.CylinderGeometry(0.013, 0.015, 0.02, 12), M.steel, 0, 0.064, 0); lever(0.1, 0.026); } /* decoy: dark can, vented bands */
   else if (kind === 'smoke') { add(new THREE.CylinderGeometry(0.032, 0.032, 0.115, 18), M.green); add(new THREE.CylinderGeometry(0.0325, 0.0325, 0.018, 18), M.yellow, 0, 0.025, 0); add(new THREE.CylinderGeometry(0.014, 0.016, 0.022, 12), M.steel, 0, 0.068, 0); lever(0.1, 0.032); } /* M18-style can, band, fuze */
-  else if (kind === 'gas') { add(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 18), M.dark); add(new THREE.CylinderGeometry(0.0455, 0.0455, 0.03, 18), M.yellow, 0, 0.03, 0); add(new THREE.CylinderGeometry(0.02, 0.026, 0.03, 12), M.steel, 0, 0.095, 0); add(new THREE.CylinderGeometry(0.006, 0.006, 0.04, 8), M.steel, 0.02, 0.1, 0, 0, 0, Math.PI / 2); } /* gas canister: dark can, hazard band, valve */
+  else if (kind === 'gas' || kind === 'tgas') { add(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 18), M.dark); add(new THREE.CylinderGeometry(0.0455, 0.0455, 0.03, 18), M.yellow, 0, 0.03, 0); add(new THREE.CylinderGeometry(0.02, 0.026, 0.03, 12), M.steel, 0, 0.095, 0); add(new THREE.CylinderGeometry(0.006, 0.006, 0.04, 8), M.steel, 0.02, 0.1, 0, 0, 0, Math.PI / 2); } /* gas canister: dark can, hazard band, valve */
   else if (kind === 'stun') { add(new THREE.CylinderGeometry(0.027, 0.027, 0.1, 18), M.dark); add(new THREE.CylinderGeometry(0.0275, 0.0275, 0.02, 18), M.yellow, 0, 0.02, 0); add(new THREE.CylinderGeometry(0.0275, 0.0275, 0.006, 18), M.yellow, 0, -0.03, 0);
     add(new THREE.CylinderGeometry(0.013, 0.015, 0.02, 12), M.steel, 0, 0.06, 0); lever(0.095, 0.027); } /* concussion can: dark body, yellow bands */
   else if (kind === 'flash') { add(new THREE.CylinderGeometry(0.024, 0.024, 0.11, 18), M.dark); for (let r = 0; r < 3; r++) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + r * 0.4; add(new THREE.BoxGeometry(0.008, 0.016, 0.004), M.steel, Math.sin(a) * 0.0242, -0.03 + r * 0.03, Math.cos(a) * 0.0242, 0, a, 0); }
@@ -448,6 +448,7 @@ function detonate(g) {
   if (k === 'flash') { flashBang(p, g.owner); return; }
   if (k === 'stun') { stunBang(p, g.owner); return; }
   if (k === 'snap') { snapBang(p, g.owner); return; }
+  if (k === 'tgas') { gasBang(p, g.owner); return; }
   if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.shotBy || g.owner); return; }
   if (k === 'c4') { if (g.dud) { sparks.burst(p.x, p.y, p.z, 14, 3, 1, 0.8, 0.4, 0.25, 0.6); sfx.play('tick', Object.assign({ vol: 0.8 }, spatial(p))); return; } explosion(p, 6.2, 210, g.shotBy || g.owner); return; } /* shot: it breaks apart without going off */
   explosion(p, 6.5 * (g.owner === MP.myId && settings.cls === 'witch' ? 1.2 : 1), 160, g.owner);
