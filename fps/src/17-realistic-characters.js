@@ -313,8 +313,8 @@ function setCharWeapon(o, id) {
   const gp = gm.gripPt.position, s = o.rsign || 1;
   holder.position.set(0.12 * s, 1.24, o.troop ? 0.17 : 0.24); gm.g.position.set(gp.x, -gp.y, gp.z); // put the grip at the holder origin
   if (o.troop) holder.rotation.y = -0.3 * s; /* shouldered and angled across the chest, so the support hand reaches the handguard */
-  if (gm.forePt === null || !gm.forePt) holder.rotation.x = -0.6; // melee: blade raised
-  if (gm.shieldMesh) { const sm = gm.shieldMesh; sm.scale.setScalar(1); sm.position.set(0, 0, 0); sm.rotation.set(0, 0, 0); gm.g.position.set(0, 0, 0); holder.position.set(-0.04 * s, 1.08, 0.4); holder.rotation.set(0, 0, 0); } /* riot shield: carried upright in front of the body */
+  if ((gm.forePt === null || !gm.forePt) && !gm.shieldMesh) holder.rotation.x = -0.6; // melee: blade raised
+  if (gm.shieldMesh) { const sm = gm.shieldMesh; sm.parent.remove(sm); holder.add(sm); sm.scale.setScalar(1); sm.position.set(0, 0, 0); sm.rotation.set(0, Math.PI, 0); gm.g.visible = false; holder.position.set(-0.06 * s, 1.08, 0.52); holder.rotation.set(0, 0, 0); } /* riot shield: carried upright in front of the body */
   o.inner.add(holder); o.gunHolder = holder; o.gun = gm; o.weaponId = id;
   o.flash = gm.flash; gm.flash.scale.set(0.45, 0.45, 0.45);
   o.muzzlePt = gm.muzzlePt;
@@ -355,7 +355,7 @@ function deathPose(o, k) { const B = o.bones, P = DEATHP[o.deathType] || DEATHP.
     const mir = sd === 'Right' ? -1 : 1, jit = sd === 'Right' ? 0.85 : 1.1; _hrE.set(e[0] * k * jit, e[1] * k * sgn, e[2] * k * mir * (n === 'Head' ? sgn : 1)); bn.quaternion.copy(q0).multiply(_hrQ.setFromEuler(_hrE)); } }
 function animChar(o, dt, speed, pitch = 0) {
   if (o.outroPose) { speed = 0; pitch = o.outroPose === 'win' ? 1.05 + Math.sin(performance.now() / 260) * 0.12 : -0.75; } /* end of match: rifle thrown up in a cheer, or lowered */
-  if (o.gunHolder) o.gunHolder.rotation.x = (o.gun && !o.gun.forePt ? -0.6 : 0) - pitch;
+  if (o.gunHolder) o.gunHolder.rotation.x = o.gun && o.gun.shieldMesh ? -pitch * 0.3 : (o.gun && !o.gun.forePt ? -0.6 : 0) - pitch;
   if (o.mixer) {
     let st = speed < 0.4 ? 'Idle' : speed < 3.4 ? 'Walk' : 'Run'; const dir = !!o.act.StrafeL; // mocap troops: pick the clip from where you move vs where you face
     if (dir) { const gp = o.group.position; if (o._lp && dt > 0) { o._vx = damp(o._vx || 0, (gp.x - o._lp.x) / dt, 10, dt); o._vz = damp(o._vz || 0, (gp.z - o._lp.z) / dt, 10, dt); } o._lp = (o._lp || new V3()).copy(gp);
@@ -368,7 +368,7 @@ function animChar(o, dt, speed, pitch = 0) {
     if (o._slSave) { for (const [bn, q] of o._slSave) bn.quaternion.copy(q); o._slSave = null; } /* undo last frame's slide pose (the mixer doesn't rewrite every bone every frame) */
     if (o._hrSave) { for (const [bn, q] of o._hrSave) bn.quaternion.copy(q); o._hrSave = null; } /* undo last frame's flinch */
     o.mixer.update(dt); applyHitPose(o, dt); if (o.outroPose && o.bones) outroPoseApply(o); if (o.troop && dt > 0) eyeTick(o, dt);
-    if (dir && o.act.CrouchIdle) { o.inner.position.y = 0; o._ck = damp(o._ck || 0, (o.crouchK || 0) > 0.45 ? 1 : 0, 9, dt); if (o.gunHolder) { o.gunHolder.position.y = 1.24 - 0.5 * o._ck; o.gunHolder.position.z = (o.troop ? 0.17 : 0.24) + 0.06 * o._ck; } } else { /* the crouch clip lowers the body, so the gun comes down with it */ const c = o.crouchK || 0, B = o.bones; o.inner.position.y = -0.5 * c;
+    if (dir && o.act.CrouchIdle) { o.inner.position.y = 0; o._ck = damp(o._ck || 0, (o.crouchK || 0) > 0.45 ? 1 : 0, 9, dt); if (o.gunHolder) { const SH = o.gun && o.gun.shieldMesh; o.gunHolder.position.y = (SH ? 1.08 : 1.24) - 0.5 * o._ck; o.gunHolder.position.z = (SH ? 0.52 : o.troop ? 0.17 : 0.24) + 0.06 * o._ck; } } else { /* the crouch clip lowers the body, so the gun comes down with it */ const c = o.crouchK || 0, B = o.bones; o.inner.position.y = -0.5 * c;
       if (c > 0.01) { for (const sd of ['Left', 'Right']) { if (B[sd + 'UpLeg']) B[sd + 'UpLeg'].rotation.x += CROUCH.u * c; if (B[sd + 'Leg']) B[sd + 'Leg'].rotation.x += CROUCH.l * c; if (B[sd + 'Foot']) B[sd + 'Foot'].rotation.x += CROUCH.f * c; } if (B.Spine) B.Spine.rotation.x += CROUCH.s * c; } }
     if (o.slideK > 0.01 && dir) { const k = o.slideK, B = o.bones; /* slide: lead leg out straight, back leg tucked under, torso leaned back, hips near the floor */
       o.inner.position.y = -SLIDE.drop * k; if (o.gunHolder) { o.gunHolder.position.y = lerp(o.gunHolder.position.y, 1.24 - SLIDE.gun, k); o.gunHolder.rotation.z = 0.2 * k * (o.rsign || 1); }

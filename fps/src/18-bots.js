@@ -394,6 +394,8 @@ class Enemy {
     this.hp -= d; this.flashT = 0.12; this.losT = 0; this.alertT = 5;
     const src = attacker === 'player' || attacker === undefined ? PLAYER_T : attacker instanceof Enemy ? attacker : null;
     if (isAlly(src, this)) { this.hp += d; return false; } // friendly fire is off
+    if (this.W && this.W.shield && src && src.pos && !game.nadeDmg) { const dx = src.pos.x - this.pos.x, dz = src.pos.z - this.pos.z, L = Math.hypot(dx, dz) || 1; if ((Math.sin(this.yaw) * dx + Math.cos(this.yaw) * dz) / L > 0.57) { /* riot shield takes it */
+      this.hp += d; this.flashT = 0; const p = this.pos.clone().add(new V3(dx / L * 0.55, 1.1, dz / L * 0.55)); try { sparks.burst(p.x, p.y, p.z, 6, 3, 1, 0.85, 0.5, 0.25, 0.5); } catch (e) {} const sp = spatial(p); sfx.play('clang', { vol: 0.5, pan: sp.pan }); return false; } }
     if (src && !this.visible && (this.bot || src === PLAYER_T)) { this.target = src; this.attacker = src; this.lastKnown.copy(src.pos); this.investigate = src.pos.clone(); this.lostT = 0; this.repathT = 0; this.yaw += angDiff(this.yaw, Math.atan2(src.pos.x - this.pos.x, src.pos.z - this.pos.z)) * 0.5; }
     if (impulse) { this.vel.x += impulse.x; this.vel.z += impulse.z; }
     if (this.aimT > 0 && head) this.aimT += 0.35;
