@@ -24,6 +24,7 @@ function updatePlayer(dt) {
   if (!P.alive) { P.vel.x *= 0.9; P.vel.z *= 0.9; P.stepSmooth = 0; moveBody(P, dt); return; }
   let fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); if (PRED.on || game.nukeEnd || game.fin) fwd = str = 0; /* your body waits while you fly the missile */
   if (gp.on && (gp.mx || gp.my)) { fwd = -gp.my; str = gp.mx; }
+  try { if (zipTick(P, dt)) return; } catch (e) { P.onZip = null; }
   if (ladderTick(P, fwd, dt)) return;
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const wmag = Math.min(1, Math.hypot(wx, wz)); const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
