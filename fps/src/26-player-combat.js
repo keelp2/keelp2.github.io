@@ -290,6 +290,7 @@ function nadeMesh(kind) {
     em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.012, 0.042, 0.01); }
   else if (kind === 'semtex') { add(new THREE.BoxGeometry(0.1, 0.045, 0.065), M.putty); add(new THREE.BoxGeometry(0.102, 0.012, 0.067), M.tape, 0, 0, 0.0); add(new THREE.BoxGeometry(0.012, 0.047, 0.067), M.tape, 0.03, 0, 0);
     add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 10), M.dark, -0.025, 0.03, 0, 0, 0, Math.PI / 2); em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.05, 0.03, 0); } /* putty brick, tape, detonator, LED */
+  else if (kind === 'thermite') { add(new THREE.CylinderGeometry(0.03, 0.03, 0.11, 16), M.dark); for (const y of [-0.035, 0.035]) add(new THREE.CylinderGeometry(0.0305, 0.0305, 0.012, 16), GM(0xc8641a, 0.05, 0.6), 0, y, 0); add(new THREE.CylinderGeometry(0.018, 0.022, 0.02, 12), M.steel, 0, 0.064, 0); lever(0.07, 0.03); } /* black canister with orange incendiary bands */
   else if (kind === 'snap') { add(new THREE.CylinderGeometry(0.03, 0.03, 0.085, 16), M.dark); add(new THREE.CylinderGeometry(0.031, 0.031, 0.012, 16), M.steel, 0, 0.03, 0); add(new THREE.SphereGeometry(0.024, 14, 10, 0, 6.3, 0, 1.6), new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x2a6a9a, roughness: 0.15 }), 0, 0.042, 0); lever(0.07, 0.03); } /* a squat canister with a glass lens dome */
   else if (kind === 'decoy') { add(new THREE.CylinderGeometry(0.028, 0.028, 0.11, 18), M.dark); for (const y of [-0.03, 0.0, 0.03]) add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.008, 18), M.green, 0, y, 0); add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.016, 18), M.yellow, 0, -0.048, 0);
     add(new THREE.CylinderGeometry(0.013, 0.015, 0.02, 12), M.steel, 0, 0.064, 0); lever(0.1, 0.026); } /* decoy: dark can, vented bands */
@@ -449,6 +450,7 @@ function detonate(g) {
   if (k === 'stun') { stunBang(p, g.owner); return; }
   if (k === 'snap') { snapBang(p, g.owner); return; }
   if (k === 'tgas') { gasBang(p, g.owner); return; }
+  if (k === 'thermite') { thermBang(g); return; }
   if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.shotBy || g.owner); return; }
   if (k === 'c4') { if (g.dud) { sparks.burst(p.x, p.y, p.z, 14, 3, 1, 0.8, 0.4, 0.25, 0.6); sfx.play('tick', Object.assign({ vol: 0.8 }, spatial(p))); return; } explosion(p, 6.2, 210, g.shotBy || g.owner); return; } /* shot: it breaks apart without going off */
   explosion(p, 6.5 * (g.owner === MP.myId && settings.cls === 'witch' ? 1.2 : 1), 160, g.owner);
