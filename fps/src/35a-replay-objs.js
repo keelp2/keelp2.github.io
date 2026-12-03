@@ -11,12 +11,16 @@ function roTrackable(o) { if (!o || o.isLight || o.isSprite || o.isPoints || o.i
     return _add.apply(this, objs); }; }
 { const _f = flyover; flyover = function () { RO.mute++; try { return _f.apply(this, arguments); } finally { RO.mute--; } }; }
 { const _d = dropBomb; dropBomb = function () { RO.mute++; try { return _d.apply(this, arguments); } finally { RO.mute--; } }; }
+/* #195 characters are never replay objects: every body (bots before they join the enemy list, remote players, your own third-person
+   avatar, replay ghosts) is drawn by the replay's own animated actors. A rigid copy of one stood frozen while the real body fell, and your
+   own copy's gun sat over the kill cam's view model */
+{ const _mc = makeCharacter; makeCharacter = function () { const o = _mc.apply(this, arguments); try { if (o && o.group) o.group.userData.noRec = true; } catch (e) {} return o; }; }
 function roClone(o) { try { let has = false; o.traverse(q => { if (q.isSkinnedMesh) has = true; }); const c = has && window.BP_SkeletonUtils ? window.BP_SkeletonUtils.clone(o) : o.clone(true); c.userData = { noRec: true }; return c; } catch (e) { return null; } }
 const roJugg = () => { const j = []; if (player.jugg) j.push('me'); for (const e of enemies) if (e.jugg && e._pid) j.push(e._pid); for (const r of remoteList) if (r.jugg) j.push('r' + r.id); return j; };
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 { const _r = potgRecord; potgRecord = function (dt) { try { for (const g of grenades) if (g.martyr && g.mesh && !g.mesh.userData._ro && !game.potg) { g.mesh.userData._ro = 'o' + (RO.nid++); RO.live.push(g.mesh); } } catch (e) {} /* #187 the martyrdom frag, so its kill cam shows it */ const n = POTG.frames.length; const res = _r.apply(this, arguments); if (POTG.frames.length === n) return res; { const j = roJugg(); if (j.length) POTG.frames[POTG.frames.length - 1].j = j; } if (!RO.live.length) return res;
     const f = POTG.frames[POTG.frames.length - 1], out = [];
-    for (let i = RO.live.length - 1; i >= 0; i--) { const o = RO.live[i]; if (o.parent !== scene && !(o.parent && o.parent === fx)) { if (!o.userData._roGone) o.userData._roGone = POTG.t; if (POTG.t - o.userData._roGone > 1) RO.live.splice(i, 1); continue; } o.userData._roGone = 0;
+    for (let i = RO.live.length - 1; i >= 0; i--) { const o = RO.live[i]; if (o.userData.noRec) { RO.live.splice(i, 1); continue; } if (o.parent !== scene && !(o.parent && o.parent === fx)) { if (!o.userData._roGone) o.userData._roGone = POTG.t; if (POTG.t - o.userData._roGone > 1) RO.live.splice(i, 1); continue; } o.userData._roGone = 0;
       const id = o.userData._ro; if (!RO.tpl[id]) { const c = roClone(o); if (!c) { RO.live.splice(i, 1); continue; } RO.tpl[id] = c; }
       const p = o.position, q = o.quaternion; out.push([id, r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r3(o.scale.x), o.visible ? 1 : 0]); }
     if (out.length) f.o = out; return res; }; }
