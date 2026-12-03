@@ -180,10 +180,10 @@ function fire() {
   const vk = (w.vkick || 1) * (1 - wst.ads * 0.35) * (player.crouch > 0.5 ? 0.85 : 1) * mk; // spring-driven weapon kick: back, up, random roll
   spring.v[0] += 1.5 * vk; spring.v[1] += 10 * vk; spring.v[2] += rand(-2.5, 2.5) * vk; spring.v[3] += rand(-6, 6) * vk; camPunch.v += rand(-0.6, 0.6) * vk;
   if (w.bolt) wst.boltT = 60 / w.rpm;
-  recoil.y += (w.pattern ? w.pattern[(wst.consec - 1) % w.pattern.length] + rand(-0.2, 0.2) : rand(-1, 1)) * w.kickYaw * mk; vm.kick = Math.min(vm.kick + (w.id === 'shotgun' || w.id === 'dmr' ? 1 : 0.55), 1.4);
+  recoil.y += (w.pattern ? w.pattern[(wst.consec - 1) % w.pattern.length] + rand(-0.2, 0.2) : rand(-1, 1)) * w.kickYaw * mk; vm.kick = Math.min(vm.kick + (w.cat === 'SHOTGUN' ? 1.4 : w.id === 'dmr' ? 1 : 0.55), w.cat === 'SHOTGUN' ? 1.9 : 1.4);
   wst.bloom = Math.min(w.maxBloom, wst.bloom + w.bloom);
   wst.fireCD += 60 / (w.burst ? w.burstRpm : w.rpm);
-  if (w.id === 'shotgun') { wst.pumpT = 0.45; setTimeout(() => sfx.play('pump', { vol: 0.8 }), 280); }
+  if (w.id === 'shotgun' || w.id === 'slug') { wst.pumpT = 0.45; setTimeout(() => sfx.play('pump', { vol: 0.9 }), 210); } /* #185 rack after every shot */ if (w.cat === 'SHOTGUN') game.shake = Math.max(game.shake || 0, 0.55);
   const m0 = vmModels[wst.cur], m = m0.twin && (wst.akAlt = !wst.akAlt) ? m0.twin : m0; m.flash.visible = true; m.flash.material.rotation = Math.random() * 6; const fs = w.id === 'shotgun' || w.id === 'revolver' ? 0.32 : w.id === 'pistol' || w.id === 'smg' ? 0.18 : 0.24; m.flash.scale.set(fs, fs, fs);
   vm.flashT = 0.045; muzzleLight.position.copy(muzzleW); muzzleLight.intensity = w.supp ? 6 : 25;
   if (m.flame) { m.flame.visible = !w.supp; const L = (w.id === 'shotgun' ? 0.3 : w.cat === 'PISTOL' || w.cat === 'SMG' ? 0.15 : w.cat === 'SNIPER' || w.cat === 'LMG' ? 0.26 : 0.2) * rand(0.7, 1.3) * (w.comp ? 0.7 : 1); m.flame.scale.set(L * rand(0.8, 1.2), L, 1); m.flame.children[0].scale.set(L, 1, 1); m.flame.rotation.z = Math.random() * Math.PI; }

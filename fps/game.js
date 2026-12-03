@@ -474,7 +474,8 @@ const sfx = {
     if (!sup && d < 25 && this.slapIn) { const ss = this.ctx.createGain(); ss.gain.value = 0.9 * (1 - d / 25); dest.connect(ss); ss.connect(this.slapIn); } /* close shots ring off the nearby walls */
     if (!sup) { /* recorded shots: the close clip up to ~18 m, the mid-distance recording (long rolling tail) past ~45 m, blended in between */
       const key = SAMPLES['gun_' + id] ? id : GUNALIAS[id] && SAMPLES['gun_' + GUNALIAS[id]] ? GUNALIAS[id] : null;
-      if (key) { const wf = SAMPLES['gun_' + key + '_far'] ? smooth(18, 45, d) : 0; if (wf < 0.97) this.sample('gun_' + key, dest, t, 1 - wf); if (wf > 0.03) this.sample('gun_' + key + '_far', dest, t, wf * 1.15); return; } }
+      if (key) { if (key === 'shotgun') { /* #185 a 12-gauge is a deep boom, not a rifle crack: sub drop + low blast under the recording */ const nf = 1 - far * 0.6; this.osc(dest, { t, type: 'sine', f: 78, f2: 30, dur: 0.38, g: 1.25 * nf }); this.nz(dest, { t, dur: 0.42, type: 'lowpass', f: 900, f2: 110, g: 1.1 * nf, a: 0.001 }); this.nz(dest, { t: t + 0.003, dur: 0.12, type: 'bandpass', f: 420, f2: 200, q: 0.9, g: 0.7 * nf }); if (d < 4) this.osc(dest, { t, type: 'sine', f: 62, f2: 28, dur: 0.22, g: 0.9 }); }
+        const wf = SAMPLES['gun_' + key + '_far'] ? smooth(18, 45, d) : 0; if (wf < 0.97) this.sample('gun_' + key, dest, t, 1 - wf); if (wf > 0.03) this.sample('gun_' + key + '_far', dest, t, wf * 1.15); return; } }
     else if (this.sample('gun_suppressed', dest, t)) return;
     if (!sup) this.nz(dest, { t, dur: 0.03, type: 'bandpass', f: 3400, q: 0.8, g: P.crack * 0.8 * (1 - far * 0.85) * (occ ? 0.4 : 1) }); // crack, without the fizzy top end
     if (!sup && d < 4) this.osc(dest, { t, type: 'sine', f: 95, f2: 38, dur: 0.11, g: 0.55 * Math.min(1.3, P.tg) }); // chest punch on your own shots
@@ -6706,6 +6707,22 @@ function sfSplitMag(id, att, parts, g, m, my) {
   g.add(MG); parts.mag = MG; parts.sfMag = true;
 }
 /* LMG ammo belt: brass rounds on dark links hanging from the feed tray into the box; it tugs forward every shot and the last rounds run out of it at the end of the box */
+/* #185 the licensed pump guns are one solid mesh: cut the forend (every triangle inside the procedural pump's box) into its own piece so it
+   racks back and forward after each shot. Cached per gun + scale. */
+const SFPUMP = {};
+function sfSplitPump(id, parts, g, m) { if (!(id === 'shotgun' || id === 'slug') || !parts.pump) return; g.updateMatrixWorld(true); m.updateMatrixWorld(true);
+  const gi = new THREE.Matrix4().copy(g.matrixWorld).invert(), pb = new THREE.Box3().setFromObject(parts.pump).applyMatrix4(gi); if (pb.isEmpty()) return; pb.min.x -= 0.012; pb.max.x += 0.012; pb.min.y -= 0.012; pb.max.y += 0.004; pb.min.z -= 0.01; pb.max.z += 0.01;
+  const key = id + '|' + m.scale.x.toFixed(4) + '|' + m.position.z.toFixed(4); let C = SFPUMP[key];
+  if (!C) { C = SFPUMP[key] = []; let idx = 0; const v = new V3();
+    m.traverse(o => { const k = idx++; if (!o.isMesh || !o.geometry.attributes.position || Object.values(o.geometry.attributes).some(A => A.isInterleavedBufferAttribute)) return;
+      const rel = new THREE.Matrix4().multiplyMatrices(gi, o.matrixWorld), geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = geo.attributes.position, keepT = [], pumpT = [];
+      for (let t = 0; t < P.count / 3; t++) { let inside = true; for (let q = 0; q < 3 && inside; q++) { v.fromBufferAttribute(P, 3 * t + q).applyMatrix4(rel); if (!pb.containsPoint(v)) inside = false; } (inside ? pumpT : keepT).push(t); }
+      if (!pumpT.length || pumpT.length > P.count / 3 * 0.6) return;
+      const sub = ts => { const G2 = new THREE.BufferGeometry(); for (const n in geo.attributes) { const A = geo.attributes[n], sz = A.itemSize, arr = new A.array.constructor(ts.length * 3 * sz); ts.forEach((t, i) => arr.set(A.array.subarray(t * 3 * sz, t * 3 * sz + 3 * sz), i * 3 * sz)); G2.setAttribute(n, new THREE.BufferAttribute(arr, sz, A.normalized)); } G2.computeBoundingSphere(); return G2; };
+      C.push({ k, keep: sub(keepT), pump: sub(pumpT), rel }); }); }
+  if (!C.length) return; const PG = new THREE.Group(), byK = {}; for (const e of C) byK[e.k] = e; let idx = 0;
+  m.traverse(o => { const e = byK[idx++]; if (!e) return; o.geometry = e.keep; const mm = new THREE.Mesh(e.pump, o.material); e.rel.decompose(mm.position, mm.quaternion, mm.scale); mm.castShadow = o.castShadow; mm.receiveShadow = o.receiveShadow; PG.add(mm); });
+  PG.name = 'pumpSF'; g.add(PG); parts.pump = PG; }
 function lmgBelt(parts, g) { if (!parts.mag) return; const mb = new THREE.Box3().setFromObject(parts.mag); if (mb.isEmpty()) return; g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(); mb.applyMatrix4(inv);
   { const sz = mb.getSize(new V3()); if (sz.x < 0.035 || sz.y > sz.z * 1.9) return; } /* box-fed only: curved stick and drum mags get no belt */
   const N = 9, brass = new THREE.MeshStandardMaterial({ color: 0xc89a48, metalness: 0.85, roughness: 0.32 }), link = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, metalness: 0.6, roughness: 0.5 }), len = Math.min(0.055, (mb.max.z - mb.min.z) * 0.6);
@@ -7152,7 +7169,7 @@ function buildGun(id, att = {}, withHands = true) {
   const flame = new THREE.Group(), fm = new THREE.MeshBasicMaterial({ map: flameTex(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, color: 0xffd9a0 });
   if (SFGUN[id] && !parts.model) { /* real model over the procedural layout: hide the procedural body, fit the model to its length, front and bore */
     g.updateMatrixWorld(true); const pb = new THREE.Box3(), hide = [], arm = new Set([sleeveMat, gloveMat, cuffMat]); g.traverse(o => { if (o.isMesh && !o.userData.keep && !arm.has(o.material) && !(o.parent && o.parent.userData.hand)) { hide.push(o); pb.expandByObject(o); } });
-    if (!pb.isEmpty()) { const L = pb.max.z - pb.min.z, m = SFGUN[id].clone(true), sc = L * (W0.sfScale || 1); m.scale.setScalar(sc); m.position.set(0, my, pb.min.z + sc / 2); g.add(m); sfSplitMag(id, att, parts, g, m, my); if (W0.cat === 'LMG') try { lmgBelt(parts, g); } catch (e) {} hide.forEach(o => { o.visible = false; });
+    if (!pb.isEmpty()) { const L = pb.max.z - pb.min.z, m = SFGUN[id].clone(true), sc = L * (W0.sfScale || 1); m.scale.setScalar(sc); m.position.set(0, my, pb.min.z + sc / 2); g.add(m); sfSplitMag(id, att, parts, g, m, my); sfSplitPump(id, parts, g, m); if (W0.cat === 'LMG') try { lmgBelt(parts, g); } catch (e) {} hide.forEach(o => { o.visible = false; });
       const U = SFGUN[id].userData, rail = my + U.rail * sc; let om = null; g.traverse(o => { if (o.isMesh && o.userData.optic && o.visible) { const b = new THREE.Box3().setFromObject(o); om = om ? om.union(b) : b; } });
       if (om) { const d = rail - om.min.y; g.traverse(o => { if (o.userData.optic) o.position.y += d; }); sightY += d; } /* seat the attachment optic on the model's real rail */
       else if (U.hasOptic && gid !== 'pistol' && gid !== 'launcher' && id !== 'rpg') sightY = optic('reddot', 0.04, rail); /* the model came with a dot sight: give it our see-through one */
@@ -7238,6 +7255,8 @@ function applyAttachments(w) {
 
 let muzzleLight;
 
+/* #185 shotguns kick like 12-gauges: a big muzzle climb (most of it recovers), a hard shove back into the shoulder, a little sideways jump */
+for (const w of WEAPONS) if (w.cat === 'SHOTGUN') { w.kick = w.id === 'db' ? 0.13 : w.id === 'autoshotgun' ? 0.075 : 0.11; w.vkick = Math.max(w.vkick || 1, w.id === 'autoshotgun' ? 2.8 : 3.6); w.kickYaw = 0.022; }
 // ---- #148 WEAPON BLUEPRINTS: named preset builds per gun — pick one and every attachment slot (and, for the legendary, the camo) is set in
 //      one click. A preset only offers parts that gun can take; it's locked until all its parts are unlocked. Each gun's LEGENDARY blueprint
 //      unlocks at max weapon level and brings its own OBSIDIAN camo.
@@ -8069,10 +8088,10 @@ function fire() {
   const vk = (w.vkick || 1) * (1 - wst.ads * 0.35) * (player.crouch > 0.5 ? 0.85 : 1) * mk; // spring-driven weapon kick: back, up, random roll
   spring.v[0] += 1.5 * vk; spring.v[1] += 10 * vk; spring.v[2] += rand(-2.5, 2.5) * vk; spring.v[3] += rand(-6, 6) * vk; camPunch.v += rand(-0.6, 0.6) * vk;
   if (w.bolt) wst.boltT = 60 / w.rpm;
-  recoil.y += (w.pattern ? w.pattern[(wst.consec - 1) % w.pattern.length] + rand(-0.2, 0.2) : rand(-1, 1)) * w.kickYaw * mk; vm.kick = Math.min(vm.kick + (w.id === 'shotgun' || w.id === 'dmr' ? 1 : 0.55), 1.4);
+  recoil.y += (w.pattern ? w.pattern[(wst.consec - 1) % w.pattern.length] + rand(-0.2, 0.2) : rand(-1, 1)) * w.kickYaw * mk; vm.kick = Math.min(vm.kick + (w.cat === 'SHOTGUN' ? 1.4 : w.id === 'dmr' ? 1 : 0.55), w.cat === 'SHOTGUN' ? 1.9 : 1.4);
   wst.bloom = Math.min(w.maxBloom, wst.bloom + w.bloom);
   wst.fireCD += 60 / (w.burst ? w.burstRpm : w.rpm);
-  if (w.id === 'shotgun') { wst.pumpT = 0.45; setTimeout(() => sfx.play('pump', { vol: 0.8 }), 280); }
+  if (w.id === 'shotgun' || w.id === 'slug') { wst.pumpT = 0.45; setTimeout(() => sfx.play('pump', { vol: 0.9 }), 210); } /* #185 rack after every shot */ if (w.cat === 'SHOTGUN') game.shake = Math.max(game.shake || 0, 0.55);
   const m0 = vmModels[wst.cur], m = m0.twin && (wst.akAlt = !wst.akAlt) ? m0.twin : m0; m.flash.visible = true; m.flash.material.rotation = Math.random() * 6; const fs = w.id === 'shotgun' || w.id === 'revolver' ? 0.32 : w.id === 'pistol' || w.id === 'smg' ? 0.18 : 0.24; m.flash.scale.set(fs, fs, fs);
   vm.flashT = 0.045; muzzleLight.position.copy(muzzleW); muzzleLight.intensity = w.supp ? 6 : 25;
   if (m.flame) { m.flame.visible = !w.supp; const L = (w.id === 'shotgun' ? 0.3 : w.cat === 'PISTOL' || w.cat === 'SMG' ? 0.15 : w.cat === 'SNIPER' || w.cat === 'LMG' ? 0.26 : 0.2) * rand(0.7, 1.3) * (w.comp ? 0.7 : 1); m.flame.scale.set(L * rand(0.8, 1.2), L, 1); m.flame.children[0].scale.set(L, 1, 1); m.flame.rotation.z = Math.random() * Math.PI; }
@@ -8772,6 +8791,7 @@ function reloadHand(m, w, dt) { const LH = m.lhand; if (!LH) return; _rh.set(0, 
       _rh.copy(toMag).multiplyScalar(grab * (1 - back)); _rh.y -= my * (1 - back) + (wst.rlEmpty ? e(0.15, 0.3) * (1 - e(0.42, 0.62)) * 0.2 : 0) * (1 - back); /* follow the mag down, or reach for the pouch */
       _rh.z += 0.02 * e(0.3, 0.42) * (1 - e(0.42, 0.55)); _rh.y += 0.012 * Math.sin(clamp((p - 0.6) / 0.08, 0, 1) * Math.PI); /* palm slap */
       if (wst.rlEmpty && m.rackPt) { const go = e(0.68, 0.76) * (1 - e(0.86, 0.95)), pull = e(0.77, 0.81) * (1 - e(0.83, 0.86)); _rh.addScaledVector(_rh2.subVectors(m.rackPt, m.lrest), go); _rh.z += pull * 0.045; _rh.y += go * 0.02; } } }
+  if (m.pump && !wst.reloading) _rh.z += m.pump.position.z; /* #185 the support hand rides the pump */
   const o = m.lhOff || (m.lhOff = new V3()); o.x = damp(o.x, _rh.x, 30, dt); o.y = damp(o.y, _rh.y, 30, dt); o.z = damp(o.z, _rh.z, 30, dt);
   if (!m.lrest) return; /* swing the forearm from the elbow so the hand lands on the target without the sleeve sweeping past the camera */
   const S = _rhS.copy(m.lrest).add(_rhE), T = _rh2.copy(m.lrest).add(o); _rhQ.setFromUnitVectors(_rhA.subVectors(m.lrest, S).normalize(), _rhB.subVectors(T, S).normalize());
@@ -8785,7 +8805,7 @@ function startInspect() { const w = WEAPONS[wst.cur]; if (settings.inspect === '
 
 /* Scope picture-in-picture (ACOG): the world is rendered a second time through a narrow camera into a small target, shown on the eyepiece
    under an etched chevron reticle. Only while aiming with the optic, and only when the setting allows (Auto = High/Ultra) */
-const PIP_EYE_ZOOM = 1.9, PIP = { rt: null, cam: new THREE.PerspectiveCamera(20, 1, 0.05, 900), mat: null, ret: null };
+const PIP_EYE_ZOOM = 1.9, PIP = { rt: null, cam: new THREE.PerspectiveCamera(20, 1, 1.0, 900) /* #186 near plane past the muzzle: the shot's own smoke, flash and tracer never black out the lens */, mat: null, ret: null };
 /* how far the MAIN view zooms when aiming: with the live lens a 3x optic only tightens the view a little (CoD's ADS FOV) and the lens does the
    magnifying; everything else (and the no-lens fallback scope) zooms the whole screen */
 const ACOG_VIEW = 1.45, adsZoomOf = w => w && w.scopeStyle === 'acog' && pipActive(w) ? ACOG_VIEW : (w ? w.zoom : 1);
@@ -12452,9 +12472,9 @@ function roTrackable(o) { if (!o || o.isLight || o.isSprite || o.isPoints || o.i
 function roClone(o) { try { let has = false; o.traverse(q => { if (q.isSkinnedMesh) has = true; }); const c = has && window.BP_SkeletonUtils ? window.BP_SkeletonUtils.clone(o) : o.clone(true); c.userData = { noRec: true }; return c; } catch (e) { return null; } }
 const roJugg = () => { const j = []; if (player.jugg) j.push('me'); for (const e of enemies) if (e.jugg && e._pid) j.push(e._pid); for (const r of remoteList) if (r.jugg) j.push('r' + r.id); return j; };
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
-{ const _r = potgRecord; potgRecord = function (dt) { const n = POTG.frames.length; const res = _r.apply(this, arguments); if (POTG.frames.length === n) return res; { const j = roJugg(); if (j.length) POTG.frames[POTG.frames.length - 1].j = j; } if (!RO.live.length) return res;
+{ const _r = potgRecord; potgRecord = function (dt) { try { for (const g of grenades) if (g.martyr && g.mesh && !g.mesh.userData._ro && !game.potg) { g.mesh.userData._ro = 'o' + (RO.nid++); RO.live.push(g.mesh); } } catch (e) {} /* #187 the martyrdom frag, so its kill cam shows it */ const n = POTG.frames.length; const res = _r.apply(this, arguments); if (POTG.frames.length === n) return res; { const j = roJugg(); if (j.length) POTG.frames[POTG.frames.length - 1].j = j; } if (!RO.live.length) return res;
     const f = POTG.frames[POTG.frames.length - 1], out = [];
-    for (let i = RO.live.length - 1; i >= 0; i--) { const o = RO.live[i]; if (o.parent !== scene) { if (!o.userData._roGone) o.userData._roGone = POTG.t; if (POTG.t - o.userData._roGone > 1) RO.live.splice(i, 1); continue; } o.userData._roGone = 0;
+    for (let i = RO.live.length - 1; i >= 0; i--) { const o = RO.live[i]; if (o.parent !== scene && !(o.parent && o.parent === fx)) { if (!o.userData._roGone) o.userData._roGone = POTG.t; if (POTG.t - o.userData._roGone > 1) RO.live.splice(i, 1); continue; } o.userData._roGone = 0;
       const id = o.userData._ro; if (!RO.tpl[id]) { const c = roClone(o); if (!c) { RO.live.splice(i, 1); continue; } RO.tpl[id] = c; }
       const p = o.position, q = o.quaternion; out.push([id, r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r3(o.scale.x), o.visible ? 1 : 0]); }
     if (out.length) f.o = out; return res; }; }
@@ -12484,6 +12504,20 @@ const kdFmt = s => { const k = s.kills | 0, d = s.deaths | 0; return { k, d, r: 
 function potgKD(id, A) { const s = kdStat(id, A); if (!s) return ''; const v = kdFmt(s); return `<u class="pkd"><span>K</span>${v.k}<span>D</span>${v.d}<span>K/D</span>${v.r}</u>`; }
 function potgMyKD(id) { if (id === 'me') return ''; const s = kdStat('me'); if (!s) return ''; const v = kdFmt(s); return `<div class="pmykd"><small>YOU</small>${v.k}<span>–</span>${v.d}<em>${v.r} K/D</em></div>`; }
 { const st = document.createElement('style'); st.textContent = '#potgov .ptitle .pkd{display:block;text-decoration:none;margin-top:8px;font-size:15px;font-weight:800;letter-spacing:.06em;color:#fff}#potgov .ptitle .pkd span{color:#ff8a2a;font-size:11px;letter-spacing:.22em;margin:0 6px 0 14px}#potgov .ptitle .pkd span:first-child{margin-left:0}#potgov .pmykd{position:absolute;right:4%;top:4%;padding:8px 14px;background:rgba(8,10,14,.72);border-right:4px solid #6ab0ff;font-weight:800;font-size:18px;letter-spacing:.04em;color:#fff;text-align:right}#potgov .pmykd small{display:block;font-size:10px;letter-spacing:.3em;color:#6ab0ff}#potgov .pmykd span{margin:0 4px;color:#9aa4ae}#potgov .pmykd em{display:block;font-style:normal;font-size:11px;letter-spacing:.18em;color:#cfd6dd}'; document.head.appendChild(st); }
+/* #187 MARTYRDOM like CoD: kills by the dropped grenade are credited to MARTYRDOM in the feed (and the replay's kill list) */
+KS_FEED.MARTYRDOM = 'MARTYRDOM';
+{ const _d = detonate; detonate = function (g) { if (!g || !g.martyr) return _d.apply(this, arguments); const was = game._martyr; game._martyr = true; try { return _d.apply(this, arguments); } finally { game._martyr = was; } }; }
+{ const _k = killFeed; killFeed = function (killer, kc, weapon) { if (game._martyr) { const a = Array.from(arguments); a[2] = 'MARTYRDOM'; return _k.apply(this, a); } return _k.apply(this, arguments); }; }
+/* the kill cam of a kill made after the killer died (martyrdom, a cooked grenade): their eyes stop with them, so the camera lifts into a slow
+   third-person orbit around their body, framing the grenade at their feet and the blast */
+{ const _u = updatePotg; updatePotg = function (dt) { const r = _u.apply(this, arguments); const G = game.potg; if (!G || !G.killcam) return r;
+    try { const fr = G.fr || POTG.frames, f0 = fr[G.fi || 0]; const a = f0 && f0.a.find(x => x[0] === G.B.id); if (!a) return r;
+      if (a[6]) { if (G.orb) { G.orb = null; if (G.vm) G.vm.visible = true; } return r; }
+      if (!G.orb) G.orb = { ang: (a[4] || 0) + Math.PI * 0.75, t: 0, p: new V3(a[1], a[2], a[3]) }; const O = G.orb; O.t += dt; O.ang += dt * 0.35; if (G.vm) G.vm.visible = false;
+      const R = 4.6 - Math.min(1.2, O.t * 0.4), h = 2.3; let cx = O.p.x + Math.sin(O.ang) * R, cz = O.p.z + Math.cos(O.ang) * R, cy = O.p.y + h;
+      const from = new V3(O.p.x, O.p.y + 1, O.p.z), d = new V3(cx, cy, cz).sub(from), L = d.length(); d.normalize(); const hit = raycast(from, d, L, false); if (hit.t < L) { const t = Math.max(1.2, hit.t - 0.3); cx = from.x + d.x * t; cy = from.y + d.y * t; cz = from.z + d.z * t; }
+      camera.position.set(cx, cy, cz); camera.lookAt(O.p.x, O.p.y + 0.25, O.p.z); camera.fov = 58; camera.updateProjectionMatrix(); sky.position.copy(camera.position); } catch (e) {}
+    return r; }; }
 // ---- #147 TOP-3 PODIUM (MW2019/BO): after the match (and the Play of the Game), the three best players stand on a lit stage — 1st in the
 //      middle and highest — holding the weapon they finished with, cheering, under spotlights, before the scoreboard. Space/click skips.
 function podiumTop() { if (MP.active || game.mode !== 'botdm' || !BD.stats || BD.stats.length < 2) return [];

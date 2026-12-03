@@ -167,6 +167,7 @@ function reloadHand(m, w, dt) { const LH = m.lhand; if (!LH) return; _rh.set(0, 
       _rh.copy(toMag).multiplyScalar(grab * (1 - back)); _rh.y -= my * (1 - back) + (wst.rlEmpty ? e(0.15, 0.3) * (1 - e(0.42, 0.62)) * 0.2 : 0) * (1 - back); /* follow the mag down, or reach for the pouch */
       _rh.z += 0.02 * e(0.3, 0.42) * (1 - e(0.42, 0.55)); _rh.y += 0.012 * Math.sin(clamp((p - 0.6) / 0.08, 0, 1) * Math.PI); /* palm slap */
       if (wst.rlEmpty && m.rackPt) { const go = e(0.68, 0.76) * (1 - e(0.86, 0.95)), pull = e(0.77, 0.81) * (1 - e(0.83, 0.86)); _rh.addScaledVector(_rh2.subVectors(m.rackPt, m.lrest), go); _rh.z += pull * 0.045; _rh.y += go * 0.02; } } }
+  if (m.pump && !wst.reloading) _rh.z += m.pump.position.z; /* #185 the support hand rides the pump */
   const o = m.lhOff || (m.lhOff = new V3()); o.x = damp(o.x, _rh.x, 30, dt); o.y = damp(o.y, _rh.y, 30, dt); o.z = damp(o.z, _rh.z, 30, dt);
   if (!m.lrest) return; /* swing the forearm from the elbow so the hand lands on the target without the sleeve sweeping past the camera */
   const S = _rhS.copy(m.lrest).add(_rhE), T = _rh2.copy(m.lrest).add(o); _rhQ.setFromUnitVectors(_rhA.subVectors(m.lrest, S).normalize(), _rhB.subVectors(T, S).normalize());
@@ -180,7 +181,7 @@ function startInspect() { const w = WEAPONS[wst.cur]; if (settings.inspect === '
 
 /* Scope picture-in-picture (ACOG): the world is rendered a second time through a narrow camera into a small target, shown on the eyepiece
    under an etched chevron reticle. Only while aiming with the optic, and only when the setting allows (Auto = High/Ultra) */
-const PIP_EYE_ZOOM = 1.9, PIP = { rt: null, cam: new THREE.PerspectiveCamera(20, 1, 0.05, 900), mat: null, ret: null };
+const PIP_EYE_ZOOM = 1.9, PIP = { rt: null, cam: new THREE.PerspectiveCamera(20, 1, 1.0, 900) /* #186 near plane past the muzzle: the shot's own smoke, flash and tracer never black out the lens */, mat: null, ret: null };
 /* how far the MAIN view zooms when aiming: with the live lens a 3x optic only tightens the view a little (CoD's ADS FOV) and the lens does the
    magnifying; everything else (and the no-lens fallback scope) zooms the whole screen */
 const ACOG_VIEW = 1.45, adsZoomOf = w => w && w.scopeStyle === 'acog' && pipActive(w) ? ACOG_VIEW : (w ? w.zoom : 1);

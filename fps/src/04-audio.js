@@ -149,7 +149,8 @@ const sfx = {
     if (!sup && d < 25 && this.slapIn) { const ss = this.ctx.createGain(); ss.gain.value = 0.9 * (1 - d / 25); dest.connect(ss); ss.connect(this.slapIn); } /* close shots ring off the nearby walls */
     if (!sup) { /* recorded shots: the close clip up to ~18 m, the mid-distance recording (long rolling tail) past ~45 m, blended in between */
       const key = SAMPLES['gun_' + id] ? id : GUNALIAS[id] && SAMPLES['gun_' + GUNALIAS[id]] ? GUNALIAS[id] : null;
-      if (key) { const wf = SAMPLES['gun_' + key + '_far'] ? smooth(18, 45, d) : 0; if (wf < 0.97) this.sample('gun_' + key, dest, t, 1 - wf); if (wf > 0.03) this.sample('gun_' + key + '_far', dest, t, wf * 1.15); return; } }
+      if (key) { if (key === 'shotgun') { /* #185 a 12-gauge is a deep boom, not a rifle crack: sub drop + low blast under the recording */ const nf = 1 - far * 0.6; this.osc(dest, { t, type: 'sine', f: 78, f2: 30, dur: 0.38, g: 1.25 * nf }); this.nz(dest, { t, dur: 0.42, type: 'lowpass', f: 900, f2: 110, g: 1.1 * nf, a: 0.001 }); this.nz(dest, { t: t + 0.003, dur: 0.12, type: 'bandpass', f: 420, f2: 200, q: 0.9, g: 0.7 * nf }); if (d < 4) this.osc(dest, { t, type: 'sine', f: 62, f2: 28, dur: 0.22, g: 0.9 }); }
+        const wf = SAMPLES['gun_' + key + '_far'] ? smooth(18, 45, d) : 0; if (wf < 0.97) this.sample('gun_' + key, dest, t, 1 - wf); if (wf > 0.03) this.sample('gun_' + key + '_far', dest, t, wf * 1.15); return; } }
     else if (this.sample('gun_suppressed', dest, t)) return;
     if (!sup) this.nz(dest, { t, dur: 0.03, type: 'bandpass', f: 3400, q: 0.8, g: P.crack * 0.8 * (1 - far * 0.85) * (occ ? 0.4 : 1) }); // crack, without the fizzy top end
     if (!sup && d < 4) this.osc(dest, { t, type: 'sine', f: 95, f2: 38, dur: 0.11, g: 0.55 * Math.min(1.3, P.tg) }); // chest punch on your own shots

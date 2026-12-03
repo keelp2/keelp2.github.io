@@ -14,9 +14,9 @@ function roTrackable(o) { if (!o || o.isLight || o.isSprite || o.isPoints || o.i
 function roClone(o) { try { let has = false; o.traverse(q => { if (q.isSkinnedMesh) has = true; }); const c = has && window.BP_SkeletonUtils ? window.BP_SkeletonUtils.clone(o) : o.clone(true); c.userData = { noRec: true }; return c; } catch (e) { return null; } }
 const roJugg = () => { const j = []; if (player.jugg) j.push('me'); for (const e of enemies) if (e.jugg && e._pid) j.push(e._pid); for (const r of remoteList) if (r.jugg) j.push('r' + r.id); return j; };
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
-{ const _r = potgRecord; potgRecord = function (dt) { const n = POTG.frames.length; const res = _r.apply(this, arguments); if (POTG.frames.length === n) return res; { const j = roJugg(); if (j.length) POTG.frames[POTG.frames.length - 1].j = j; } if (!RO.live.length) return res;
+{ const _r = potgRecord; potgRecord = function (dt) { try { for (const g of grenades) if (g.martyr && g.mesh && !g.mesh.userData._ro && !game.potg) { g.mesh.userData._ro = 'o' + (RO.nid++); RO.live.push(g.mesh); } } catch (e) {} /* #187 the martyrdom frag, so its kill cam shows it */ const n = POTG.frames.length; const res = _r.apply(this, arguments); if (POTG.frames.length === n) return res; { const j = roJugg(); if (j.length) POTG.frames[POTG.frames.length - 1].j = j; } if (!RO.live.length) return res;
     const f = POTG.frames[POTG.frames.length - 1], out = [];
-    for (let i = RO.live.length - 1; i >= 0; i--) { const o = RO.live[i]; if (o.parent !== scene) { if (!o.userData._roGone) o.userData._roGone = POTG.t; if (POTG.t - o.userData._roGone > 1) RO.live.splice(i, 1); continue; } o.userData._roGone = 0;
+    for (let i = RO.live.length - 1; i >= 0; i--) { const o = RO.live[i]; if (o.parent !== scene && !(o.parent && o.parent === fx)) { if (!o.userData._roGone) o.userData._roGone = POTG.t; if (POTG.t - o.userData._roGone > 1) RO.live.splice(i, 1); continue; } o.userData._roGone = 0;
       const id = o.userData._ro; if (!RO.tpl[id]) { const c = roClone(o); if (!c) { RO.live.splice(i, 1); continue; } RO.tpl[id] = c; }
       const p = o.position, q = o.quaternion; out.push([id, r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r3(o.scale.x), o.visible ? 1 : 0]); }
     if (out.length) f.o = out; return res; }; }
@@ -46,3 +46,17 @@ const kdFmt = s => { const k = s.kills | 0, d = s.deaths | 0; return { k, d, r: 
 function potgKD(id, A) { const s = kdStat(id, A); if (!s) return ''; const v = kdFmt(s); return `<u class="pkd"><span>K</span>${v.k}<span>D</span>${v.d}<span>K/D</span>${v.r}</u>`; }
 function potgMyKD(id) { if (id === 'me') return ''; const s = kdStat('me'); if (!s) return ''; const v = kdFmt(s); return `<div class="pmykd"><small>YOU</small>${v.k}<span>–</span>${v.d}<em>${v.r} K/D</em></div>`; }
 { const st = document.createElement('style'); st.textContent = '#potgov .ptitle .pkd{display:block;text-decoration:none;margin-top:8px;font-size:15px;font-weight:800;letter-spacing:.06em;color:#fff}#potgov .ptitle .pkd span{color:#ff8a2a;font-size:11px;letter-spacing:.22em;margin:0 6px 0 14px}#potgov .ptitle .pkd span:first-child{margin-left:0}#potgov .pmykd{position:absolute;right:4%;top:4%;padding:8px 14px;background:rgba(8,10,14,.72);border-right:4px solid #6ab0ff;font-weight:800;font-size:18px;letter-spacing:.04em;color:#fff;text-align:right}#potgov .pmykd small{display:block;font-size:10px;letter-spacing:.3em;color:#6ab0ff}#potgov .pmykd span{margin:0 4px;color:#9aa4ae}#potgov .pmykd em{display:block;font-style:normal;font-size:11px;letter-spacing:.18em;color:#cfd6dd}'; document.head.appendChild(st); }
+/* #187 MARTYRDOM like CoD: kills by the dropped grenade are credited to MARTYRDOM in the feed (and the replay's kill list) */
+KS_FEED.MARTYRDOM = 'MARTYRDOM';
+{ const _d = detonate; detonate = function (g) { if (!g || !g.martyr) return _d.apply(this, arguments); const was = game._martyr; game._martyr = true; try { return _d.apply(this, arguments); } finally { game._martyr = was; } }; }
+{ const _k = killFeed; killFeed = function (killer, kc, weapon) { if (game._martyr) { const a = Array.from(arguments); a[2] = 'MARTYRDOM'; return _k.apply(this, a); } return _k.apply(this, arguments); }; }
+/* the kill cam of a kill made after the killer died (martyrdom, a cooked grenade): their eyes stop with them, so the camera lifts into a slow
+   third-person orbit around their body, framing the grenade at their feet and the blast */
+{ const _u = updatePotg; updatePotg = function (dt) { const r = _u.apply(this, arguments); const G = game.potg; if (!G || !G.killcam) return r;
+    try { const fr = G.fr || POTG.frames, f0 = fr[G.fi || 0]; const a = f0 && f0.a.find(x => x[0] === G.B.id); if (!a) return r;
+      if (a[6]) { if (G.orb) { G.orb = null; if (G.vm) G.vm.visible = true; } return r; }
+      if (!G.orb) G.orb = { ang: (a[4] || 0) + Math.PI * 0.75, t: 0, p: new V3(a[1], a[2], a[3]) }; const O = G.orb; O.t += dt; O.ang += dt * 0.35; if (G.vm) G.vm.visible = false;
+      const R = 4.6 - Math.min(1.2, O.t * 0.4), h = 2.3; let cx = O.p.x + Math.sin(O.ang) * R, cz = O.p.z + Math.cos(O.ang) * R, cy = O.p.y + h;
+      const from = new V3(O.p.x, O.p.y + 1, O.p.z), d = new V3(cx, cy, cz).sub(from), L = d.length(); d.normalize(); const hit = raycast(from, d, L, false); if (hit.t < L) { const t = Math.max(1.2, hit.t - 0.3); cx = from.x + d.x * t; cy = from.y + d.y * t; cz = from.z + d.z * t; }
+      camera.position.set(cx, cy, cz); camera.lookAt(O.p.x, O.p.y + 0.25, O.p.z); camera.fov = 58; camera.updateProjectionMatrix(); sky.position.copy(camera.position); } catch (e) {}
+    return r; }; }
