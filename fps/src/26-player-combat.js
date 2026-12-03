@@ -117,6 +117,7 @@ function currentSpread(w) {
 function fire() {
   if (SURV.tgt || PRED.on || game.nukeEnd || game.fin) return; /* holding the tablet / flying the missile */
   if (player.sprintOutT > 0) return; /* still bringing the gun up from a sprint */
+  if (HB.on || HB.up > 0.3) return; /* the heartbeat sensor is up in your off hand */
   if (propOn() && (PH.me !== null || (PH.phase === 'hide' && PH.hide === 1))) { if (propMe() && game.time - (PH.lastC || -9) > 0.5) { PH.lastC = game.time; propClick(); } return; } /* prop hunt: props can't shoot; the click changes your prop */
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.launcher) return fireRocket(w, s); rumble(w.vkick > 1.5 ? 0.5 : 0.25, w.vkick > 1.5 ? 0.9 : 0.35, w.vkick > 1.5 ? 140 : 70);
   s.mag--; wst.consec++; wst.sinceShot = 0; game.shots++; if (player.protT > game.time) player.protT = 0; // firing ends spawn protection wstat(w.id).shots++;
@@ -210,7 +211,7 @@ function updateWeapon(dt) {
       if (wst.ads > 0.75 && P.onGround && !P.sliding && Math.hypot(P.vel.x, P.vel.z) < 0.6 && !w.melee && !w.launcher) { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), f = new V3(fx, 0, fz), e = camera.position, lo = new V3(e.x, e.y - 0.32, e.z), hi = new V3(e.x, e.y + 0.04, e.z);
         const h1 = raycast(lo, f, 0.9, false), h2 = raycast(hi, f, 1.3, false); P.mounted = h1.t < 0.9 && h2.t >= 1.3; }
       if (P.mounted && !was) { sfx.play('mtap', { vol: 0.5 }); showHint('MOUNTED', '#cfd8e0'); } } }
-  const adsWanted = !w.melee && wst.boltT <= 0.2 && (settings.adsToggle ? wst.adsOn : mouseR) && !player.sprinting && wst.switchT <= 0 && !(wst.reloading && !w.shell) && player.alive;
+  const adsWanted = !w.melee && wst.boltT <= 0.2 && (settings.adsToggle ? wst.adsOn : mouseR) && !player.sprinting && wst.switchT <= 0 && !(wst.reloading && !w.shell) && player.alive && !HB.on;
   wst.ads = damp(wst.ads, adsWanted && !w.akimbo ? 1 : 0, w.adsSpeed * 1.4, dt);
   if (wst.ads < 0.01 && !adsWanted) wst.ads = 0;
   if (w.melee) { if (mouseL && player.alive && wst.switchT <= 0 && wst.swingT <= 0 && !wst.quick) meleeSwing(); if (!mouseL) wst.held = false; return; }
@@ -320,6 +321,7 @@ function throwGrenade(fuse = 2.0, under = false, kind = 'frag', slot = 'lethal')
 }
 function nadeEquip(quick, slot = 'lethal') {
   const have = slot === 'tactical' ? player.tacticals : player.grenades, kind = eqKind(slot);
+  if (EQUIP[kind] && EQUIP[kind].use) { eqUse(kind); return false; } /* a use-item (heartbeat sensor), not a throwable */
   if (!player.alive || have <= 0 || ng.throwT > 0 || ng.cook >= 0) { if (have <= 0 && player.alive) showHint('NO ' + EQUIP[kind].short + ' LEFT', '#ff6b5a'); return false; }
   if (!ng.on || ng.slot !== slot) { ng.on = true; ng.from = wst.cur; ng.raise = 0; wst.reloading = false; wst.ads = 0; sfx.play('switch'); }
   ng.slot = slot; ng.kind = kind; nadeVMKind(kind); ng.quick = !!quick; return true;

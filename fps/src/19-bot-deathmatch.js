@@ -51,7 +51,7 @@ function teamSpawn(team) { const all = combatants(); if (!BD.teams) return dmSpa
 function spawnBot(st) {
   const [x, y, z] = teamSpawn(st.team);
   const k = world.nav.nearestFree(x + rand(-2, 2), z + rand(-2, 2), 6), [cx, cz] = k >= 0 ? world.nav.center(k) : [x, z];
-  const e = new Enemy('bot', cx, cz, 1, { T: st.T, name: st.name, sash: st.color, y: 0, faction: BD.teams ? st.team : hashStr(st.name) & 1 }); e.stat = st; e.team = st.team; e.protT = game.time + 2.5; enemies.push(e); if (oitcOn()) oitcArmBot(e, 1); if (shOn()) shArm(e); if (aonOn()) aonArm(e);
+  const e = new Enemy('bot', cx, cz, 1, { T: st.T, name: st.name, sash: st.color, y: 0, faction: BD.teams ? st.team : hashStr(st.name) & 1 }); e.stat = st; e.team = st.team; e.protT = game.time + 2.5; enemies.push(e); if (oitcOn()) oitcArmBot(e, 1); if (shOn()) shArm(e); if (aonOn()) aonArm(e); e.hbs = Math.random() < 0.12; /* some bots carry a heartbeat sensor */
   if (BD.teams) laneStart(e);
   if (BD.teams && st.team === 0) { e.tag = makeNameTag(st.name, TEAMC[0]); e.tag.position.y = 2.25 / e.s; e.inner.add(e.tag); }
 }
