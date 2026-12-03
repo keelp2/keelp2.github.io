@@ -910,7 +910,7 @@ class LevelBuilder {
     b.pad = { vy, px, pz }; this.pads.push(b); return b;
   }
   prop(k, x, y, z, s = 1, o = {}) {
-    if (k === 'lantern' && typeof vehReady === 'function' && vehReady()) { (this.vehicles || (this.vehicles = [])).push({ kind: 'streetlamp', x, z, y, ry: o.ry !== undefined ? o.ry : Math.random() * 6.28, fitH: 4.4 * s, lamp: true }); return; } /* real street lamp model */
+    if (k === 'lantern' && typeof vehReady === 'function' && vehReady()) { (this.vehicles || (this.vehicles = [])).push({ kind: 'streetlamp', x, z, y, ry: o.ry !== undefined ? o.ry : Math.random() * 6.28, fitH: 4.4 * s, lamp: true }); { const b = this.box(x - 0.085, y - 0.3, z - 0.085, x + 0.085, y + 4.1 * s, z + 0.085, 'metal'); b.noRender = true; b.pole = true; } return; } /* the post stops bullets and bodies like the art says it should */ /* real street lamp model */
     const fixed = ['log', 'gable', 'octo', 'coneroof', 'house', 'tower', 'mountain', 'chimney', 'wire', 'laundry'].includes(k);
     const p = Object.assign({ k, x, y, z, s, ry: fixed ? 0 : rand(0, 6.28) }, o); this.props.push(p);
     if (k === 'keg') this.B(x, z, 0.62, 0.62, 0.9 * s, y, 'wood').noRender = true; // you can't walk through barrels
@@ -8601,7 +8601,7 @@ function updateCamera(dt) {
   const idle = (1 - Math.min(1, bobAmt)) * (1 - a), it = game.time; /* standing still: a slow breathing drift */
   let x = lerp(hip[0], ap[0], a) + vm.swayX * sw + Math.sin(P.bob) * 0.012 * bobAmt * sw + vm.mx * sw + Math.sin(it * 0.9) * 0.0016 * idle;
   let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05 + vm.tac * 0.07 - vm.mnt * 0.008 - vm.mant * 0.11 + vm.vy * sw + Math.sin(it * 1.4) * 0.0012 * idle - Math.abs(vm.adsArc) * 0.06;
-  const vmM = vmModels[wst.cur], pull = pipOn && vmM && vmM.pipEye !== undefined ? Math.max(0, -(ap[2] - vmM.pipEye) - 0.062) : 0; /* ACOG: bring the eyepiece to 7.5 cm from the eye (never past it), so the magnified lens fills much of the screen */
+  const vmM = vmModels[wst.cur], pull = pipOn && vmM && vmM.pipEye !== undefined ? Math.max(0, -(ap[2] - vmM.pipEye) - 0.05) : 0; /* ACOG: bring the eyepiece to 7.5 cm from the eye (never past it), so the magnified lens fills much of the screen */
   let z = lerp(hip[2], ap[2] + pull, a) + vm.kick * 0.06 + vm.mz * sw;
   let rx = vm.kick * 0.12 * (1 - a * 0.6) - vm.sprint * 0.25 + vm.tac * 1.25 - vm.mant * 0.55 - vm.swayY * 1.2 * sw + vm.vy * 1.5 * sw, ry = vm.sprint * 0.55 + vm.swayX * 2 * sw, rz = vm.sprint * 0.25 + vm.mant * 0.7 + P.tilt * 2 + vm.swayX * 1.4 * sw + vm.mx * 2.2 * sw + Math.sin(P.bob * 0.5) * 0.018 * bobAmt * sw + vm.adsArc; /* roll into turns and strafes; a figure-8 walk */
   { /* per-family sprint carry and fire kick (CoD: pistols held up by the chest, belt-fed slung low across the body, shotguns and snipers thump back, SMGs buzz) */

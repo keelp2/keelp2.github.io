@@ -79,7 +79,7 @@ class LevelBuilder {
     b.pad = { vy, px, pz }; this.pads.push(b); return b;
   }
   prop(k, x, y, z, s = 1, o = {}) {
-    if (k === 'lantern' && typeof vehReady === 'function' && vehReady()) { (this.vehicles || (this.vehicles = [])).push({ kind: 'streetlamp', x, z, y, ry: o.ry !== undefined ? o.ry : Math.random() * 6.28, fitH: 4.4 * s, lamp: true }); return; } /* real street lamp model */
+    if (k === 'lantern' && typeof vehReady === 'function' && vehReady()) { (this.vehicles || (this.vehicles = [])).push({ kind: 'streetlamp', x, z, y, ry: o.ry !== undefined ? o.ry : Math.random() * 6.28, fitH: 4.4 * s, lamp: true }); { const b = this.box(x - 0.085, y - 0.3, z - 0.085, x + 0.085, y + 4.1 * s, z + 0.085, 'metal'); b.noRender = true; b.pole = true; } return; } /* the post stops bullets and bodies like the art says it should */ /* real street lamp model */
     const fixed = ['log', 'gable', 'octo', 'coneroof', 'house', 'tower', 'mountain', 'chimney', 'wire', 'laundry'].includes(k);
     const p = Object.assign({ k, x, y, z, s, ry: fixed ? 0 : rand(0, 6.28) }, o); this.props.push(p);
     if (k === 'keg') this.B(x, z, 0.62, 0.62, 0.9 * s, y, 'wood').noRender = true; // you can't walk through barrels
