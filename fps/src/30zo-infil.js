@@ -3,14 +3,17 @@
 //      Indoors (no open sky above the squad) it is skipped. The heli keeps flying off through the deploy swoop, then is removed.
 const INF = { g: null, t: 0 };
 function infilMake(c, yaw) { if (INF.g) { scene.remove(INF.g); INF.g = null; } const up = raycast(new V3(c.x, c.y + 1, c.z), new V3(0, 1, 0), 30, false); if (up.t < 25) return null;
-  /* the heli sits ~11 m from the squad: behind them first, else swing round until there is open sky and a clear line to it */
-  let dir = null; for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI]) { const a = yaw + Math.PI + da, d = new V3(-Math.sin(a), 0, -Math.cos(a)), s0 = c.clone().addScaledVector(d, 11); s0.y += 3;
-    const u2 = raycast(s0, new V3(0, 1, 0), 30, false); if (u2.t >= 25 && los(c.x, c.y + 1.6, c.z, s0.x, s0.y, s0.z) && raycast(new V3(s0.x, s0.y, s0.z), new V3(0, -1, 0), 6, false).t > 1.2) { dir = d; break; } }
-  if (!dir) return null; const h = dir.clone().negate(), hy = Math.atan2(-h.x, -h.z);
-  const g = makeHeli(); g.scale.setScalar(1.25); g.rotation.y = hy + Math.PI; scene.add(g); INF.g = g; INF.t = 0; INF.c = c.clone(); INF.yaw = hy; INF.dust = 0; return g; }
+  /* the squad shot looks back at the squad from ~5 m in front of them, so the heli goes behind them, in frame: over the street, or hovering
+     above the rooftop if a building stands there, nudged sideways only if the camera can't see it */
+  const f = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)), cam = c.clone().addScaledVector(f, 5); let pick = null;
+  for (const da of [0, 0.3, -0.3, 0.6, -0.6]) { const a = yaw + Math.PI + da, d = new V3(-Math.sin(a), 0, -Math.cos(a)), s0 = c.clone().addScaledVector(d, 11);
+    const dn = raycast(new V3(s0.x, c.y + 45, s0.z), new V3(0, -1, 0), 60, false), floor = c.y + 45 - dn.t, hy = Math.max(c.y + 2.4, floor + 3.2); s0.y = hy;
+    if (raycast(s0, new V3(0, 1, 0), 25, false).t >= 24 && los(cam.x, cam.y + 1.3, cam.z, s0.x, s0.y, s0.z)) { pick = { d, y0: hy - c.y }; break; } }
+  if (!pick) return null; const h = pick.d.clone().negate(), hy = Math.atan2(-h.x, -h.z);
+  const g = makeHeli(); g.scale.setScalar(1.25); g.rotation.y = hy + Math.PI; scene.add(g); INF.g = g; INF.t = 0; INF.c = c.clone(); INF.yaw = hy; INF.y0 = pick.y0; INF.dust = 0; return g; }
 function infilStep(dt) { const g = INF.g; if (!g) return; INF.t += dt; const t = INF.t, f = new V3(-Math.sin(INF.yaw), 0, -Math.cos(INF.yaw)), r = new V3(Math.cos(INF.yaw), 0, -Math.sin(INF.yaw));
   const lift = smooth(0.2, 2.4, t), fwd = Math.max(0, t - 1.0); /* hover a beat, climb, then dip the nose and accelerate away */
-  g.position.copy(INF.c).addScaledVector(f, -11 + fwd * fwd * 3.2).addScaledVector(r, 2.5).add(new V3(0, 2.4 + lift * 5 + fwd * 1.8, 0)); /* behind the squad in the shot's frame: skids just off the ground, then up and over them */
+  g.position.copy(INF.c).addScaledVector(f, -11 + fwd * fwd * 3.2).add(new V3(0, (INF.y0 || 2.4) + lift * 5 + fwd * 1.8, 0)); /* behind the squad in the shot's frame: skids just off the ground, then up and over them */
   g.rotation.set(-0.06 + Math.min(0.28, fwd * 0.18), INF.yaw + Math.PI, Math.sin(t * 1.3) * 0.04, 'YXZ');
   const U = g.userData; if (U.rotor) U.rotor.rotation.y += dt * 34; if (U.tr) U.tr.rotation.x += dt * 50;
   const h = g.position.y - TH(g.position.x, g.position.z); INF.dust -= dt; if (h < 22 && INF.dust <= 0) { INF.dust = 0.05; const a = Math.random() * 6.28, R = rand(1.5, 6), gx = g.position.x + Math.cos(a) * R, gz = g.position.z + Math.sin(a) * R;
