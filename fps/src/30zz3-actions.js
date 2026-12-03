@@ -3,7 +3,7 @@
 //      wind up and throw a grenade, bash / stab, sprint (gun canted low), inspect, kneel to plant / defuse / revive, pop a stim, and hold
 //      a tablet (gun slung) while calling in or piloting a killstreak. Actions travel as a small bit field: `ac` on the network state,
 //      index 11 in replay frames. Phases are timed locally from when each bit turned on (or off, for the grenade release).
-const AC = { RL: 1, TH: 2, ML: 4, TB: 8, KN: 16, SP: 32, IN: 64, US: 128 };
+const AC = { RL: 1, TH: 2, ML: 4, TB: 8, KN: 16, SP: 32, IN: 64, US: 128, PR: 256 };
 function myActBits() { let b = 0; const P = player; if (!P || !P.alive) return 0;
   try { if (wst.reloading) b |= AC.RL; } catch (e) {}
   try { if (ng.on && !(ng.throwT > 0)) b |= AC.TH; } catch (e) {}
@@ -13,6 +13,7 @@ function myActBits() { let b = 0; const P = player; if (!P || !P.alive) return 0
   try { if (P.sprinting) b |= AC.SP; } catch (e) {}
   try { if (wst.inspT > 0) b |= AC.IN; } catch (e) {}
   try { if (STIM.t > 0 || HB.on) b |= AC.US; } catch (e) {}
+  if ((P.prone || 0) > 0.5 || P.diving) b |= AC.PR; /* #194 */
   return b; }
 function botActBits(e) { let b = 0; if (!e || e.dead) return 0;
   if (e.reloadT > 0) b |= AC.RL; if (e._thT && game.time - e._thT < 0.3) b |= AC.TH; if (e.plantT > 0 || e.defuseT > 0) b |= AC.KN; return b; }
@@ -30,17 +31,18 @@ function tabletMesh() { const g = new THREE.Group(), b = new THREE.Mesh(new THRE
 /* called at the top of animChar: undo last frame's offsets, update the action weights and phases, kneel when needed */
 function charActBegin(o, dt) { const g = o.gunHolder;
   if (o._acB && g) { g.position.copy(o._acB[0]); g.rotation.copy(o._acB[1]); g.visible = true; } o._acB = null;
+  if (o._acI) { o.inner.position.copy(o._acI[0]); o.inner.rotation.copy(o._acI[1]); o._acI = null; }
   const src = actSrc(o); if (!src) { o._acOn = false; return; } o._acOn = true; const [bits, ads] = src;
-  const K = o._ak || (o._ak = { ads: 0, rl: 0, th: 0, ml: 0, tb: 0, kn: 0, sp: 0, in: 0, us: 0, clk: 0, rise: {}, fall: {}, prev: 0 }); K.clk += dt;
+  const K = o._ak || (o._ak = { ads: 0, rl: 0, th: 0, ml: 0, tb: 0, kn: 0, sp: 0, in: 0, us: 0, pr: 0, clk: 0, rise: {}, fall: {}, prev: 0 }); K.clk += dt;
   const ch = bits ^ K.prev; for (const n in AC) { const v = AC[n]; if (ch & v) { if (bits & v) K.rise[n] = K.clk; else K.fall[n] = K.clk; } } K.prev = bits;
   const d = (k, on, r = 10) => { K[k] = damp(K[k], on ? 1 : 0, r, dt); };
   /* sprint: from the bit, or (bots / ghosts) from how fast the body really moves */
   const spd = Math.hypot(o._vx || 0, o._vz || 0), spr = (bits & AC.SP) || (!isAvatar(o) && !o.isRemote && spd > 5.9);
-  d('ads', ads > 0.5 && !(bits & (AC.RL | AC.TB | AC.KN | AC.SP)), 12); d('rl', bits & AC.RL, 9); d('ml', bits & AC.ML, 14); d('tb', bits & AC.TB, 7); d('kn', bits & AC.KN, 7); d('sp', spr && !(bits & (AC.RL | AC.TB)), 8); d('in', bits & AC.IN, 6); d('us', bits & AC.US, 8);
+  d('ads', ads > 0.5 && !(bits & (AC.RL | AC.TB | AC.KN | AC.SP)), 12); d('rl', bits & AC.RL, 9); d('ml', bits & AC.ML, 14); d('tb', bits & AC.TB, 7); d('kn', bits & AC.KN, 7); d('sp', spr && !(bits & (AC.RL | AC.TB)), 8); d('in', bits & AC.IN, 6); d('us', bits & AC.US, 8); d('pr', bits & AC.PR, 6);
   const thOn = bits & AC.TH, relT = K.fall.TH !== undefined ? K.clk - K.fall.TH : 9; d('th', thOn || relT < 0.4, 12);
   K.thP = thOn ? Math.min(1, (K.clk - (K.rise.TH || 0)) / 0.3) * 0.45 : 0.45 + 0.55 * clamp(relT / 0.4, 0, 1);
   const W = WEAPONS.find(w => w.id === o.weaponId); K.rlP = clamp((K.clk - (K.rise.RL || 0)) / clamp(W && W.reload ? W.reload : 2.2, 1, 4), 0, 1); K.mlP = clamp((K.clk - (K.rise.ML || 0)) / 0.45, 0, 1);
-  if (K.kn > 0.01) { o._acCk = o.crouchK || 0; o.crouchK = Math.max(o.crouchK || 0, K.kn); } }
+  if (K.kn > 0.01 || K.pr > 0.01) { o._acCk = o.crouchK || 0; o.crouchK = K.pr > 0.3 ? 0 : Math.max(o.crouchK || 0, K.kn); } } /* prone: legs straight, not a crouch in mid-air */
 /* before the arms' IK: move the gun */
 function charActPre(o, dt) { const g = o.gunHolder, K = o._ak; if (!o._acOn || !g || !K || (o.gun && o.gun.shieldMesh)) return;
   o._acB = [g.position.clone(), g.rotation.clone()]; const s = o.rsign || 1, p = g.position, r = g.rotation;
@@ -54,6 +56,10 @@ function charActPre(o, dt) { const g = o.gunHolder, K = o._ak; if (!o._acOn || !
   { const k = clamp(1 - (game.time - (o.lastFired === undefined ? -99 : o.lastFired)) / 0.09, 0, 1); p.z -= 0.035 * k; r.x -= 0.06 * k; } /* recoil */
   if (K.tb > 0.6) g.visible = false; /* slung while the tablet is out */
   if (K.tb > 0.05) { if (!o._tab) { o._tab = tabletMesh(); o.inner.add(o._tab); } o._tab.visible = K.tb > 0.5; o._tab.position.set(0, 1.18 - 0.08 * (1 - K.tb), 0.34); o._tab.rotation.set(-0.85, 0, 0); } else if (o._tab) o._tab.visible = false;
+  if (K.pr > 0.01) { /* #194 PRONE: the whole body lies on its belly along the view, head where the player's head is, rifle shouldered just off the ground */
+    const k = smooth(0, 1, K.pr), I = o.inner; o._acI = [I.position.clone(), I.rotation.clone()];
+    I.rotation.x += Math.PI / 2 * k; I.position.z -= 1.15 * k; I.position.y += 0.12 * k;
+    p.lerp(_acV.set(0.1 * s, 1.5, -0.07), k); r.x -= Math.PI / 2 * k; r.y *= 1 - k; r.z *= 1 - k; }
   o.group.updateMatrixWorld(true); }
 /* after the arms' IK: hands that leave the gun */
 function charActPost(o, dt) { const K = o._ak, g = o.gunHolder; if (!o._acOn || !K || !g || !o.bones || (o.gun && o.gun.shieldMesh)) return;

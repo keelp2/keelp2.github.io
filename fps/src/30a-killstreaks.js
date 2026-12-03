@@ -160,7 +160,7 @@ function predStart() {
   const g = new THREE.Group(), m = ksMat(0xd8dcd6, 0.4, 0.5); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.4, 8), m); body.rotation.x = Math.PI / 2; g.add(body);
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.2, 8), new THREE.MeshBasicMaterial({ color: 0xffb050 })); flame.rotation.x = -Math.PI / 2; flame.position.z = -1.7; g.add(flame); g.visible = false; scene.add(g); /* you are the camera: the body would only block the view */
   const d = tgt.clone().sub(start).normalize();
-  Object.assign(PRED, { on: true, g, flame, pos: start, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y), t: 0, boost: false, life: 10, trail: 0, cruise: false });
+  Object.assign(PRED, { on: true, g, flame, pos: start, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y), t: 0, boost: false, armed: false, life: 10, trail: 0, cruise: false });
   const ov = $('predov') || (() => { const o = document.createElement('div'); o.id = 'predov'; o.innerHTML = '<div class="pret"></div><div class="pbox"></div><div class="ptop"><b>PREDATOR MISSILE</b><span></span></div><div class="pbar"><u></u></div><div class="phelp"></div>'; $('hud').appendChild(o); return o; })();
   ov.classList.add('on'); $('hud').classList.add('predmode'); renderer.domElement.style.filter = 'grayscale(1) contrast(1.35) brightness(1.08)'; mouseL = mL = false; showHint('PREDATOR MISSILE AWAY', '#ff6b5a'); sfx.play('wave');
 }
@@ -171,7 +171,7 @@ function predEnd(boom) {
 }
 function predTick(dt) {
   if (!PRED.on) return; const P = PRED; if (!player.alive || game.state !== 'play') return predEnd(false);
-  P.t += dt; if (mouseL || (gp.on && (gp.fire || gp.aBtn))) P.boost = true;
+  P.t += dt; { const fire = mouseL || (gp.on && (gp.fire || gp.aBtn)); if (!fire && P.t > 0.15) P.armed = true; if (fire && P.armed) P.boost = true; } /* let go of the trigger first, so the shot you were firing doesn't boost it */
   const sp = (P.boost ? 95 : 32) * (P.cruise ? 1.3 : 1), d = new V3(Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), Math.cos(P.yaw) * Math.cos(P.pitch)), step = sp * dt;
   const h = raycast(P.pos, d, step + 0.5, false), hitW = h.t < step + 0.49; let hitE = null; /* a miss reports the full ray length */
   for (const list of [enemies, remoteList]) for (const e of list) { if (e.dead) continue; if (Math.hypot(e.pos.x - P.pos.x, e.pos.y + 1 - P.pos.y, e.pos.z - P.pos.z) < 1.6 + step) hitE = e; }

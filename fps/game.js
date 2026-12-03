@@ -8699,7 +8699,10 @@ function updatePlayer(dt) {
   P.slideCD -= dt;
   // crouch height
   { /* prone: X toggles (CoD's prone button; on a pad, hold B); jump also gets you up, if there's room */ const gB = !!(gp.on && gp.held && gp.held[1]); P.gpBT = gB ? (P.gpBT || 0) + dt : 0; const gpPr = gB && P.gpBT > 0.5 && !P.gpBDone; if (gpPr) P.gpBDone = true; if (!gB) P.gpBDone = false;
-    const px = !!keys.KeyX || gpPr;
+    /* #194 CoD keyboard: holding crouch drops you prone; tapping crouch while prone brings you up to a crouch */
+    P.cHoldT = crouchKey && P.onGround && !P.sliding && !P.proneOn && !P.onLadder ? (P.cHoldT || 0) + dt : 0; const chPr = P.cHoldT > 0.42 && !P.cHoldDone; if (chPr) P.cHoldDone = true; if (!crouchKey) P.cHoldDone = false;
+    if (P.proneOn && crouchKey && !P.cPrev2 && !P.cHoldDone && !anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.1)) { P.proneOn = false; P.cHoldDone = true; } P.cPrev2 = crouchKey;
+    const px = !!keys.KeyX || gpPr || chPr;
     /* dolphin dive: prone while sprinting (or sliding) launches you forward and you land on your belly */
     if (px && !P.pxPrev && !P.proneOn && !P.diving && P.onGround && !P.onLadder && (P.sprinting || P.sliding) && speed > 5.5) { const f = Math.min(Math.max(speed * 1.15, 8), 10.5) / speed; P.vel.x *= f; P.vel.z *= f; P.vel.y = 3.4; P.onGround = false; P.diving = true; P.diveT = 0; P.sliding = false; P.sprinting = false; sfx.play('jump'); camPunch.v += 2; vm.kick = 0.35; }
     if (P.diving) { P.diveT += dt; P.sprinting = false; if (P.onGround && P.diveT > 0.12) { P.diving = false; P.proneOn = true; P.vel.x *= 0.35; P.vel.z *= 0.35; sfx.play('land', { vol: 1 }); camPunch.v -= 5; try { debris.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, 14, 2.4, 0.5, 0.45, 0.38, 0.7, 0.4, 0, 0.3, 0); } catch (e) {} } else if (P.onLadder || P.diveT > 2.5) P.diving = false; }
@@ -9518,7 +9521,7 @@ function predStart() {
   const g = new THREE.Group(), m = ksMat(0xd8dcd6, 0.4, 0.5); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.4, 8), m); body.rotation.x = Math.PI / 2; g.add(body);
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.2, 8), new THREE.MeshBasicMaterial({ color: 0xffb050 })); flame.rotation.x = -Math.PI / 2; flame.position.z = -1.7; g.add(flame); g.visible = false; scene.add(g); /* you are the camera: the body would only block the view */
   const d = tgt.clone().sub(start).normalize();
-  Object.assign(PRED, { on: true, g, flame, pos: start, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y), t: 0, boost: false, life: 10, trail: 0, cruise: false });
+  Object.assign(PRED, { on: true, g, flame, pos: start, yaw: Math.atan2(d.x, d.z), pitch: Math.asin(d.y), t: 0, boost: false, armed: false, life: 10, trail: 0, cruise: false });
   const ov = $('predov') || (() => { const o = document.createElement('div'); o.id = 'predov'; o.innerHTML = '<div class="pret"></div><div class="pbox"></div><div class="ptop"><b>PREDATOR MISSILE</b><span></span></div><div class="pbar"><u></u></div><div class="phelp"></div>'; $('hud').appendChild(o); return o; })();
   ov.classList.add('on'); $('hud').classList.add('predmode'); renderer.domElement.style.filter = 'grayscale(1) contrast(1.35) brightness(1.08)'; mouseL = mL = false; showHint('PREDATOR MISSILE AWAY', '#ff6b5a'); sfx.play('wave');
 }
@@ -9529,7 +9532,7 @@ function predEnd(boom) {
 }
 function predTick(dt) {
   if (!PRED.on) return; const P = PRED; if (!player.alive || game.state !== 'play') return predEnd(false);
-  P.t += dt; if (mouseL || (gp.on && (gp.fire || gp.aBtn))) P.boost = true;
+  P.t += dt; { const fire = mouseL || (gp.on && (gp.fire || gp.aBtn)); if (!fire && P.t > 0.15) P.armed = true; if (fire && P.armed) P.boost = true; } /* let go of the trigger first, so the shot you were firing doesn't boost it */
   const sp = (P.boost ? 95 : 32) * (P.cruise ? 1.3 : 1), d = new V3(Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), Math.cos(P.yaw) * Math.cos(P.pitch)), step = sp * dt;
   const h = raycast(P.pos, d, step + 0.5, false), hitW = h.t < step + 0.49; let hitE = null; /* a miss reports the full ray length */
   for (const list of [enemies, remoteList]) for (const e of list) { if (e.dead) continue; if (Math.hypot(e.pos.x - P.pos.x, e.pos.y + 1 - P.pos.y, e.pos.z - P.pos.z) < 1.6 + step) hitE = e; }
@@ -10546,12 +10549,12 @@ const BDR = { bots: [] };
 (() => { const st = document.createElement('style'); st.textContent = '#predov.bomb::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;background:repeating-linear-gradient(0deg,rgba(255,255,255,.35) 0 1px,transparent 1px 3px);animation:bdn .12s steps(2) infinite}@keyframes bdn{50%{transform:translateY(1px)}}#predov.bomb .pret{border-color:#ff5a4a}'; document.head.appendChild(st); })();
 function bdroneCharge(g) { const c = new THREE.Group(); c.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.1), new THREE.MeshStandardMaterial({ color: 0x8a7a55, roughness: 0.9 }))); const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff2010 })); led.position.set(0, 0.035, 0.04); led.name = 'led'; c.add(led); c.position.y = -0.07; g.add(c); return c; }
 const _bdSup = supportStart; supportStart = function () { if (SURV.support[0] === 'bdrone' && supOn() && player.alive && game.state === 'play' && !PRED.on) { if (SURV.open) closeBuy(); SURV.support.shift(); return bdroneStart(); } return _bdSup(); };
-function bdroneStart() { droneStart(); DR.bomb = true; DR.life = 20; DR.hp = 2; bdroneCharge(DR.g); const ov = $('predov'); if (ov) { ov.classList.add('bomb'); ov.querySelector('.ptop b').textContent = 'BOMB DRONE'; } renderer.domElement.style.filter = 'saturate(0.15) contrast(1.35) brightness(1.1)'; showHint('BOMB DRONE · FIRE TO DETONATE', '#ff6b5a'); }
+function bdroneStart() { droneStart(); DR.bomb = true; DR.armed = false; DR.life = 20; DR.hp = 2; bdroneCharge(DR.g); const ov = $('predov'); if (ov) { ov.classList.add('bomb'); ov.querySelector('.ptop b').textContent = 'BOMB DRONE'; } renderer.domElement.style.filter = 'saturate(0.15) contrast(1.35) brightness(1.1)'; showHint('BOMB DRONE · FIRE TO DETONATE', '#ff6b5a'); }
 function bdroneBoom(why) { const p = DR.pos.clone(); DR.bomb = false; const ov = $('predov'); if (ov) ov.classList.remove('bomb'); droneEnd(why); game.ksKind = 'bdrone'; game.ownSupport = true; try { explosion(p, 5.5, 260, MP.active ? MP.myId : 'player'); } finally { game.ksKind = null; game.ownSupport = false; } }
 { const _dt = droneTick; droneTick = function (dt) { if (!DR.bomb) return _dt(dt);
     if (!player.alive || game.state !== 'play') { DR.bomb = false; const ov = $('predov'); if (ov) ov.classList.remove('bomb'); return droneEnd(); }
     if (DR.t + dt > DR.life) return bdroneBoom('BOMB DRONE · BATTERY FLAT');
-    if (mouseL || (gp.on && gp.fire)) { mouseL = false; return bdroneBoom(); }
+    { const fire = mouseL || (gp.on && gp.fire); if (!fire && DR.t > 0.15) DR.armed = true; if (fire && DR.armed) { mouseL = false; return bdroneBoom(); } } /* the trigger has to be let go once: holding RT/fire while calling it in used to blow it up at your feet */
     for (const list of [enemies, remoteList]) for (const e of list) if (!e.dead && !isAlly(PLAYER_T, e) && Math.hypot(e.pos.x - DR.pos.x, e.pos.y + 1 - DR.pos.y, e.pos.z - DR.pos.z) < 1.3) return bdroneBoom();
     const led = DR.g.getObjectByName('led'); if (led) led.visible = (game.time * 4 | 0) % 2 === 0;
     const r = _dt(dt); if (!DR.on) { DR.bomb = false; const ov = $('predov'); if (ov) ov.classList.remove('bomb'); } /* shot down */
@@ -11436,7 +11439,7 @@ function ksyRecv(d) { const pid = d.id;
 //      wind up and throw a grenade, bash / stab, sprint (gun canted low), inspect, kneel to plant / defuse / revive, pop a stim, and hold
 //      a tablet (gun slung) while calling in or piloting a killstreak. Actions travel as a small bit field: `ac` on the network state,
 //      index 11 in replay frames. Phases are timed locally from when each bit turned on (or off, for the grenade release).
-const AC = { RL: 1, TH: 2, ML: 4, TB: 8, KN: 16, SP: 32, IN: 64, US: 128 };
+const AC = { RL: 1, TH: 2, ML: 4, TB: 8, KN: 16, SP: 32, IN: 64, US: 128, PR: 256 };
 function myActBits() { let b = 0; const P = player; if (!P || !P.alive) return 0;
   try { if (wst.reloading) b |= AC.RL; } catch (e) {}
   try { if (ng.on && !(ng.throwT > 0)) b |= AC.TH; } catch (e) {}
@@ -11446,6 +11449,7 @@ function myActBits() { let b = 0; const P = player; if (!P || !P.alive) return 0
   try { if (P.sprinting) b |= AC.SP; } catch (e) {}
   try { if (wst.inspT > 0) b |= AC.IN; } catch (e) {}
   try { if (STIM.t > 0 || HB.on) b |= AC.US; } catch (e) {}
+  if ((P.prone || 0) > 0.5 || P.diving) b |= AC.PR; /* #194 */
   return b; }
 function botActBits(e) { let b = 0; if (!e || e.dead) return 0;
   if (e.reloadT > 0) b |= AC.RL; if (e._thT && game.time - e._thT < 0.3) b |= AC.TH; if (e.plantT > 0 || e.defuseT > 0) b |= AC.KN; return b; }
@@ -11463,17 +11467,18 @@ function tabletMesh() { const g = new THREE.Group(), b = new THREE.Mesh(new THRE
 /* called at the top of animChar: undo last frame's offsets, update the action weights and phases, kneel when needed */
 function charActBegin(o, dt) { const g = o.gunHolder;
   if (o._acB && g) { g.position.copy(o._acB[0]); g.rotation.copy(o._acB[1]); g.visible = true; } o._acB = null;
+  if (o._acI) { o.inner.position.copy(o._acI[0]); o.inner.rotation.copy(o._acI[1]); o._acI = null; }
   const src = actSrc(o); if (!src) { o._acOn = false; return; } o._acOn = true; const [bits, ads] = src;
-  const K = o._ak || (o._ak = { ads: 0, rl: 0, th: 0, ml: 0, tb: 0, kn: 0, sp: 0, in: 0, us: 0, clk: 0, rise: {}, fall: {}, prev: 0 }); K.clk += dt;
+  const K = o._ak || (o._ak = { ads: 0, rl: 0, th: 0, ml: 0, tb: 0, kn: 0, sp: 0, in: 0, us: 0, pr: 0, clk: 0, rise: {}, fall: {}, prev: 0 }); K.clk += dt;
   const ch = bits ^ K.prev; for (const n in AC) { const v = AC[n]; if (ch & v) { if (bits & v) K.rise[n] = K.clk; else K.fall[n] = K.clk; } } K.prev = bits;
   const d = (k, on, r = 10) => { K[k] = damp(K[k], on ? 1 : 0, r, dt); };
   /* sprint: from the bit, or (bots / ghosts) from how fast the body really moves */
   const spd = Math.hypot(o._vx || 0, o._vz || 0), spr = (bits & AC.SP) || (!isAvatar(o) && !o.isRemote && spd > 5.9);
-  d('ads', ads > 0.5 && !(bits & (AC.RL | AC.TB | AC.KN | AC.SP)), 12); d('rl', bits & AC.RL, 9); d('ml', bits & AC.ML, 14); d('tb', bits & AC.TB, 7); d('kn', bits & AC.KN, 7); d('sp', spr && !(bits & (AC.RL | AC.TB)), 8); d('in', bits & AC.IN, 6); d('us', bits & AC.US, 8);
+  d('ads', ads > 0.5 && !(bits & (AC.RL | AC.TB | AC.KN | AC.SP)), 12); d('rl', bits & AC.RL, 9); d('ml', bits & AC.ML, 14); d('tb', bits & AC.TB, 7); d('kn', bits & AC.KN, 7); d('sp', spr && !(bits & (AC.RL | AC.TB)), 8); d('in', bits & AC.IN, 6); d('us', bits & AC.US, 8); d('pr', bits & AC.PR, 6);
   const thOn = bits & AC.TH, relT = K.fall.TH !== undefined ? K.clk - K.fall.TH : 9; d('th', thOn || relT < 0.4, 12);
   K.thP = thOn ? Math.min(1, (K.clk - (K.rise.TH || 0)) / 0.3) * 0.45 : 0.45 + 0.55 * clamp(relT / 0.4, 0, 1);
   const W = WEAPONS.find(w => w.id === o.weaponId); K.rlP = clamp((K.clk - (K.rise.RL || 0)) / clamp(W && W.reload ? W.reload : 2.2, 1, 4), 0, 1); K.mlP = clamp((K.clk - (K.rise.ML || 0)) / 0.45, 0, 1);
-  if (K.kn > 0.01) { o._acCk = o.crouchK || 0; o.crouchK = Math.max(o.crouchK || 0, K.kn); } }
+  if (K.kn > 0.01 || K.pr > 0.01) { o._acCk = o.crouchK || 0; o.crouchK = K.pr > 0.3 ? 0 : Math.max(o.crouchK || 0, K.kn); } } /* prone: legs straight, not a crouch in mid-air */
 /* before the arms' IK: move the gun */
 function charActPre(o, dt) { const g = o.gunHolder, K = o._ak; if (!o._acOn || !g || !K || (o.gun && o.gun.shieldMesh)) return;
   o._acB = [g.position.clone(), g.rotation.clone()]; const s = o.rsign || 1, p = g.position, r = g.rotation;
@@ -11487,6 +11492,10 @@ function charActPre(o, dt) { const g = o.gunHolder, K = o._ak; if (!o._acOn || !
   { const k = clamp(1 - (game.time - (o.lastFired === undefined ? -99 : o.lastFired)) / 0.09, 0, 1); p.z -= 0.035 * k; r.x -= 0.06 * k; } /* recoil */
   if (K.tb > 0.6) g.visible = false; /* slung while the tablet is out */
   if (K.tb > 0.05) { if (!o._tab) { o._tab = tabletMesh(); o.inner.add(o._tab); } o._tab.visible = K.tb > 0.5; o._tab.position.set(0, 1.18 - 0.08 * (1 - K.tb), 0.34); o._tab.rotation.set(-0.85, 0, 0); } else if (o._tab) o._tab.visible = false;
+  if (K.pr > 0.01) { /* #194 PRONE: the whole body lies on its belly along the view, head where the player's head is, rifle shouldered just off the ground */
+    const k = smooth(0, 1, K.pr), I = o.inner; o._acI = [I.position.clone(), I.rotation.clone()];
+    I.rotation.x += Math.PI / 2 * k; I.position.z -= 1.15 * k; I.position.y += 0.12 * k;
+    p.lerp(_acV.set(0.1 * s, 1.5, -0.07), k); r.x -= Math.PI / 2 * k; r.y *= 1 - k; r.z *= 1 - k; }
   o.group.updateMatrixWorld(true); }
 /* after the arms' IK: hands that leave the gun */
 function charActPost(o, dt) { const K = o._ak, g = o.gunHolder; if (!o._acOn || !K || !g || !o.bones || (o.gun && o.gun.shieldMesh)) return;
