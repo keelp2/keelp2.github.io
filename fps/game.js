@@ -4386,7 +4386,7 @@ function noise(p, radius, src) { // like CoD: the nearest two or three react (th
   }
 }
 const _ea = new V3(), _eb = new V3(), _ed = new V3(), _eo = new V3();
-function botNadeKind() { const r = Math.random(); return r < 0.42 ? 'frag' : r < 0.6 ? 'semtex' : r < 0.78 ? 'flash' : r < 0.88 ? 'stun' : r < 0.93 ? 'decoy' : 'tknife'; }
+function botNadeKind() { const r = Math.random(); return r < 0.42 ? 'frag' : r < 0.6 ? 'semtex' : r < 0.78 ? 'flash' : r < 0.88 ? 'stun' : r < 0.92 ? 'decoy' : r < 0.96 ? 'c4' : 'tknife'; }
 class Enemy {
   constructor(type, x, z, wave, opt = {}) {
     this.bot = type === 'bot'; this.type = type; // CoD-style bot roles: slayers push, flankers take side routes, anchors hold rooms/roofs, supports move with a teammate
@@ -5895,7 +5895,7 @@ for (const [id, o] of Object.entries({
   fifty: { dmg: 100, rpm: 75, desc: 'Semi-auto .50, no damage drop-off. Two to the body, one to the head. Heavy.' },
 })) { const w = WEAPONS.find(q => q.id === id); if (w) Object.assign(w, o); }
 // ---- CoD-style unlock ladder (level each item becomes available)
-const UNLOCK = { decoy: 4, shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
+const UNLOCK = { c4: 8, decoy: 4, shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
   scar: 9, mpistol: 10, bullpup: 11, p90: 12, krig: 13, semi: 14, vector: 15, mg: 16, db: 17, bolt: 18, deagle: 19, fifty: 20, rpg: 22,
   blackout: 4, mini: 6, slug: 9, burst: 10, lever: 12, rpk: 14 };
 const unlockLvl = id => UNLOCK[id] || 1, isUnlocked = id => { try { return settings.unlockAll === true || (STATS.prestige | 0) > 0 || lvlOf(STATS.xp).l >= unlockLvl(id); } catch (e) { return unlockLvl(id) <= 1; } };
@@ -5905,6 +5905,7 @@ let carry = [2, 0, 9];
 const widx = id => WEAPONS.findIndex(w => w.id === id);
 const EQUIP = {
   frag: { slot: 'lethal', name: 'FRAG GRENADE', short: 'FRAG', desc: 'Bounces and rolls. Hold to cook — 3.5 s fuse.', fuse: 3.5, cook: true },
+  c4: { slot: 'lethal', name: 'C4', short: 'C4', desc: 'A sticky demolition charge. Throw it, then press lethal again to set it off remotely. It can be shot to destroy it.', fuse: 600, stick: true, c4: true },
   semtex: { slot: 'lethal', name: 'SEMTEX', short: 'SEMTEX', desc: 'Sticks to walls, floors and people. 2.2 s fuse after it lands.', fuse: 2.2, stick: true },
   claymore: { slot: 'lethal', name: 'CLAYMORE', short: 'CLAYMORE', desc: 'Plant it at your feet: its tripwire lasers set it off when an enemy walks in front, blasting forward. Max 2 out.', fuse: 120, plant: true },
   tknife: { slot: 'lethal', name: 'THROWING KNIFE', short: 'KNIFE', desc: 'A fast, flat throw that kills in one hit. Sticks where it lands: walk over it to pick it back up.', fuse: 25, knife: true },
@@ -7484,6 +7485,9 @@ function nadeMesh(kind) {
   if (kind === 'tknife') { const bl = new THREE.BufferGeometry(), v = new Float32Array([0, 0, 0.17, 0.016, 0, 0.0, -0.016, 0, 0.0, 0, 0.0035, 0.06, 0, -0.0035, 0.06]); bl.setAttribute('position', new THREE.BufferAttribute(v, 3));
     bl.setIndex([0, 3, 1, 0, 2, 3, 0, 1, 4, 0, 4, 2, 1, 3, 2, 1, 2, 4]); bl.computeVertexNormals(); add(bl, M.steel); add(new THREE.BoxGeometry(0.044, 0.008, 0.008), M.dark, 0, 0, -0.002);
     add(new THREE.CylinderGeometry(0.009, 0.01, 0.09, 8), M.dark, 0, 0, -0.05, Math.PI / 2, 0, 0); add(new THREE.TorusGeometry(0.009, 0.003, 6, 12), M.steel, 0, 0, -0.103); g.scale.setScalar(1 / 1.35 * 1.15); } /* skeleton-style throwing knife, blade along +z */
+  else if (kind === 'c4') { add(new THREE.BoxGeometry(0.13, 0.04, 0.075), M.od); add(new THREE.BoxGeometry(0.132, 0.01, 0.077), M.tape, 0, 0.004, 0); for (const x of [-0.04, 0.04]) add(new THREE.BoxGeometry(0.012, 0.042, 0.077), M.tape, x, 0, 0); /* M112 block taped up */
+    add(new THREE.BoxGeometry(0.045, 0.02, 0.035), M.dark, 0, 0.03, 0); add(new THREE.CylinderGeometry(0.0015, 0.0015, 0.09, 4), M.dark, 0.02, 0.05, 0.0, 0, 0, 1.1); /* detonator box + antenna */
+    em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.012, 0.042, 0.01); }
   else if (kind === 'semtex') { add(new THREE.BoxGeometry(0.1, 0.045, 0.065), M.putty); add(new THREE.BoxGeometry(0.102, 0.012, 0.067), M.tape, 0, 0, 0.0); add(new THREE.BoxGeometry(0.012, 0.047, 0.067), M.tape, 0.03, 0, 0);
     add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 10), M.dark, -0.025, 0.03, 0, 0, 0, Math.PI / 2); em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.05, 0.03, 0); } /* putty brick, tape, detonator, LED */
   else if (kind === 'decoy') { add(new THREE.CylinderGeometry(0.028, 0.028, 0.11, 18), M.dark); for (const y of [-0.03, 0.0, 0.03]) add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.008, 18), M.green, 0, y, 0); add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.016, 18), M.yellow, 0, -0.048, 0);
@@ -7520,6 +7524,7 @@ function throwGrenade(fuse = 2.0, under = false, kind = 'frag', slot = 'lethal')
 }
 function nadeEquip(quick, slot = 'lethal') {
   const have = slot === 'tactical' ? player.tacticals : player.grenades, kind = eqKind(slot);
+  if (kind === 'c4' && c4Det()) return false; /* lethal again with a charge out: the clacker */
   if (EQUIP[kind] && EQUIP[kind].use) { eqUse(kind); return false; } /* a use-item (heartbeat sensor), not a throwable */
   if (!player.alive || have <= 0 || ng.throwT > 0 || ng.cook >= 0) { if (have <= 0 && player.alive) showHint('NO ' + EQUIP[kind].short + ' LEFT', '#ff6b5a'); return false; }
   if (!ng.on || ng.slot !== slot) { ng.on = true; ng.from = wst.cur; ng.raise = 0; wst.reloading = false; wst.ads = 0; sfx.play('switch'); }
@@ -7627,6 +7632,7 @@ function updateGrenades(dt) {
     }
     if (K.knife && g.stuck && knifePickup(g)) { grenades.splice(i, 1); continue; }
     g.mesh.position.copy(g.pos); if (K.plant) { clayTick(g, dt); if (g.t > 0 && g.spin) { g.mesh.rotation.set(0, g.yaw || 0, 0); } }
+    if (g.em && K.c4) { const on = (game.time * 1.6) % 1 < 0.12; g.em.emissive.setRGB(on ? 1.8 : 0.02, 0, 0); if (g.stuck && g.owner && g.owner.bot) c4Bot(g, dt); }
     if (g.em && K === EQUIP.semtex) { const on = Math.floor(g.t * (g.t < 0.8 ? 12 : 4)) % 2 === 1; g.em.emissive.setRGB(on ? 1.6 : 0.02, 0, 0); if (on && !g._beep && g.stuck) sfx.play('tick', Object.assign({ vol: 0.5 }, spatial(g.pos))); g._beep = on; } /* the semtex LED blinks faster as it's about to go, with a beep */
     if (g.mesh.userData && g.mesh.userData.flame) { const f = g.mesh.userData.flame; f.scale.set(0.07 * rand(0.85, 1.15), 0.13 * rand(0.8, 1.2), 1); }
     if (g.t <= 0) { fx.remove(g.mesh); if (g.mesh.isMesh) { g.mesh.geometry.dispose(); g.mesh.material.dispose(); } grenades.splice(i, 1); detonate(g); }
@@ -7641,6 +7647,7 @@ function detonate(g) {
   if (k === 'flash') { flashBang(p, g.owner); return; }
   if (k === 'stun') { stunBang(p, g.owner); return; }
   if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.shotBy || g.owner); return; }
+  if (k === 'c4') { if (g.dud) { sparks.burst(p.x, p.y, p.z, 14, 3, 1, 0.8, 0.4, 0.25, 0.6); sfx.play('tick', Object.assign({ vol: 0.8 }, spatial(p))); return; } explosion(p, 6.2, 210, g.shotBy || g.owner); return; } /* shot: it breaks apart without going off */
   explosion(p, 6.5 * (g.owner === MP.myId && settings.cls === 'witch' ? 1.2 : 1), 160, g.owner);
 }
 /* throwing knife: flies fast and nearly flat, spinning end over end; the first body its path crosses dies (the thrower's client decides, like
@@ -7669,8 +7676,13 @@ function knifePickup(g) { if (!knifeMine(g) || !player.alive || eqKind('lethal')
 function clayOwnerEnt(o) { return o === 'player' || (MP.active && o === MP.myId) ? PLAYER_T : o instanceof Enemy ? o : typeof o === 'string' ? (remoteList.find(r => r.netId === o || r.id === o) || { netId: o }) : null; }
 function clayCap(owner) { const mine = grenades.filter(g => g.kind === 'claymore' && g.owner === owner && !g.trig); while (mine.length > 2) { const g = mine.shift(); g.t = 0; } }
 function clayShot(o, d, maxT) { /* a round that passes within 0.2 m of a planted claymore (before it hits anything else) sets it off */
-  for (const g of grenades) { if (g.kind !== 'claymore' || !g.stuck || g.trig || g.t <= 0) continue; const cx = g.pos.x - o.x, cy = g.pos.y + 0.08 - o.y, cz = g.pos.z - o.z, t = cx * d.x + cy * d.y + cz * d.z; if (t < 0 || t > maxT) continue;
-    const px = cx - d.x * t, py = cy - d.y * t, pz = cz - d.z * t; if (px * px + py * py + pz * pz < 0.04) { g.trig = true; g.t = 0.05; g.shotBy = MP.active ? MP.myId : 'player'; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); } } }
+  for (const g of grenades) { if ((g.kind !== 'claymore' && g.kind !== 'c4') || !g.stuck || g.trig || g.t <= 0) continue; const cx = g.pos.x - o.x, cy = g.pos.y + 0.08 - o.y, cz = g.pos.z - o.z, t = cx * d.x + cy * d.y + cz * d.z; if (t < 0 || t > maxT) continue;
+    const px = cx - d.x * t, py = cy - d.y * t, pz = cz - d.z * t; if (px * px + py * py + pz * pz < 0.04) { if (g.kind === 'c4') { g.dud = true; g.t = 0; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); continue; } g.trig = true; g.t = 0.05; g.shotBy = MP.active ? MP.myId : 'player'; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); } } }
+function c4Det() { const me = MP.active ? MP.myId : 'player', mine = grenades.filter(g => g.kind === 'c4' && g.owner === me && g.t > 0.3); if (!mine.length || !player.alive) return false;
+  for (const g of mine) g.t = 0.18; sfx.play('pin'); sfx.play('tick', { vol: 0.6 }); vm.kick = 0.25; showHint('C4 DETONATED', '#ffcf6b'); if (MP.active) netSend({ t: 'c4det' }); return true; }
+function c4Bot(g, dt) { /* a bot's C4 goes off when a foe walks near it, or after a while */ g.ct = (g.ct || 0) + dt; if (g.t < 1) return; const o = g.owner;
+  const foes = [player.alive && !isAlly(PLAYER_T, o) ? player.pos : null, ...enemies.filter(e => !e.dead && e !== o && !isAlly(o, e)).map(e => e.pos)].filter(Boolean);
+  if ((g.ct > 0.7 && foes.some(p => Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < 3.6 && Math.abs(p.y - g.pos.y) < 2.5)) || g.ct > 9 || o.dead) g.t = 0.2; }
 function botPlantClaymore(e) { /* bots (offline) set one claymore behind them while holding an angle */
   if (MP.active || grenades.some(g => g.kind === 'claymore' && g.owner === e)) return false; const y = e.yaw + Math.PI, x = e.pos.x - Math.sin(e.yaw) * 0.6, z = e.pos.z - Math.cos(e.yaw) * 0.6;
   if (pointInBox(x, e.pos.y + 0.15, z, 0.1)) return false; const nm = nadeMesh('claymore'); const pos = new V3(x, e.pos.y + 0.08, z); nm.g.position.copy(pos); nm.g.rotation.y = y; fx.add(nm.g);
@@ -9742,7 +9754,7 @@ function hostRecv(from, d) {
   if (d.t === 'pickreq') return hostPick(from, d.k);
   if (d.t === 'osdq') return mpSdReq(from, d);
   if (d.t === 'down' && MP.players[from]) { coopStat(from, 'downs'); } if (d.t === 'revive' && MP.players[from]) { coopStat(from, 'revives'); }
-  if (!['st', 'shot', 'hit', 'hm', 'pane', 'die', 'nade', 'rocket', 'down', 'revive', 'rvp', 'air', 'heli', 'nuke', 'jam', 'ping', 'chat'].includes(d.t)) return;
+  if (!['st', 'shot', 'hit', 'hm', 'pane', 'die', 'nade', 'rocket', 'down', 'revive', 'rvp', 'air', 'heli', 'nuke', 'jam', 'ping', 'chat', 'c4det'].includes(d.t)) return;
   bcast(d, from, d.t === 'st');
   if (d.t === 'die') hostDeath(d);
   handleGame(d);
@@ -9823,11 +9835,12 @@ function handleGame(d) {
     case 'nuke': if (MP.mode !== 'surv') nukeLaunch(d.id); break;
     case 'ping': pingOnMsg(d); break;
     case 'chat': chatOnMsg(d); break;
+    case 'c4det': for (const g of grenades) if (g.kind === 'c4' && g.owner === d.id) g.t = Math.min(g.t, 0.18); break;
     case 'nade': {
       const p = arrV3(d.p), v = arrV3(d.v); if (!p || !v) break;
       if (d.breach) { const f = arrV3(d.v); if (f && f.lengthSq() > 0.01) breachBlast(p, f.normalize(), d.id); break; } /* another breacher's charge: the effect here; they deal the damage */
       const kind = d.brew ? 'gas' : EQUIP[d.k] ? d.k : 'frag', nm = nadeMesh(kind); nm.g.position.copy(p); fx.add(nm.g);
-      grenades.push({ pos: p, vel: v, mesh: nm.g, em: nm.em, t: d.brew ? 1.3 : d.f !== undefined ? clamp(num(d.f), 0.05, kind === 'claymore' ? 120 : 6) : 2.0, owner: d.id, brew: !!d.brew, kind, spin: new V3(6, 1, 0), yaw: num(d.y) || 0 });
+      grenades.push({ pos: p, vel: v, mesh: nm.g, em: nm.em, t: d.brew ? 1.3 : d.f !== undefined ? clamp(num(d.f), 0.05, kind === 'claymore' ? 120 : kind === 'c4' ? 600 : 6) : 2.0, owner: d.id, brew: !!d.brew, kind, spin: new V3(6, 1, 0), yaw: num(d.y) || 0 });
       break;
     }
   }
