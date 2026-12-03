@@ -26,7 +26,7 @@ function raycast(o, d, maxT, withEnemies, ignore, shoot) { // shoot: a bullet/bl
     if (b.dead) continue;
     if (b.glass && shoot) { const t = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, maxT); if (t >= 0) _glassHits.push([t, b.glass]); continue; }
     const t = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, best);
-    if (t >= 0 && t < best) { best = t; hb = b; nx = RN[0]; ny = RN[1]; nz = RN[2]; }
+    if (t >= 0 && t < best) { if (b.noRender && !b.pole) { const r = propRefine(b, o, d, t, best); if (r === null) continue; if (r) { best = r.t; hb = b; nx = r.nx; ny = r.ny; nz = r.nz; continue; } } best = t; hb = b; nx = RN[0]; ny = RN[1]; nz = RN[2]; }
   }
   if (withEnemies) for (const list of [enemies, remoteList]) for (const e of list) {
     if (e.dead || e === ignore) continue;
@@ -67,10 +67,22 @@ function boneRayHit(e, o, d, maxT) { const B = e.bones; if (!B || !B.Hips || !B.
   { const hb = bonePos(B.Head, _hbB), top = B.HeadTop_End ? bonePos(B.HeadTop_End, _hbC) : _hbC.copy(hb).add(new V3(0, 0.18 * s, 0)); const c = hb.lerp(top, 0.45), t = raySphere(o, d, c, 0.135 * s, best); if (t >= 0) { best = t; head = true; any = true; } }
   for (const [na, nb, r] of HB_SEGS) { const ba = B[na], bb = B[nb]; if (!ba || !bb) continue; const t = rayCapsule(o, d, bonePos(ba, _hbB), bonePos(bb, _hbC), r * s, best); if (t >= 0 && t < best) { best = t; head = false; any = true; } }
   return any ? { t: best, head } : null; }
+/* #163: a hidden collision box that stands in for a prop model (market stall, cart, palm/oak trunk, pallet...) is only as solid as the model:
+   the ray is re-tested against the model's own meshes inside the box. Missing the model = the round carries on (no invisible corners on a
+   rotated cart, no shot eaten by the air beside a leaning palm). Boxes with no model inside stay solid. Returns null (pass), false (keep box), {t,n}. */
+const _prRC = new THREE.Raycaster(), _prO = new V3(), _prD = new V3();
+function propVis(b) { if (b._vis !== undefined && b._visW === world) return b._vis; b._visW = world; const L = []; const bb = new THREE.Box3(new V3(b.x0 - 0.05, b.y0 - 0.05, b.z0 - 0.05), new V3(b.x1 + 0.05, b.y1 + 0.05, b.z1 + 0.05)), wb = new THREE.Box3();
+  if (world.group) { world.group.updateMatrixWorld(true); world.group.traverse(m => { if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh || !m.geometry || !m.visible) return; const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (!mt || mt.transparent && mt.opacity < 0.6) return;
+    const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); const sc = m.matrixWorld.getMaxScaleOnAxis(); if (g.boundingSphere.radius * sc > 9) return; /* merged map chunks are not prop models */
+    wb.copy(g.boundingBox).applyMatrix4(m.matrixWorld); if (wb.intersectsBox(bb)) L.push(m); }); }
+  return b._vis = L.length ? L : null; }
+function propRefine(b, o, d, t, maxT) { const V = propVis(b); if (!V) return false; const span = Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
+  _prRC.set(_prO.set(o.x, o.y, o.z), _prD.set(d.x, d.y, d.z)); _prRC.near = Math.max(0, t - 0.05); _prRC.far = Math.min(maxT, t + span + 0.05); const h = _prRC.intersectObjects(V, false)[0];
+  if (!h) return null; const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new V3(-d.x, -d.y, -d.z); return { t: h.distance, nx: n.x, ny: n.y, nz: n.z }; }
 function los(ax, ay, az, bx, by, bz) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.hypot(dx, dy, dz); if (d < 1e-3) return true;
   const ix = dx / d, iy = dy / d, iz = dz / d;
-  for (const b of world.boxes) { if (b.dead || b.barrel || b.seeThru) continue; if (rayAABB(ax, ay, az, ix, iy, iz, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, d - 0.05) >= 0) return false; }
+  for (const b of world.boxes) { if (b.dead || b.barrel || b.seeThru) continue; const t = rayAABB(ax, ay, az, ix, iy, iz, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, d - 0.05); if (t >= 0) { if (b.noRender && !b.pole && propVis(b) && propRefine(b, { x: ax, y: ay, z: az }, { x: ix, y: iy, z: iz }, t, d - 0.05) === null) continue; return false; } }
   if (TERR && terrRay(ax, ay, az, ix, iy, iz, d - 0.05) >= 0) return false; // behind a crest
   return true;
 }
