@@ -447,3 +447,4 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 153. Blitz mode (MW3 2011) — teams score by running into the enemy's portal zone; the scorer is sent back to spawn and that portal closes for 10 s; first to 15.
 - [ ] 154. Sprays (MW2019/BO) — press a key to tag the wall in front of you with your chosen spray (a few CC0/drawn designs, picked in the profile); bots tag walls too.
 - [ ] 155. Accolades (MW2019/BO) — after the scoreboard, a strip of 3 accolade cards for you (Most Kills, Longest Streak, Headhunter, Marathon, Medic, Stationary…) earned from match stats, with a bit of XP each.
+- [ ] 156. Weapon silhouettes (CoD) — the kill feed and the ammo panel show a white side-on silhouette of the actual gun instead of its name, rendered from the in-game models.
