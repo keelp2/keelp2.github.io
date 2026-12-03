@@ -221,6 +221,7 @@ class Enemy {
         else if (dist < pr[0] && nav.freeAt(this.pos.x - ux * 1.2, this.pos.y, this.pos.z - uz * 1.2)) { mx = -ux * 0.8 + sx * 0.5; mz = -uz * 0.8 + sz * 0.5; }
         else if (!still) { mx = sx; mz = sz; spd = T.speed * (0.45 + 0.25 * this.skill); }
         else if (dist > 18) this.wantCrouch = 1; // planted at range: drop to a crouch for stability
+        if (this.pushTo && this.pushT > game.time && dist > 4) { this.setGoal(this.pushTo, false); const d = this.followPath(dt); if (d) { mx = d[0] + sx * 0.35; mz = d[1] + sz * 0.35; spd = T.speed * 0.85; } } /* objective push (Blitz runners): keep advancing while trading shots */
         if (this.aimT > 0) { mx = mz = 0; }
         if (this.jumpCD <= 0 && this.onGround && dist < 16 && Math.random() < dt * 0.6 * this.skill && !T.sniper) { this.vel.y = 6.8; this.jumpCD = rand(2.5, 6); }
       }

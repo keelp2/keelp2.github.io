@@ -120,7 +120,7 @@ function fire() {
   if (HB.on || HB.up > 0.3 || STIM.t > 0) return; /* the heartbeat sensor / stim is in your off hand */
   if (propOn() && (PH.me !== null || (PH.phase === 'hide' && PH.hide === 1))) { if (propMe() && game.time - (PH.lastC || -9) > 0.5) { PH.lastC = game.time; propClick(); } return; } /* prop hunt: props can't shoot; the click changes your prop */
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.launcher) return fireRocket(w, s); rumble(w.vkick > 1.5 ? 0.5 : 0.25, w.vkick > 1.5 ? 0.9 : 0.35, w.vkick > 1.5 ? 140 : 70);
-  s.mag--; wst.consec++; wst.sinceShot = 0; game.shots++; if (player.protT > game.time) player.protT = 0; // firing ends spawn protection wstat(w.id).shots++;
+  s.mag--; wst.consec++; wst.sinceShot = 0; game.shots++; if (player.protT > game.time) player.protT = 0; wstat(w.id).shots++; // firing ends spawn protection
   aimBasis();
   const spread = currentSpread(w), n = w.pellets || 1;
   _o.copy(camera.position);

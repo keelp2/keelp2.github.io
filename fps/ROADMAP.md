@@ -450,3 +450,6 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 156. Weapon silhouettes (CoD) — the kill feed and the ammo panel show a white side-on silhouette of the actual gun instead of its name, rendered from the in-game models.
 - [ ] 157. Door bash (MW2019) — sprint into a closed door to slam it open with a bang (enemies nearby hear it); walking still eases it open.
 - [ ] 158. Animated mastery camo (CoD) — NEBULA: a dark violet coat with a moving teal/magenta swirl and twinkling star specks, unlocked at 200 kills + 50 headshots with that gun.
+- [ ] 159. Weapon charms (MW2019) — a small trinket hangs off the side of the gun and swings with movement, recoil and sprint; a handful of designs picked in the gunsmith, unlocked by kill milestones.
+- [ ] 160. Bounty / Most Wanted (CoD) — the enemy with the best streak in a bot match gets a bounty marker on the radar and a skull over the head; killing them pays bonus XP and a "BOUNTY CLAIMED" splash.
+- [ ] 161. Weapon combat record (MW2019) — the gunsmith shows each gun's kills, headshots, accuracy, K/D and longest kill, tracked per weapon.

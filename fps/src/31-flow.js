@@ -87,6 +87,7 @@ function renderLoadout(el, onChange) {
     right.appendChild(grid);
     const sel = WEAPONS[widx(lo[LO_SLOT])], kinds = [['optic', ATT_OPTS.optic[sel.id] || []], ['muzzle', ATT_OPTS.muzzle[sel.id] ? ['none', 'supp', 'comp'] : []], ['mag', ATT_OPTS.mag[sel.id] ? ['std', 'ext'] : []], ['ammo', ATT_OPTS.ammo[sel.id] ? ['stdammo', 'dragon'] : []]].filter(k => k[1].length > 1);
     { const L = wLevel(sel.id), S = STATS.weapons[sel.id] || {}, lvb = mk('div', 'wlvl'); lvb.innerHTML = `<b>${sel.short} · LEVEL ${L.l}${L.next ? '' : ' (MAX)'}</b><i><u style="width:${L.next ? Math.round(100 * (L.k - WLV[L.l - 1]) / (L.next - WLV[L.l - 1])) : 100}%"></u></i><small>${L.next ? `${L.k} / ${L.next} kills to level ${L.l + 1}` : `${L.k} kills`} · ${S.heads || 0} headshots</small>`; right.appendChild(lvb); }
+    try { wrecPanel(right, sel); } catch (e) {}
     try { bpPanel(right, sel, () => { renderLoadout(el, onChange); onChange && onChange(); previewSelect(sel.id, true); }); } catch (e) {}
     if (kinds.length) { const ab = mk('div', 'attrow'); ab.innerHTML = `<small>${sel.short} ATTACHMENTS</small>`;
       for (const [kind, opts] of kinds) { const cur = (settings.att[sel.id] || {})[kind] || opts[0], grp = mk('div', 'seg sm');
@@ -96,6 +97,7 @@ function renderLoadout(el, onChange) {
       for (const C of CAMOS) { const lk = !camoUnlocked(sel.id, C), bt = mk('button', (C.id === cur ? 'on' : '') + (lk ? ' locked' : '')); bt.textContent = C.name; if (lk) bt.title = [C.kills ? `${Math.min(S.kills || 0, C.kills)}/${C.kills} kills` : '', C.heads ? `${Math.min(S.heads || 0, C.heads)}/${C.heads} headshots` : ''].filter(Boolean).join(' · ');
         bt.onclick = () => { if (lk) { sfx.play('hit'); showMenuToast(`${C.name} camo: ${bt.title}`); return; } settings.camo = Object.assign({}, settings.camo, { [sel.id]: C.id }); saveSettings(); try { rebuildViewmodels(); } catch (e) {} renderLoadout(el, onChange); onChange && onChange(); }; grp.appendChild(bt); }
       cb.appendChild(grp); right.appendChild(cb); }
+    try { charmPanel(right, sel, () => { renderLoadout(el, onChange); onChange && onChange(); }); } catch (e) {}
   } else if (LO_SLOT === 'perks') { perksPanel(right, lo, () => { renderLoadout(el, onChange); onChange && onChange(); }); fieldPanel(right, lo, () => { renderLoadout(el, onChange); onChange && onChange(); });
   } else if (LO_SLOT === 'streaks') { ksLoadoutPanel(right, lo, () => { renderLoadout(el, onChange); onChange && onChange(); });
   } else { const grid = mk('div', 'wcards');
