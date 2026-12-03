@@ -5523,7 +5523,7 @@ function abilityVMTick() { const F = player.abFx; if (!_abvm && !(F && F.t > 0 &
 // ============================================================ PERKS — three slots per loadout, CoD style (one pick from each tier)
 const PERKS = [
   [{ id: 'flak', name: 'FLAK JACKET', desc: 'Explosives, fire and killstreaks do half damage to you' }, { id: 'martyr', name: 'MARTYRDOM', desc: 'When you go down you drop a live grenade at your feet' }, { id: 'light', name: 'LIGHTWEIGHT', desc: 'Move 8% faster' }, { id: 'scav', name: 'SCAVENGER', desc: 'Every kill refills a magazine of reserve ammo for your guns' }, { id: 'restock', name: 'RESTOCK', desc: 'Your lethal equipment recharges every 25 seconds' }],
-  [{ id: 'cold', name: 'COLD-BLOODED', desc: 'Enemies take longer to react when they spot you' }, { id: 'hard', name: 'HARDLINE', desc: 'Every killstreak needs one kill fewer' }, { id: 'ghost', name: 'GHOST', desc: 'Enemy UAV sweeps never reveal you' }, { id: 'amped', name: 'AMPED', desc: 'Swap weapons almost twice as fast' }],
+  [{ id: 'cold', name: 'COLD-BLOODED', desc: 'Enemies take longer to react when they spot you' }, { id: 'overkill', name: 'OVERKILL', desc: 'Carry two primary weapons: your secondary slot takes any primary' }, { id: 'hard', name: 'HARDLINE', desc: 'Every killstreak needs one kill fewer' }, { id: 'ghost', name: 'GHOST', desc: 'Enemy UAV sweeps never reveal you' }, { id: 'amped', name: 'AMPED', desc: 'Swap weapons almost twice as fast' }],
   [{ id: 'silent', name: 'DEAD SILENCE', desc: 'Your footsteps make no sound to enemies' }, { id: 'quick', name: 'QUICK FIX', desc: 'Health starts coming back 2 seconds sooner' }, { id: 'tracker', name: 'TRACKER', desc: 'Enemies leave footprints you can follow for a few seconds' }, { id: 'alert', name: 'HIGH ALERT', desc: 'The edge of your screen pulses toward an unseen enemy aiming at you' }]];
 function perksOf(lo = getLO()) { const v = Array.isArray(lo.perks) ? lo.perks : []; return PERKS.map((tier, i) => tier.some(p => p.id === v[i]) ? v[i] : tier[0].id); }
 const hasPerk = id => { try { return perksOf().includes(id); } catch (e) { return false; } };
@@ -5631,7 +5631,8 @@ if (!settings.loadouts || typeof settings.loadouts !== 'object') settings.loadou
 if (!settings.att || typeof settings.att !== 'object') settings.att = {};
 function getLO(c = settings.cls) { // per-class loadout, validated
   const d = DEFAULT_LO[c] || DEFAULT_LO.assault, lo = Object.assign({ primary: d[0], secondary: d[1], melee: d[2] }, settings.loadouts[c] || {});
-  for (const slot of ['primary', 'secondary', 'melee']) { const k = widx(lo[slot]); if (k < 0 || WEAPONS[k].slot !== slot || !isUnlocked(lo[slot])) lo[slot] = d[['primary', 'secondary', 'melee'].indexOf(slot)]; }
+  const ovk = Array.isArray(lo.perks) && lo.perks[1] === 'overkill'; /* OVERKILL: the secondary slot may hold a (different) primary */
+  for (const slot of ['primary', 'secondary', 'melee']) { const k = widx(lo[slot]); if (k < 0 || (WEAPONS[k].slot !== slot && !(slot === 'secondary' && ovk && WEAPONS[k].slot === 'primary' && lo.secondary !== lo.primary)) || !isUnlocked(lo[slot])) lo[slot] = d[['primary', 'secondary', 'melee'].indexOf(slot)]; }
   const de = DEFAULT_EQ[c] || DEFAULT_EQ.assault; if (!EQUIP[lo.lethal] || EQUIP[lo.lethal].slot !== 'lethal' || !isUnlocked(lo.lethal)) lo.lethal = isUnlocked(de[0]) ? de[0] : 'frag'; if (!EQUIP[lo.tactical] || EQUIP[lo.tactical].slot !== 'tactical' || !isUnlocked(lo.tactical)) lo.tactical = isUnlocked(de[1]) ? de[1] : 'flash';
   if (KS_DEFS) lo.streaks = ksPicked(lo);
   return lo;
@@ -9014,7 +9015,7 @@ function renderLoadout(el, onChange) {
       b.onclick = () => { const L = customs()[settings.activeLO]; L.cls = k; applyCustom(settings.activeLO); renderLoadout(el, onChange); onChange && onChange(); refreshMenuChar(); }; grid.appendChild(b); }
     right.appendChild(grid);
   } else if (isW(LO_SLOT)) {
-    const all = WEAPONS.filter(w => w.slot === LO_SLOT).sort((a, b) => CAT_ORDER.indexOf(a.cat || 'MELEE') - CAT_ORDER.indexOf(b.cat || 'MELEE')), cats = [...new Set(all.map(w => w.cat || 'MELEE'))];
+    const ovk = LO_SLOT === 'secondary' && Array.isArray(lo.perks) && lo.perks[1] === 'overkill', all = WEAPONS.filter(w => w.slot === LO_SLOT || (ovk && w.slot === 'primary' && w.id !== lo.primary)).sort((a, b) => CAT_ORDER.indexOf(a.cat || 'MELEE') - CAT_ORDER.indexOf(b.cat || 'MELEE')), cats = [...new Set(all.map(w => w.cat || 'MELEE'))];
     if (cats.length > 1) { const chips = mk('div', 'chips'); for (const c of ['ALL'].concat(cats)) { const b = mk('button', LO_CAT === c ? 'on' : ''); b.textContent = c === 'ALL' ? 'ALL' : CAT_NAMES[c]; b.onclick = () => { LO_CAT = c; renderLoadout(el, onChange); }; chips.appendChild(b); } right.appendChild(chips); }
     const grid = mk('div', 'wcards');
     for (const w of all.filter(w => LO_CAT === 'ALL' || (w.cat || 'MELEE') === LO_CAT)) {

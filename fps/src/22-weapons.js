@@ -74,7 +74,8 @@ if (!settings.loadouts || typeof settings.loadouts !== 'object') settings.loadou
 if (!settings.att || typeof settings.att !== 'object') settings.att = {};
 function getLO(c = settings.cls) { // per-class loadout, validated
   const d = DEFAULT_LO[c] || DEFAULT_LO.assault, lo = Object.assign({ primary: d[0], secondary: d[1], melee: d[2] }, settings.loadouts[c] || {});
-  for (const slot of ['primary', 'secondary', 'melee']) { const k = widx(lo[slot]); if (k < 0 || WEAPONS[k].slot !== slot || !isUnlocked(lo[slot])) lo[slot] = d[['primary', 'secondary', 'melee'].indexOf(slot)]; }
+  const ovk = Array.isArray(lo.perks) && lo.perks[1] === 'overkill'; /* OVERKILL: the secondary slot may hold a (different) primary */
+  for (const slot of ['primary', 'secondary', 'melee']) { const k = widx(lo[slot]); if (k < 0 || (WEAPONS[k].slot !== slot && !(slot === 'secondary' && ovk && WEAPONS[k].slot === 'primary' && lo.secondary !== lo.primary)) || !isUnlocked(lo[slot])) lo[slot] = d[['primary', 'secondary', 'melee'].indexOf(slot)]; }
   const de = DEFAULT_EQ[c] || DEFAULT_EQ.assault; if (!EQUIP[lo.lethal] || EQUIP[lo.lethal].slot !== 'lethal' || !isUnlocked(lo.lethal)) lo.lethal = isUnlocked(de[0]) ? de[0] : 'frag'; if (!EQUIP[lo.tactical] || EQUIP[lo.tactical].slot !== 'tactical' || !isUnlocked(lo.tactical)) lo.tactical = isUnlocked(de[1]) ? de[1] : 'flash';
   if (KS_DEFS) lo.streaks = ksPicked(lo);
   return lo;
