@@ -85,7 +85,7 @@ function gpFocus(el, fromMouse) {
   placeRing();
 }
 function navItems() {
-  if (picker) return [...picker.box.children];
+  if (picker) return [...picker.box.querySelectorAll('button')];
   const scr = document.querySelector('.screen.on'); if (!scr) return [];
   return [...scr.querySelectorAll('button, select, input, [data-nav]')].filter(e => !e.disabled && e.offsetParent !== null && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
 }

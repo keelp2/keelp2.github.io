@@ -10562,7 +10562,7 @@ function gpFocus(el, fromMouse) {
   placeRing();
 }
 function navItems() {
-  if (picker) return [...picker.box.children];
+  if (picker) return [...picker.box.querySelectorAll('button')];
   const scr = document.querySelector('.screen.on'); if (!scr) return [];
   return [...scr.querySelectorAll('button, select, input, [data-nav]')].filter(e => !e.disabled && e.offsetParent !== null && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
 }
@@ -10806,6 +10806,29 @@ function initUI() {
   renderBest();
 }
 
+// ---- CoD-style mode browser: the bot-match mode spinner opens a grid of tiles grouped Core / Objective / Party (icon, name, one line
+//      of rules) instead of a long list. It rides the menu's picker system, so keyboard, mouse and gamepad all work.
+const MODE_GROUPS = [
+  ['CORE', [['ffa', 'FREE-FOR-ALL', 'Every player for themselves. Most kills wins.', 'ffa'], ['tdm', 'TEAM DEATHMATCH', 'You and your bots against theirs. First side to the limit.', 'tdm'], ['crank', 'CRANKED', 'A kill makes you faster, but kill again within 30 s or explode.', 'crank'], ['kc', 'KILL CONFIRMED', 'Kills only count when someone grabs the dog tags.', 'kc']]],
+  ['OBJECTIVE', [['dom', 'DOMINATION', 'Capture and hold flags A, B and C.', 'dom'], ['hp', 'HARDPOINT', 'Hold the zone to score. It moves every minute.', 'zone'], ['hq', 'HEADQUARTERS', 'Capture the HQ, then hold it: no respawns for the holders.', 'zone'], ['dz', 'DROP ZONE', 'Hold the zone; every 20 s a care package lands in it.', 'zone'],
+    ['sd', 'SEARCH & DESTROY', 'One life per round. Plant or defuse the bomb.', 'bomb'], ['demo', 'DEMOLITION', 'Attack or defend sites A and B with respawns on.', 'bomb'], ['ctf', 'CAPTURE THE FLAG', 'Bring the enemy flag home to yours. First to 3.', 'flag'], ['tdef', 'TEAM DEFENDER', 'Carry the dropped flag: your side scores double.', 'flag']]],
+  ['PARTY', [['gun', 'GUN GAME', 'A new gun every kill. The knife sets them back.', 'gun'], ['inf', 'INFECTED', 'Survive the knife-wielding horde; the fallen join it.', 'inf'], ['gf', 'GUNFIGHT', '2v2 rounds with shared random loadouts.', 'gf'], ['oitc', 'ONE IN THE CHAMBER', 'One bullet, every hit kills, three lives.', 'oitc'],
+    ['sharp', 'SHARPSHOOTER', 'Everyone has the same gun; it swaps every 45 s.', 'sharp'], ['aon', 'ALL OR NOTHING', 'Knives and an empty pistol. Kills earn perks.', 'aon'], ['jugg', 'JUGGERNAUT', 'Only the Juggernaut scores. Kill it to take the suit.', 'jugg']]]];
+const MODE_ICON = { ffa: '<circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6" stroke="currentColor" stroke-width="2"/>',
+  tdm: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-4 3-7 6-7s6 3 6 7zM10 20c0-4 3-7 6-7s6 3 6 7z"/>', crank: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',
+  kc: '<path d="M4 4h9l7 7-9 9-7-7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.6"/>', dom: '<path d="M5 2h2v20H5zM7 3h11l-3 4 3 4H7z"/>',
+  zone: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3"/>', bomb: '<circle cx="10" cy="14" r="7"/><path d="M14 7l3-3M17 2v3M20 4h-3" stroke="currentColor" stroke-width="2" fill="none"/>',
+  flag: '<path d="M5 2h2v20H5zM7 3c4-2 7 2 11 0v9c-4 2-7-2-11 0z"/>', gun: '<path d="M2 8h16l2 2v2H11l-1 2H8l-1 6H3l1-6H2z"/>', inf: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="5" r="2.5"/><circle cx="5.5" cy="16" r="2.5"/><circle cx="18.5" cy="16" r="2.5"/>',
+  gf: '<path d="M4 4l16 16M20 4 4 20" stroke="currentColor" stroke-width="2.4"/>', oitc: '<path d="M10 22V9c0-4 2-7 2-7s2 3 2 7v13z"/>', sharp: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="1.2"/>',
+  aon: '<path d="M4 20 16 8l3-6 1 1-6 3L5 21z"/>', jugg: '<path d="M7 3h10l2 4v6l-3 3H8l-3-3V7z"/><rect x="8" y="7" width="8" height="3" fill="#000" opacity=".55"/>' };
+const _openPickerMB = openPicker;
+openPicker = function (sp) { const s = sp && sp._sel; if (!s || s.id !== 'botMode') return _openPickerMB(sp);
+  closePicker(); const box = document.createElement('div'); box.className = 'picker modegrid'; let html = '';
+  for (const [g, list] of MODE_GROUPS) { html += `<div class="mgcol"><h5>${g}</h5>`; for (const [id, name, desc, ic] of list) if ([...s.options].some(o => o.value === id)) html += `<button data-mode="${id}" class="${s.value === id ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="currentColor">${MODE_ICON[ic] || ''}</svg><b>${name}</b><span>${desc}</span></button>`; html += '</div>'; }
+  box.innerHTML = `<div class="mghead"><b>SELECT MODE</b><small>BOT MATCH · OFFLINE</small></div><div class="mgcols">${html}</div>`;
+  box.querySelectorAll('button[data-mode]').forEach(b => { b.onclick = () => { s.value = b.dataset.mode; s.dispatchEvent(new Event('change', { bubbles: true })); spinLabel(sp); sfx.play('pickup'); closePicker(); gpFocus(sp); }; });
+  document.body.appendChild(box); picker = { box, sp }; gpFocus(box.querySelector('button.on') || box.querySelector('button')); sfx.play('switch'); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && picker && picker.box.classList.contains('modegrid')) { e.preventDefault(); closePicker(); } });
 // ============================================================ BOOT
 makeTextures();
 sparks = new Particles(500, true, 0.12); debris = new Particles(300, false, 0.1);
