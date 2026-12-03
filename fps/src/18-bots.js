@@ -101,7 +101,7 @@ class Enemy {
     if (this.blindT > 0) { this.visible = false; return; }
     const e = this.eye(_ea); let best = null, bs = 1e9;
     for (const c of this.candidates()) {
-      const p = this.aimPoint(c, _eb, false), dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz); if (d > this.T.sight) continue;
+      const p = this.aimPoint(c, _eb, false), dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz); if (d > this.T.sight) continue; if (propHidden(this, c, d)) continue;
       const ang = Math.abs(angDiff(this.yaw, Math.atan2(dx, dz)));
       if (ang > (this.alertT > 0 ? 2.4 : 1.25) && d > 4) continue;
       if (smokeBlocked(e.x, e.y, e.z, p.x, p.y, p.z)) continue;
@@ -163,6 +163,7 @@ class Enemy {
     return [wx / wd, wz / wd];
   }
   update(dt) {
+    if ((this.prop !== undefined || this.phFrozen) && !this.dead && propOn() && !this.outroHold) { const p = this.prop !== undefined ? this.propAt : this.phFrozen; this.pos.copy(p); this.group.position.copy(p); this._vx = this._vz = 0; this.target = null; this.visible = false; if (this.phFrozen) animChar(this, dt, 0, 0); return true; } /* prop hunt: a prop sits still; hunters wait out the hide phase */
     if (this.outroHold && !this.dead) { const H = this.outroHold; this.pos.copy(H.p); this._lp = null; this._vx = this._vz = 0; if (this.spawnT > 0) { this.spawnT = 0; this.group.scale.set(1, 1, 1); } /* the spawn-in grow never ran while held */ this.vel && this.vel.set(0, 0, 0); this.group.position.copy(H.p); this.yaw = this.aimYaw = H.yaw; this.group.rotation.y = H.yaw; animChar(this, dt, 0, 0); if (!game.outro && !game.intro && !(game.fin && FIN.e === this)) this.outroHold = this.outroPose = null; return true; } /* posed for the match intro / outro squad shot */
     if (this.dead) {
       this.deadT += dt; const t = this.deadT, ty = this.deathType || 'front';

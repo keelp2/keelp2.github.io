@@ -25,7 +25,7 @@ function damagePlayer(d, from, attacker, head) {
 }
 const recoil = { p: 0, y: 0 };
 const spring = { x: [0, 0, 0, 0], v: [0, 0, 0, 0] }, camPunch = { x: 0, v: 0 };
-function meleeSwing() { const w = WEAPONS[wst.cur]; if (!w.melee) return; const quick = wst.quick === 2; wst.swingDur = quick ? 0.3 : w.swing; wst.hitAtT = quick ? 0.08 : w.hitAt; // quick melee is always a fast lunge, whatever the blade
+function meleeSwing() { const w = WEAPONS[wst.cur]; if (!w.melee || propMe()) return; const quick = wst.quick === 2; wst.swingDur = quick ? 0.3 : w.swing; wst.hitAtT = quick ? 0.08 : w.hitAt; // quick melee is always a fast lunge, whatever the blade
   wst.swingT = wst.swingDur; wst.swingHit = false; wst.hitStop = 0; wst.side = -(wst.side || -1);
   wst.stab = quick; // quick melee off a gun = forward thrust; repeated knife attacks = alternating slashes
   sfx.play(w.id === 'knife' ? 'kslash' : 'swing', { vol: 0.85 }); camPunch.v += wst.side * (wst.stab ? 0.3 : 0.9);
@@ -117,6 +117,7 @@ function currentSpread(w) {
 function fire() {
   if (SURV.tgt || PRED.on || game.nukeEnd || game.fin) return; /* holding the tablet / flying the missile */
   if (player.sprintOutT > 0) return; /* still bringing the gun up from a sprint */
+  if (propOn() && (PH.me !== null || (PH.phase === 'hide' && PH.hide === 1))) { if (propMe() && game.time - (PH.lastC || -9) > 0.5) { PH.lastC = game.time; propClick(); } return; } /* prop hunt: props can't shoot; the click changes your prop */
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.launcher) return fireRocket(w, s); rumble(w.vkick > 1.5 ? 0.5 : 0.25, w.vkick > 1.5 ? 0.9 : 0.35, w.vkick > 1.5 ? 140 : 70);
   s.mag--; wst.consec++; wst.sinceShot = 0; game.shots++; if (player.protT > game.time) player.protT = 0; // firing ends spawn protection wstat(w.id).shots++;
   aimBasis();

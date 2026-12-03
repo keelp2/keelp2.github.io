@@ -68,7 +68,7 @@ const KS_ICON = {
   air: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c.8 0 1.3 1 1.3 2.4V9l7.7 4.6v2l-7.7-2.3v4.3l2.4 1.8v1.6L12 20l-3.7 1v-1.6l2.4-1.8v-4.3L3 15.6v-2L10.7 9V4.4C10.7 3 11.2 2 12 2z"/></svg>',
   air3: '<svg viewBox="0 0 24 24"><g fill="currentColor"><path d="M6 3h3v6l1.5 2h-6L6 9z"/><path d="M15 3h3v6l1.5 2h-6L15 9z"/><path d="M10.5 12h3v6l1.5 2H9l1.5-2z"/></g></svg>' };
 const pvpOn = () => game.mode === 'botdm' || (MP.active && MP.mode !== 'surv');
-const noStreaks = () => (game.mode === 'botdm' && !MP.active && ['gf', 'gun', 'inf', 'oitc', 'sharp', 'aon', 'jugg'].includes(BD.mode)) || (MP.active && (MP.obj === 'gun' || MP.obj === 'inf')); /* modes that run without killstreaks (like CoD) */
+const noStreaks = () => (game.mode === 'botdm' && !MP.active && ['gf', 'gun', 'inf', 'oitc', 'sharp', 'aon', 'jugg', 'prop'].includes(BD.mode)) || (MP.active && (MP.obj === 'gun' || MP.obj === 'inf')); /* modes that run without killstreaks (like CoD) */
 const supOn = () => survOn() || pvpOn();
 /* button prompts for whichever device you are using (CoD-style): a big key cap, or a drawn D-pad with the right arm lit */
 const DPAD_R = '<svg class="dpad" viewBox="0 0 30 30"><path d="M11 2h8v9h9v8h-9v9h-8v-9H2v-8h9z" fill="rgba(255,255,255,.32)" stroke="#fff" stroke-width="1.4"/><path d="M19 11h9v8h-9z" fill="#ffcf6b"/><path d="M22 12.5l4 2.5-4 2.5z" fill="#111"/></svg>';
@@ -168,7 +168,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   const w = WEAPONS[wst.cur], s = inv[wst.cur];
   const alive = enemies.filter(e => !e.dead).length;
   if ((MP.active && MP.mode !== 'surv') || game.mode === 'botdm') {
-    const bd = game.mode === 'botdm', t = Math.max(0, Math.ceil(bd ? BD.matchT : MP.matchT)); setText('wavel', 'TIME'); setText('wave', t > 1e8 ? '∞' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
+    const bd = game.mode === 'botdm', t = Math.max(0, Math.ceil(bd && propOn() ? PH.t : bd ? BD.matchT : MP.matchT)); setText('wavel', bd && propOn() ? (PH.phase === 'hide' ? 'HIDE' : 'ROUND') : 'TIME'); setText('wave', t > 1e8 ? '∞' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
     if (!bd && mpInf()) { const [s0, s1] = MP.teamScore || [0, 0], me = mpTeamOf(PLAYER_T) === 1; setText('leftl', me ? 'INFECTED · YOU' : 'SURVIVORS · YOU'); setText('left', `<span style="color:${me ? '#ff7a7a' : '#7ac4ff'}">${me ? s1 : s0}</span>`); setText('scorel', me ? 'SURVIVORS LEFT' : 'INFECTED'); setText('score', `<span style="color:${me ? '#7ac4ff' : '#ff7a7a'}">${me ? s0 : s1}</span>`); }
     else if (!bd && MP.mode === 'tdm') { const [b, r] = MP.teamScore || [0, 0], my = mpTeamOf(PLAYER_T); setText('leftl', 'COALITION' + (my === 0 ? ' · YOU' : '')); setText('left', `<span style="color:#7ac4ff">${b}</span> / ${mpScoreLimit()}`); setText('scorel', 'REP. GUARD' + (my === 1 ? ' · YOU' : '')); setText('score', `<span style="color:#ff7a7a">${r}</span> / ${mpScoreLimit()}`); }
     else if (bd && BD.mode === 'inf') { const me = BD.stats[0].team; setText('leftl', me ? 'INFECTED · YOU' : 'SURVIVORS · YOU'); setText('left', `<span style="color:${me ? '#ff7a7a' : '#7ac4ff'}">${BD.teamKills[me]}</span>`); setText('scorel', me ? 'SURVIVORS LEFT' : 'INFECTED'); setText('score', `<span style="color:${me ? '#7ac4ff' : '#ff7a7a'}">${BD.teamKills[1 - me]}</span>`); }

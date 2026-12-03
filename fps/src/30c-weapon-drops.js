@@ -2,7 +2,7 @@
 // Walk over it and hold F / X to swap the weapon in your hands for it (with a full mag and spare ammo); yours is left lying there in its place.
 // Bot matches only (not Gun Game / Infected); up to 8 on the ground, each for 30 s.
 const WDROPS = []; let wdTickOn = false;
-const wdropOn = () => !MP.active && game.mode === 'botdm' && BD.mode !== 'gun' && BD.mode !== 'inf' && BD.mode !== 'oitc' && BD.mode !== 'sharp' && BD.mode !== 'aon' && BD.mode !== 'jugg';
+const wdropOn = () => !MP.active && game.mode === 'botdm' && BD.mode !== 'gun' && BD.mode !== 'inf' && BD.mode !== 'oitc' && BD.mode !== 'sharp' && BD.mode !== 'aon' && BD.mode !== 'jugg' && BD.mode !== 'prop';
 function wdropMesh(id) { const gm = buildGun(id, {}, false), g = new THREE.Group(); gm.g.traverse(m => { if (m.isMesh) { m.castShadow = true; if (m.userData && m.userData.keep) m.visible = false; } }); if (gm.flash) gm.flash.visible = false;
   gm.g.rotation.set(0, 0, Math.PI / 2); g.add(gm.g); /* lying on its side */ return g; }
 function wdropSpawn(x, y, z, id, ammo) { if (!wdropOn() || widx(id) < 0 || WEAPONS[widx(id)].melee) return;

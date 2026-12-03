@@ -5,7 +5,7 @@ function rumble(weak, strong, ms) { const a = gp.on && gp.pad && gp.pad.vibratio
 function aaTarget(cone) {
   aimBasis(); let best = null, bd = -1;
   for (const list of [enemies, remoteList]) for (const e of list) {
-    if (e.dead || (game.mode === 'botdm' && isAlly(PLAYER_T, e))) continue; const tx = e.pos.x, ty = e.pos.y + e.h * 0.62, tz = e.pos.z, dx = tx - camera.position.x, dy = ty - camera.position.y, dz2 = tz - camera.position.z, d = Math.hypot(dx, dy, dz2);
+    if (e.dead || e.prop !== undefined || (game.mode === 'botdm' && isAlly(PLAYER_T, e))) continue; const tx = e.pos.x, ty = e.pos.y + e.h * 0.62, tz = e.pos.z, dx = tx - camera.position.x, dy = ty - camera.position.y, dz2 = tz - camera.position.z, d = Math.hypot(dx, dy, dz2);
     if (d > 80 || d < 0.5) continue; const c = (dx * _f.x + dy * _f.y + dz2 * _f.z) / d; if (c < cone || c < bd) continue;
     if (!los(camera.position.x, camera.position.y, camera.position.z, tx, ty, tz) || smokeBlocked(camera.position.x, camera.position.y, camera.position.z, tx, ty, tz)) continue; bd = c; best = { x: tx, y: ty, z: tz, d };
   }
