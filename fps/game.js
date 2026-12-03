@@ -7135,7 +7135,7 @@ function applyAttachments(w) {
   const B = w.base, a = settings.att[w.id] || {};
   Object.assign(w, { rpm: B.rpm, akimbo: false, mag: B.mag, reload: B.reload, zoom: B.zoom, adsSpeed: B.adsSpeed, kick: B.kick, kickYaw: B.kickYaw, range: B.range.slice(), scope: B.scope, vkick: B.vkick, supp: false, comp: false, dragon: false, scopeStyle: B.scope ? 'scope' : '' });
   if (w.melee) return;
-  if (a.optic === 'reddot') w.zoom *= 1.05; else if (a.optic === 'holo') w.zoom *= 1.03; else if (a.optic === 'acog') { w.zoom = 2.6; w.scope = true; w.scopeStyle = 'acog'; w.adsSpeed *= 0.8; } else if (!B.scope) w.adsSpeed *= 1.1;
+  if (a.optic === 'reddot') w.zoom *= 1.05; else if (a.optic === 'holo') w.zoom *= 1.03; else if (a.optic === 'acog') { w.zoom = 3; w.scope = true; w.scopeStyle = 'acog'; w.adsSpeed *= 0.8; } else if (!B.scope) w.adsSpeed *= 1.1;
   if (a.muzzle === 'supp') { w.supp = true; w.range[0] *= 0.9; w.range[1] *= 0.9; w.kick *= 0.95; }
   if (a.muzzle === 'comp') { w.comp = true; w.kick *= 0.78; w.kickYaw *= 0.82; w.vkick *= 0.85; }
   if (a.ammo === 'dragon' && w.pellets) { w.dragon = true; w.range[0] *= 0.7; w.range[1] *= 0.7; } /* incendiary: burns, but the pellets lose steam sooner */
@@ -7303,7 +7303,7 @@ addEventListener('mousemove', e => {
   if (SURV.tgt) { const k = tabletScale() / 520 * settings.sens; tabletMove(dx * k, dy * k); return; }
   if (game.fin) return; /* the takedown owns the camera */
   if (PRED.on) { const k = 0.0016 * settings.sens; predSteer(dx * k, dy * k * (settings.invertY ? -1 : 1)); return; } /* holding the tablet: the mouse moves the marker, not your view */
-  const zoom = lerp(1, WEAPONS[wst.cur].zoom, wst.ads);
+  const zoom = lerp(1, adsZoomOf(WEAPONS[wst.cur]), wst.ads);
   const s = 0.0022 * settings.sens / zoom * (1 - 0.65 * stunK());
   player.yaw -= dx * s; player.pitch = clamp(player.pitch - dy * s * (settings.invertY ? -1 : 1), -1.5, 1.5);
   mdx += dx; mdy += dy;
@@ -8548,7 +8548,7 @@ function updateCamera(dt) {
   if (P.dnK) camera.position.y -= P.dnK * 0.55; if (P.revK) camera.position.y -= P.revK * 0.45; // downed: on the ground, tilted · reviving: kneel over them
   if (!P.alive) deathCam(game.state === 'dying' ? 1.6 - game.dieT : (game.deadT || 0)); if (!P.alive) spectCam(dt); else game.specOn = false; { const on = !!game.specOn; if (game._specCls !== on) { game._specCls = on; const H = $('hud'), B = $('blood'); if (H) H.classList.toggle('specmode', on); if (B) B.classList.toggle('specmode', on); } }
   if (game.nukeEnd && !game.outro && NUKE.gz) nukeCam(); else outroCam();
-  const pipOn = pipActive(w), zoom = lerp(1, w.zoom, wst.ads) * (typeof SS !== 'undefined' && SS.on ? 4 : 1); /* the view zooms exactly as much as the full-screen scope did; the lens magnifies further */
+  const pipOn = pipActive(w), zoom = lerp(1, adsZoomOf(w), wst.ads) * (typeof SS !== 'undefined' && SS.on ? 4 : 1); /* the view zooms exactly as much as the full-screen scope did; the lens magnifies further */
   const base = settings.fov + (P.sprinting ? (P.tacT > 0 ? 10 : 6) : 0) + (P.sliding ? 8 : 0) + (wst.lock ? 7 : 0) + (P.abFx && P.abFx.k === 'dash' && P.abFx.t > 0 ? 14 * P.abFx.t / P.abFx.t0 : 0) + (P.stimT > 0 ? 2 : 0); /* dash surges the view; adrenaline widens it a touch */ // melee lunge surges the view forward
   const fovT = 2 * Math.atan(Math.tan(base * Math.PI / 360) / zoom) * 180 / Math.PI;
   camera.fov = damp(camera.fov, fovT, 14, dt); camera.updateProjectionMatrix();
@@ -8574,7 +8574,7 @@ function updateCamera(dt) {
   const idle = (1 - Math.min(1, bobAmt)) * (1 - a), it = game.time; /* standing still: a slow breathing drift */
   let x = lerp(hip[0], ap[0], a) + vm.swayX * sw + Math.sin(P.bob) * 0.012 * bobAmt * sw + vm.mx * sw + Math.sin(it * 0.9) * 0.0016 * idle;
   let y = lerp(hip[1], ap[1], a) + vm.swayY * sw - by * 0.3 - P.landKick * 0.5 - vm.sprint * 0.05 + vm.tac * 0.07 - vm.mnt * 0.008 - vm.mant * 0.11 + vm.vy * sw + Math.sin(it * 1.4) * 0.0012 * idle - Math.abs(vm.adsArc) * 0.06;
-  const vmM = vmModels[wst.cur], pull = pipOn && vmM && vmM.pipEye !== undefined ? Math.max(0, -(ap[2] - vmM.pipEye) - 0.075) : 0; /* ACOG: bring the eyepiece to 7.5 cm from the eye (never past it), so the magnified lens fills much of the screen */
+  const vmM = vmModels[wst.cur], pull = pipOn && vmM && vmM.pipEye !== undefined ? Math.max(0, -(ap[2] - vmM.pipEye) - 0.062) : 0; /* ACOG: bring the eyepiece to 7.5 cm from the eye (never past it), so the magnified lens fills much of the screen */
   let z = lerp(hip[2], ap[2] + pull, a) + vm.kick * 0.06 + vm.mz * sw;
   let rx = vm.kick * 0.12 * (1 - a * 0.6) - vm.sprint * 0.25 + vm.tac * 1.25 - vm.mant * 0.55 - vm.swayY * 1.2 * sw + vm.vy * 1.5 * sw, ry = vm.sprint * 0.55 + vm.swayX * 2 * sw, rz = vm.sprint * 0.25 + vm.mant * 0.7 + P.tilt * 2 + vm.swayX * 1.4 * sw + vm.mx * 2.2 * sw + Math.sin(P.bob * 0.5) * 0.018 * bobAmt * sw + vm.adsArc; /* roll into turns and strafes; a figure-8 walk */
   { /* per-family sprint carry and fire kick (CoD: pistols held up by the chest, belt-fed slung low across the body, shotguns and snipers thump back, SMGs buzz) */
@@ -8660,7 +8660,7 @@ function updateCamera(dt) {
   updateCasings(dt);
   vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.twin) m.twin.flash.visible = false; if (m.flame) m.flame.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);
-  m.g.visible = !(w.scope && w.scopeStyle !== 'acog' && !pipOn && a > 0.92); /* a 3× optic never blacks out the screen like a sniper scope: without the lens render you look through the sight body */ if (m.pip) for (const o of m.pip) o.visible = pipOn && a > 0.05;
+  m.g.visible = !(w.scope && !pipOn && a > 0.92); /* a 3× optic never blacks out the screen like a sniper scope: without the lens render you look through the sight body */ if (m.pip) for (const o of m.pip) o.visible = pipOn && a > 0.05;
   vmCam.fov = 60; updateNadeVM(dt); vmLightTick(dt);
 }
 
@@ -8692,16 +8692,19 @@ function startInspect() { const w = WEAPONS[wst.cur]; if (settings.inspect === '
 /* Scope picture-in-picture (ACOG): the world is rendered a second time through a narrow camera into a small target, shown on the eyepiece
    under an etched chevron reticle. Only while aiming with the optic, and only when the setting allows (Auto = High/Ultra) */
 const PIP_EYE_ZOOM = 1.9, PIP = { rt: null, cam: new THREE.PerspectiveCamera(20, 1, 0.05, 900), mat: null, ret: null };
+/* how far the MAIN view zooms when aiming: with the live lens a 3x optic only tightens the view a little (CoD's ADS FOV) and the lens does the
+   magnifying; everything else (and the no-lens fallback scope) zooms the whole screen */
+const ACOG_VIEW = 1.45, adsZoomOf = w => w && w.scopeStyle === 'acog' && pipActive(w) ? ACOG_VIEW : (w ? w.zoom : 1);
 const pipActive = w => !!w && w.scopeStyle === 'acog' && (settings.pip === 'on' || (settings.pip !== 'off' && settings.quality !== 'low'));
-function pipLensMat() { if (PIP.mat) return PIP.mat; PIP.rt = new THREE.WebGLRenderTarget(384, 384, { type: THREE.HalfFloatType });
+function pipLensMat() { if (PIP.mat) return PIP.mat; { const px = Math.round(clamp(innerHeight * Math.min(2, devicePixelRatio || 1) * (settings.quality === 'ultra' ? 0.7 : 0.55), 384, 1024)); PIP.rt = new THREE.WebGLRenderTarget(px, px, { type: THREE.HalfFloatType, samples: settings.quality === 'ultra' ? 4 : 0 }); }
   return PIP.mat = new THREE.MeshBasicMaterial({ map: PIP.rt.texture, depthWrite: true }); }
-function pipReticleMat() { if (PIP.ret) return PIP.ret; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+function pipReticleMat() { if (PIP.ret) return PIP.ret; const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.scale(2, 2);
   const vg = g.createRadialGradient(128, 128, 88, 128, 128, 128); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.95)'); g.fillStyle = vg; g.fillRect(0, 0, 256, 256); /* eye-relief vignette */
   g.strokeStyle = 'rgba(10,10,10,0.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(128, 150); g.lineTo(128, 236); g.stroke(); for (let k = 1; k <= 4; k++) { g.beginPath(); g.moveTo(122 + k * 0.5, 150 + k * 18); g.lineTo(134 - k * 0.5, 150 + k * 18); g.stroke(); } /* bullet-drop stadia */
   g.fillStyle = '#ff3a1a'; g.beginPath(); g.moveTo(128, 128); g.lineTo(119, 145); g.lineTo(122, 145); g.lineTo(128, 134); g.lineTo(134, 145); g.lineTo(137, 145); g.closePath(); g.fill(); /* lit chevron, tip on the aim point */
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return PIP.ret = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }); }
 function pipRender() { const w = WEAPONS[wst.cur]; if (!PIP.rt || !pipActive(w) || wst.ads < 0.05 || !world) return;
-  const C = PIP.cam; C.position.copy(camera.position); C.quaternion.copy(camera.quaternion); C.fov = 2 * Math.atan(Math.tan(settings.fov * Math.PI / 360) / (w.zoom * 1.5)) * 180 / Math.PI; C.updateProjectionMatrix();
+  const C = PIP.cam; C.position.copy(camera.position); C.quaternion.copy(camera.quaternion); C.fov = 2 * Math.atan(Math.tan(settings.fov * Math.PI / 360) / w.zoom) * 180 / Math.PI * 0.62; /* the eyepiece covers ~0.62 of the screen's height in view-model space, so its picture spans that share of a 3x view */ C.updateProjectionMatrix();
   const was = renderer.getRenderTarget(); renderer.setRenderTarget(PIP.rt); renderer.clear(); renderer.render(scene, C); renderer.setRenderTarget(was); }
 
 /* the gun and hands sit in the scene: their key light comes from the real sun (turned into view space, so it rakes across the gun as you
@@ -9079,7 +9082,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   xh.style.opacity = game.potg ? game.potg.xh || 0 : Math.max(0, op); if (hudCache.xs !== settings.xhair + settings.xcolor) { hudCache.xs = settings.xhair + settings.xcolor; xh.className = 'x-' + (settings.xhair || 'cross'); xh.style.setProperty('--xc', settings.xcolor || '#ffffff'); }
   if (hudCache.gap !== (gap | 0)) { hudCache.gap = gap | 0; const c = xh.children; c[0].style.top = (-gap - 9) + 'px'; c[1].style.top = gap + 'px'; c[2].style.left = (-gap - 9) + 'px'; c[3].style.left = gap + 'px'; }
   $('dot').style.opacity = w.id === 'rifle' && wst.ads > 0.85 ? 1 : 0;
-  $('scope').style.opacity = w.scope && !pipActive(w) && wst.ads > 0.92 ? 1 : 0; if (hudCache.sc !== w.scopeStyle) { hudCache.sc = w.scopeStyle; $('scope').className = w.scopeStyle === 'acog' ? 'acog lite' : ''; }
+  $('scope').style.opacity = w.scope && !pipActive(w) && wst.ads > 0.92 ? 1 : 0; if (hudCache.sc !== w.scopeStyle) { hudCache.sc = w.scopeStyle; $('scope').className = w.scopeStyle === 'acog' ? 'acog' : ''; }
   // hitmarker
   hitTick(dt);
   // vignette
@@ -12313,7 +12316,7 @@ function pollGamepad(dt) {
     gp.mx = gp.my = 0; gp.fire = gp.ads = false; mouseL = mL; mouseR = mR; gp.prev = g.buttons.map((x, i) => b(i)); return; }
   if (game.state === 'play') {
     gpFocus(null);
-    const w = WEAPONS[wst.cur], zoom = lerp(1, w.zoom, wst.ads); let slow = 1; const aaMode = settings.aimAssist === false || settings.aimAssist === 'off' ? 'off' : settings.aimAssist === 'precision' ? 'precision' : 'standard', aa = aaMode !== 'off' && player.alive;
+    const w = WEAPONS[wst.cur], zoom = lerp(1, adsZoomOf(w), wst.ads); let slow = 1; const aaMode = settings.aimAssist === false || settings.aimAssist === 'off' ? 'off' : settings.aimAssist === 'precision' ? 'precision' : 'standard', aa = aaMode !== 'off' && player.alive;
     // aim assist 1: slowdown over a target; 2: ADS snap; 3: rotational tracking while you move
     const near = aa ? aaTarget(aaMode === 'precision' ? 0.9992 : 0.9975) : null; if (near) slow = aaMode === 'precision' ? 0.5 : 0.62; // slowdown over a target
     gp.fire = b(7); gp.ads = b(6);
