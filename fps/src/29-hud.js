@@ -64,14 +64,17 @@ function drawRadar() {
   for (const r of remoteList) {
     if (r.dead) continue; const dx = r.pos.x - player.pos.x, dz = r.pos.z - player.pos.z;
     if (isAlly(PLAYER_T, r)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; } /* online teammates are always on your radar, like CoD */
+    if (game.auavT > 0) { auavArrow(g, dx * R, dz * R, r.yaw || 0); continue; }
     if (game.time - r.lastFired < 2 || (settings.cls === 'wolf' && Math.hypot(dx, dz) < 20) || player.pulseT > 0 || game.uavT > 0) { g.fillStyle = '#ff5a4a'; blip(dx * R, dz * R, 3.5); }
   }
   for (const e of enemies) {
     if (e.dead) continue; const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz);
     if (isAlly(PLAYER_T, e)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; }
+    if (game.auavT > 0) { auavArrow(g, dx * R, dz * R, e.yaw || 0); continue; } /* advanced UAV: everyone, with where they face */
     if (game.time - e.lastFired < 2 || (settings.cls === 'wolf' && d < 20) || player.pulseT > 0 || game.uavT > 0) /* CoD rules: unsuppressed fire, heartbeat, or UAV (no free proximity / 'he is aiming at you' pings) */ { g.fillStyle = e.T.sniper ? '#ff3030' : '#ff5a4a'; blip(dx * R, dz * R, e.T.scale > 1.1 ? 4.5 : 3.2); }
   }
   g.restore();
+  if (game.auavT > 0) { g.save(); g.translate(S / 2, S / 2); g.strokeStyle = `rgba(255,90,74,${0.35 + 0.25 * Math.sin(game.time * 4)})`; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, S / 2 - 2, 0, 7); g.stroke(); g.restore(); }
   if (game.uavT > 0) { const a = game.time * 3.2; g.save(); g.translate(S / 2, S / 2); const gr = g.createConicGradient ? g.createConicGradient(a, 0, 0) : null; if (gr) { gr.addColorStop(0, 'rgba(122,196,255,0.45)'); gr.addColorStop(0.12, 'rgba(122,196,255,0)'); gr.addColorStop(1, 'rgba(122,196,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, S / 2, 0, 7); g.fill(); } g.strokeStyle = 'rgba(122,196,255,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, S / 2 - 2, 0, 7); g.stroke(); g.restore(); }
   for (const p of (typeof PINGS !== 'undefined' ? PINGS : [])) { g.save(); g.translate(S / 2, S / 2); g.rotate(player.yaw); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(-player.yaw); g.fillStyle = p.e ? '#ff5a4a' : '#ffcf6b'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 0); g.lineTo(0, 6); g.lineTo(-5, 0); g.closePath(); g.fill(); g.stroke(); g.restore(); } /* pings */
   if (player.pulseT > 0) { g.save(); g.translate(S / 2, S / 2); for (let k = 0; k < 2; k++) { const ph = ((7 - player.pulseT) / 1.4 + k * 0.5) % 1; g.strokeStyle = `rgba(255,207,107,${(0.75 * (1 - ph)).toFixed(2)})`; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, ph * S / 2, 0, 7); g.stroke(); } g.restore(); } /* UAV scan: sonar rings sweep out from you */
@@ -91,3 +94,6 @@ function killedByCard(o) {
   el.classList.add('on'); hud.kbT = 0;
 }
 function killedByTick() { const el = $('kbcard'); if (el && el.classList.contains('on') && player.alive) el.classList.remove('on'); }
+
+/* advanced-UAV blip: a red arrowhead pointing the way the enemy faces (yaw 0 faces +z) */
+function auavArrow(g, x, y, yaw) { g.save(); g.translate(x, y); g.rotate(Math.atan2(Math.cos(yaw), Math.sin(yaw))); g.fillStyle = '#ff4a3a'; g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 1; g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -4); g.lineTo(-2, 0); g.lineTo(-4, 4); g.closePath(); g.fill(); g.stroke(); g.restore(); }

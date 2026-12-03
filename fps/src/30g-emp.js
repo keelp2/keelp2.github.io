@@ -14,4 +14,11 @@ function empHit(by) { game.empT = 40; game.jamT = Math.max(game.jamT || 0, 40); 
 function empFlash() { const f = document.createElement('div'); f.className = 'empflash'; $('hud').appendChild(f); setTimeout(() => f.remove(), 900); }
 KSFX.push(function empTick(dt) { game.empT = Math.max(0, (game.empT || 0) - dt); game.empFoeT = Math.max(0, (game.empFoeT || 0) - dt); if (game.empT > 0) game.jamT = Math.max(game.jamT || 0, game.empT);
   const h = $('hud'); if (h) h.classList.toggle('emp', game.empT > 0); return true; });
-function empReset() { game.empT = game.empFoeT = 0; const h = $('hud'); if (h) h.classList.remove('emp'); }
+function empReset() { game.empT = game.empFoeT = game.auavT = 0; const h = $('hud'); if (h) h.classList.remove('emp'); }
+
+// ---- ADVANCED UAV (12 kills): a satellite pass for 30 s — every enemy on your minimap, all the time, with a facing arrow.
+KS_DEFS.auav = { n: 12, name: 'ADVANCED UAV', desc: 'A satellite sweep for 30 s: every enemy on your minimap constantly, with the way they face' };
+KS_ORDER.splice(KS_ORDER.indexOf('gunship'), 0, 'auav');
+KS_ICON.auav = '<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M3 7h5v10H3zM16 7h5v10h-5z"/><path d="M8 12h1M15 12h1M12 15v4M9.5 21h5"/></g></svg>';
+const _auavSup = supportStart; supportStart = function () { if (SURV.support[0] === 'auav' && supOn() && player.alive && game.state === 'play' && !(game.empT > 0)) { SURV.support.shift(); game.auavT = 30; showHint('ADVANCED UAV ONLINE', '#7ac4ff'); sfx.play('wave'); if (MP.active) try { netSend({ t: 'auav', team: mpTeamOf(PLAYER_T), by: MP.myId }); } catch (e) {} return; } return _auavSup(); };
+KSFX.push(function auavTick(dt) { game.auavT = Math.max(0, (game.auavT || 0) - dt); if (game.empT > 0) game.auavT = 0; return true; });

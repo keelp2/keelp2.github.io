@@ -7825,14 +7825,17 @@ function drawRadar() {
   for (const r of remoteList) {
     if (r.dead) continue; const dx = r.pos.x - player.pos.x, dz = r.pos.z - player.pos.z;
     if (isAlly(PLAYER_T, r)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; } /* online teammates are always on your radar, like CoD */
+    if (game.auavT > 0) { auavArrow(g, dx * R, dz * R, r.yaw || 0); continue; }
     if (game.time - r.lastFired < 2 || (settings.cls === 'wolf' && Math.hypot(dx, dz) < 20) || player.pulseT > 0 || game.uavT > 0) { g.fillStyle = '#ff5a4a'; blip(dx * R, dz * R, 3.5); }
   }
   for (const e of enemies) {
     if (e.dead) continue; const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz);
     if (isAlly(PLAYER_T, e)) { g.fillStyle = '#4fb4ff'; g.beginPath(); g.arc(dx * R, dz * R, 3.2, 0, 7); g.fill(); continue; }
+    if (game.auavT > 0) { auavArrow(g, dx * R, dz * R, e.yaw || 0); continue; } /* advanced UAV: everyone, with where they face */
     if (game.time - e.lastFired < 2 || (settings.cls === 'wolf' && d < 20) || player.pulseT > 0 || game.uavT > 0) /* CoD rules: unsuppressed fire, heartbeat, or UAV (no free proximity / 'he is aiming at you' pings) */ { g.fillStyle = e.T.sniper ? '#ff3030' : '#ff5a4a'; blip(dx * R, dz * R, e.T.scale > 1.1 ? 4.5 : 3.2); }
   }
   g.restore();
+  if (game.auavT > 0) { g.save(); g.translate(S / 2, S / 2); g.strokeStyle = `rgba(255,90,74,${0.35 + 0.25 * Math.sin(game.time * 4)})`; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, S / 2 - 2, 0, 7); g.stroke(); g.restore(); }
   if (game.uavT > 0) { const a = game.time * 3.2; g.save(); g.translate(S / 2, S / 2); const gr = g.createConicGradient ? g.createConicGradient(a, 0, 0) : null; if (gr) { gr.addColorStop(0, 'rgba(122,196,255,0.45)'); gr.addColorStop(0.12, 'rgba(122,196,255,0)'); gr.addColorStop(1, 'rgba(122,196,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, S / 2, 0, 7); g.fill(); } g.strokeStyle = 'rgba(122,196,255,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, S / 2 - 2, 0, 7); g.stroke(); g.restore(); }
   for (const p of (typeof PINGS !== 'undefined' ? PINGS : [])) { g.save(); g.translate(S / 2, S / 2); g.rotate(player.yaw); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(-player.yaw); g.fillStyle = p.e ? '#ff5a4a' : '#ffcf6b'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 0); g.lineTo(0, 6); g.lineTo(-5, 0); g.closePath(); g.fill(); g.stroke(); g.restore(); } /* pings */
   if (player.pulseT > 0) { g.save(); g.translate(S / 2, S / 2); for (let k = 0; k < 2; k++) { const ph = ((7 - player.pulseT) / 1.4 + k * 0.5) % 1; g.strokeStyle = `rgba(255,207,107,${(0.75 * (1 - ph)).toFixed(2)})`; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, ph * S / 2, 0, 7); g.stroke(); } g.restore(); } /* UAV scan: sonar rings sweep out from you */
@@ -7852,6 +7855,9 @@ function killedByCard(o) {
   el.classList.add('on'); hud.kbT = 0;
 }
 function killedByTick() { const el = $('kbcard'); if (el && el.classList.contains('on') && player.alive) el.classList.remove('on'); }
+
+/* advanced-UAV blip: a red arrowhead pointing the way the enemy faces (yaw 0 faces +z) */
+function auavArrow(g, x, y, yaw) { g.save(); g.translate(x, y); g.rotate(Math.atan2(Math.cos(yaw), Math.sin(yaw))); g.fillStyle = '#ff4a3a'; g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 1; g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -4); g.lineTo(-2, 0); g.lineTo(-4, 4); g.closePath(); g.fill(); g.stroke(); g.restore(); }
 // ============================================================ MEDALS — CoD-style pop-ups for your kills, plus killstreak call-outs in the feed
 // Multi-kills (Double → Frenzy), kills in one life (Bloodthirsty 5 → Nuclear 25), and skill medals (Headshot, Longshot,
 // Point Blank, Backstab, First Blood, Revenge, Buzzkill). Up to three stack on screen; extra ones queue behind them.
@@ -8807,7 +8813,14 @@ function empHit(by) { game.empT = 40; game.jamT = Math.max(game.jamT || 0, 40); 
 function empFlash() { const f = document.createElement('div'); f.className = 'empflash'; $('hud').appendChild(f); setTimeout(() => f.remove(), 900); }
 KSFX.push(function empTick(dt) { game.empT = Math.max(0, (game.empT || 0) - dt); game.empFoeT = Math.max(0, (game.empFoeT || 0) - dt); if (game.empT > 0) game.jamT = Math.max(game.jamT || 0, game.empT);
   const h = $('hud'); if (h) h.classList.toggle('emp', game.empT > 0); return true; });
-function empReset() { game.empT = game.empFoeT = 0; const h = $('hud'); if (h) h.classList.remove('emp'); }
+function empReset() { game.empT = game.empFoeT = game.auavT = 0; const h = $('hud'); if (h) h.classList.remove('emp'); }
+
+// ---- ADVANCED UAV (12 kills): a satellite pass for 30 s — every enemy on your minimap, all the time, with a facing arrow.
+KS_DEFS.auav = { n: 12, name: 'ADVANCED UAV', desc: 'A satellite sweep for 30 s: every enemy on your minimap constantly, with the way they face' };
+KS_ORDER.splice(KS_ORDER.indexOf('gunship'), 0, 'auav');
+KS_ICON.auav = '<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M3 7h5v10H3zM16 7h5v10h-5z"/><path d="M8 12h1M15 12h1M12 15v4M9.5 21h5"/></g></svg>';
+const _auavSup = supportStart; supportStart = function () { if (SURV.support[0] === 'auav' && supOn() && player.alive && game.state === 'play' && !(game.empT > 0)) { SURV.support.shift(); game.auavT = 30; showHint('ADVANCED UAV ONLINE', '#7ac4ff'); sfx.play('wave'); if (MP.active) try { netSend({ t: 'auav', team: mpTeamOf(PLAYER_T), by: MP.myId }); } catch (e) {} return; } return _auavSup(); };
+KSFX.push(function auavTick(dt) { game.auavT = Math.max(0, (game.auavT || 0) - dt); if (game.empT > 0) game.auavT = 0; return true; });
 // ============================================================ FLOW
 function showScreen(id) { for (const s of ['menu', 'pause', 'over', 'armory', 'mp', 'mpover']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === null || id === 'pause'); if (id) setTimeout(syncSpins, 0); }
 function survivalStart() { // MW3-style: pistol + knife, one frag, $500 — everything else is bought on the map
@@ -9196,6 +9209,7 @@ function handleGame(d) {
     case 'rocket': { const p = arrV3(d.p), v = arrV3(d.v); if (p && v && v.length() < 80) { spawnRocket(p, v, d.id); const sp = spatial(p); sfx.boom(sp.dist + 4, sp.pan, 0.3); } break; }
     case 'air': { const pts = Array.isArray(d.pts) ? d.pts.slice(0, 9).map(arrV3).filter(Boolean) : []; if (pts.length) { const k = KS_DEFS[d.k] && d.k !== 'uav' && d.k !== 'heli' ? d.k : d.c ? 'air3' : 'air', hd = Array.isArray(d.h) ? new V3(num(d.h[0]), 0, num(d.h[1])) : null; callAirstrike(pts[0], k, d.id, pts, hd && hd.length() > 0.1 ? hd : null); } break; }
     case 'heli': heliGhost(d.id, d); break;
+    case 'auav': if (d.by !== MP.myId && MP.mode === 'tdm' && d.team === mpTeamOf(PLAYER_T)) { game.auavT = 30; showHint('FRIENDLY ADVANCED UAV ONLINE', '#7ac4ff'); } break;
     case 'emp': if (d.by !== MP.myId && (MP.mode !== 'tdm' || d.team !== mpTeamOf(PLAYER_T))) empHit((MP.players[d.by] || {}).name); break;
     case 'jam': if (d.team !== mpTeamOf(PLAYER_T) || MP.mode !== 'tdm') { game.jamT = 30; showHint('ENEMY COUNTER-UAV · RADAR JAMMED', '#ff6b5a'); } break;
     case 'nuke': if (MP.mode !== 'surv') nukeLaunch(d.id); break;
