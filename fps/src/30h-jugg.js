@@ -8,7 +8,7 @@ const _juggSup = supportStart; supportStart = function () { if (SURV.support[0] 
 function juggSuit() { const hp = Math.round(player.maxHp * 6); Object.assign(player, { jugg: true, maxHp: hp, hp, regenCap: hp });
   const mi = widx('mg'); if (mi >= 0) { carry = carry.slice(); carry[0] = mi; inv[mi] = { mag: WEAPONS[mi].mag, res: Infinity }; try { rebuildViewmodels(); } catch (e) {} try { switchTo(mi); } catch (e) { wst.cur = mi; } }
   const f = document.createElement('div'); f.className = 'juggfade'; $('hud').appendChild(f); setTimeout(() => f.remove(), 1300);
-  showMsg('JUGGERNAUT', 'Heavy armour on · GPMG · no sprint', 1800); sfx.play('switch'); sfx.play('land', { vol: 1 }); camPunch.v -= 4; }
+  showMsg('JUGGERNAUT', 'Heavy armour on · GPMG · no sprint', 1.8); sfx.play('switch'); sfx.play('land', { vol: 1 }); camPunch.v -= 4; }
 KSFX.push(function juggTick(dt) { const h = $('hud'); if (player.jugg && (!player.alive || game.state === 'menu')) player.jugg = false; if (h) h.classList.toggle('jugg', !!player.jugg && player.alive);
   if (player.jugg && player.alive) { const mi = carry[0], s = inv[mi]; if (s && WEAPONS[mi] && WEAPONS[mi].id === 'mg') s.res = Infinity; player.jbT = (player.jbT || 0) - dt; if (player.jbT <= 0) { player.jbT = 3.2; sfx.play('low', { vol: 0.25 }); } } return true; });
 /* bot juggernauts: a 10-kill bot gets the suit — far more health, a GPMG and a bulkier silhouette */
