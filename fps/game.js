@@ -10833,6 +10833,19 @@ function zipTick(P, dt) { zipEnsure(); if (!ZIP.lines.length || !P.alive) { P.on
     P.mantle = { a: P.pos.clone(), b: new V3(e.x + o.x, fy + 0.02, e.z + o.z), t: 0, dur: 0.35, peak: Math.max(P.pos.y, fy) + 0.25 }; try { sfx.step('metal', { near: true, vol: 0.6, gait: 'run' }); } catch (e2) {} }
   return true; }
 { const _wp = wdropPrompt; wdropPrompt = function (pr) { if (pr && ZIP.near && !player.onZip && game.state === 'play') { const h = `HOLD <kbd>${gp.on ? 'X' : 'F'}</kbd> RIDE ZIPLINE`; pr.style.opacity = 1; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } return true; } return _wp.apply(this, arguments); }; }
+/* bots ride them too: a bot standing at a pole whose destination lies past the far end (or now and then just because) clips on and slides
+   across; it can't shoot while hanging, and if it dies on the line it drops. */
+{ const _u = Enemy.prototype.update; Enemy.prototype.update = function (dt) { const R = this.zip; if (R) { if (this.dead || game.state !== 'play') { this.zip = null; if (this.dead) { this.pos.y = Math.max(TH(this.pos.x, this.pos.z), R.Z.by); this.group.position.copy(this.pos); } return _u.call(this, dt); }
+      const Z = R.Z, down = (R.dir > 0) === (Z.a.y > Z.b.y); R.v = Math.min(down ? 11 : 6.5, R.v + (down ? 8 : 4) * dt); R.t = clamp(R.t + R.dir * R.v * dt / Z.L, 0, 1); const c = zipAt(Z, R.t);
+      this.pos.set(c.x, c.y - 2.05, c.z); this.group.position.copy(this.pos); const d = Z.b.clone().sub(Z.a).multiplyScalar(R.dir); this.yaw = Math.atan2(d.x, d.z); this.group.rotation.y = this.yaw; this._vx = this._vz = 0;
+      if (R.t >= 1 || R.t <= 0) { const toB = R.t >= 1, e = toB ? Z.b : Z.a, fy = toB ? Z.by : Z.ay, o = Z.b.clone().sub(Z.a).setY(0).normalize().multiplyScalar(toB ? 1.2 : -1.2); this.pos.set(e.x + o.x, fy, e.z + o.z); this.group.position.copy(this.pos); this.zip = null; this.repathT = 0; this.path = null; }
+      return; }
+    return _u.call(this, dt); }; }
+KSFX.push(function zipBots(dt) { if (game.mode !== 'botdm' || game.state !== 'play' || !ZIP.lines.length) return; ZIP.botT = (ZIP.botT || 0) - dt; if (ZIP.botT > 0) return; ZIP.botT = 0.8;
+  for (const e of enemies) { if (e.dead || !e.bot || e.zip || e.state === 'engage' || (e.visible && e.target)) continue;
+    for (const Z of ZIP.lines) for (const [end, fy, other] of [[Z.a, Z.ay, Z.b], [Z.b, Z.by, Z.a]]) { if (Math.hypot(e.pos.x - end.x, e.pos.z - end.z) > 1.8 || Math.abs(e.pos.y - fy) > 1.2) continue;
+      const goal = e.roam, want = goal ? Math.hypot(goal.x - other.x, goal.z - other.z) + 8 < Math.hypot(goal.x - e.pos.x, goal.z - e.pos.z) : Math.random() < 0.15;
+      if (want && !(e.zipCd > game.time)) { e.zip = { Z, t: end === Z.a ? 0.015 : 0.985, dir: end === Z.a ? 1 : -1, v: 2 }; e.zipCd = game.time + 12; try { const sp = spatial(e.pos); sfx.play('slide', { pan: sp.pan, pos: sp.pos, vol: Math.max(0.1, sp.vol * 0.6) }); } catch (er) {} } } } });
 // ---- #155 ACCOLADES (MW2019/BO): after the match you get up to three accolade cards for how you played, each worth a bit of XP.
 //      Built from the match: kills/deaths/heads/accuracy, your best life streak, distance moved, and the medals you earned.
 function accState() { return game.acc || (game.acc = { dist: 0, best: 0, med: {}, last: null, still: 0 }); }
