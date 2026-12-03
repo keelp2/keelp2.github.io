@@ -56,7 +56,7 @@ function zipTick(P, dt) { zipEnsure(); if (!ZIP.lines.length || !P.alive) { P.on
       const Z = R.Z, down = (R.dir > 0) === (Z.a.y > Z.b.y); R.v = Math.min(down ? 11 : 6.5, R.v + (down ? 8 : 4) * dt); R.t = clamp(R.t + R.dir * R.v * dt / Z.L, 0, 1); const c = zipAt(Z, R.t);
       this.pos.set(c.x, c.y - 2.05, c.z); this.group.position.copy(this.pos); const d = Z.b.clone().sub(Z.a).multiplyScalar(R.dir); this.yaw = Math.atan2(d.x, d.z); this.group.rotation.y = this.yaw; this._vx = this._vz = 0;
       if (R.t >= 1 || R.t <= 0) { const toB = R.t >= 1, e = toB ? Z.b : Z.a, fy = toB ? Z.by : Z.ay, o = Z.b.clone().sub(Z.a).setY(0).normalize().multiplyScalar(toB ? 1.2 : -1.2); this.pos.set(e.x + o.x, fy, e.z + o.z); this.group.position.copy(this.pos); this.zip = null; this.repathT = 0; this.path = null; }
-      return; }
+      return true; } /* stay in the enemies list (the main loop keeps bots whose update returns true) */
     return _u.call(this, dt); }; }
 function zipBotTry(e) { if (e.dead || !e.bot || e.zip) return 'skip'; if (e.state === 'engage' || (e.visible && e.target)) return 'fighting';
   for (const Z of ZIP.lines) for (const [end, fy, other] of [[Z.a, Z.ay, Z.b], [Z.b, Z.by, Z.a]]) { if (Math.hypot(e.pos.x - end.x, e.pos.z - end.z) > 3 || Math.abs(e.pos.y - fy) > 1.2) continue;
