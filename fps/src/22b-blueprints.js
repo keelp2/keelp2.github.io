@@ -19,3 +19,19 @@ function bpPanel(right, sel, redraw) { const L = bpList(sel.id); if (L.length < 
     bt.title = Object.values(b.att).map(v => ATT_NAMES[v] || v).join(' · ') + (b.camo ? ' · OBSIDIAN CAMO' : '');
     bt.onclick = () => { if (lk) { sfx.play('hit'); showMenuToast(`${b.name}: unlocks at ${lk === 'MAX LEVEL' ? sel.short + ' max level' : sel.short + ' ' + lk}`); return; } bpApply(sel.id, b); sfx.play('switch'); showMenuToast(`${sel.short} · ${b.name} BLUEPRINT EQUIPPED`); redraw(); }; grp.appendChild(bt); }
   row.appendChild(grp); right.appendChild(row); }
+/* #158 NEBULA: an animated mastery camo (CoD's animated top camos): a dark violet coat with a slow teal/magenta swirl and drifting
+   star specks running across the gun in its own model space; 200 kills + 50 headshots with that gun. */
+CAMOS.push({ id: 'nebula', name: 'NEBULA', kills: 200, heads: 50, anim: true, tint: 0x140a26 });
+const NEB = { t: { value: 0 } };
+function nebMat(m) { m.color = new THREE.Color(0x140a26); m.metalness = 0.55; m.roughness = 0.32; m.emissive = new THREE.Color(0x000000);
+  m.onBeforeCompile = sh => { sh.uniforms.uNebT = NEB.t;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNebP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvNebP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNebP;\nuniform float uNebT;\nfloat nebH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 q = vNebP * 9.0; float t = uNebT;
+          float w = sin(q.x * 1.3 + t * 0.9 + sin(q.y * 2.1 - t * 0.6)) + sin(q.z * 1.7 - t * 0.7 + sin(q.x * 1.1 + t * 0.4)) + sin((q.x + q.y + q.z) * 0.8 + t * 0.5);
+          w = w / 3.0 * 0.5 + 0.5; vec3 col = mix(vec3(0.05, 0.55, 0.65), vec3(0.75, 0.1, 0.7), smoothstep(0.25, 0.85, w)) * smoothstep(0.45, 0.95, w) * 0.65;
+          vec3 cell = floor(vNebP * 60.0 + vec3(0.0, t * 0.6, 0.0)); float st = step(0.985, nebH(cell)) * (0.6 + 0.4 * sin(t * 4.0 + nebH(cell + 1.0) * 30.0));
+          totalEmissiveRadiance += col + vec3(st); }`); };
+  m.customProgramCacheKey = () => 'nebula'; }
+{ let last = performance.now(); const loop = now => { NEB.t.value += Math.min(0.1, (now - last) / 1000); last = now; requestAnimationFrame(loop); }; requestAnimationFrame(loop); }

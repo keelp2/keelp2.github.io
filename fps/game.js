@@ -7120,7 +7120,7 @@ function camoUnlocked(id, c) { if (c.lvl) return settings.unlockAll === true || 
 function applyCamo(g, id) { const cid = (settings.camo || {})[id], C = CAMOS.find(c => c.id === cid); if (!C || C.id === 'none' || !camoUnlocked(id, C)) return; const arm = new Set([sleeveMat, gloveMat, cuffMat]), done = new Map();
   g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.material || arm.has(o.material) || (o.material.transparent && o.material.opacity < 0.9) || o.material.blending === THREE.AdditiveBlending || o.userData.optic || (o.parent && o.parent.userData.hand)) return;
     let m = done.get(o.material); if (!m) { m = o.material.clone(); const lum = m.color ? (m.color.r + m.color.g + m.color.b) / 3 : 0.5; m.map = null; /* the camo coats the gun: drop the colour texture, keep its normal/roughness detail */
-      if (C.gold) { m.color = new THREE.Color(0xd4a634); m.metalness = 0.95; m.roughness = 0.28; } else { m.color = new THREE.Color(C.tint).multiplyScalar(0.55 + Math.min(0.45, lum)); if (m.metalness > 0.6) m.metalness = 0.35; } m.needsUpdate = true; done.set(o.material, m); } o.material = m; }); }
+      if (C.anim) nebMat(m); else if (C.gold) { m.color = new THREE.Color(0xd4a634); m.metalness = 0.95; m.roughness = 0.28; } else { m.color = new THREE.Color(C.tint).multiplyScalar(0.55 + Math.min(0.45, lum)); if (m.metalness > 0.6) m.metalness = 0.35; } m.needsUpdate = true; done.set(o.material, m); } o.material = m; }); }
 ATT_OPTS.optic.sniper = ['scope', 'thermal']; ATT_OPTS.optic.dmr = ['scope', 'thermal']; ATT_OPTS.optic.fifty = ['scope', 'thermal']; ATT_OPTS.optic.lmg.push('thermal'); /* white-hot thermal sight */
 ATT_OPTS.optic.pistol = ['iron', 'akimbo']; ATT_OPTS.optic.revolver = ['iron', 'akimbo']; /* pistols: a second gun instead of a sight */
 // newer guns share a base model, so they share its attachment options (minus what makes no sense, e.g. a double barrel's mag)
@@ -7167,6 +7167,22 @@ function bpPanel(right, sel, redraw) { const L = bpList(sel.id); if (L.length < 
     bt.title = Object.values(b.att).map(v => ATT_NAMES[v] || v).join(' · ') + (b.camo ? ' · OBSIDIAN CAMO' : '');
     bt.onclick = () => { if (lk) { sfx.play('hit'); showMenuToast(`${b.name}: unlocks at ${lk === 'MAX LEVEL' ? sel.short + ' max level' : sel.short + ' ' + lk}`); return; } bpApply(sel.id, b); sfx.play('switch'); showMenuToast(`${sel.short} · ${b.name} BLUEPRINT EQUIPPED`); redraw(); }; grp.appendChild(bt); }
   row.appendChild(grp); right.appendChild(row); }
+/* #158 NEBULA: an animated mastery camo (CoD's animated top camos): a dark violet coat with a slow teal/magenta swirl and drifting
+   star specks running across the gun in its own model space; 200 kills + 50 headshots with that gun. */
+CAMOS.push({ id: 'nebula', name: 'NEBULA', kills: 200, heads: 50, anim: true, tint: 0x140a26 });
+const NEB = { t: { value: 0 } };
+function nebMat(m) { m.color = new THREE.Color(0x140a26); m.metalness = 0.55; m.roughness = 0.32; m.emissive = new THREE.Color(0x000000);
+  m.onBeforeCompile = sh => { sh.uniforms.uNebT = NEB.t;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNebP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvNebP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNebP;\nuniform float uNebT;\nfloat nebH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 q = vNebP * 9.0; float t = uNebT;
+          float w = sin(q.x * 1.3 + t * 0.9 + sin(q.y * 2.1 - t * 0.6)) + sin(q.z * 1.7 - t * 0.7 + sin(q.x * 1.1 + t * 0.4)) + sin((q.x + q.y + q.z) * 0.8 + t * 0.5);
+          w = w / 3.0 * 0.5 + 0.5; vec3 col = mix(vec3(0.05, 0.55, 0.65), vec3(0.75, 0.1, 0.7), smoothstep(0.25, 0.85, w)) * smoothstep(0.45, 0.95, w) * 0.65;
+          vec3 cell = floor(vNebP * 60.0 + vec3(0.0, t * 0.6, 0.0)); float st = step(0.985, nebH(cell)) * (0.6 + 0.4 * sin(t * 4.0 + nebH(cell + 1.0) * 30.0));
+          totalEmissiveRadiance += col + vec3(st); }`); };
+  m.customProgramCacheKey = () => 'nebula'; }
+{ let last = performance.now(); const loop = now => { NEB.t.value += Math.min(0.1, (now - last) / 1000); last = now; requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 // ============================================================ FIRST-PERSON ARMS (rigged, CC-BY — models/arms/CREDITS.md)
 // One skinned arms rig per viewmodel gun. Every frame both arms are solved with two-bone IK in the gun's space: the shoulder
 // is pinned behind the grip, the wrist goes to the grip (right) and to the support-hand target (left — which the reload / inspect
