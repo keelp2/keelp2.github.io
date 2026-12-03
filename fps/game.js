@@ -6189,7 +6189,7 @@ function buildGun(id, att = {}, withHands = true) {
   if (parts.mag) { parts.mag.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(parts.mag); if (!bb.isEmpty()) { const c = bb.getCenter(new V3()); parts.magPt = new V3(c.x - 0.03, bb.min.y + 0.035, c.z); parts.magTop = new V3(c.x, bb.max.y, bb.min.z).sub(parts.mag.position); } }
   { const R = { rifle: [-0.06, 0.062, 0.0], dmr: [-0.06, 0.062, 0.0], ak: [0.13, 0.035, 0.034], smg: [0.173, 0.06, -0.016], lmg: [0.106, 0.008, 0.04], sniper: [-0.09, 0.035, 0.035], pistol: [-0.02, 0.032, 0.0] }[gid];
     parts.rackPt = R ? new V3(R[2], R[1], -R[0]) : null; parts.portPt = gid === 'shotgun' ? new V3(0.0, -0.02, -0.07) : null; }
-  if (parts.armsWant) { try { armsAttach(parts, g, parts.armsWant[0], parts.armsWant[1]); } catch (e) { console.warn('arms failed', e); } }
+  if (parts.armsWant) { try { armsAttach(parts, g, parts.armsWant[0], parts.armsWant[1], W0.cat === 'PISTOL' ? 'pistol' : gid); } catch (e) { console.warn('arms failed', e); } }
   return Object.assign(parts, { g, flash, muzzle: -mz, sightY, eject: eject ? new V3(eject[2], eject[1], -eject[0]) : null, casing, slideT: 0, cylRot: 0 });
 }
 function makeGun(w) {
@@ -6262,7 +6262,7 @@ addEventListener('bp-gltf', armsLoad); setTimeout(armsLoad, 0);
 const armsReady = () => !!(ARMS.gl && window.BP_SkeletonUtils && settings.quality !== 'low' && settings.arms !== 'classic');
 const _av = new V3(), _av2 = new V3(), _am = new THREE.Matrix4();
 function armsBasis(f, s) { const F = f.clone().normalize(), Sd = s.clone().addScaledVector(F, -s.dot(F)).normalize(), U = new V3().crossVectors(F, Sd); return new THREE.Matrix4().makeBasis(F, Sd, U); }
-function armsAttach(parts, g, R, L) {
+function armsAttach(parts, g, R, L, kind) {
   const root = window.BP_SkeletonUtils.clone(ARMS.gl.scene); root.scale.setScalar(1.15); g.add(root); g.updateMatrixWorld(true);
   const gi = new THREE.Matrix4().copy(g.matrixWorld).invert(), B = {}; root.traverse(o => { if (o.isBone) B[o.name.replace(/_\d+$/, '')] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = false; o.renderOrder = 1;
       if (/Arm/.test(o.material.name) && typeof sleeveMat !== 'undefined') { const m = sleeveMat.clone(); m.side = THREE.DoubleSide; o.material = m; } else if (/Hand/.test(o.material.name)) { const m = o.material.clone(); m.color.setHex(0x7d7264); o.material = m; } } }); /* full tactical gloves (the rig's bare fingertips read as pink blobs at viewmodel size) */
@@ -6278,6 +6278,7 @@ function armsAttach(parts, g, R, L) {
   A.wantR = armsBasis(new V3(-1, -0.3, -0.35), new V3(-0.25, 0.75, -0.6)); A.wantL = armsBasis(new V3(0.9, 0.45, -0.15), new V3(0.1, 0.25, -1));
   A.rollR = -1.57; A.rollL = 0; A.curlAxis = 'x'; A.curlR = 0.95; A.curlL = 0.7;
   A.fingers = { R: [], L: [] }; root.traverse(o => { if (!o.isBone) return; const n = o.name.replace(/_\d+$/, ''), mm = /^Finger_(\d)_(\d)(R|L)$/.exec(n); if (mm && +mm[2] >= 1) A.fingers[mm[3]].push({ b: o, f: +mm[1], j: +mm[2], q0: o.quaternion.clone() }); });
+  if (ARMCFG_GUN[kind]) A.cfg = ARMCFG_GUN[kind]; /* a pistol keeps the cupped support hand under the grip */
   parts.arms = A; armsPose(parts); return A; }
 function armsCurl(A) { const ax = A.curlAxis === 'z' ? new V3(0, 0, 1) : A.curlAxis === 'y' ? new V3(0, 1, 0) : new V3(1, 0, 0), q = new THREE.Quaternion();
   for (const sd of ['R', 'L']) for (const F of A.fingers[sd]) { let c = sd === 'R' ? A.curlR : A.curlL; if (F.f === 1) c *= 0.35; /* thumb */ if (sd === 'R' && F.f === 2) c *= 0.25; /* trigger finger stays straighter */
@@ -6296,7 +6297,10 @@ function armsSolve(S, Ar, T, pole, handQ) {
 /* tuned against side/under/first-person renders of every gun: right palm on the right of the pistol grip, fingers wrapping its front, thumb high;
    left hand under the handguard on the near side, fingers wrapping the far side (no more fingers over the top); shoulders pinned low behind the
    camera relative to the grip, so the support arm reaches forward naturally instead of rising from a shoulder in front of your face */
-const ARMCFG = { wR: [0.02, 0.025, 0.047], sR: [0.12, -0.27, 0.46], wL: [-0.05, 0, 0.035], sL: [-0.33, -0.17, 0.29], sLg: true, poleR: [0.5, -1, 0.1], poleL: [-0.6, -1, 0.15], hfR: [0, -0.5, -0.85], htR: [-0.2, 0.85, -0.5], hfL: [0.55, 0.25, -0.8], htL: [-0.3, 0.9, 0], rollR: 0, rollL: 1.57, curlR: 1.75, curlL: 1.1, curlAxis: 'x' };
+const ARMCFG = { wR: [0.02, 0.025, 0.047], sR: [0.12, -0.27, 0.46], wL: [-0.03, -0.06, 0.2], sL: [-0.4, -0.38, 0.15], sLg: true, poleR: [0.5, -1, 0.1], poleL: [-1, -0.8, 0.3], hfR: [0, -0.5, -0.85], htR: [-0.2, 0.85, -0.5], hfL: [0.55, 0.25, -0.8], htL: [-0.3, 0.9, 0], rollR: 0, rollL: 1.57, curlR: 1.75, curlL: 1.1, curlAxis: 'x' };
+/* long guns: support hand slid back under the handguard toward the mag well, forearm angled in from low left (as in CoD);
+   pistols keep the old two-handed cup */
+const ARMCFG_GUN = { pistol: { wL: [-0.05, 0, 0.035], sL: [-0.33, -0.17, 0.29], poleL: [-0.6, -1, 0.15] }, smg: { wL: [-0.04, -0.02, 0.04], sL: [-0.38, -0.3, 0.2] } }; /* short SMG: hand stays forward so the glove shows */
 function armsPose(m) { const A = m.arms; if (!A) return; const g = A.root.parent; if (!g) return; { const C = Object.assign({}, ARMCFG, A.cfg || {}), k = JSON.stringify([C.hfR, C.htR, C.hfL, C.htL]); if (A._ck !== k) { A._ck = k; A.wantR = armsBasis(new V3(...C.hfR), new V3(...C.htR)); A.wantL = armsBasis(new V3(...C.hfL), new V3(...C.htL)); } A.rollR = C.rollR; A.rollL = C.rollL; A.curlR = C.curlR; A.curlL = C.curlL; A.curlAxis = C.curlAxis; } armsCurl(A);
   /* everything in the gun group's own space: the root bone's world matrix is taken relative to g */
   g.updateMatrixWorld(true); const gi = new THREE.Matrix4().copy(g.matrixWorld).invert(); A.R.giNow = A.L.giNow = gi;
