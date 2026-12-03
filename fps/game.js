@@ -8907,21 +8907,29 @@ function botJugg(e) { if (!e || e.dead || e.jugg) return; e.jugg = true; e.hp +=
 // ---- FINISHING MOVES (CoD MW-style): a melee strike from behind on a bot that hasn't clocked you plays a short third-person
 //      takedown — the camera swings out beside you, you grab and drive the blade in, they drop — then hands control back.
 const FIN = { on: false };
+/* three takedowns: neck stab / kick to the knees then stab / shove and a pistol round. kT = when the kill lands */
+const FIN_KT = { stab: 0.72, kick: 1.0, pistol: 0.9 };
+const finWeapon = () => FIN.v === 'pistol' ? 'pistol' : 'knife';
 function finOk(e, w, behind) { return behind && e instanceof Enemy && !e.isRemote && !w.shield && settings.finishers !== 'off' && player.onGround && !player.proneOn && !FIN.on && e.hp > 0 && !e.jugg && settings.view !== 'third'; }
-function finStart(e) { const P = player; Object.assign(FIN, { on: true, e, t: 0, done: false, side: Math.random() < 0.5 ? -1 : 1 }); game.fin = true;
+function finStart(e) { const P = player; const v = pick(['stab', 'kick', 'pistol']); Object.assign(FIN, { on: true, e, t: 0, done: false, side: Math.random() < 0.5 ? -1 : 1, v, kT: FIN_KT[v], shoved: false }); game.fin = true;
   e.yaw = P.yaw + Math.PI; /* they face away from you */ const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); e.pos.set(P.pos.x + fx * 0.85, P.pos.y, P.pos.z + fz * 0.85); e.outroHold = { p: e.pos.clone(), yaw: e.yaw }; e.vel && e.vel.set(0, 0, 0);
   P.vel.set(0, 0, 0); P.protT = Math.max(P.protT || 0, game.time + 2.1); mouseL = mL = false; sfx.play('swing'); $('hud').classList.add('cine'); }
 function finTick(dt) { if (!FIN.on) return; const e = FIN.e; if (game.state !== 'play' || !player.alive) return finEnd(); FIN.t += dt;
-  if (!FIN.done && FIN.t >= 0.72) { FIN.done = true; e.outroHold = null; const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw); game.lastBackstab = true; game.finisherKill = true;
+  if (FIN.v === 'kick' && !FIN.kicked && FIN.t >= 0.4) { FIN.kicked = true; e.crouchK = 1; sfx.play('land', spatial(e.pos)); camPunch.v -= 1; } /* boot to the back of the knee: they drop to a kneel */
+  if (FIN.v === 'pistol' && !FIN.shoved && FIN.t >= 0.3) { FIN.shoved = true; const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw); e.outroHold = { p: e.pos.clone().add(new V3(fx * 0.6, 0, fz * 0.6)), yaw: e.yaw }; e.pos.copy(e.outroHold.p); sfx.play('swing'); } /* shove them off, step back, draw */
+  if (!FIN.done && FIN.t >= FIN.kT) { FIN.done = true; e.outroHold = null; const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw); game.lastBackstab = true; game.finisherKill = true;
     try { if (!e.dead) { e.protT = 0; e.damage(99999, false, { x: fx * 2.5, z: fz * 2.5 }, 'player'); } } finally { game.lastBackstab = false; game.finisherKill = false; }
-    sfx.play('stab'); try { bloodHit(e.pos.clone().add(new V3(0, 1.2, 0)), new V3(fx, 0, fz), false); } catch (er) {} medal('FINISHER', 'skill', 'knife'); camPunch.v -= 2; }
+    if (FIN.v === 'pistol') { try { sfx.gun('pistol', { vol: 0.9 }); } catch (er) {} if (avatar) avatar.flash && (avatar.flash.visible = true); } else sfx.play('stab'); try { bloodHit(e.pos.clone().add(new V3(0, 1.2, 0)), new V3(fx, 0, fz), false); } catch (er) {} medal('FINISHER', 'skill', 'knife'); camPunch.v -= 2; }
   if (FIN.t >= 1.75) finEnd(); }
-function finEnd() { if (!FIN.on) return; FIN.on = false; game.fin = false; $('hud').classList.remove('cine'); if (avatar && avatar.inner) avatar.inner.rotation.x = 0; camera.fov = settings.fov; camera.updateProjectionMatrix(); if (FIN.e && !FIN.e.dead) FIN.e.outroHold = null; if (avatar) avatar.group.visible = false; }
+function finEnd() { if (!FIN.on) return; FIN.on = false; FIN.kicked = false; if (FIN.e) FIN.e.crouchK = 0; game.fin = false; $('hud').classList.remove('cine'); if (avatar && avatar.inner) avatar.inner.rotation.x = 0; camera.fov = settings.fov; camera.updateProjectionMatrix(); if (FIN.e && !FIN.e.dead) FIN.e.outroHold = null; if (avatar) avatar.group.visible = false; }
 /* the takedown camera, called from updateAvatar while FIN.on: off your shoulder, swinging slowly round the pair */
 function finCam() { const P = player, e = FIN.e, mid = new V3((P.pos.x + e.pos.x) / 2, P.pos.y, (P.pos.z + e.pos.z) / 2), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), a = FIN.side * (1.25 + FIN.t * 0.35);
   const ox = fx * Math.cos(a) - fz * Math.sin(a), oz = fz * Math.cos(a) + fx * Math.sin(a), want = new V3(mid.x + ox * 2.5, mid.y + 1.45, mid.z + oz * 2.5), piv = mid.clone().add(new V3(0, 1.1, 0));
   const dir = want.clone().sub(piv), len = dir.length(); dir.divideScalar(len); const h = raycast(piv, dir, len, false); camera.position.copy(piv).addScaledVector(dir, Math.max(0.6, Math.min(len, h.t - 0.2))); camera.lookAt(piv); camera.fov = 60; camera.updateProjectionMatrix();
-  if (avatar && avatar.inner) { const k = FIN.t < 0.72 ? Math.sin(Math.min(1, FIN.t / 0.72) * Math.PI / 2) : Math.max(0, 1 - (FIN.t - 0.72) / 0.6); avatar.inner.rotation.x = 0.22 * k; avatar.group.position.addScaledVector(new V3(fx, 0, fz), 0.25 * k); } }
+  if (avatar && avatar.inner) { const T = FIN.kT, k = FIN.t < T ? Math.sin(Math.min(1, FIN.t / T) * Math.PI / 2) : Math.max(0, 1 - (FIN.t - T) / 0.6);
+    if (FIN.v === 'kick') { const kick = FIN.t > 0.2 && FIN.t < 0.55 ? Math.sin((FIN.t - 0.2) / 0.35 * Math.PI) : 0; avatar.inner.rotation.x = 0.22 * k - 0.18 * kick; avatar.group.position.addScaledVector(new V3(fx, 0, fz), 0.25 * k + 0.12 * kick); }
+    else if (FIN.v === 'pistol') { const sh = FIN.t < 0.3 ? Math.sin(FIN.t / 0.3 * Math.PI / 2) : Math.max(0, 1 - (FIN.t - 0.3) / 0.3); avatar.inner.rotation.x = 0.15 * sh; avatar.group.position.addScaledVector(new V3(fx, 0, fz), 0.3 * sh - 0.15 * (FIN.t > 0.3 ? 1 : 0)); }
+    else { avatar.inner.rotation.x = 0.22 * k; avatar.group.position.addScaledVector(new V3(fx, 0, fz), 0.25 * k); } } }
 // ============================================================ FLOW
 function showScreen(id) { for (const s of ['menu', 'pause', 'over', 'armory', 'mp', 'mpover']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === null || id === 'pause'); if (id) setTimeout(syncSpins, 0); }
 function survivalStart() { // MW3-style: pistol + knife, one frag, $500 — everything else is bought on the map
@@ -9773,7 +9781,7 @@ function potgRecord(dt) {
   if (POTG.frames.length > 60 * 600) POTG.frames.splice(0, 60 * 60); // keep at most 10 minutes
   const a = [], myTeam = MP.active && MP.mode === 'tdm' ? mpTeamOf(PLAYER_T) : 0;
   potgActor('me', { names: ['You', cleanName(settings.name)], name: cleanName(settings.name) + '#' + PROFILE.tag, kind: cls().model, faction: myTeam, seed: PROFILE.id, human: true });
-  a.push(['me', player.pos.x, player.pos.y, player.pos.z, player.yaw + Math.PI, player.pitch || 0, player.alive ? 1 : 0, WEAPONS[wst.cur].id, Math.round(wst.ads * 10) / 10, Math.round((player.crouch || 0) * 10) / 10, player.sliding ? 1 : 0]);
+  a.push(['me', player.pos.x, player.pos.y, player.pos.z, player.yaw + Math.PI, player.pitch || 0, player.alive ? 1 : 0, FIN.on ? finWeapon() : WEAPONS[wst.cur].id, Math.round(wst.ads * 10) / 10, Math.round((player.crouch || 0) * 10) / 10, player.sliding ? 1 : 0]);
   for (const e of enemies) { if (!e._pid) e._pid = 'e' + (POTG.nid++); potgActor(e._pid, { names: [e.T && e.T.name, e.netId && MP.players[e.netId] && MP.players[e.netId].name].filter(Boolean), name: (e.T && e.T.name) || 'Bot', kind: e.kind, faction: e.look ? e.look.faction : 1, seed: e.T && e.T.name, human: false, troop: e.troop });
     const gp = e.group && !e.dead ? e.group.position : e.pos; a.push([e._pid, gp.x, gp.y, gp.z, (e.aimYaw !== undefined ? e.aimYaw + (e.errX || 0) : e.yaw), (e.aimPitch || 0) + (e.errY || 0) + (e.recoilP || 0), e.dead ? 0 : 1, e.W ? e.W.id : 'rifle', e.visible && e.target && (e.aimT > 0 || e.state === 'engage') ? 1 : 0, Math.round((e.crouchK || 0) * 10) / 10]); }
   for (const r of remoteList) { const id = 'r' + r.id; potgActor(id, { names: [r.name], name: r.name, kind: r.kind, faction: r.look ? r.look.faction : 0, seed: r.name, look: r.look, human: !(MP.players[r.id] && MP.players[r.id].bot), troop: r.troop });
@@ -10267,7 +10275,7 @@ function updateAvatar(dt) {
   const outroShow = !!(game.outro && game.outro.t > 1.4), third = (settings.view === 'third' || (game.intro && game.intro.showAvatar) || outroShow || FIN.on) && (game.state === 'play' || game.state === 'paused' || game.state === 'dying');
   if (!third) { if (avatar) avatar.group.visible = false; return false; }
   if (!avatar || avatar.cls !== settings.cls) { refreshAvatar(); avatar = makeCharacter(cls().model, { weapon: WEAPONS[wst.cur].id, faction: MP.active && MP.mode === 'tdm' ? mpTeamOf(PLAYER_T) : 0, seed: PROFILE.id, byClass: true }); avatar.cls = settings.cls; world.group.add(avatar.group); }
-  setCharWeapon(avatar, FIN.on ? "knife" : WEAPONS[wst.cur].id); charBackShield(avatar, !WEAPONS[wst.cur].shield && carry.some(i => WEAPONS[i] && WEAPONS[i].shield));
+  setCharWeapon(avatar, FIN.on ? finWeapon() : WEAPONS[wst.cur].id); charBackShield(avatar, !WEAPONS[wst.cur].shield && carry.some(i => WEAPONS[i] && WEAPONS[i].shield));
   avatar.group.visible = true; avatar.group.position.set(player.pos.x, player.pos.y, player.pos.z); avatar.group.rotation.y = player.yaw + Math.PI;
   avatar.group.rotation.x = player.alive ? 0 : -Math.min(1, (game.deadT || 0) / 0.5) * 1.4;
   if (avatar.skinned) { avatar.crouchK = clamp((1.75 - player.h) / 0.65, 0, 1); avatar.inner.scale.y = (CHAR[cls().model] || { scale: 1 }).scale; } else avatar.inner.scale.y = (CHAR[cls().model] || { scale: 1 }).scale * (player.h / 1.75);
