@@ -49,7 +49,7 @@ for (const [id, o] of Object.entries({
   fifty: { dmg: 100, rpm: 75, desc: 'Semi-auto .50, no damage drop-off. Two to the body, one to the head. Heavy.' },
 })) { const w = WEAPONS.find(q => q.id === id); if (w) Object.assign(w, o); }
 // ---- CoD-style unlock ladder (level each item becomes available)
-const UNLOCK = { c4: 8, decoy: 4, shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
+const UNLOCK = { prox: 7, c4: 8, decoy: 4, shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
   scar: 9, mpistol: 10, bullpup: 11, p90: 12, krig: 13, semi: 14, vector: 15, mg: 16, db: 17, bolt: 18, deagle: 19, fifty: 20, rpg: 22,
   blackout: 4, mini: 6, slug: 9, burst: 10, lever: 12, rpk: 14 };
 const unlockLvl = id => UNLOCK[id] || 1, isUnlocked = id => { try { return settings.unlockAll === true || (STATS.prestige | 0) > 0 || lvlOf(STATS.xp).l >= unlockLvl(id); } catch (e) { return unlockLvl(id) <= 1; } };
@@ -59,6 +59,7 @@ let carry = [2, 0, 9];
 const widx = id => WEAPONS.findIndex(w => w.id === id);
 const EQUIP = {
   frag: { slot: 'lethal', name: 'FRAG GRENADE', short: 'FRAG', desc: 'Bounces and rolls. Hold to cook — 3.5 s fuse.', fuse: 3.5, cook: true },
+  prox: { slot: 'lethal', name: 'PROXIMITY MINE', short: 'PROX', desc: 'Plant it on the ground: when an enemy steps within 2.5 m it beeps, jumps to waist height and detonates. Can be shot.', fuse: 90, plant: true, prox: true },
   c4: { slot: 'lethal', name: 'C4', short: 'C4', desc: 'A sticky demolition charge. Throw it, then press lethal again to set it off remotely. It can be shot to destroy it.', fuse: 600, stick: true, c4: true },
   semtex: { slot: 'lethal', name: 'SEMTEX', short: 'SEMTEX', desc: 'Sticks to walls, floors and people. 2.2 s fuse after it lands.', fuse: 2.2, stick: true },
   claymore: { slot: 'lethal', name: 'CLAYMORE', short: 'CLAYMORE', desc: 'Plant it at your feet: its tripwire lasers set it off when an enemy walks in front, blasting forward. Max 2 out.', fuse: 120, plant: true },

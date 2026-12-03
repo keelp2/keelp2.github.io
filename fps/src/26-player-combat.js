@@ -303,6 +303,8 @@ function nadeMesh(kind) {
   else if (kind === 'molotov') { add(lathe([[0, 0], [0.034, 0.002], [0.036, 0.01], [0.036, 0.12], [0.03, 0.15], [0.013, 0.175], [0.012, 0.21], [0.014, 0.215], [0, 0.215]]), M.glass, 0, -0.1, 0);
     add(lathe([[0, 0.004], [0.032, 0.006], [0.032, 0.085], [0, 0.085]]), M.fuel, 0, -0.1, 0); add(new THREE.CylinderGeometry(0.016, 0.012, 0.05, 8), M.rag, 0, 0.13, 0, 0.2, 0, 0.15); /* bottle, fuel, rag */
     flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: nadeFlameTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); flame.scale.set(0.07, 0.13, 1); flame.position.set(0.005, 0.2, 0); g.add(flame); }
+  else if (kind === 'prox') { add(new THREE.CylinderGeometry(0.065, 0.07, 0.035, 20), M.od); add(new THREE.CylinderGeometry(0.05, 0.055, 0.012, 20), M.dark, 0, 0.022, 0); for (let i = 0; i < 3; i++) { const a = i * 2.094; add(new THREE.CylinderGeometry(0.003, 0.002, 0.03, 5), M.steel, Math.cos(a) * 0.025, 0.04, Math.sin(a) * 0.025); } /* bounding mine: drum, pressure plate, three prongs */
+    em = new THREE.MeshStandardMaterial({ color: 0x300000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.006, 8, 6), em, 0.045, 0.02, 0.0); }
   else if (kind === 'claymore') { const shell = new THREE.BoxGeometry(0.22, 0.085, 0.035, 10, 1, 1), sp = shell.attributes.position; for (let i = 0; i < sp.count; i++) sp.setZ(i, sp.getZ(i) - sp.getX(i) ** 2 * 2.4); shell.computeVertexNormals(); add(shell, M.od, 0, 0.055, 0); /* curved, convex face forward (+z) */
     for (const sx of [-0.07, 0.07]) for (const sz of [-0.006]) { add(new THREE.CylinderGeometry(0.003, 0.003, 0.06, 5), M.dark, sx, 0.0, sz, 0.35, 0, sx > 0 ? -0.3 : 0.3); add(new THREE.CylinderGeometry(0.003, 0.003, 0.06, 5), M.dark, sx, 0.0, sz, -0.35, 0, sx > 0 ? -0.3 : 0.3); } /* scissor legs */
     add(new THREE.CylinderGeometry(0.007, 0.007, 0.02, 8), M.dark, -0.04, 0.105, -0.01); add(new THREE.CylinderGeometry(0.007, 0.007, 0.02, 8), M.dark, 0.04, 0.105, -0.01); /* det wells */
@@ -451,6 +453,7 @@ function detonate(g) {
   if (k === 'snap') { snapBang(p, g.owner); return; }
   if (k === 'tgas') { gasBang(p, g.owner); return; }
   if (k === 'thermite') { thermBang(g); return; }
+  if (k === 'prox') { if (!g.trig) return; explosion(p, 4.4, 200, g.shotBy || g.owner); return; }
   if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.shotBy || g.owner); return; }
   if (k === 'c4') { if (g.dud) { sparks.burst(p.x, p.y, p.z, 14, 3, 1, 0.8, 0.4, 0.25, 0.6); sfx.play('tick', Object.assign({ vol: 0.8 }, spatial(p))); return; } explosion(p, 6.2, 210, g.shotBy || g.owner); return; } /* shot: it breaks apart without going off */
   explosion(p, 6.5 * (g.owner === MP.myId && settings.cls === 'witch' ? 1.2 : 1), 160, g.owner);
@@ -481,7 +484,7 @@ function knifePickup(g) { if (!knifeMine(g) || !player.alive || eqKind('lethal')
 function clayOwnerEnt(o) { return o === 'player' || (MP.active && o === MP.myId) ? PLAYER_T : o instanceof Enemy ? o : typeof o === 'string' ? (remoteList.find(r => r.netId === o || r.id === o) || { netId: o }) : null; }
 function clayCap(owner) { const mine = grenades.filter(g => g.kind === 'claymore' && g.owner === owner && !g.trig); while (mine.length > 2) { const g = mine.shift(); g.t = 0; } }
 function clayShot(o, d, maxT) { /* a round that passes within 0.2 m of a planted claymore (before it hits anything else) sets it off */
-  for (const g of grenades) { if ((g.kind !== 'claymore' && g.kind !== 'c4') || !g.stuck || g.trig || g.t <= 0) continue; const cx = g.pos.x - o.x, cy = g.pos.y + 0.08 - o.y, cz = g.pos.z - o.z, t = cx * d.x + cy * d.y + cz * d.z; if (t < 0 || t > maxT) continue;
+  for (const g of grenades) { if ((g.kind !== 'claymore' && g.kind !== 'c4' && g.kind !== 'prox') || !g.stuck || g.trig || g.t <= 0) continue; const cx = g.pos.x - o.x, cy = g.pos.y + 0.08 - o.y, cz = g.pos.z - o.z, t = cx * d.x + cy * d.y + cz * d.z; if (t < 0 || t > maxT) continue;
     const px = cx - d.x * t, py = cy - d.y * t, pz = cz - d.z * t; if (px * px + py * py + pz * pz < 0.04) { if (g.kind === 'c4') { g.dud = true; g.t = 0; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); continue; } g.trig = true; g.t = 0.05; g.shotBy = MP.active ? MP.myId : 'player'; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); } } }
 function c4Det() { const me = MP.active ? MP.myId : 'player', mine = grenades.filter(g => g.kind === 'c4' && g.owner === me && g.t > 0.3); if (!mine.length || !player.alive) return false;
   for (const g of mine) g.t = 0.18; sfx.play('pin'); sfx.play('tick', { vol: 0.6 }); vm.kick = 0.25; showHint('C4 DETONATED', '#ffcf6b'); if (MP.active) netSend({ t: 'c4det' }); return true; }
@@ -489,20 +492,22 @@ function c4Bot(g, dt) { /* a bot's C4 goes off when a foe walks near it, or afte
   const foes = [player.alive && !isAlly(PLAYER_T, o) ? player.pos : null, ...enemies.filter(e => !e.dead && e !== o && !isAlly(o, e)).map(e => e.pos)].filter(Boolean);
   if ((g.ct > 0.7 && foes.some(p => Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < 3.6 && Math.abs(p.y - g.pos.y) < 2.5)) || g.ct > 9 || o.dead) g.t = 0.2; }
 function botPlantClaymore(e) { /* bots (offline) set one claymore behind them while holding an angle */
-  if (MP.active || grenades.some(g => g.kind === 'claymore' && g.owner === e)) return false; const y = e.yaw + Math.PI, x = e.pos.x - Math.sin(e.yaw) * 0.6, z = e.pos.z - Math.cos(e.yaw) * 0.6;
-  if (pointInBox(x, e.pos.y + 0.15, z, 0.1)) return false; const nm = nadeMesh('claymore'); const pos = new V3(x, e.pos.y + 0.08, z); nm.g.position.copy(pos); nm.g.rotation.y = y; fx.add(nm.g);
-  grenades.push({ pos, vel: new V3(), mesh: nm.g, em: nm.em, t: 90, owner: e, kind: 'claymore', stuck: true, armT: 1.5, yaw: y, spin: new V3() }); return true; }
+  const mk = e.mineKind || (e.mineKind = Math.random() < 0.4 ? 'prox' : 'claymore'); /* each bot carries one kind */
+  if (MP.active || grenades.some(g => (g.kind === 'claymore' || g.kind === 'prox') && g.owner === e)) return false; const y = e.yaw + Math.PI, x = e.pos.x - Math.sin(e.yaw) * 0.6, z = e.pos.z - Math.cos(e.yaw) * 0.6;
+  if (pointInBox(x, e.pos.y + 0.15, z, 0.1)) return false; const nm = nadeMesh(mk); const pos = new V3(x, e.pos.y + (mk === 'prox' ? 0.02 : 0.08), z); nm.g.position.copy(pos); nm.g.rotation.y = y; fx.add(nm.g);
+  grenades.push({ pos, vel: new V3(), mesh: nm.g, em: nm.em, t: 90, owner: e, kind: mk, stuck: true, armT: 1.5, yaw: y, spin: new V3() }); return true; }
 function clayTick(g, dt) {
   const lg = g.mesh.getObjectByName('lasers'); if (lg) lg.children.forEach(pv => pv.children[0].material.opacity = g.stuck && !(g.armT > 0) ? 0.55 + 0.25 * Math.sin(game.time * 9) : 0);
   if (g.em) g.em.emissive.setRGB(g.stuck && !(g.armT > 0) && (g.trig || Math.floor(game.time * 1.5) % 2) ? 1.5 : 0.02, 0, 0);
   if (!g.stuck) return; if (g.armT > 0) { g.armT -= dt; return; }
-  if (g.trig) return; const y = g.yaw || 0, fx = Math.sin(y), fz = Math.cos(y), own = clayOwnerEnt(g.owner);
-  const tryHit = (x, py, z, ent) => { const dx = x - g.pos.x, dz = z - g.pos.z, d = Math.hypot(dx, dz); if (d > 2.6 || d < 0.05 || Math.abs(py - g.pos.y) > 2.2) return false; if ((dx * fx + dz * fz) / d < 0.62) return false;
+  if (g.trig && g.kind === 'prox') { if (g.by === undefined) g.by = g.pos.y; g.jt = (g.jt || 0) + dt; g.pos.y = g.by + 0.95 * Math.sin(Math.min(1, g.jt / 0.4) * Math.PI / 2); g.mesh.position.copy(g.pos); g.mesh.rotation.x += dt * 14; return; } /* bounding: it springs up to waist height */
+  if (g.trig) return; const y = g.yaw || 0, fx = Math.sin(y), fz = Math.cos(y), own = clayOwnerEnt(g.owner), prox = g.kind === 'prox';
+  const tryHit = (x, py, z, ent) => { const dx = x - g.pos.x, dz = z - g.pos.z, d = Math.hypot(dx, dz); if (d > (prox ? 2.5 : 2.6) || d < 0.05 || Math.abs(py - g.pos.y) > 2.2) return false; if (!prox && (dx * fx + dz * fz) / d < 0.62) return false;
     if (own && ent && isAlly(own, ent)) return false; return los(g.pos.x, g.pos.y + 0.15, g.pos.z, x, py + 0.5, z); };
   let hit = false; const mineP = g.owner === 'player' || (MP.active && g.owner === MP.myId);
   if (!mineP && player.alive && game.state === 'play' && tryHit(player.pos.x, player.pos.y, player.pos.z, PLAYER_T)) hit = true;
   if (!hit) for (const list of [enemies, remoteList]) { for (const e of list) { if (e.dead || e === own || (e.netId && e.netId === g.owner)) continue; if (tryHit(e.pos.x, e.pos.y, e.pos.z, e)) { hit = true; break; } } if (hit) break; }
-  if (hit) { g.trig = true; g.t = 0.25; sfx.play('tick', Object.assign({ vol: 1 }, spatial(g.pos))); sfx.play('pin', Object.assign({ vol: 0.8 }, spatial(g.pos))); }
+  if (hit) { g.trig = true; g.t = prox ? 0.42 : 0.25; if (prox) sfx.play('beep', Object.assign({ vol: 1 }, spatial(g.pos))); sfx.play('tick', Object.assign({ vol: 1 }, spatial(g.pos))); sfx.play('pin', Object.assign({ vol: 0.8 }, spatial(g.pos))); }
 }
 function makeSmoke(p, o = {}) {
   const n = o.n || 110, pos = new Float32Array(n * 3), seed = [];
