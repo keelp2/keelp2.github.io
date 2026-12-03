@@ -5988,8 +5988,8 @@ function hpotBlow() { const st = HPOT.holder, ent = hpotEnt(st); HPOT.holder = n
   st.kills = Math.max(0, (st.kills || 0) - 3); let n = 0; for (const o of BD.stats) if (o !== st && hpotEnt(o)) { o.kills++; n++; }
   showMsg('BOOM', (st.me ? 'You were holding it' : st.name + ' was holding it') + ' · −3 · ' + n + ' survivors +1', 1.6); try { checkBotEnd(); } catch (e) {} }
 { const _ak = aonKill; aonKill = function (k, v) { _ak(k, v); if (!hpOn() || HPOT.blowing || !v || v !== HPOT.holder) return; if (k && k !== v) hpotGive(k, v); else { HPOT.holder = null; HPOT.wait = 1.5; } }; }
-{ const _dm = Enemy.prototype.damage; Enemy.prototype.damage = function (d, head, imp, atk) { const r = _dm.call(this, d, head, imp, atk);
-  if (r !== false && hpOn() && HPOT.holder && !this.dead && this.stat && !HPOT.blowing && game.time - HPOT.passT > 0.4) { const h = HPOT.holder;
+{ const _dm = Enemy.prototype.damage; Enemy.prototype.damage = function (d, head, imp, atk) { const h0 = this.hp, r = _dm.call(this, d, head, imp, atk);
+  if (this.hp < h0 && hpOn() && HPOT.holder && !this.dead && this.stat && !HPOT.blowing && game.time - HPOT.passT > 0.4) { const h = HPOT.holder;
     if (h.me ? (atk === undefined || atk === 'player') && player.alive : atk && atk.stat === h) hpotGive(this.stat, h); }
   return r; }; }
 { const _dp = damagePlayer; damagePlayer = function (d, from, attacker, head) { const a0 = player.alive; _dp(d, from, attacker, head);
@@ -10649,6 +10649,7 @@ function cruiseBoom(p) { const own = MP.active ? MP.myId : 'player'; game.ksKind
 //      the next enemy to open it is blown up. Enemy bots sometimes rig yours instead of stealing it; Engineer shows the trap and defuses it as you open.
 PERKS[1].push({ id: 'eng', name: 'ENGINEER', desc: 'Booby-trap enemy care packages (hold F on them); spot and defuse rigged crates' });
 KS_FEED.trap = 'BOOBY TRAP';
+KS_ICON.trap = '<svg viewBox="0 0 24 24"><g fill="currentColor"><path d="M4 10h16v10H4z" opacity=".85"/><path d="M3 7h18v3H3zM12 2l1.5 3h-3z"/><circle cx="12" cy="15" r="2" fill="#000"/></g></svg>';
 function boobyBoom(crate, own, victim) { const p = crate.position.clone(); p.y += 0.5; scene.remove(crate); const mine = own === 'me';
   game.ksKind = 'trap'; game.ownSupport = mine; try { explosion(p, 4.5, 400, mine ? (MP.active ? MP.myId : 'player') : own); } finally { game.ksKind = null; game.ownSupport = false; }
   try { bigFireball(p, false); } catch (e) {}

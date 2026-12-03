@@ -20,8 +20,8 @@ function hpotBlow() { const st = HPOT.holder, ent = hpotEnt(st); HPOT.holder = n
   st.kills = Math.max(0, (st.kills || 0) - 3); let n = 0; for (const o of BD.stats) if (o !== st && hpotEnt(o)) { o.kills++; n++; }
   showMsg('BOOM', (st.me ? 'You were holding it' : st.name + ' was holding it') + ' · −3 · ' + n + ' survivors +1', 1.6); try { checkBotEnd(); } catch (e) {} }
 { const _ak = aonKill; aonKill = function (k, v) { _ak(k, v); if (!hpOn() || HPOT.blowing || !v || v !== HPOT.holder) return; if (k && k !== v) hpotGive(k, v); else { HPOT.holder = null; HPOT.wait = 1.5; } }; }
-{ const _dm = Enemy.prototype.damage; Enemy.prototype.damage = function (d, head, imp, atk) { const r = _dm.call(this, d, head, imp, atk);
-  if (r !== false && hpOn() && HPOT.holder && !this.dead && this.stat && !HPOT.blowing && game.time - HPOT.passT > 0.4) { const h = HPOT.holder;
+{ const _dm = Enemy.prototype.damage; Enemy.prototype.damage = function (d, head, imp, atk) { const h0 = this.hp, r = _dm.call(this, d, head, imp, atk);
+  if (this.hp < h0 && hpOn() && HPOT.holder && !this.dead && this.stat && !HPOT.blowing && game.time - HPOT.passT > 0.4) { const h = HPOT.holder;
     if (h.me ? (atk === undefined || atk === 'player') && player.alive : atk && atk.stat === h) hpotGive(this.stat, h); }
   return r; }; }
 { const _dp = damagePlayer; damagePlayer = function (d, from, attacker, head) { const a0 = player.alive; _dp(d, from, attacker, head);
