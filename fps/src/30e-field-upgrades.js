@@ -9,7 +9,7 @@ const FIELD = {
 };
 const FU = { c: 0.35, items: [] };
 const fieldOf = (lo = getLO()) => FIELD[lo.field] ? lo.field : 'trophy';
-const fieldOn = () => game.state === 'play' && player.alive && game.mode !== 'survival' && !(game.mode === 'botdm' && BD.mode === 'gf');
+const fieldOn = () => game.state === 'play' && player.alive && game.mode !== 'survival' && !(game.mode === 'botdm' && (BD.mode === 'gf' || BD.mode === 'oitc'));
 function fieldReset() { FU.c = 0.35; for (const it of FU.items) fieldRemove(it); FU.items.length = 0; }
 function fieldKill() { FU.c = Math.min(1, FU.c + 0.07); }
 function fieldMesh(kind) { const g = new THREE.Group(), M = (c, m = 0.4, r = 0.6) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r }), add = (geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };

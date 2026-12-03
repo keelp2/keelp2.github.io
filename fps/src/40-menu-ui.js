@@ -25,7 +25,7 @@ function initUI() {
   $('play').onclick = () => deploy('SURVIVAL · ' + { easy: 'RECRUIT', normal: 'VETERAN', hard: 'ELITE' }[settings.difficulty], startGame);
   $('botMode').addEventListener('change', () => setTimeout(botOpts, 0));
   $('mpbtn').onclick = openMpScreen;
-  $('botbtn').onclick = () => deploy(settings.botMode === 'gun' ? 'GUN GAME' : settings.botMode === 'inf' ? 'INFECTED' : ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gf', 'crank'].includes(settings.botMode) ? ({ tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gf: 'GUNFIGHT', crank: 'CRANKED' }[settings.botMode]) + ' · ' + (settings.botMode === 'gf' ? '2 VS 2' : ((+settings.bots + 1) / 2) + ' VS ' + ((+settings.bots + 1) / 2)) : 'FREE-FOR-ALL · ' + (+settings.bots + 1) + ' PLAYERS', startBotMatch);
+  $('botbtn').onclick = () => deploy(settings.botMode === 'gun' ? 'GUN GAME' : settings.botMode === 'oitc' ? 'ONE IN THE CHAMBER · ' + settings.bots + ' BOTS' : settings.botMode === 'inf' ? 'INFECTED' : ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'gf', 'crank', 'dz'].includes(settings.botMode) ? ({ dz: 'DROP ZONE', tdm: 'TEAM DEATHMATCH', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gf: 'GUNFIGHT', crank: 'CRANKED' }[settings.botMode]) + ' · ' + (settings.botMode === 'gf' ? '2 VS 2' : ((+settings.bots + 1) / 2) + ' VS ' + ((+settings.bots + 1) / 2)) : 'FREE-FOR-ALL · ' + (+settings.bots + 1) + ' PLAYERS', startBotMatch);
   // ---- tabs
   const tabs = [...document.querySelectorAll('#mtabs button')];
   const showTab = name => { tabs.forEach(t => t.classList.toggle('on', t.dataset.tab === name)); document.querySelectorAll('.mtab').forEach(s => s.classList.toggle('on', s.dataset.tab === name));
@@ -36,7 +36,7 @@ function initUI() {
   customs(); $('psetBtn').onclick = () => pauseSettings(true); $('psetBack').onclick = () => pauseSettings(false);
   if (cloudCfg()) cloudInit();
   renderCareer(); renderRank(); mapInfo(); menuRefresh(); $('mclass').textContent = cls().name + ' · ' + WEAPONS[widx(getLO().primary)].short;
-  const botOpts = () => { const tdm = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'gf', 'crank'].includes(settings.botMode), el = $('bots'), lim = $('botLimit'), cur = +settings.bots || (tdm ? 7 : 5);
+  const botOpts = () => { const tdm = ['tdm', 'kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'gf', 'crank', 'dz'].includes(settings.botMode), el = $('bots'), lim = $('botLimit'), cur = +settings.bots || (tdm ? 7 : 5);
     el.innerHTML = (tdm ? [2, 3, 4, 5, 6].map(n => `<option value="${2 * n - 1}">${n} vs ${n}</option>`) : [4, 6, 8, 10, 12].map(n => `<option value="${n - 1}">${n} players</option>`)).join('');
     el.value = String(cur); if (el.selectedIndex < 0) { el.selectedIndex = 1; } settings.bots = +el.value;
     lim.innerHTML = (tdm ? [25, 50, 75, 100, 150] : [10, 20, 30, 50, 75]).map(n => `<option value="${n}">${n} kills</option>`).join(''); lim.value = String(tdm ? settings.botLimitT || 50 : settings.botLimitF || 30);
