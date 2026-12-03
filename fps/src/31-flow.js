@@ -120,7 +120,7 @@ function toMenu() { setTimeout(() => { if (game.state === 'menu') music.play('ti
 function die() {
   if (MP.active) return mpDie();
   if (game.mode === 'botdm') return botPlayerDie();
-  player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); game.state = 'dying'; game.dieT = 1.6; mouseL = mouseR = false; wst.reloading = false;
+  player.alive = false; try { martyrDrop(); } catch (e) {} sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); game.state = 'dying'; game.dieT = 1.6; mouseL = mouseR = false; wst.reloading = false;
   showMsg('YOU DIED', '', 1.5);
 }
 function finishDeath() {

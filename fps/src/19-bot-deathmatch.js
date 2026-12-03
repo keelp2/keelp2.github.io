@@ -3,7 +3,7 @@ const BD = { stats: [], limit: 20, time: 480, matchT: 0, respawn: [], lastAttack
 function botProfile(i) {
   const keys = Object.keys(CLASSES), c = keys[i % keys.length], C = CLASSES[c], lo = DEFAULT_LO[c];
   const prims = WEAPONS.filter(w => w.slot === 'primary').map(w => w.id), shield = Math.random() < 0.08 && widx('shield') >= 0, weapon = shield ? 'shield' : Math.random() < 0.2 ? lo[0] : pick(prims); // bots carry the whole arsenal; the odd one runs a riot shield
-  return { name: BOT_NAMES[i % BOT_NAMES.length], cls: c, color: PCOLORS[(i + 1) % PCOLORS.length], T: { model: C.model, name: BOT_NAMES[i % BOT_NAMES.length], hp: C.hp, speed: 4.6 * C.speed, scale: CHAR[C.model].scale, weapon, sight: 90, reaction: 0.35, score: 0, rush: shield || undefined } };
+  return { name: BOT_NAMES[i % BOT_NAMES.length], cls: c, color: PCOLORS[(i + 1) % PCOLORS.length], T: { model: C.model, name: BOT_NAMES[i % BOT_NAMES.length], hp: C.hp, speed: 4.6 * C.speed, scale: CHAR[C.model].scale, weapon, sight: 90, reaction: 0.35, score: 0, rush: shield || undefined, martyr: Math.random() < 0.1 || undefined } };
 }
 // Spawn selection: never in an enemy's line of sight, not too close, near teammates in TDM, and spread across the map
 // Interior rooms, upper floors and rooftops worth holding: bots go there and use the stairs to get there.
@@ -107,7 +107,7 @@ function botPlayerDie() {
   const k = BD.lastAttacker instanceof Enemy ? BD.lastAttacker : null; BD.stats[0].deaths++;
   if (k && k.stat) k.stat.kills++; if (BD.mode === 'inf' && k && k.team === 1) infTurn(BD.stats[0]); ggKill(k && k.stat, BD.stats[0], !!(k && k.W && k.W.melee)); if (BD.teams && k) { if (BD.mode === 'kc') objDropTag(player.pos, 0, k.team); else if (BD.mode === 'tdm' || BD.mode === 'crank') BD.teamKills[k.team]++; crankBot(k); }
   { const tc = t => (BD.teams && t >= 0 ? (t ? '#ff7a7a' : '#7ac4ff') : null); killFeed(k ? k.name : null, k ? tc(k.team) : null, k && k.W ? k.W.short : '', !!BD.lastHead, BD.stats[0].name, tc(0), true); }
-  player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = BD.mode === 'inf' && BD.stats[0].team === 1 ? 1.5 : 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
+  player.alive = false; try { martyrDrop(); } catch (e) {} sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = BD.mode === 'inf' && BD.stats[0].team === 1 ? 1.5 : 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
   if (k && k._pid) potgKillcam(k._pid);
   if (k) { killedByCard({ name: k.name, card: botCard(k.name), lvl: 3 + Math.abs([...String(k.name)].reduce((h, c) => h * 7 + c.charCodeAt(0) | 0, 0)) % 48, color: BD.teams ? (k.team ? '#ff7a7a' : '#7ac4ff') : '#ff7a7a', weapon: k.W ? k.W.name : '', dist: k.pos.distanceTo(player.pos), head: !!BD.lastHead, hp: k.hp, maxHp: k.maxHp, nemesis: game.nemesis === k && (k.lifeK || 0) >= 2 }); showMsg('', '', 0.01); } else showMsg('ELIMINATED', '', 3); checkBotEnd(); if (k && k._pid) potgKillcam(k._pid);
 }

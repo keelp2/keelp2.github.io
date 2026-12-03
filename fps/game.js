@@ -4742,6 +4742,7 @@ class Enemy {
   die(head, silent, killer) {
     this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false; if (this.glint) this.glint.visible = false;
     if (this.bot && pvpOn() && !silent) pickups.push(new Pickup('ammo', this.pos.x, this.pos.y, this.pos.z, true)); /* Scavenger bag where they fell */
+    if (this.bot && !silent && this.T && this.T.martyr) try { const pos = new V3(this.pos.x, this.pos.y + 0.6, this.pos.z), nm = nadeMesh('frag'); nm.g.position.copy(pos); fx.add(nm.g); grenades.push({ pos, vel: new V3(rand(-0.6, 0.6), 1.2, rand(-0.6, 0.6)), mesh: nm.g, em: nm.em, t: 2.2, owner: this, kind: 'frag', martyr: true, spin: new V3(rand(4, 9), 0, rand(-2, 2)) }); } catch (e) {} /* martyrdom: a live frag rolls out of their hand */
     if (this.bot && !silent && this.W && typeof wdropSpawn === 'function') { try { wdropSpawn(this.pos.x, this.pos.y, this.pos.z, this.W.id); if (this.gunHolder && wdropOn() && !this.W.melee) this.gunHolder.visible = false; } catch (e) {} } /* their gun falls with them */
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
       this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
@@ -4773,7 +4774,7 @@ const BD = { stats: [], limit: 20, time: 480, matchT: 0, respawn: [], lastAttack
 function botProfile(i) {
   const keys = Object.keys(CLASSES), c = keys[i % keys.length], C = CLASSES[c], lo = DEFAULT_LO[c];
   const prims = WEAPONS.filter(w => w.slot === 'primary').map(w => w.id), shield = Math.random() < 0.08 && widx('shield') >= 0, weapon = shield ? 'shield' : Math.random() < 0.2 ? lo[0] : pick(prims); // bots carry the whole arsenal; the odd one runs a riot shield
-  return { name: BOT_NAMES[i % BOT_NAMES.length], cls: c, color: PCOLORS[(i + 1) % PCOLORS.length], T: { model: C.model, name: BOT_NAMES[i % BOT_NAMES.length], hp: C.hp, speed: 4.6 * C.speed, scale: CHAR[C.model].scale, weapon, sight: 90, reaction: 0.35, score: 0, rush: shield || undefined } };
+  return { name: BOT_NAMES[i % BOT_NAMES.length], cls: c, color: PCOLORS[(i + 1) % PCOLORS.length], T: { model: C.model, name: BOT_NAMES[i % BOT_NAMES.length], hp: C.hp, speed: 4.6 * C.speed, scale: CHAR[C.model].scale, weapon, sight: 90, reaction: 0.35, score: 0, rush: shield || undefined, martyr: Math.random() < 0.1 || undefined } };
 }
 // Spawn selection: never in an enemy's line of sight, not too close, near teammates in TDM, and spread across the map
 // Interior rooms, upper floors and rooftops worth holding: bots go there and use the stairs to get there.
@@ -4877,7 +4878,7 @@ function botPlayerDie() {
   const k = BD.lastAttacker instanceof Enemy ? BD.lastAttacker : null; BD.stats[0].deaths++;
   if (k && k.stat) k.stat.kills++; if (BD.mode === 'inf' && k && k.team === 1) infTurn(BD.stats[0]); ggKill(k && k.stat, BD.stats[0], !!(k && k.W && k.W.melee)); if (BD.teams && k) { if (BD.mode === 'kc') objDropTag(player.pos, 0, k.team); else if (BD.mode === 'tdm' || BD.mode === 'crank') BD.teamKills[k.team]++; crankBot(k); }
   { const tc = t => (BD.teams && t >= 0 ? (t ? '#ff7a7a' : '#7ac4ff') : null); killFeed(k ? k.name : null, k ? tc(k.team) : null, k && k.W ? k.W.short : '', !!BD.lastHead, BD.stats[0].name, tc(0), true); }
-  player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = BD.mode === 'inf' && BD.stats[0].team === 1 ? 1.5 : 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
+  player.alive = false; try { martyrDrop(); } catch (e) {} sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = BD.mode === 'inf' && BD.stats[0].team === 1 ? 1.5 : 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
   if (k && k._pid) potgKillcam(k._pid);
   if (k) { killedByCard({ name: k.name, card: botCard(k.name), lvl: 3 + Math.abs([...String(k.name)].reduce((h, c) => h * 7 + c.charCodeAt(0) | 0, 0)) % 48, color: BD.teams ? (k.team ? '#ff7a7a' : '#7ac4ff') : '#ff7a7a', weapon: k.W ? k.W.name : '', dist: k.pos.distanceTo(player.pos), head: !!BD.lastHead, hp: k.hp, maxHp: k.maxHp, nemesis: game.nemesis === k && (k.lifeK || 0) >= 2 }); showMsg('', '', 0.01); } else showMsg('ELIMINATED', '', 3); checkBotEnd(); if (k && k._pid) potgKillcam(k._pid);
 }
@@ -5521,7 +5522,7 @@ function abilityVMTick() { const F = player.abFx; if (!_abvm && !(F && F.t > 0 &
   A.R.visible = on; }
 // ============================================================ PERKS — three slots per loadout, CoD style (one pick from each tier)
 const PERKS = [
-  [{ id: 'flak', name: 'FLAK JACKET', desc: 'Explosives, fire and killstreaks do half damage to you' }, { id: 'light', name: 'LIGHTWEIGHT', desc: 'Move 8% faster' }, { id: 'scav', name: 'SCAVENGER', desc: 'Every kill refills a magazine of reserve ammo for your guns' }, { id: 'restock', name: 'RESTOCK', desc: 'Your lethal equipment recharges every 25 seconds' }],
+  [{ id: 'flak', name: 'FLAK JACKET', desc: 'Explosives, fire and killstreaks do half damage to you' }, { id: 'martyr', name: 'MARTYRDOM', desc: 'When you go down you drop a live grenade at your feet' }, { id: 'light', name: 'LIGHTWEIGHT', desc: 'Move 8% faster' }, { id: 'scav', name: 'SCAVENGER', desc: 'Every kill refills a magazine of reserve ammo for your guns' }, { id: 'restock', name: 'RESTOCK', desc: 'Your lethal equipment recharges every 25 seconds' }],
   [{ id: 'cold', name: 'COLD-BLOODED', desc: 'Enemies take longer to react when they spot you' }, { id: 'hard', name: 'HARDLINE', desc: 'Every killstreak needs one kill fewer' }, { id: 'ghost', name: 'GHOST', desc: 'Enemy UAV sweeps never reveal you' }, { id: 'amped', name: 'AMPED', desc: 'Swap weapons almost twice as fast' }],
   [{ id: 'silent', name: 'DEAD SILENCE', desc: 'Your footsteps make no sound to enemies' }, { id: 'quick', name: 'QUICK FIX', desc: 'Health starts coming back 2 seconds sooner' }, { id: 'tracker', name: 'TRACKER', desc: 'Enemies leave footprints you can follow for a few seconds' }, { id: 'alert', name: 'HIGH ALERT', desc: 'The edge of your screen pulses toward an unseen enemy aiming at you' }]];
 function perksOf(lo = getLO()) { const v = Array.isArray(lo.perks) ? lo.perks : []; return PERKS.map((tier, i) => tier.some(p => p.id === v[i]) ? v[i] : tier[0].id); }
@@ -5549,6 +5550,11 @@ function perkTick(dt) { if (game.state !== 'play' || !player.alive || !world) re
     let el = PK.ha; if (!el) { el = PK.ha = document.createElement('div'); el.id = 'hialert'; $('hud').appendChild(el); }
     if (best && t > PK.haT) { PK.haT = t + 1.6; el.style.setProperty('--ha', (best.a * 180 / Math.PI).toFixed(0) + 'deg'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); sfx.play('tick', { vol: 0.25 }); } } }
 function perkKill() { try { fieldKill(); } catch (e) {} if (!hasPerk('scav')) return; let got = false; for (const i of carry) { const W = WEAPONS[i], s = inv[i]; if (!W || W.melee || !s || !isFinite(s.res)) continue; const cap = (W.res || 0) + W.mag; if (s.res < cap) { s.res = Math.min(cap, s.res + W.mag); got = true; } } if (got) showHint('SCAVENGER · +AMMO', '#ffcf6b'); }
+
+/* MARTYRDOM: going down drops a live frag where you fell (2.2 s fuse, credited to you) */
+function martyrDrop() { if (!hasPerk('martyr') || game.mode === 'survival') return; const pos = new V3(player.pos.x, player.pos.y + 0.6, player.pos.z), vel = new V3(rand(-0.6, 0.6), 1.2, rand(-0.6, 0.6)), fuse = 2.2, own = MP.active ? MP.myId : 'player';
+  const nm = nadeMesh('frag'); nm.g.position.copy(pos); fx.add(nm.g); grenades.push({ pos, vel, mesh: nm.g, em: nm.em, t: fuse, owner: own, kind: 'frag', martyr: true, spin: new V3(rand(4, 9), rand(-3, 3), rand(-2, 2)) });
+  if (MP.active) netSend({ t: 'nade', p: v3a(pos), v: v3a(vel), f: fuse, k: 'frag', y: 0 }); sfx.play('pin', { vol: 0.8 }); }
 // ============================================================ WEAPONS
 const WEAPONS = [
   { id: 'pistol', cat: 'PISTOL', slot: 'secondary', vkick: 0.9, desc: 'Accurate semi-auto 9mm. Infinite reserve ammo.', short: 'PISTOL', name: '9MM SERVICE PISTOL', dmg: 30, head: 1.5, rpm: 420, auto: false, mag: 12, res: Infinity, reload: 1.15, spread: 0.006, bloom: 0.012, maxBloom: 0.045, move: 0.022, air: 0.05, ads: 0.45, zoom: 1.2, kick: 0.016, kickYaw: 0.006, range: [20, 45, 0.6], snd: 'pistol', hip: [0.12, -0.12, -0.38], adsPos: [0, -0.05, -0.34], adsSpeed: 13, swap: 0.25 },
@@ -9052,7 +9058,7 @@ function toMenu() { setTimeout(() => { if (game.state === 'menu') music.play('ti
 function die() {
   if (MP.active) return mpDie();
   if (game.mode === 'botdm') return botPlayerDie();
-  player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); game.state = 'dying'; game.dieT = 1.6; mouseL = mouseR = false; wst.reloading = false;
+  player.alive = false; try { martyrDrop(); } catch (e) {} sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); game.state = 'dying'; game.dieT = 1.6; mouseL = mouseR = false; wst.reloading = false;
   showMsg('YOU DIED', '', 1.5);
 }
 function finishDeath() {
@@ -9609,7 +9615,7 @@ function updateMP(dt) {
 }
 function mpDie() {
   ksReset(); if (SURV.tgt) supportCancel();
-  player.alive = false; sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
+  player.alive = false; try { martyrDrop(); } catch (e) {} sfx.voice('death', { self: true, pitch: settings.vpitch || 120, vol: 0.8 }); MP.respawnT = 3.5; game.deadT = 0; mouseL = mouseR = false; wst.reloading = false;
   const by = MP.lastAttacker && game.time - MP.lastAttackT < 8 ? MP.lastAttacker : MP.myId;
   if (MP.players[by] && MP.players[by].bot) MP.botDeaths = (MP.botDeaths || 0) + 1;
   netSend({ t: 'die', by, head: MP.lastHead, w: by === MP.myId ? '' : MP.lastWeapon || '' });

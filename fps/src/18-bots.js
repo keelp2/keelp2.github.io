@@ -419,6 +419,7 @@ class Enemy {
   die(head, silent, killer) {
     this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false; if (this.glint) this.glint.visible = false;
     if (this.bot && pvpOn() && !silent) pickups.push(new Pickup('ammo', this.pos.x, this.pos.y, this.pos.z, true)); /* Scavenger bag where they fell */
+    if (this.bot && !silent && this.T && this.T.martyr) try { const pos = new V3(this.pos.x, this.pos.y + 0.6, this.pos.z), nm = nadeMesh('frag'); nm.g.position.copy(pos); fx.add(nm.g); grenades.push({ pos, vel: new V3(rand(-0.6, 0.6), 1.2, rand(-0.6, 0.6)), mesh: nm.g, em: nm.em, t: 2.2, owner: this, kind: 'frag', martyr: true, spin: new V3(rand(4, 9), 0, rand(-2, 2)) }); } catch (e) {} /* martyrdom: a live frag rolls out of their hand */
     if (this.bot && !silent && this.W && typeof wdropSpawn === 'function') { try { wdropSpawn(this.pos.x, this.pos.y, this.pos.z, this.W.id); if (this.gunHolder && wdropOn() && !this.W.melee) this.gunHolder.visible = false; } catch (e) {} } /* their gun falls with them */
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
       this.fallDir = fw > 0 ? 1 : -1; this.fallSide = clamp(rt / (Math.hypot(fw, rt) || 1), -1, 1) * 0.6; } else this.fallSide = rand(-0.4, 0.4); this.fallHead = !!head || this.lastHitHead; } /* fall away from the shooter */
