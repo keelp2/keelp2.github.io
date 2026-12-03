@@ -182,7 +182,7 @@ class Enemy {
       if (this.deadT > 4) { world.group.remove(this.group); if (this.glint) world.group.remove(this.glint); if (this.laser) world.group.remove(this.laser); return false; }
       return true;
     }
-    if (this.shieldW) this.shieldSwap(dt); oitcBotTick(this); aonBotTick(this);
+    if (this.shieldW) this.shieldSwap(dt); oitcBotTick(this); aonBotTick(this); snsBotTick(this);
     if (this.lsT > 0) { this.lsT -= dt; this.wantCrouch = 1; if (this.lsT <= 0 && !this.dead) { this.hp = 0; this.die(false, false, this.lsBy || null); return true; } }
     const T = this.T, W = this.W;
     if (this.spawnT > 0) { this.spawnT -= dt; this.group.scale.set(1, clamp(1 - this.spawnT / 0.5, 0.05, 1), 1); }

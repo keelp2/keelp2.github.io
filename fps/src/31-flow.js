@@ -85,7 +85,7 @@ function renderLoadout(el, onChange) {
       if (lk) b.insertAdjacentHTML('beforeend', `<i class="lock">🔒 LEVEL ${unlockLvl(w.id)}</i>`);
       b.onclick = () => { if (lk) { sfx.play('hit'); showMenuToast(`${w.name} unlocks at level ${unlockLvl(w.id)}`); previewSelect(w.id); return; } setLO(LO_SLOT, w.id); renderLoadout(el, onChange); onChange && onChange(); previewSelect(w.id); }; b.onmouseenter = () => previewSelect(w.id); grid.appendChild(b); }
     right.appendChild(grid);
-    const sel = WEAPONS[widx(lo[LO_SLOT])], kinds = [['optic', ATT_OPTS.optic[sel.id] || []], ['muzzle', ATT_OPTS.muzzle[sel.id] ? ['none', 'supp', 'comp'] : []], ['mag', ATT_OPTS.mag[sel.id] ? ['std', 'ext'] : []]].filter(k => k[1].length > 1);
+    const sel = WEAPONS[widx(lo[LO_SLOT])], kinds = [['optic', ATT_OPTS.optic[sel.id] || []], ['muzzle', ATT_OPTS.muzzle[sel.id] ? ['none', 'supp', 'comp'] : []], ['mag', ATT_OPTS.mag[sel.id] ? ['std', 'ext'] : []], ['ammo', ATT_OPTS.ammo[sel.id] ? ['stdammo', 'dragon'] : []]].filter(k => k[1].length > 1);
     { const L = wLevel(sel.id), S = STATS.weapons[sel.id] || {}, lvb = mk('div', 'wlvl'); lvb.innerHTML = `<b>${sel.short} · LEVEL ${L.l}${L.next ? '' : ' (MAX)'}</b><i><u style="width:${L.next ? Math.round(100 * (L.k - WLV[L.l - 1]) / (L.next - WLV[L.l - 1])) : 100}%"></u></i><small>${L.next ? `${L.k} / ${L.next} kills to level ${L.l + 1}` : `${L.k} kills`} · ${S.heads || 0} headshots</small>`; right.appendChild(lvb); }
     if (kinds.length) { const ab = mk('div', 'attrow'); ab.innerHTML = `<small>${sel.short} ATTACHMENTS</small>`;
       for (const [kind, opts] of kinds) { const cur = (settings.att[sel.id] || {})[kind] || opts[0], grp = mk('div', 'seg sm');

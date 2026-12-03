@@ -28,7 +28,7 @@ function hbsDraw() { const c = HB.ctx, W = 128; if (!c) return; c.fillStyle = '#
   for (const b of HB.blips) { const a = Math.max(0, 1 - b.age / 2.2); if (a <= 0) continue; const f = (b.dx * fx + b.dz * fz) / 30, s = (b.dx * rx + b.dz * rz) / 30; c.fillStyle = `rgba(150,255,170,${a})`; c.shadowColor = '#7fff9a'; c.shadowBlur = 8; c.beginPath(); c.arc(ox - s * R, oy - f * R, 4.5, 0, 7); c.fill(); c.shadowBlur = 0; }
   c.fillStyle = 'rgba(120,255,150,.85)'; c.font = '10px monospace'; c.fillText('30m', 4, 12); c.fillText(Math.ceil(HB.bat * 100) + '%', 96, 12); c.fillRect(4, 16, 120 * HB.bat, 2);
   HB.tex.needsUpdate = true; }
-function hbsTick(dt) { const m = hbsMesh();
+function hbsTick(dt) { const m = hbsMesh(); if (game.state === 'play') try { pradBots(dt); } catch (er) {}
   if (!player.alive || game.state !== 'play') { if (!player.alive && HB.alive) { HB.bat = 1; HB.on = false; HB.blips = []; } HB.alive = player.alive; HB.up = 0; m.visible = false; return; } HB.alive = true;
   if (HB.on && (!hbsKind() || ng.on || game.fin || SURV.tgt || PRED.on)) HB.on = false;
   HB.up = clamp(HB.up + (HB.on ? dt : -dt) * 5, 0, 1); m.visible = HB.up > 0.01;

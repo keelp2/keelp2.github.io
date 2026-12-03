@@ -76,7 +76,7 @@ function startReload() {
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.melee) return;
   if (!wst.reloading && s.mag >= w.mag && wst.switchT <= 0) { startInspect(); return; } /* reloading a full mag looks the gun over instead, like CoD */
   if (wst.reloading || s.mag >= w.mag || s.res <= 0 || wst.switchT > 0) return;
-  wst.reloading = true; wst.reloadT = (w.shell ? w.reload + 0.15 : w.reload * (s.mag > 0 ? 0.85 : 1)) * crankFast(); wst.reloadTotal = wst.reloadT; wst.rlEmpty = s.mag === 0 && !w.shell; wst.rlEv = 0;
+  wst.reloading = true; wst.reloadT = (w.shell ? w.reload + 0.15 : w.reload * (s.mag > 0 ? 0.85 : 1)) * crankFast() * sohK(); wst.reloadTotal = wst.reloadT; wst.rlEmpty = s.mag === 0 && !w.shell; wst.rlEv = 0;
   sfx.play(w.shell ? 'shell' : 'magout');
 }
 function updateReload(dt) {
@@ -91,7 +91,7 @@ function updateReload(dt) {
   if (wst.reloadT <= 0) {
     if (w.shell) {
       s.mag++; if (isFinite(s.res)) s.res--; sfx.play('shell');
-      if (s.mag < w.mag && s.res > 0) { wst.reloadT = w.reload; wst.reloadTotal = w.reload; }
+      if (s.mag < w.mag && s.res > 0) { wst.reloadT = w.reload * sohK(); wst.reloadTotal = wst.reloadT; }
       else { wst.reloading = false; sfx.play('pump'); wst.pumpT = 0.3; }
     } else {
       const need = w.mag - s.mag, take = isFinite(s.res) ? Math.min(need, s.res) : need;
@@ -141,7 +141,7 @@ function fire() {
       const hit = raycast(origin, _d, 300, true, ignore, true); clayShot(origin, _d, hit.t); dogShot(origin, _d, hit.t, w.dmg * (w.pellets ? 1 : 1));
       _hp.copy(origin).addScaledVector(_d, hit.t);
       const dist = travelled + hit.t; if (!firstEnd) firstEnd = _hp.clone();
-      if ((i < 3 || n === 1) && (w.pellets || wst.consec % (w.auto ? 3 : 1) === 1 || !w.auto)) spawnTracer(i === 0 ? muzzleW : origin, _hp, 0xffd890, 850, 0.011);
+      if ((i < 3 || n === 1) && (w.pellets || wst.consec % (w.auto ? 3 : 1) === 1 || !w.auto)) spawnTracer(i === 0 ? muzzleW : origin, _hp, w.dragon ? 0xff6a1a : 0xffd890, w.dragon ? 520 : 850, w.dragon ? 0.02 : 0.011);
       { const hh = MP.active && heliGhostHit(origin, _d, hit.t); if (hh) { netSend({ t: 'heli', hit: Math.round(w.dmg * (w.pellets ? 0.6 : 1)), to: hh.id }); hitMarker(false, false); const sp = origin.clone().addScaledVector(_d, hh.t); sparks.burst(sp.x, sp.y, sp.z, 4, 4, 1, 0.8, 0.4, 0.25, 1); break; } } /* enemy attack helicopter */
       if (hit.enemy && isAlly(PLAYER_T, hit.enemy)) { ignore = hit.enemy; origin = _hp.clone().addScaledVector(_d, 0.05); travelled = dist; pierce++; continue; } // teammate: no friendly fire, and (as in CoD) the round carries on through them
       if (hit.enemy) {
@@ -151,7 +151,7 @@ function fire() {
         const acc = dmgAcc.get(hit.enemy) || { d: 0, head: false, p: _hp.clone() }; acc.d += dmg; acc.head = acc.head || hit.head; dmgAcc.set(hit.enemy, acc);
         if (k) killed++;
         anyHit = true;
-        bloodHit(_hp.clone(), _d, hit.head);
+        bloodHit(_hp.clone(), _d, hit.head); if (w.dragon && !k) dragonBurn(hit.enemy);
         if (!k) hitMarker(false, hit.head);
         if (w.pierce) { ignore = hit.enemy; origin = _hp.clone().addScaledVector(_d, 0.05); travelled = dist; dmgMul = 0.7; continue; }
       } else if (hit.box) {
@@ -290,6 +290,9 @@ function nadeMesh(kind) {
     em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.012, 0.042, 0.01); }
   else if (kind === 'semtex') { add(new THREE.BoxGeometry(0.1, 0.045, 0.065), M.putty); add(new THREE.BoxGeometry(0.102, 0.012, 0.067), M.tape, 0, 0, 0.0); add(new THREE.BoxGeometry(0.012, 0.047, 0.067), M.tape, 0.03, 0, 0);
     add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 10), M.dark, -0.025, 0.03, 0, 0, 0, Math.PI / 2); em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.05, 0.03, 0); } /* putty brick, tape, detonator, LED */
+  else if (kind === 'prad') { add(new THREE.BoxGeometry(0.09, 0.04, 0.07), M.od); add(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 6), M.steel, 0, 0.055, 0); const dish = new THREE.Group(); dish.name = 'dish'; dish.position.y = 0.09; g.add(dish); const d = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 8, 0, 6.3, 0, 1.0), M.steel); d.rotation.x = Math.PI / 2 + 0.4; d.scale.set(1, 1, 0.5); d.material = M.steel; dish.add(d); em = new THREE.MeshStandardMaterial({ color: 0x003000, emissive: 0x00ff40, emissiveIntensity: 0.6 }); add(new THREE.SphereGeometry(0.006, 8, 6), em, 0.035, 0.025, 0.03); g.scale.setScalar(2.4); } /* a small unfolding radar dish (built at 1/2.4 scale) */
+  else if (kind === 'shock') { add(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 10), M.od); for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.024, 0.024, 0.025, 10), M.steel, 0, s * 0.085, 0); em = new THREE.MeshStandardMaterial({ color: 0x103050, emissive: 0x58a8ff, emissiveIntensity: 1.2 }); add(new THREE.SphereGeometry(0.01, 8, 6), em, 0, 0.1, 0); add(new THREE.SphereGeometry(0.01, 8, 6), em, 0, -0.1, 0); } /* an electrode rod with glowing tips */
+  else if (kind === 'drill') { add(new THREE.CylinderGeometry(0.035, 0.035, 0.09, 14), M.od); add(new THREE.CylinderGeometry(0.012, 0.002, 0.07, 10), M.steel, 0, -0.08, 0); add(new THREE.BoxGeometry(0.05, 0.03, 0.03), M.dark, 0, 0.05, 0); em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, 0.02, 0.06, 0.012); } /* charge body with a drill bit */
   else if (kind === 'thermite') { add(new THREE.CylinderGeometry(0.03, 0.03, 0.11, 16), M.dark); for (const y of [-0.035, 0.035]) add(new THREE.CylinderGeometry(0.0305, 0.0305, 0.012, 16), GM(0xc8641a, 0.05, 0.6), 0, y, 0); add(new THREE.CylinderGeometry(0.018, 0.022, 0.02, 12), M.steel, 0, 0.064, 0); lever(0.07, 0.03); } /* black canister with orange incendiary bands */
   else if (kind === 'snap') { add(new THREE.CylinderGeometry(0.03, 0.03, 0.085, 16), M.dark); add(new THREE.CylinderGeometry(0.031, 0.031, 0.012, 16), M.steel, 0, 0.03, 0); add(new THREE.SphereGeometry(0.024, 14, 10, 0, 6.3, 0, 1.6), new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x2a6a9a, roughness: 0.15 }), 0, 0.042, 0); lever(0.07, 0.03); } /* a squat canister with a glass lens dome */
   else if (kind === 'decoy') { add(new THREE.CylinderGeometry(0.028, 0.028, 0.11, 18), M.dark); for (const y of [-0.03, 0.0, 0.03]) add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.008, 18), M.green, 0, y, 0); add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.016, 18), M.yellow, 0, -0.048, 0);
@@ -425,7 +428,7 @@ function updateGrenades(dt) {
           g.pos[a] -= g.vel[a] * dt; hitAny = true;
           if (Math.abs(g.vel[a]) > 2.2) sfx.play('bounce', spatial(g.pos));
           if (K.plant && a === 'y' && g.vel.y < 0) { g.stuck = true; g.vel.set(0, 0, 0); g.armT = 1.2; sfx.play('bounce', spatial(g.pos)); break; }
-          if (K.stick) { g.stuck = true; g.vel.set(0, 0, 0); g.t = Math.min(g.t, K.fuse); sfx.play('bounce', spatial(g.pos)); break; }
+          if (K.stick) { if (K.drill) { g.dir = new V3(0, 0, 0); g.dir[a] = Math.sign(g.vel[a]) || 1; for (let k = 0; k < 60; k++) { g.pos[a] += g.dir[a] * 0.02; if (pointInBox(g.pos.x, g.pos.y, g.pos.z, 0.08)) { g.pos[a] -= g.dir[a] * 0.02; break; } } } /* sit flush on the face */ g.stuck = true; g.vel.set(0, 0, 0); g.t = Math.min(g.t, K.fuse); sfx.play('bounce', spatial(g.pos)); break; }
           g.vel[a] *= a === 'y' ? -0.3 : -0.42; for (const o of ['x', 'y', 'z']) if (o !== a) g.vel[o] *= a === 'y' ? 0.72 : 0.8; // bounce, lose speed
           if (a === 'y' && Math.abs(g.vel.y) < 1.2) { g.vel.y = 0; g.vel.x *= Math.max(0, 1 - 3.5 * dt); g.vel.z *= Math.max(0, 1 - 3.5 * dt); } // rolls to a stop
         }
@@ -436,6 +439,7 @@ function updateGrenades(dt) {
     }
     if (K.knife && g.stuck && knifePickup(g)) { grenades.splice(i, 1); continue; }
     g.mesh.position.copy(g.pos); if (K.plant) { clayTick(g, dt); if (g.t > 0 && g.spin) { g.mesh.rotation.set(0, g.yaw || 0, 0); } }
+    if (K.drill) drillTick(g, dt); if (g.kind === 'prad') pradTick(g, dt);
     if (g.em && K.c4) { const on = (game.time * 1.6) % 1 < 0.12; g.em.emissive.setRGB(on ? 1.8 : 0.02, 0, 0); if (g.stuck && g.owner && g.owner.bot) c4Bot(g, dt); }
     if (g.em && K === EQUIP.semtex) { const on = Math.floor(g.t * (g.t < 0.8 ? 12 : 4)) % 2 === 1; g.em.emissive.setRGB(on ? 1.6 : 0.02, 0, 0); if (on && !g._beep && g.stuck) sfx.play('tick', Object.assign({ vol: 0.5 }, spatial(g.pos))); g._beep = on; } /* the semtex LED blinks faster as it's about to go, with a beep */
     if (g.mesh.userData && g.mesh.userData.flame) { const f = g.mesh.userData.flame; f.scale.set(0.07 * rand(0.85, 1.15), 0.13 * rand(0.8, 1.2), 1); }
@@ -453,6 +457,10 @@ function detonate(g) {
   if (k === 'snap') { snapBang(p, g.owner); return; }
   if (k === 'tgas') { gasBang(p, g.owner); return; }
   if (k === 'thermite') { thermBang(g); return; }
+  if (g.fried) { sparks.burst(p.x, p.y + 0.1, p.z, 16, 3, 0.6, 0.8, 1, 0.3, 0.6); sfx.play('tick', Object.assign({ vol: 0.8 }, spatial(p))); return; } /* fried by a shock stick: dead, no bang */
+  if (k === 'shock') { shockBang(g); return; }
+  if (k === 'drill') { drillBang(g); return; }
+  if (k === 'prad') { if (g.dud) { sparks.burst(p.x, p.y + 0.1, p.z, 16, 3, 1, 0.8, 0.4, 0.3, 0.7); sfx.play('metal', Object.assign({ vol: 0.8 }, spatial(p))); } return; } /* shot down (or the battery ran out) */
   if (k === 'prox') { if (!g.trig) return; explosion(p, 4.4, 200, g.shotBy || g.owner); return; }
   if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.shotBy || g.owner); return; }
   if (k === 'c4') { if (g.dud) { sparks.burst(p.x, p.y, p.z, 14, 3, 1, 0.8, 0.4, 0.25, 0.6); sfx.play('tick', Object.assign({ vol: 0.8 }, spatial(p))); return; } explosion(p, 6.2, 210, g.shotBy || g.owner); return; } /* shot: it breaks apart without going off */
@@ -470,10 +478,10 @@ function knifeFly(g, dt) {
   if (atk) for (const list of [enemies, MP.active ? remoteList : []]) for (const e of list) { if (e.dead || e === g.owner || (list === enemies && isAlly(atk === 'player' ? PLAYER_T : atk, e))) continue;
     const s = e.s || 1, hh = e.h || 1.75, hit = capHit(e.pos.x, e.pos.y + 0.1, e.pos.y + hh, e.pos.z, 0.4 * s), head = hit && hit.y > e.pos.y + hh * 0.8, body = !!hit;
     if (!body) continue; const dir = { x: g.vel.x / g.vel.length() * 4, z: g.vel.z / g.vel.length() * 4 };
-    game.nadeDmg = game.lastNadeKill = game.knifeKill = true; try { e.damage(400, head, dir, atk); } finally { game.nadeDmg = game.lastNadeKill = game.knifeKill = false; }
+    e.knifedT = game.time; game.nadeDmg = game.lastNadeKill = game.knifeKill = true; try { e.damage(400, head, dir, atk); } finally { game.nadeDmg = game.lastNadeKill = game.knifeKill = false; }
     if (atk === 'player') hitMarker(true, head); sfx.play('stab', spatial(e.pos)); try { bloodHit(new V3(e.pos.x, e.pos.y + hh * (head ? 0.9 : 0.55), e.pos.z), g.vel.clone().normalize(), head); } catch (err) {}
     fx.remove(g.mesh); return true; }
-  if (g.owner instanceof Enemy && player.alive && capHit(player.pos.x, player.pos.y + 0.1, player.pos.y + (player.h || 1.75), player.pos.z, 0.38) && !isAlly(g.owner, PLAYER_T)) { damagePlayer(400, g.pos, g.owner); fx.remove(g.mesh); return true; }
+  if (g.owner instanceof Enemy && player.alive && capHit(player.pos.x, player.pos.y + 0.1, player.pos.y + (player.h || 1.75), player.pos.z, 0.38) && !isAlly(g.owner, PLAYER_T)) { player.knifedT = game.time; damagePlayer(400, g.pos, g.owner); fx.remove(g.mesh); return true; }
   const n = Math.ceil(len / 0.12); for (let k = 1; k <= n; k++) { const q = _kA.clone().lerp(_kB, k / n); if (pointInBox(q.x, q.y, q.z, 0.03)) { g.pos.copy(_kA.clone().lerp(_kB, (k - 1) / n)); g.stuck = true; g.t = EQUIP.tknife.fuse; g.mesh.position.copy(g.pos); sfx.play('bounce', spatial(g.pos)); try { sparks.burst(g.pos.x, g.pos.y, g.pos.z, 6, 3, 1, 0.8, 0.5, 0.3, 0.3); } catch (e) {} return false; } }
   g.pos.copy(_kB); g.mesh.position.copy(g.pos); g.mesh.lookAt(_kB.clone().add(g.vel)); g.roll = (g.roll || 0) + dt * 26; g.mesh.rotateX(g.roll); /* end over end */
   if (g.pos.y < -20) { fx.remove(g.mesh); return true; } return false; }
@@ -484,8 +492,8 @@ function knifePickup(g) { if (!knifeMine(g) || !player.alive || eqKind('lethal')
 function clayOwnerEnt(o) { return o === 'player' || (MP.active && o === MP.myId) ? PLAYER_T : o instanceof Enemy ? o : typeof o === 'string' ? (remoteList.find(r => r.netId === o || r.id === o) || { netId: o }) : null; }
 function clayCap(owner) { const mine = grenades.filter(g => g.kind === 'claymore' && g.owner === owner && !g.trig); while (mine.length > 2) { const g = mine.shift(); g.t = 0; } }
 function clayShot(o, d, maxT) { /* a round that passes within 0.2 m of a planted claymore (before it hits anything else) sets it off */
-  for (const g of grenades) { if ((g.kind !== 'claymore' && g.kind !== 'c4' && g.kind !== 'prox') || !g.stuck || g.trig || g.t <= 0) continue; const cx = g.pos.x - o.x, cy = g.pos.y + 0.08 - o.y, cz = g.pos.z - o.z, t = cx * d.x + cy * d.y + cz * d.z; if (t < 0 || t > maxT) continue;
-    const px = cx - d.x * t, py = cy - d.y * t, pz = cz - d.z * t; if (px * px + py * py + pz * pz < 0.04) { if (g.kind === 'c4') { g.dud = true; g.t = 0; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); continue; } g.trig = true; g.t = 0.05; g.shotBy = MP.active ? MP.myId : 'player'; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); } } }
+  for (const g of grenades) { if ((g.kind !== 'claymore' && g.kind !== 'c4' && g.kind !== 'prox' && !(g.kind === 'prad' && g.up)) || !(g.stuck || g.up) || g.trig || g.t <= 0) continue; const cx = g.pos.x - o.x, cy = g.pos.y + 0.08 - o.y, cz = g.pos.z - o.z, t = cx * d.x + cy * d.y + cz * d.z; if (t < 0 || t > maxT) continue;
+    const px = cx - d.x * t, py = cy - d.y * t, pz = cz - d.z * t; if (px * px + py * py + pz * pz < (g.kind === 'prad' ? 0.06 : 0.04)) { if (g.kind === 'c4' || g.kind === 'prad') { g.dud = true; g.t = 0; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); continue; } g.trig = true; g.t = 0.05; g.shotBy = MP.active ? MP.myId : 'player'; if (g.owner !== 'player' && g.owner !== MP.myId) hitMarker(false, false); } } }
 function c4Det() { const me = MP.active ? MP.myId : 'player', mine = grenades.filter(g => g.kind === 'c4' && g.owner === me && g.t > 0.3); if (!mine.length || !player.alive) return false;
   for (const g of mine) g.t = 0.18; sfx.play('pin'); sfx.play('tick', { vol: 0.6 }); vm.kick = 0.25; showHint('C4 DETONATED', '#ffcf6b'); if (MP.active) netSend({ t: 'c4det' }); return true; }
 function c4Bot(g, dt) { /* a bot's C4 goes off when a foe walks near it, or after a while */ g.ct = (g.ct || 0) + dt; if (g.t < 1) return; const o = g.owner;

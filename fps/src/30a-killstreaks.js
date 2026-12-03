@@ -270,7 +270,7 @@ function heliGhost(id, d) { if (d.hit && d.to === MP.myId) { heliDamage(clamp(nu
 // ---- loadout: the KILLSTREAKS slot (pick up to 3)
 function ksLoadoutPanel(right, lo, rerender) {
   const cur = ksPicked(lo), grid = document.createElement('div'); grid.className = 'wcards kscards';
-  const tip = document.createElement('div'); tip.className = 'kstip'; tip.innerHTML = `Pick <b>3</b> — earned by kills in a row (dying resets the count; kills made by a killstreak don't count). Use with <kbd>Z</kbd> / D-pad right.`; right.appendChild(tip);
+  const tip = document.createElement('div'); tip.className = 'kstip'; tip.innerHTML = `Pick <b>3</b> — earned by kills in a row (dying resets the count; kills made by a killstreak don't count unless you run Kill Chain). Use with <kbd>Z</kbd> / D-pad right.`; right.appendChild(tip);
   for (const id of KS_ORDER) { const D = KS_DEFS[id], on = cur.includes(id), b = document.createElement('button'); b.className = 'wcard kscard' + (on ? ' on' : '');
     b.innerHTML = `<i class="ksi">${KS_ICON[id]}</i><b>${D.name}</b><span>${D.desc}</span><em>${D.n} KILLS</em>${on ? '<i class="kson">✓</i>' : ''}`;
     b.onclick = () => { let v = cur.slice(); if (on) { if (v.length <= 1) { showMenuToast('Keep at least one killstreak'); return; } v = v.filter(x => x !== id); } else { if (v.length >= 3) { showMenuToast("You can carry 3 — tap one of yours to remove it first"); sfx.play("hit"); return; } v.push(id); } setLO('streaks', v); rerender(); };

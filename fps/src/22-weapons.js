@@ -18,6 +18,7 @@ const WEAPONS = [
   { id: 'mpistol', cat: 'PISTOL', geo: 'pistol', finish: 'black', slot: 'secondary', vkick: 0.55, pattern: [0.5, -0.4, 0.6, -0.5, 0.4, -0.6], desc: 'Full-auto 9mm machine pistol. A close-range panic button.', short: 'MACHINE PISTOL', name: '9MM MACHINE PISTOL', dmg: 16, head: 1.5, rpm: 950, auto: true, mag: 20, res: 120, maxRes: 160, pickup: 40, reload: 1.4, spread: 0.012, bloom: 0.008, maxBloom: 0.07, move: 0.018, air: 0.05, ads: 0.5, zoom: 1.2, kick: 0.008, kickYaw: 0.01, range: [8, 22, 0.5], snd: 'mpistol', hip: [0.12, -0.12, -0.38], adsPos: [0, -0.05, -0.34], adsSpeed: 13, swap: 0.24 },
   { id: 'rpg', cat: 'LAUNCHER', slot: 'secondary', launcher: true, vkick: 2.6, desc: 'Shoulder-fired rocket launcher. Blast radius kills squads and blows open cover. 3 rockets.', short: 'RPG', name: 'RPG LAUNCHER', dmg: 220, head: 1, rpm: 30, auto: false, mag: 1, res: 2, maxRes: 3, pickup: 1, reload: 3.2, spread: 0.004, bloom: 0, maxBloom: 0.01, move: 0.03, air: 0.06, ads: 0.6, zoom: 1.35, kick: 0.05, kickYaw: 0.01, range: [80, 160, 1], snd: 'shotgun', hip: [0.15, -0.12, -0.4], adsPos: [0, -0.085, -0.3], adsSpeed: 6, swap: 0.6, speedMul: 0.92 },
   { id: 'knife', slot: 'melee', melee: true, desc: 'Fast slashes. Every hit is a kill.', short: 'KNIFE', name: 'COMBAT KNIFE', dmg: 55, backstab: 250, reach: 2.1, swing: 0.32, hitAt: 0.09, snd: 'stab', speedMul: 1.08, rpm: 143, auto: true, mag: 1, res: Infinity, reload: 1, spread: 0, bloom: 0, maxBloom: 0, move: 0, air: 0, ads: 1, zoom: 1, kick: 0, kickYaw: 0, range: [3, 3, 1], hip: [0.17, -0.17, -0.36], adsPos: [0, 0, -0.36], adsSpeed: 10, swap: 0.22, head: 1.4 },
+  { id: 'bknife', geo: 'bknife', ballistic: true, slot: 'melee', melee: true, desc: 'A combat knife with a spring-loaded blade: RMB fires it (silent, slight drop, one-hit kill). Walk over a fired blade to pick it back up.', short: 'B.KNIFE', name: 'BALLISTIC KNIFE', dmg: 55, backstab: 250, reach: 2.1, swing: 0.32, hitAt: 0.09, snd: 'stab', speedMul: 1.08, rpm: 143, auto: true, mag: 1, res: 2, reload: 1, spread: 0, bloom: 0, maxBloom: 0, move: 0, air: 0, ads: 1, zoom: 1, kick: 0, kickYaw: 0, range: [3, 3, 1], hip: [0.17, -0.17, -0.36], adsPos: [0, 0, -0.36], adsSpeed: 10, swap: 0.22, head: 1.4 },
   { id: 'sword', slot: 'melee', melee: true, desc: 'Heavy blade, long reach; one hit kills, a cleave can drop two.', short: 'MACHETE', name: 'COMBAT MACHETE', dmg: 85, backstab: 150, reach: 2.7, swing: 0.5, hitAt: 0.14, cleave: 2, snd: 'stab', rpm: 86, auto: true, mag: 1, res: Infinity, reload: 1, spread: 0, bloom: 0, maxBloom: 0, move: 0, air: 0, ads: 1, zoom: 1, kick: 0, kickYaw: 0, range: [3, 3, 1], hip: [0.17, -0.17, -0.36], adsPos: [0, 0, -0.36], adsSpeed: 10, swap: 0.22, head: 1.4 },
   { id: 'shield', slot: 'melee', melee: true, shield: true, desc: 'Ballistic riot shield: stops bullets and knives from the front while you hold it, and covers your back when stowed. Two bashes kill.', short: 'RIOT SHIELD', name: 'RIOT SHIELD', dmg: 55, backstab: 110, reach: 2.2, swing: 0.55, hitAt: 0.2, snd: 'stab', speedMul: 0.9, rpm: 100, auto: true, mag: 1, res: Infinity, reload: 1, spread: 0, bloom: 0, maxBloom: 0, move: 0, air: 0, ads: 1, zoom: 1, kick: 0, kickYaw: 0, range: [3, 3, 1], hip: [0.0, -0.13, -0.44], adsPos: [0, -0.13, -0.44], adsSpeed: 10, swap: 0.5, head: 1 },
 ];
@@ -37,6 +38,8 @@ for (const [id, base, o] of [
   ['mini', 'smg', { finish: 'black', name: '9MM MINI SMG', short: 'MINI SMG', desc: 'Tiny 9mm bullet hose. Fastest handling in the game, little range.', dmg: 17, rpm: 1000, mag: 32, range: [8, 22, 0.45], speedMul: 1.08, kick: 0.0075, gscale: 0.82, snd: 'hyper' }],
   ['rpk', 'lmg', { finish: 'wood', name: '7.62 LIGHT SUPPORT GUN', short: 'SUPPORT GUN', desc: 'Rifle-handling 60-round LMG. Moves and aims faster than the belt-feds.', dmg: 24, rpm: 680, mag: 60, reload: 3.4, speedMul: 0.93, kick: 0.012, snd: 'battle' }],
   ['lever', 'dmr', { finish: 'wood', name: '.45-70 LEVER ACTION', short: 'LEVER ACTION', desc: 'Two-shot body kills inside 40 m, one to the head. Every round counts.', dmg: 80, head: 2.0, rpm: 90, mag: 6, reload: 2.6, range: [40, 90, 0.75], pierce: false, kick: 0.04, snd: 'revolver', gscale: 0.95, geo: 'rifle', scope: false, zoom: 1.6, ads: 0.12, adsPos: [0, -0.09, -0.26], adsSpeed: 8 }],
+  ['xbow', 'dmr', { geo: 'xbow', finish: 'black', name: 'CROSSBOW', short: 'CROSSBOW', desc: 'Near-silent bolts with real drop. One bolt to the body kills inside 35 m; bolts stick where they land.', dmg: 105, head: 1.5, rpm: 55, mag: 1, res: 10, maxRes: 14, pickup: 3, reload: 1.25, spread: 0.012, range: [35, 70, 0.75], pierce: false, scope: false, zoom: 1.7, kick: 0.03, kickYaw: 0.006, vkick: 1.1, bowBolt: true }],
+  ['xbowx', 'dmr', { geo: 'xbow', finish: 'od', name: 'CROSSBOW · EXPLOSIVE', short: 'EXPLOSIVE BOW', desc: 'Explosive bolts: they stick, beep, and blow 1 s later. Six in the quiver.', dmg: 60, head: 1.5, rpm: 50, mag: 1, res: 5, maxRes: 6, pickup: 2, reload: 1.4, spread: 0.012, range: [35, 70, 0.75], pierce: false, scope: false, zoom: 1.7, kick: 0.03, kickYaw: 0.006, vkick: 1.1, bowBolt: true, boltBoom: true }],
   ['slug', 'shotgun', { finish: 'od', name: '12GA SLUG SHOTGUN', short: 'SLUG', desc: 'Pump gun loaded with slugs: one heavy round, two-shot kills out to 25 m.', dmg: 85, head: 1.8, pellets: 0, rpm: 70, spread: 0.006, range: [25, 55, 0.6], snd: 'shotgun' }],
 ]) { const b = WEAPONS.find(w => w.id === base); if (b) WEAPONS.splice(WEAPONS.indexOf(WEAPONS.find(w => w.id === 'rpg')), 0, Object.assign({}, b, { id, geo: b.geo || base }, o)); }
 // ---- balance pass (MW3-style Core: 100 HP, body shots). Close-range shots-to-kill: ARs 4 (SCAR 3), SMGs 4–6 at 650–1100 rpm, LMGs 4–5 → ~0.25–0.35 s TTK;
@@ -49,7 +52,7 @@ for (const [id, o] of Object.entries({
   fifty: { dmg: 100, rpm: 75, desc: 'Semi-auto .50, no damage drop-off. Two to the body, one to the head. Heavy.' },
 })) { const w = WEAPONS.find(q => q.id === id); if (w) Object.assign(w, o); }
 // ---- CoD-style unlock ladder (level each item becomes available)
-const UNLOCK = { prox: 7, c4: 8, decoy: 4, shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
+const UNLOCK = { bknife: 13, xbow: 11, xbowx: 15, prox: 7, c4: 8, decoy: 4, shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
   scar: 9, mpistol: 10, bullpup: 11, p90: 12, krig: 13, semi: 14, vector: 15, mg: 16, db: 17, bolt: 18, deagle: 19, fifty: 20, rpg: 22,
   blackout: 4, mini: 6, slug: 9, burst: 10, lever: 12, rpk: 14 };
 const unlockLvl = id => UNLOCK[id] || 1, isUnlocked = id => { try { return settings.unlockAll === true || (STATS.prestige | 0) > 0 || lvlOf(STATS.xp).l >= unlockLvl(id); } catch (e) { return unlockLvl(id) <= 1; } };
@@ -632,12 +635,32 @@ function buildGun(id, att = {}, withHands = true) {
       parts.gripPt = mark(-0.06, 0.011); if (withHands) { X(-0.095, -0.025, -0.02, 0.04, 0.05, gloveMat); limb(new V3(0.0, -0.01, 0.06), new V3(0.08, -0.22, 0.4), 0.036, sleeveMat); }
       mz = 0.18; my = 0.01; sightY = 0; break;
     }
+    case 'bknife': { // ballistic knife: a fat tube handle holding the spring, release lever, and the blade (fired off when the mag is empty)
+      const BL = parts.warhead = sub(); P([[0.0, 0.0], [0.15, 0.003], [0.185, 0.012], [0.16, 0.022], [0.0, 0.022]], 0.0045, M.blade, BL); X(0.005, 0.14, 0.017, 0.019, 0.005, M.steel, 0, BL);
+      X(-0.012, 0.0, -0.014, 0.036, 0.034, M.steel); Cz(0.017, -0.13, -0.008, 0.011, M.black, 12); for (let x = -0.12; x < -0.02; x += 0.014) Cz(0.0178, x, x + 0.004, 0.011, M.poly, 12);
+      X(-0.09, -0.05, 0.028, 0.034, 0.008, M.steel); Cz(0.012, -0.142, -0.13, 0.011, M.steel, 10); /* release lever + end cap */
+      parts.gripPt = mark(-0.07, 0.011); if (withHands) { X(-0.105, -0.025, -0.022, 0.042, 0.054, gloveMat); limb(new V3(0.0, -0.01, 0.06), new V3(0.08, -0.22, 0.4), 0.036, sleeveMat); }
+      mz = 0.18; my = 0.01; sightY = 0; break;
+    }
     case 'sword': {
       P([[0.0, -0.022], [0.38, -0.03], [0.47, -0.012], [0.5, 0.012], [0.46, 0.03], [0.0, 0.02]], 0.004, M.black); P([[0.01, -0.03], [0.38, -0.038], [0.47, -0.02], [0.47, -0.012], [0.38, -0.03], [0.01, -0.022]], 0.0045, M.blade);
       X(-0.012, 0.0, -0.03, 0.03, 0.02, M.poly); Cz(0.016, -0.14, -0.012, 0.0, M.poly, 10); X(-0.145, -0.125, -0.02, 0.02, 0.026, M.poly);
       parts.gripPt = mark(-0.07, 0.0); if (withHands) { X(-0.11, -0.03, -0.03, 0.03, 0.05, gloveMat); limb(new V3(0.0, -0.02, 0.07), new V3(0.08, -0.22, 0.4), 0.036, sleeveMat); }
       mz = 0.5; my = 0; sightY = 0; break;
     }
+    case 'xbow': { // crossbow: skeleton stock, pistol grip, flight rail, riser, swept limbs with cams, string drawn back to the latch, bolt on the rail
+      P([[-0.36, -0.015], [-0.06, 0.005], [-0.05, -0.03], [-0.1, -0.035], [-0.15, -0.075], [-0.36, -0.1]], 0.032, M.poly, g, [[[-0.32, -0.035], [-0.17, -0.025], [-0.2, -0.065], [-0.32, -0.08]]]); /* skeleton stock */
+      P([[-0.07, -0.005], [-0.025, -0.005], [-0.04, -0.115], [-0.078, -0.112]], 0.028, M.poly); X(-0.02, 0.01, -0.03, -0.012, 0.005, M.steel); /* grip + trigger */
+      X(-0.08, 0.46, -0.006, 0.026, 0.042, M.black); X(-0.06, 0.44, 0.026, 0.031, 0.01, M.steel); /* receiver + flight rail */
+      X(0.1, 0.32, -0.04, -0.006, 0.036, M.poly); for (let k = 0; k < 6; k++) X(0.12 + k * 0.03, 0.135 + k * 0.03, -0.042, -0.038, 0.038, M.black); /* fore-grip with ribs */
+      X(0.42, 0.5, -0.028, 0.05, 0.07, M.steel); X(0.5, 0.52, -0.06, 0.012, 0.03, M.black); /* riser + stirrup */
+      const LM = sub(); for (const s of [-1, 1]) { const l = new THREE.Mesh(_gBox, M.black); l.scale.set(0.3, 0.018, 0.034); l.position.set(s * 0.17, 0.02, -0.455); l.rotation.y = s * 0.32; LM.add(l);
+        const cam = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), M.steel); cam.position.set(s * 0.31, 0.02, -0.41); LM.add(cam);
+        const str = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 4), M.black), a = new V3(s * 0.31, 0.02, -0.41), b = new V3(0, 0.03, -0.12), mid = a.clone().add(b).multiplyScalar(0.5); str.position.copy(mid); str.scale.y = a.distanceTo(b); str.quaternion.setFromUnitVectors(new V3(0, 1, 0), b.clone().sub(a).normalize()); LM.add(str); }
+      X(0.1, 0.13, 0.02, 0.04, 0.03, M.steel); /* string latch */
+      const BL = parts.warhead = sub(); Cz(0.0045, 0.12, 0.6, 0.038, M.steel, 8, undefined, BL); Cz(0.011, 0.6, 0.64, 0.038, M.steel, 6, 0.001, BL); for (const r of [0, 2.1, 4.2]) X(0.13, 0.18, 0.038 + Math.sin(r) * 0.009, 0.038 + Math.sin(r) * 0.009 + 0.002, 0.003, M.red, Math.cos(r) * 0.009, BL); /* bolt + broadhead + vanes */
+      sightY = O === 'iron' ? 0.062 : optic(O, 0.0, 0.05); if (O === 'iron') { X(-0.02, 0.0, 0.031, 0.062, 0.012, M.black); X(0.4, 0.415, 0.05, 0.062, 0.006, M.black); }
+      hands([-0.05, -0.06], [0.22, -0.04]); mz = 0.6; my = 0.038; eject = null; break; }
     case 'rpg': { // shoulder-fired launcher: tube, warhead, grips, iron sight
       Cz(0.036, -0.48, 0.5, 0.03, M.od, 16); Cz(0.042, -0.5, -0.42, 0.03, M.black, 16); Cz(0.041, 0.44, 0.52, 0.03, M.black, 16);
       const WH = parts.warhead = sub(); Cz(0.034, 0.52, 0.6, 0.03, M.od, 14, 0.044, WH); Cz(0.044, 0.6, 0.72, 0.03, M.od, 14, 0.044, WH); Cz(0.044, 0.72, 0.84, 0.03, M.od, 14, 0.008, WH);
@@ -726,9 +749,10 @@ const ATT_OPTS = {
   optic: { rifle: ['iron', 'reddot', 'holo', 'acog'], ak: ['iron', 'reddot', 'holo', 'acog'], scar: ['iron', 'reddot', 'holo', 'acog'], bullpup: ['iron', 'reddot', 'holo', 'acog'], smg: ['iron', 'reddot', 'holo'], vector: ['iron', 'reddot', 'holo'], ump: ['iron', 'reddot', 'holo'], lmg: ['iron', 'reddot', 'holo', 'acog'], shotgun: ['iron', 'reddot', 'holo'], autoshotgun: ['iron', 'reddot', 'holo'] },
   muzzle: { rifle: 1, ak: 1, scar: 1, bullpup: 1, smg: 1, vector: 1, ump: 1, lmg: 1, dmr: 1, sniper: 1, fifty: 1, pistol: 1, mpistol: 1 },
   mag: { rifle: 1, ak: 1, scar: 1, bullpup: 1, smg: 1, vector: 1, ump: 1, pistol: 1, mpistol: 1, dmr: 1, autoshotgun: 1 },
+  ammo: { shotgun: 1, autoshotgun: 1, db: 1 }, /* DRAGON'S BREATH: incendiary shells for the pellet shotguns */
 };
 /* weapon progression (CoD-style): every gun levels up from its own kills and unlocks attachments; camos come from challenges */
-const WLV = [0, 5, 15, 30, 50, 80, 120], ATT_REQ = { reddot: 2, comp: 2, holo: 3, ext: 3, supp: 4, acog: 5 };
+const WLV = [0, 5, 15, 30, 50, 80, 120], ATT_REQ = { reddot: 2, comp: 2, holo: 3, ext: 3, supp: 4, acog: 5, dragon: 4 };
 const CAMOS = [{ id: 'none', name: 'FACTORY' }, { id: 'desert', name: 'DESERT', kills: 25, tint: 0xc8b48a }, { id: 'woodland', name: 'WOODLAND', kills: 50, tint: 0x7a8456 }, { id: 'arctic', name: 'ARCTIC', heads: 25, tint: 0xd8dde2 }, { id: 'gold', name: 'GOLD', kills: 100, heads: 50, gold: true }];
 function wLevel(id) { const k = (typeof STATS !== 'undefined' && STATS.weapons[id] ? STATS.weapons[id].kills : 0); let l = 1; for (let i = 1; i < WLV.length; i++) if (k >= WLV[i]) l = i + 1; return { l, k, next: WLV[l] || null }; }
 const attUnlocked = (id, opt) => settings.unlockAll === true || wLevel(id).l >= (ATT_REQ[opt] || 1);
@@ -742,17 +766,18 @@ ATT_OPTS.optic.pistol = ['iron', 'akimbo']; ATT_OPTS.optic.revolver = ['iron', '
 // newer guns share a base model, so they share its attachment options (minus what makes no sense, e.g. a double barrel's mag)
 for (const [id, base, noMag] of [['grau', 'rifle'], ['krig', 'ak'], ['burst', 'rifle'], ['blackout', 'rifle'], ['mp5', 'smg'], ['p90', 'smg'], ['mini', 'smg'], ['mg', 'lmg'], ['rpk', 'lmg'], ['db', 'shotgun', 1], ['slug', 'shotgun', 1], ['semi', 'dmr'], ['bolt', 'sniper'], ['deagle', 'pistol'], ['lever', 'shotgun', 1]]) {
   if (ATT_OPTS.optic[base]) ATT_OPTS.optic[id] = ATT_OPTS.optic[base].slice(); if (ATT_OPTS.muzzle[base] || id === 'lever' || id === 'slug') ATT_OPTS.muzzle[id] = 1; if (ATT_OPTS.mag[base] && !noMag) ATT_OPTS.mag[id] = 1; }
-const attCode = a => a ? [a.optic, a.muzzle, a.mag].map(x => x || '').join('|') : '';
-const attDecode = c => { const [optic, muzzle, mag] = String(c).slice(0, 40).split('|'), o = {}; if (ATT_NAMES[optic]) o.optic = optic; if (ATT_NAMES[muzzle]) o.muzzle = muzzle; if (ATT_NAMES[mag]) o.mag = mag; return o; };
-const ATT_NAMES = { scope: 'Sniper scope', thermal: 'Thermal scope', akimbo: 'Akimbo', iron: 'Iron sights', reddot: 'Red dot', holo: 'Holographic', acog: '3× optic', none: 'Standard', supp: 'Suppressor', comp: 'Compensator', std: 'Standard mag', ext: 'Extended mag' };
+const attCode = a => a ? [a.optic, a.muzzle, a.mag, a.ammo].map(x => x || '').join('|') : '';
+const attDecode = c => { const [optic, muzzle, mag, ammo] = String(c).slice(0, 48).split('|'), o = {}; if (ATT_NAMES[optic]) o.optic = optic; if (ATT_NAMES[muzzle]) o.muzzle = muzzle; if (ATT_NAMES[mag]) o.mag = mag; if (ATT_NAMES[ammo]) o.ammo = ammo; return o; };
+const ATT_NAMES = { scope: 'Sniper scope', thermal: 'Thermal scope', akimbo: 'Akimbo', iron: 'Iron sights', reddot: 'Red dot', holo: 'Holographic', acog: '3× optic', none: 'Standard', supp: 'Suppressor', comp: 'Compensator', std: 'Standard mag', ext: 'Extended mag', stdammo: 'Buckshot', dragon: "Dragon's Breath" };
 function applyAttachments(w) {
   if (!w.base) w.base = { rpm: w.rpm, mag: w.mag, reload: w.reload, zoom: w.zoom, adsSpeed: w.adsSpeed, kick: w.kick, kickYaw: w.kickYaw, range: w.range.slice(), scope: !!w.scope, vkick: w.vkick || 1 };
   const B = w.base, a = settings.att[w.id] || {};
-  Object.assign(w, { rpm: B.rpm, akimbo: false, mag: B.mag, reload: B.reload, zoom: B.zoom, adsSpeed: B.adsSpeed, kick: B.kick, kickYaw: B.kickYaw, range: B.range.slice(), scope: B.scope, vkick: B.vkick, supp: false, comp: false, scopeStyle: B.scope ? 'scope' : '' });
+  Object.assign(w, { rpm: B.rpm, akimbo: false, mag: B.mag, reload: B.reload, zoom: B.zoom, adsSpeed: B.adsSpeed, kick: B.kick, kickYaw: B.kickYaw, range: B.range.slice(), scope: B.scope, vkick: B.vkick, supp: false, comp: false, dragon: false, scopeStyle: B.scope ? 'scope' : '' });
   if (w.melee) return;
   if (a.optic === 'reddot') w.zoom *= 1.05; else if (a.optic === 'holo') w.zoom *= 1.03; else if (a.optic === 'acog') { w.zoom = 2.6; w.scope = true; w.scopeStyle = 'acog'; w.adsSpeed *= 0.8; } else if (!B.scope) w.adsSpeed *= 1.1;
   if (a.muzzle === 'supp') { w.supp = true; w.range[0] *= 0.9; w.range[1] *= 0.9; w.kick *= 0.95; }
   if (a.muzzle === 'comp') { w.comp = true; w.kick *= 0.78; w.kickYaw *= 0.82; w.vkick *= 0.85; }
+  if (a.ammo === 'dragon' && w.pellets) { w.dragon = true; w.range[0] *= 0.7; w.range[1] *= 0.7; } /* incendiary: burns, but the pellets lose steam sooner */
   if (a.mag === 'ext') { w.mag = Math.round(B.mag * 1.5); w.reload *= 1.15; w.adsSpeed *= 0.92; }
   if (a.optic === 'thermal') { w.scope = true; w.scopeStyle = 'thermal'; w.zoom = 3.4; w.adsSpeed = B.adsSpeed * 0.82; } /* THERMAL: a 3.4x white-hot scope */
   if (a.optic === 'akimbo' && w.cat === 'PISTOL') { w.akimbo = true; w.mag *= 2; w.rpm = Math.round(B.rpm * 1.6); w.reload *= 1.4; } /* AKIMBO: two guns, alternate fire, no aiming down sights */

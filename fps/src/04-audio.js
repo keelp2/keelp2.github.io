@@ -246,6 +246,7 @@ const sfx = {
       case 'imp_water': N({ dur: 0.15, type: 'bandpass', f: 1400, f2: 500, q: 1.3, g: 0.4 }); break;
       case 'ric': T({ type: 'sine', f: rand(2400, 3400), f2: rand(900, 1400), dur: rand(0.25, 0.4), g: 0.12, a: 0.005 }); break;
       case 'fallhurt': N({ dur: 0.12, f: 400, f2: 80, g: 0.9 }); N({ dur: 0.05, type: 'bandpass', f: 1600, q: 2, g: 0.6, delay: 0.02 }); T({ type: 'sawtooth', f: 180, f2: 110, dur: 0.28, g: 0.12, delay: 0.05, a: 0.02 }); T({ f: 70, f2: 40, dur: 0.3, g: 0.6 }); break;
+      case 'twang': N({ type: 'bandpass', f: 900, q: 2.5, dur: 0.05, g: 0.6 }); T({ type: 'triangle', f: 180, f2: 95, dur: 0.22, g: 0.3 }); T({ type: 'sine', f: 420, f2: 260, dur: 0.12, g: 0.12 }); N({ type: 'highpass', f: 4000, dur: 0.03, g: 0.25, delay: 0.01 }); break; /* crossbow: limb thump + string snap */
       case 'snap': N({ type: 'highpass', f: 3200, dur: 0.06, g: 0.5 }); T({ type: 'sine', f: 2600, f2: 900, dur: 0.35, g: 0.18 }); T({ type: 'square', f: 1200, dur: 0.05, g: 0.06, delay: 0.08 }); break; /* snapshot: a shutter crack and a falling scan tone */
       case 'cough': for (let i = 0; i < 2; i++) { N({ type: 'bandpass', f: rand(380, 520), q: 1.4, dur: 0.16, g: 0.5, delay: i * 0.22 }); T({ type: 'sawtooth', f: rand(120, 150), f2: 90, dur: 0.12, g: 0.06, delay: i * 0.22 }); } break; /* a harsh two-bark cough */
       case 'beep': T({ type: 'square', f: 1850, dur: 0.07, g: 0.1 }); T({ type: 'square', f: 1850, dur: 0.07, g: 0.1, delay: 0.11 }); break; /* electronic double beep (mines, missile warning) */
