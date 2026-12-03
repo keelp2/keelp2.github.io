@@ -73,7 +73,7 @@ function prSteer(dt) { PR.steerT -= dt; if (PR.steerT > 0) return; PR.steerT = 0
     else { if (carried.length) { const p = prPos(carried[0].by); if (Math.hypot(p.x - e.pos.x, p.z - e.pos.z) < 60) { e.roam = new V3(p.x, p.y, p.z); e.roamPost = false; e.holdT = 0; continue; } }
       const pool = free.length ? free : PR.hs.filter(H => !H.done); if (!pool.length) continue; const D = enemies.filter(o => !o.dead && o.bot && o.team !== att), H = pool[Math.max(0, D.indexOf(e)) % pool.length];
       const onIt = e.roam && Math.hypot(e.roam.x - H.x, e.roam.z - H.z) <= 10; if (!onIt || (!(e.holdT > 0) && Math.random() < 0.12)) objGo(e, objSpot(H.x, H.y, H.z, 3, 9), rand(8, 16), true); } } }
-function prHud(h) { if (!prOn()) return; const mine = PR.att === 0, P = s => `<span class="of sd" style="width:auto;padding:0 9px;border-radius:8px;${s}">`;
+function prHud(h) { if (!prOn()) return; const mine = PR.att === 0, P = s => `<span class="of sd" style="width:auto;padding:0 9px;border-radius:8px;white-space:nowrap;${s}">`;
   const hs = PR.hs.map(H => P(H.done ? 'opacity:.45;' : H.by ? 'color:#ffb030;' : '') + `${H.name} ${H.done ? '✓' : H.by ? 'MOVING' : 'HELD'}</span>`).join(' ');
   const html = `${P('')}R${PR.round} · ${mine ? 'ATTACK' : 'DEFEND'}</span> ${hs} ${P('color:#7ac4ff')}${prAlive(0)} UP</span>${P('color:#ff7a7a')}${prAlive(1)} UP</span>${PR.ot ? ' ' + P('') + 'OVERTIME</span>' : ''}`; if (h._h !== html) { h._h = html; h.innerHTML = html; } }
 function prWpts(add) { if (!prOn()) return; const mine = PR.att === 0;
