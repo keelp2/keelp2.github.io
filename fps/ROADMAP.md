@@ -459,4 +459,4 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 165. CONFIRM AIMING IS BETTER (player request, top priority) — measure in-game: crosshair on a visible bot ⇒ hit (hip, ADS, moving, every weapon class), hitmarker shown for every registered hit and only then; report numbers.
 - [ ] 166. NO INVISIBLE BARRIERS (player report, top priority) — sweep every map, esp. the new water maps: walk/shoot rays vs visible geometry, find colliders with nothing rendered (water edges, piers, shore), remove or match them.
 - [ ] 167. KILLSTREAKS ACTUALLY WORK (player request, top priority) — earn and call in every streak in a real match; verify each spawns, does damage/kills, scores to the owner, ends cleanly, and bots' streaks too.
-
+- [ ] 168. REPLAYS MATCH GAMEPLAY (player report, top priority) — kill cam, final kill cam and play of the game must show everything that was in the world: killstreak vehicles/drones (VTOL, swarm, gunship, chopper, heli, UAV, missiles, dogs, sentries, airstrikes) recorded and played back exactly as they looked live.

@@ -92,6 +92,10 @@ const PROPT = {
     return out.filter(x => x[1]); },
   mountain: p => { const c = new THREE.Color(p.c); return [['mountain', PG.mount, M4(0, p.h / 2, 0, 0, rand(0, 6.28), 0, p.r * rand(0.9, 1.15), p.h, p.r * rand(0.9, 1.15)), c]].concat(p.snow ? [['snow', PG.cone6, M4(0, p.h * 0.83, 0, 0, rand(0, 3), 0, p.r * 0.34, p.h * 0.34, p.r * 0.34)]] : []); },
   banner: p => [['metal', PG.cyl8, M4(0, 0, 0, 0, 0, Math.PI / 2, 0.03, 1.1, 0.03)], ['banner', PG.box, M4(0, -1.0, 0, 0, 0, 0, 0.9, 2, 0.02), new THREE.Color(p.c || 0x9a2a2a)], ['gold', PG.box, M4(0, -1.0, 0.012, 0, 0, Math.PI / 4, 0.32, 0.32, 0.01)]],
+  /* #166 quayside safety railing: steel posts, top/mid rails and close vertical bars — the water edge is now a fence you can see (was an invisible wall) */
+  quayrail: p => { const out = [], L = p.len, H = p.h || 2.2, n = Math.max(1, Math.round(L / 2)), m = Math.round(L / 0.16); for (let i = 0; i <= n; i++) out.push(['metal', PG.box, M4(-L / 2 + i * L / n, H / 2, 0, 0, 0, 0, 0.08, H, 0.08)]);
+    out.push(['metal', PG.box, M4(0, H - 0.03, 0, 0, 0, 0, L, 0.06, 0.07)], ['metal', PG.box, M4(0, H * 0.5, 0, 0, 0, 0, L, 0.05, 0.05)], ['metal', PG.box, M4(0, 0.08, 0, 0, 0, 0, L, 0.05, 0.05)]);
+    for (let i = 0; i < m; i++) out.push(['metal', PG.box, M4(-L / 2 + (i + 0.5) * L / m, H / 2, 0, 0, 0, 0, 0.022, H - 0.06, 0.022)]); return out; },
   fence: p => { const out = []; const n = Math.max(1, Math.round(p.len / 1.6)); for (let i = 0; i <= n; i++) out.push(['wood', PG.box, M4(-p.len / 2 + i * p.len / n, 0.5, 0, 0, 0, 0, 0.1, 1, 0.1)]);
     out.push(['wood', PG.box, M4(0, 0.75, 0, 0, 0, 0, p.len, 0.08, 0.04)], ['wood', PG.box, M4(0, 0.4, 0, 0, 0, 0, p.len, 0.08, 0.04)]); return out; },
   cart: () => [['wood', PG.box, M4(0, 0.75, 0, 0, 0, 0, 1.4, 0.15, 2.4)], ['wood', PG.box, M4(0.68, 1.0, 0, 0, 0, 0, 0.06, 0.4, 2.4)], ['wood', PG.box, M4(-0.68, 1.0, 0, 0, 0, 0, 0.06, 0.4, 2.4)],
@@ -869,7 +873,7 @@ function buildFreight(L) {
   L.bounds = [-64, -50, 64, 50]; L.ground = 'asphalt'; L.groundScale = 6; L.groundTint = 0xc8c4bc; L.grass = 0; L.big = true; L.noLamps = true;
   L.box(-68, -1, -54, 68, 0, 54, 'floor').noRender = true;
   L.box(-65, 0, -51, 65, 4, -50, 'concrete'); L.box(-65, 0, -50, -64, 4, 48, 'concrete'); L.box(64, 0, -50, 65, 4, 48, 'concrete');
-  L.box(-65, 0, 48, 65, 1.2, 49, 'concrete'); L.box(-65, 1.2, 48, 65, 6, 49, 'floor').noRender = true; // quay edge (invisible guard)
+  L.box(-65, 0, 48, 65, 1.2, 49, 'concrete'); L.box(-65, 1.2, 48.7, 65, 3.4, 49, 'metal').noRender = true; L.prop('quayrail', 0, 1.2, 48.85, 1, { len: 130, h: 2.2 }); // quay edge: a 2.2 m railing you can see
   for (let x = -60; x <= 60; x += 8) L.prop('bollard', x, 1.2, 48.5, 1);
   // docked cargo ship beyond the quay
   L.box(-70, -6, 51, 58, 9, 68, 'hull', { col: false }); L.box(-70, 9, 51, 58, 9.4, 68, 'metal', { col: false }); L.box(30, 9.4, 53, 50, 22, 66, 'white', { col: false });
@@ -1401,7 +1405,7 @@ function buildHamra(L) {
     SO(19, 7, 32, 13, 6, 'sandstone', { roof: false }); L.ladder(mx(27), 7, 0, -1, 0, 6); /* a ladder to the block roof: overlooks the market street and the square, open from both */ SO(8, -13, 22, -8, 5.5, 'plasterB', { roof: false }); SO(26, -13, 34, -8, 6.5, 'sandstone');
     // NORTH lane: market street with stalls both sides and a covered arch passage
     BK(18, 15, 6, 6, { e: [18], w: [18] }, 'sandstone');
-    for (const [x, z, ry] of [[9, 16.5, 0], [12, 26.5, Math.PI], [28, 26.5, Math.PI], [31, 16.5, 0], [36, 25, Math.PI]]) { L.prop('stall', mx(x), 0, z, 1, { ry, c: awn[Math.floor(R() * awn.length)] }); L.B(mx(x), z, 2.4, 1.2, 1.0, 0, 'planks').noRender = true; }
+    for (const [x, z, ry] of [[9, 16.5, 0], [12, 26.5, Math.PI], [28, 26.5, Math.PI], [31, 16.5, 0], [36, 25, Math.PI]]) { L.prop('stall', mx(x), 0, z, 1, { ry, c: awn[Math.floor(R() * awn.length)] }); L.B(mx(x), z, 2.05, 1.05, 0.9, 0, 'planks').noRender = true; /* the table top, not a box round the awning */ }
     crates(L, mx(14), 22, 1); L.prop('cart', mx(25), 0, 21.5, 1); L.B(mx(25), 21.5, 2.4, 1.3, 1.1, 0, 'planks').noRender = true;
     for (const x of [8, 22, 34]) L.prop('laundry', mx(x), 4.3 + R() * 0.8, 13.2, 1, { ex: mx(1.5), ez: 16.5 });
     // MID lane: the square's edge — low walls, a burnt car, sandbags facing the well
