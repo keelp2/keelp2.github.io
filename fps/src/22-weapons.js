@@ -306,6 +306,14 @@ function lmgBelt(parts, g) { if (!parts.mag) return; const mb = new THREE.Box3()
 function beltTick(m, dt, mag) { const B = m.belt, U = B.userData; if (U.last >= 0 && mag < U.last) U.tug = 1; U.last = mag; U.tug = Math.max(0, U.tug - dt * 14);
   const L = U.curve.getLength(), sway = Math.sin(performance.now() / 260) * 0.002;
   U.rounds.forEach((r, i) => { const vis = i < mag; r.visible = vis; if (!vis) return; const t = clamp(((i + U.tug) * U.step) / L, 0, 1), p = U.curve.getPointAt(t); r.position.copy(p); r.position.x += sway * i * 0.4; r.rotation.z = -t * 1.2; }); }
+const CLEARSY = {};
+function clearSight(g, y0, key, arm) { if (CLEARSY[key] !== undefined) return y0 + CLEARSY[key]; g.updateMatrixWorld(true); const list = [];
+  g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.material || arm.has(o.material) || (o.parent && o.parent.userData.hand)) return; for (let q = o; q; q = q.parent) if (!q.visible) return;
+    const m = o.material; if (m.transparent && (m.opacity === undefined || m.opacity < 0.9) || m.blending === THREE.AdditiveBlending || (m.map && m.map.isRenderTargetTexture)) return; list.push(o); });
+  const rc = new THREE.Raycaster(), o = new V3(), d = new V3(0, 0, -1); rc.far = 4;
+  const blocked = y => { for (const [dx, dy] of [[0, 0], [-0.0007, 0], [0.0007, 0], [0, 0.0007]]) { o.set(dx, y + dy, 1.5); rc.set(o, d); if (rc.intersectObjects(list, false).length) return true; } return false; };
+  let add = 0; if (blocked(y0)) { add = null; for (let k = 1; k <= 60; k++) if (!blocked(y0 + k * 0.0006)) { add = k * 0.0006 + 0.0004; break; } if (add === null) add = 0; }
+  CLEARSY[key] = add; return y0 + add; }
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
   let keepD = 0, optD = 0; const add = (m, par = g) => { if (keepD) m.userData.keep = 1; if (optD) m.userData.optic = 1; par.add(m); return m; }; /* hands / optics / attachments survive when a real model replaces the body */
@@ -806,6 +814,9 @@ function buildGun(id, att = {}, withHands = true) {
   if (parts.mag) { parts.mag.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(parts.mag); if (!bb.isEmpty()) { const c = bb.getCenter(new V3()); parts.magPt = new V3(c.x - 0.03, bb.min.y + 0.035, c.z); parts.magTop = new V3(c.x, bb.max.y, bb.min.z).sub(parts.mag.position); } }
   { const R = { rifle: [-0.06, 0.062, 0.0], dmr: [-0.06, 0.062, 0.0], ak: [0.13, 0.035, 0.034], smg: [0.173, 0.06, -0.016], lmg: [0.106, 0.008, 0.04], sniper: [-0.09, 0.035, 0.035], pistol: [-0.02, 0.032, 0.0] }[gid];
     parts.rackPt = R ? new V3(R[2], R[1], -R[0]) : null; parts.portPt = gid === 'shotgun' ? new V3(0.0, -0.02, -0.07) : null; }
+  /* #188 the iron sights never cover what you aim at: cast the eye's line along the bore through the gun's own opaque parts; if anything sits on
+     the aim point (a boxy rear sight, a hammer, a receiver hump), raise the sight line just until the point is clear. Cached per gun + attachments */
+  if (withHands && sightY > 0 && (!att.optic || att.optic === 'iron' || att.optic === 'akimbo') && !W0.scope && gid !== 'shield' && W0.cat !== 'MELEE') try { sightY = clearSight(g, sightY, id + '|' + JSON.stringify(att) + '|' + (parts.model || ''), new Set([sleeveMat, gloveMat, cuffMat])); } catch (e) {}
   if (parts.armsWant) { try { armsAttach(parts, g, parts.armsWant[0], parts.armsWant[1], W0.cat === 'PISTOL' ? 'pistol' : gid); } catch (e) { console.warn('arms failed', e); } }
   return Object.assign(parts, { g, flash, muzzle: -mz, sightY, eject: eject ? new V3(eject[2], eject[1], -eject[0]) : null, casing, slideT: 0, cylRot: 0 });
 }
