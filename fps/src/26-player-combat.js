@@ -1,6 +1,12 @@
 // ============================================================ PLAYER COMBAT
+/* riot shield: held, it stops shots/knives coming from the front 110°; stowed (carried, not out) it covers your back */
+function shieldBlocks(from) { if (!from || typeof from !== 'object' || from.x === undefined || game.nadeDmg) return false; const si = carry.findIndex(i => WEAPONS[i] && WEAPONS[i].shield); if (si < 0) return false;
+  const held = carry[si] === wst.cur && wst.switchT <= 0, dx = from.x - player.pos.x, dz = from.z - player.pos.z, d = Math.hypot(dx, dz); if (d < 0.3) return false;
+  const c = (-Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz) / d; if (!(held ? c > 0.57 : c < -0.6)) return false;
+  const p = player.pos.clone().add(new V3(dx / d * 0.5, 1.1, dz / d * 0.5)); try { sparks.burst(p.x, p.y, p.z, 7, 3.5, 1, 0.85, 0.5, 0.25, 0.5); } catch (e) {} sfx.play('clang', { vol: held ? 0.55 : 0.4 }); if (held) { vm.kick = Math.max(vm.kick || 0, 0.12); camPunch.v += 0.6; } return true; }
 function damagePlayer(d, from, attacker, head) {
   if (!player.alive || game.time < player.protT) return;
+  if (shieldBlocks(from)) return;
   if (hasPerk('flak') && (game.nadeDmg || game.ksKind || from === 'fire' || from === 'blast' || attacker === 'world')) d *= 0.5; /* Flak Jacket */
   if (attacker instanceof Enemy) { BD.lastAttacker = attacker; BD.lastHead = !!head; }
   if (MP.active && attacker && attacker.netId) attacker = attacker.netId; // an online bot

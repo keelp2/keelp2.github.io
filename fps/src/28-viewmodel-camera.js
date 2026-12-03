@@ -118,9 +118,10 @@ function updateCamera(dt) {
       else { const wind = e(0, 0.16) * (1 - e(0.16, 0.26)), cut = e(0.12, 0.3), rec = e(0.42, 1), a = cut * (1 - rec); // wind up, rip across, recover
         x += S * (0.13 * wind - 0.28 * a); y += 0.07 * wind - 0.04 * a + 0.04 * rec * (1 - rec); z += 0.03 * wind - 0.17 * a; rz += S * (0.95 * wind - 1.25 * a); ry += S * (-0.6 * wind + 1.05 * a); rx += -0.32 * wind + 0.28 * a;
         knifeTrail(S, p > 0.12 && p < 0.42 ? Math.sin((p - 0.12) / 0.3 * Math.PI) : 0); } }
+    else if (w.shield) { const sh = Math.sin(Math.min(1, p / 0.55) * Math.PI); z -= 0.2 * sh; x += 0.06 * sh; ry -= 0.25 * sh; y += 0.03 * sh; }
     else if (w.id === 'pan') { rx += -1.2 + Math.min(1, p / 0.45) * 2.0 - (p > 0.45 ? (p - 0.45) * 1.5 : 0); y += 0.12 * (1 - p); z -= k * 0.1; }
     else { ry += 1.1 - Math.min(1, p / 0.6) * 2.4; x += 0.15 - Math.min(1, p / 0.6) * 0.35; rz += 0.6 * k; z -= k * 0.08; } }
-  else if (w.melee) { rx += 0.25; ry += 0.3; rz -= 0.2; }
+  else if (w.melee && !w.shield) { rx += 0.25; ry += 0.3; rz -= 0.2; }
   if (wst.boltT > 0) { const bm = vmModels[wst.cur]; const cyc = 60 / w.rpm, p = 1 - wst.boltT / cyc, k = p > 0.25 && p < 0.75 ? Math.sin((p - 0.25) / 0.5 * Math.PI) : 0;
     if (bm && bm.bolt) bm.bolt.position.z = k * 0.08; rz -= k * 0.25; y -= k * 0.03; }
   { const L = abilityVMLower(); if (L) { y -= 0.14 * L; x += 0.05 * L; rx -= 0.35 * L; rz -= 0.2 * L; } } /* the gun dips while you stim / plate up */

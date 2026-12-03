@@ -19,6 +19,7 @@ const WEAPONS = [
   { id: 'rpg', cat: 'LAUNCHER', slot: 'secondary', launcher: true, vkick: 2.6, desc: 'Shoulder-fired rocket launcher. Blast radius kills squads and blows open cover. 3 rockets.', short: 'RPG', name: 'RPG LAUNCHER', dmg: 220, head: 1, rpm: 30, auto: false, mag: 1, res: 2, maxRes: 3, pickup: 1, reload: 3.2, spread: 0.004, bloom: 0, maxBloom: 0.01, move: 0.03, air: 0.06, ads: 0.6, zoom: 1.35, kick: 0.05, kickYaw: 0.01, range: [80, 160, 1], snd: 'shotgun', hip: [0.15, -0.12, -0.4], adsPos: [0, -0.085, -0.3], adsSpeed: 6, swap: 0.6, speedMul: 0.92 },
   { id: 'knife', slot: 'melee', melee: true, desc: 'Fast slashes. Every hit is a kill.', short: 'KNIFE', name: 'COMBAT KNIFE', dmg: 55, backstab: 250, reach: 2.1, swing: 0.32, hitAt: 0.09, snd: 'stab', speedMul: 1.08, rpm: 143, auto: true, mag: 1, res: Infinity, reload: 1, spread: 0, bloom: 0, maxBloom: 0, move: 0, air: 0, ads: 1, zoom: 1, kick: 0, kickYaw: 0, range: [3, 3, 1], hip: [0.17, -0.17, -0.36], adsPos: [0, 0, -0.36], adsSpeed: 10, swap: 0.22, head: 1.4 },
   { id: 'sword', slot: 'melee', melee: true, desc: 'Heavy blade, long reach; one hit kills, a cleave can drop two.', short: 'MACHETE', name: 'COMBAT MACHETE', dmg: 85, backstab: 150, reach: 2.7, swing: 0.5, hitAt: 0.14, cleave: 2, snd: 'stab', rpm: 86, auto: true, mag: 1, res: Infinity, reload: 1, spread: 0, bloom: 0, maxBloom: 0, move: 0, air: 0, ads: 1, zoom: 1, kick: 0, kickYaw: 0, range: [3, 3, 1], hip: [0.17, -0.17, -0.36], adsPos: [0, 0, -0.36], adsSpeed: 10, swap: 0.22, head: 1.4 },
+  { id: 'shield', slot: 'melee', melee: true, shield: true, desc: 'Ballistic riot shield: stops bullets and knives from the front while you hold it, and covers your back when stowed. Two bashes kill.', short: 'RIOT SHIELD', name: 'RIOT SHIELD', dmg: 55, backstab: 110, reach: 2.2, swing: 0.55, hitAt: 0.2, snd: 'stab', speedMul: 0.9, rpm: 100, auto: true, mag: 1, res: Infinity, reload: 1, spread: 0, bloom: 0, maxBloom: 0, move: 0, air: 0, ads: 1, zoom: 1, kick: 0, kickYaw: 0, range: [3, 3, 1], hip: [0.0, -0.13, -0.44], adsPos: [0, -0.13, -0.44], adsSpeed: 10, swap: 0.5, head: 1 },
 ];
 // more guns: variants of the base models with their own handling, finish and voice
 for (const [id, base, o] of [
@@ -48,7 +49,7 @@ for (const [id, o] of Object.entries({
   fifty: { dmg: 100, rpm: 75, desc: 'Semi-auto .50, no damage drop-off. Two to the body, one to the head. Heavy.' },
 })) { const w = WEAPONS.find(q => q.id === id); if (w) Object.assign(w, o); }
 // ---- CoD-style unlock ladder (level each item becomes available)
-const UNLOCK = { rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
+const UNLOCK = { shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
   scar: 9, mpistol: 10, bullpup: 11, p90: 12, krig: 13, semi: 14, vector: 15, mg: 16, db: 17, bolt: 18, deagle: 19, fifty: 20, rpg: 22,
   blackout: 4, mini: 6, slug: 9, burst: 10, lever: 12, rpk: 14 };
 const unlockLvl = id => UNLOCK[id] || 1, isUnlocked = id => { try { return settings.unlockAll === true || (STATS.prestige | 0) > 0 || lvlOf(STATS.xp).l >= unlockLvl(id); } catch (e) { return unlockLvl(id) <= 1; } };
@@ -646,6 +647,17 @@ function buildGun(id, att = {}, withHands = true) {
       X(0.02, 0.2, -0.06, 0.0, 0.03, M.wood); P([[0.0, -0.005], [0.03, -0.005], [0.0, -0.12], [-0.03, -0.12]], 0.03, M.black); P([[0.22, -0.005], [0.25, -0.005], [0.24, -0.1], [0.21, -0.1]], 0.03, M.black);
       X(0.1, 0.13, 0.066, 0.1, 0.012, M.black, -0.022); X(0.1, 0.104, 0.1, 0.112, 0.004, M.black, -0.022); sightY = 0.106;
       hands([0.0, -0.06], [0.22, -0.055]); mz = 0.85; my = 0.03; eject = null; break;
+    }
+    case 'shield': { /* ballistic shield: dark composite slab, smoked viewport near the top, armoured rim; held left of centre */
+      const sh = new THREE.Group(), comp = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.55, metalness: 0.25 }), rim = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.4, metalness: 0.6 });
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.86, 0.03), comp); sh.add(slab);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.034), new THREE.MeshStandardMaterial({ color: 0x5a7080, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.45 })); win.position.set(0, 0.29, 0); sh.add(win);
+      for (const [w, h, x, y] of [[0.6, 0.03, 0, 0.44], [0.6, 0.03, 0, -0.44], [0.03, 0.9, 0.29, 0], [0.03, 0.9, -0.29, 0], [0.36, 0.015, 0, 0.36], [0.36, 0.015, 0, 0.22]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045), rim); r.position.set(x, y, 0); sh.add(r); }
+      for (let k = -2; k <= 2; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.01, 8), rim); b.rotation.x = Math.PI / 2; b.position.set(k * 0.12, -0.41, -0.02); sh.add(b); }
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.05), new THREE.MeshStandardMaterial({ color: 0xc9b25a, roughness: 0.7 })); stripe.position.set(0, -0.08, -0.0165); stripe.rotation.y = Math.PI; sh.add(stripe);
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.05), rim); grip.position.set(0.06, -0.02, 0.05); sh.add(grip);
+      sh.scale.setScalar(0.5); sh.position.set(-0.13, -0.09, 0.0); sh.rotation.set(0.04, 0.42, 0.03); add(sh); sh.traverse(o => { if (o.isMesh) o.castShadow = false; }); parts.shieldMesh = sh;
+      parts.gripPt = mark(0, 0); mz = 0.1; my = 0; sightY = 0; break;
     }
     case 'pan': {
       Cz(0.011, -0.12, 0.1, 0.0, M.iron, 10); const pan = add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.105, 0.035, 22), M.iron)); pan.rotation.z = Math.PI / 2; pan.position.set(0, 0, -0.2);
