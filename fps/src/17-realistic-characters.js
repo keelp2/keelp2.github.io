@@ -354,6 +354,7 @@ function deathPose(o, k) { const B = o.bones, P = DEATHP[o.deathType] || DEATHP.
   for (const [n, e] of Object.entries(P)) for (const sd of n === 'Spine' || n === 'Spine1' || n === 'Head' ? [''] : ['Left', 'Right']) { const bn = B[sd + n]; if (!bn) continue; const q0 = o._dpSnap.get(bn); if (!q0) continue;
     const mir = sd === 'Right' ? -1 : 1, jit = sd === 'Right' ? 0.85 : 1.1; _hrE.set(e[0] * k * jit, e[1] * k * sgn, e[2] * k * mir * (n === 'Head' ? sgn : 1)); bn.quaternion.copy(q0).multiply(_hrQ.setFromEuler(_hrE)); } }
 function animChar(o, dt, speed, pitch = 0) {
+  charActBegin(o, dt); /* #183 */
   if (o.outroPose) { speed = 0; pitch = o.outroPose === 'win' ? 1.05 + Math.sin(performance.now() / 260) * 0.12 : -0.75; } /* end of match: rifle thrown up in a cheer, or lowered */
   if (o.gunHolder) o.gunHolder.rotation.x = o.gun && o.gun.shieldMesh ? -pitch * 0.3 : (o.gun && !o.gun.forePt ? -0.6 : 0) - pitch;
   if (o.mixer) {
@@ -377,10 +378,12 @@ function animChar(o, dt, speed, pitch = 0) {
         (o._slSave || (o._slSave = [])).push([bn, bn.quaternion.clone()]); bn.parent.updateWorldMatrix(true, false); bn.parent.getWorldQuaternion(_bq); _sq.setFromAxisAngle(_cr, a * k); bn.quaternion.premultiply(_bq.clone().invert().multiply(_sq).multiply(_bq)); } }
     else if (o.gunHolder && o.gunHolder.rotation.z) o.gunHolder.rotation.z = 0;
     o.group.updateMatrixWorld(true);
+    charActPre(o, dt);
     // inverse kinematics: hands onto the weapon
     const yaw = o.group.rotation.y; _cf.set(Math.sin(yaw), 0, Math.cos(yaw)); _cr.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(o.rsign);
     if (o.gun && o.gun.gripPt) { o.gun.gripPt.getWorldPosition(_cv); _ik.pole.set(0, -1, 0).addScaledVector(_cr, 0.8).addScaledVector(_cf, -0.3); ikArm(o, 'Right', _cv, _ik.pole); }
     if (o.gun && o.gun.forePt) { o.gun.forePt.getWorldPosition(_cv); _ik.pole.set(0, -1, 0).addScaledVector(_cr, -0.8); ikArm(o, 'Left', _cv, _ik.pole); }
+    charActPost(o, dt);
     o.inner.getWorldQuaternion(_aq).invert();
     if (o.bones.Head) { o.bones.Head.getWorldPosition(_cv); o.inner.worldToLocal(_cv); o.headAcc.position.copy(_cv); if (o.headBind) o.headAcc.quaternion.copy(_aq).multiply(o.bones.Head.getWorldQuaternion(_bq)).multiply(o.headBind); }
     if (o.bones.Spine2) { o.bones.Spine2.getWorldPosition(_cv); o.inner.worldToLocal(_cv); o.chestAcc.position.copy(_cv); if (o.chestBind) o.chestAcc.quaternion.copy(_aq).multiply(o.bones.Spine2.getWorldQuaternion(_bq)).multiply(o.chestBind); }
