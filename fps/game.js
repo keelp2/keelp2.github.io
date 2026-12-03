@@ -6307,13 +6307,14 @@ function applyCamo(g, id) { const cid = (settings.camo || {})[id], C = CAMOS.fin
   g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.material || arm.has(o.material) || (o.material.transparent && o.material.opacity < 0.9) || o.material.blending === THREE.AdditiveBlending || o.userData.optic || (o.parent && o.parent.userData.hand)) return;
     let m = done.get(o.material); if (!m) { m = o.material.clone(); const lum = m.color ? (m.color.r + m.color.g + m.color.b) / 3 : 0.5; m.map = null; /* the camo coats the gun: drop the colour texture, keep its normal/roughness detail */
       if (C.gold) { m.color = new THREE.Color(0xd4a634); m.metalness = 0.95; m.roughness = 0.28; } else { m.color = new THREE.Color(C.tint).multiplyScalar(0.55 + Math.min(0.45, lum)); if (m.metalness > 0.6) m.metalness = 0.35; } m.needsUpdate = true; done.set(o.material, m); } o.material = m; }); }
+ATT_OPTS.optic.sniper = ['scope', 'thermal']; ATT_OPTS.optic.dmr = ['scope', 'thermal']; ATT_OPTS.optic.fifty = ['scope', 'thermal']; ATT_OPTS.optic.lmg.push('thermal'); /* white-hot thermal sight */
 ATT_OPTS.optic.pistol = ['iron', 'akimbo']; ATT_OPTS.optic.revolver = ['iron', 'akimbo']; /* pistols: a second gun instead of a sight */
 // newer guns share a base model, so they share its attachment options (minus what makes no sense, e.g. a double barrel's mag)
 for (const [id, base, noMag] of [['grau', 'rifle'], ['krig', 'ak'], ['burst', 'rifle'], ['blackout', 'rifle'], ['mp5', 'smg'], ['p90', 'smg'], ['mini', 'smg'], ['mg', 'lmg'], ['rpk', 'lmg'], ['db', 'shotgun', 1], ['slug', 'shotgun', 1], ['semi', 'dmr'], ['bolt', 'sniper'], ['deagle', 'pistol'], ['lever', 'shotgun', 1]]) {
   if (ATT_OPTS.optic[base]) ATT_OPTS.optic[id] = ATT_OPTS.optic[base].slice(); if (ATT_OPTS.muzzle[base] || id === 'lever' || id === 'slug') ATT_OPTS.muzzle[id] = 1; if (ATT_OPTS.mag[base] && !noMag) ATT_OPTS.mag[id] = 1; }
 const attCode = a => a ? [a.optic, a.muzzle, a.mag].map(x => x || '').join('|') : '';
 const attDecode = c => { const [optic, muzzle, mag] = String(c).slice(0, 40).split('|'), o = {}; if (ATT_NAMES[optic]) o.optic = optic; if (ATT_NAMES[muzzle]) o.muzzle = muzzle; if (ATT_NAMES[mag]) o.mag = mag; return o; };
-const ATT_NAMES = { akimbo: 'Akimbo', iron: 'Iron sights', reddot: 'Red dot', holo: 'Holographic', acog: '3× optic', none: 'Standard', supp: 'Suppressor', comp: 'Compensator', std: 'Standard mag', ext: 'Extended mag' };
+const ATT_NAMES = { scope: 'Sniper scope', thermal: 'Thermal scope', akimbo: 'Akimbo', iron: 'Iron sights', reddot: 'Red dot', holo: 'Holographic', acog: '3× optic', none: 'Standard', supp: 'Suppressor', comp: 'Compensator', std: 'Standard mag', ext: 'Extended mag' };
 function applyAttachments(w) {
   if (!w.base) w.base = { rpm: w.rpm, mag: w.mag, reload: w.reload, zoom: w.zoom, adsSpeed: w.adsSpeed, kick: w.kick, kickYaw: w.kickYaw, range: w.range.slice(), scope: !!w.scope, vkick: w.vkick || 1 };
   const B = w.base, a = settings.att[w.id] || {};
@@ -6323,6 +6324,7 @@ function applyAttachments(w) {
   if (a.muzzle === 'supp') { w.supp = true; w.range[0] *= 0.9; w.range[1] *= 0.9; w.kick *= 0.95; }
   if (a.muzzle === 'comp') { w.comp = true; w.kick *= 0.78; w.kickYaw *= 0.82; w.vkick *= 0.85; }
   if (a.mag === 'ext') { w.mag = Math.round(B.mag * 1.5); w.reload *= 1.15; w.adsSpeed *= 0.92; }
+  if (a.optic === 'thermal') { w.scope = true; w.scopeStyle = 'thermal'; w.zoom = 3.4; w.adsSpeed = B.adsSpeed * 0.82; } /* THERMAL: a 3.4x white-hot scope */
   if (a.optic === 'akimbo' && w.cat === 'PISTOL') { w.akimbo = true; w.mag *= 2; w.rpm = Math.round(B.rpm * 1.6); w.reload *= 1.4; } /* AKIMBO: two guns, alternate fire, no aiming down sights */
 }
 
@@ -6730,7 +6732,7 @@ function updateSunShadow() {
   sun.target.position.set(cx, 0, cz); sun.position.set(cx, 0, cz).addScaledVector(world.sunDir, 120); sun.target.updateMatrixWorld();
 }
 function resetRun() {
-  try { fieldReset(); } catch (e) {} try { crankReset(); } catch (e) {} try { gunshipReset(); } catch (e) {} try { empReset(); } catch (e) {} try { finEnd(); } catch (e) {} try { decoyReset(); } catch (e) {} try { wpReset(); } catch (e) {} try { droneReset(); } catch (e) {}
+  try { fieldReset(); } catch (e) {} try { crankReset(); } catch (e) {} try { gunshipReset(); } catch (e) {} try { empReset(); } catch (e) {} try { finEnd(); } catch (e) {} try { decoyReset(); } catch (e) {} try { wpReset(); } catch (e) {} try { droneReset(); } catch (e) {} try { thermalReset(); } catch (e) {}
   closeBuy(); for (const st of SURV.stations) { if (world) world.group.remove(st.g); const i = world ? world.boxes.indexOf(st.box) : -1; if (i >= 0) world.boxes.splice(i, 1); } SURV.stations = []; SURV.eq = {}; for (const m of SURV.markers) m.style.display = 'none'; SURV.support = []; SURV.tgt = null; if (SURV.mk) SURV.mk.visible = false;
   ng.on = false; ng.cook = -1; ng.throwT = 0; ng.pending = null; if (settings.pendingLO !== undefined && settings.pendingLO !== null) { applyCustom(settings.pendingLO); settings.pendingLO = null; }
   for (const e of enemies) { world.group.remove(e.group); if (e.laser) world.group.remove(e.laser); }
@@ -9055,6 +9057,15 @@ function droneTick(dt) { if (!player.alive || game.state !== 'play') return dron
 const _drTick = predTick; predTick = function (dt) { if (DR.on) return droneTick(dt); return _drTick(dt); };
 const _drSteer = predSteer; predSteer = function (dx, dy) { if (!DR.on) return _drSteer(dx, dy); DR.yaw -= dx; DR.pitch = clamp(DR.pitch - dy, -1.4, 0.6); };
 function droneReset() { droneEnd(); }
+// ---- THERMAL SCOPE: scoped in, the world drops to dark grey and every body glows white-hot (bots, teammates, online players)
+const TH_S = { on: false, mats: new Map(), t: 0 };
+function thermalBodies(cb) { for (const list of [enemies, remoteList]) for (const e of list) if (!e.dead && e.group) cb(e.group); }
+function thermalGlow(on) { if (on) thermalBodies(g => g.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m.emissive || TH_S.mats.has(m)) continue; TH_S.mats.set(m, [m.emissive.getHex(), m.emissiveIntensity, m.emissiveMap]); m.emissive.setHex(0xffffff); m.emissiveIntensity = 6; if (m.color) { TH_S.mats.get(m).push(m.color.getHex()); m.color.setHex(0xffffff); } m.emissiveMap = null; m.needsUpdate = true; } }));
+  else { for (const [m, [hx, it, map, col]] of TH_S.mats) { if (col !== undefined) m.color.setHex(col); m.emissive.setHex(hx); m.emissiveIntensity = it; m.emissiveMap = map; m.needsUpdate = true; } TH_S.mats.clear(); } }
+function thermalTick(dt) { const w = WEAPONS[wst.cur], want = !!w && w.scopeStyle === 'thermal' && wst.ads > 0.92 && player.alive && game.state === 'play' && !PRED.on;
+  if (want !== TH_S.on) { TH_S.on = want; renderer.domElement.style.filter = want ? 'grayscale(1) brightness(0.85) contrast(1.35)' : ''; thermalGlow(want); $('scope').classList.toggle('thermal', want); }
+  else if (want) { TH_S.t -= dt; if (TH_S.t <= 0) { TH_S.t = 0.5; thermalGlow(true); } } /* pick up anyone who spawned since */ }
+function thermalReset() { if (TH_S.on) { TH_S.on = false; renderer.domElement.style.filter = ''; thermalGlow(false); } }
 // ============================================================ FLOW
 function showScreen(id) { for (const s of ['menu', 'pause', 'over', 'armory', 'mp', 'mpover']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === null || id === 'pause'); if (id) setTimeout(syncSpins, 0); }
 function survivalStart() { // MW3-style: pistol + knife, one frag, $500 — everything else is bought on the map
@@ -10455,7 +10466,7 @@ function frameStep(now) {
     enemies = enemies.filter(e => e.update(dt)); potgRecord(dt);
     barrels.forEach(b => b.update(dt));
     pickups = pickups.filter(p => p.update(dt, game.time));
-    updateGrenades(dt); try { decoyTick(dt); } catch (e) {} try { if (!(MP.active && MP.mode === 'surv')) lsTick(dt); } catch (e) {} updateRockets(dt); updateClouds(dt);
+    updateGrenades(dt); try { decoyTick(dt); } catch (e) {} try { if (!(MP.active && MP.mode === 'surv')) lsTick(dt); } catch (e) {} try { thermalTick(dt); } catch (e) {} updateRockets(dt); updateClouds(dt);
     updateCamera(dt); const third = updateAvatar(dt); killcamTick(dt);
     if (game.state === 'dying') {
       game.dieT -= dt;
