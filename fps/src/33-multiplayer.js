@@ -353,8 +353,8 @@ function makeNameTag(name, color, clan) { if (clan) name = '[' + clan + '] ' + n
   g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(name, 128, 32);
   g.fillStyle = '#' + new THREE.Color(color).getHexString(); g.fillText(name, 128, 32);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
-  sp.scale.set(1.6, 0.4, 1); sp.position.y = 2.25; return sp;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, sizeAttenuation: false }));
+  sp.scale.set(0.2, 0.05, 1); sp.position.y = 2.25; sp.userData.nameTag = true; return sp; /* #189 a fixed size on screen like CoD: a teammate at your shoulder no longer fills the screen with their name */
 }
 class Remote {
   constructor(id, info) {
