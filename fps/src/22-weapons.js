@@ -120,6 +120,15 @@ const GMAT = {
   lens: new THREE.MeshBasicMaterial({ color: 0x4f9adf, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
   dot: new THREE.MeshBasicMaterial({ color: 0xff2a2a }), trit: new THREE.MeshBasicMaterial({ color: 0x9cff6a }), red: new THREE.MeshBasicMaterial({ color: 0xff4020 }),
 };
+/* #192 optic glass and finishes */
+const OPT = { clear: new THREE.MeshBasicMaterial({ color: 0x9fc8e0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }),
+  amber: new THREE.MeshBasicMaterial({ color: 0xd8a050, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }),
+  coat: new THREE.MeshStandardMaterial({ color: 0x0c1a24, metalness: 0.95, roughness: 0.06, transparent: true, opacity: 0.92, emissive: 0x081a30, emissiveIntensity: 0.6 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x06090c, metalness: 0.8, roughness: 0.1 }), germ: new THREE.MeshStandardMaterial({ color: 0x24202a, metalness: 1, roughness: 0.04, emissive: 0x1a0c22, emissiveIntensity: 0.5 }),
+  fibre: new THREE.MeshBasicMaterial({ color: 0xff3a1a }), cera: GM(0x2a2b2a, 0.0, 0.78) };
+const KNURL = {}; function knurlGeo(r, h) { const k = r.toFixed(4) + h.toFixed(4); if (KNURL[k]) return KNURL[k]; const n = Math.max(24, Math.round(r * 2600)), geo = new THREE.CylinderGeometry(r, r, h, n, 1);
+  const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), d = Math.hypot(x, z); if (d < r * 0.99) continue; const a = Math.atan2(z, x), j = Math.round((a + Math.PI) / (2 * Math.PI) * n); if (j % 2) { P.setX(i, x * 0.92); P.setZ(i, z * 0.92); } }
+  geo.computeVertexNormals(); return (KNURL[k] = geo); }
 /* Edge wear: where the surface normal turns quickly on screen (the softened edges of every machined/moulded part) the finish is rubbed
    through to bare, polished metal (or lighter, scuffed polymer). Screen-space curvature from fwidth(vNormal), so it needs no extra maps. */
 function gunWear(m, col, amt, metal) { m.onBeforeCompile = sh => { sh.uniforms.wCol = { value: new THREE.Color(col) }; sh.uniforms.wAmt = { value: amt };
@@ -338,28 +347,78 @@ function buildGun(id, att = {}, withHands = true) {
   };
   const rail = (x0, x1, y, w = 0.021) => { X(x0, x1, y - 0.006, y, w, M.black); for (let x = x0 + 0.003; x < x1 - 0.004; x += 0.011) X(x, x + 0.005, y, y + 0.0035, w, M.black); return y + 0.0035; };
   const optic = (...a) => { if (SFGUN[id] && SF_OWN_OPTIC[id]) return opticRaw(...a); /* the model's own scope is used instead */ keepD++; optD++; try { return opticRaw(...a); } finally { keepD--; optD--; } };
+  /* #192 optics rebuilt as machined parts: lathe-turned tubes and bells, chamfered forged housings, knurled caps, cross-bolt mounts, coated glass */
+  const LZ = (pts, mat, y, s = 0, seg = 32) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, x]) => new THREE.Vector2(r, x)), seg), mat); m.rotation.x = -Math.PI / 2; m.position.set(s, y, 0); return add(m); };
+  const KN = (r, h, mat, x, y, s, axis) => { const m = new THREE.Mesh(knurlGeo(r, h), mat); if (axis === 'x') m.rotation.z = Math.PI / 2; else if (axis === 'z') m.rotation.x = Math.PI / 2; m.position.set(s, y, -x); return add(m); };
+  const CY = (r, h, mat, x, y, s, axis, seg = 18) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat); if (axis === 'x') m.rotation.z = Math.PI / 2; else if (axis === 'z') m.rotation.x = Math.PI / 2; m.position.set(s, y, -x); return add(m); };
+  const RR = (w, h, r, cy = 0, n = 4) => { const p = [], q = [[w / 2 - r, cy + h / 2 - r, 0], [-w / 2 + r, cy + h / 2 - r, 1], [-w / 2 + r, cy - h / 2 + r, 2], [w / 2 - r, cy - h / 2 + r, 3]]; for (const [x, y, k] of q) for (let i = 0; i <= n; i++) { const a = (k + i / n) * Math.PI / 2; p.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return p; };
+  const prismH = (sec, hole, x0, x1, mat, y = 0) => { const sh = new THREE.Shape(); sh.moveTo(sec[0][0], sec[0][1] + y); for (let i = 1; i < sec.length; i++) sh.lineTo(sec[i][0], sec[i][1] + y); sh.closePath();
+    if (hole) { const h = new THREE.Path(); h.moveTo(hole[0][0], hole[0][1] + y); for (let i = 1; i < hole.length; i++) h.lineTo(hole[i][0], hole[i][1] + y); h.closePath(); sh.holes.push(h); }
+    const bev = 0.0009, geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, x1 - x0 - bev * 2), bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 2, curveSegments: 6 }); geo.translate(0, 0, -x1 + bev); return add(new THREE.Mesh(geo, mat)); };
+  const glass = (r, x, y, mat = OPT.clear) => { const l = add(new THREE.Mesh(new THREE.CircleGeometry(r, 28), mat)); l.position.set(0, y, -x); return l; };
+  /* a picatinny clamp: chamfered base on the rail, cross-bolt through it, nut on the far side */
+  const clamp = (x0, x1, y0, y1, w) => { prism([[-w / 2, y0], [w / 2, y0], [w / 2, y1 - 0.003], [w / 2 - 0.003, y1], [-w / 2 + 0.003, y1], [-w / 2, y1 - 0.003]], x0, x1, M.black);
+    for (const sd of [-1, 1]) prism([[sd * w / 2, y0 - 0.004], [sd * (w / 2 - 0.0035), y0 - 0.0075], [sd * (w / 2 - 0.0035), y0], [sd * w / 2, y0]], x0, x1, M.black);
+    const bx = (x0 + x1) / 2; CY(0.0028, w + 0.006, M.steel, bx, y0 + 0.004, 0, 'x', 10); CY(0.0045, 0.004, M.black, bx, y0 + 0.004, w / 2 + 0.002, 'x', 6); };
   const opticRaw = (kind, cx, ry) => { // returns sight line height
-    if (kind === 'reddot') { X(cx - 0.025, cx + 0.025, ry, ry + 0.016, 0.024, M.black); Cz(0.02, cx - 0.03, cx + 0.03, ry + 0.04, M.black, 18, undefined, g, 0, true);
-      const l = add(new THREE.Mesh(new THREE.CircleGeometry(0.019, 16), M.lens)); l.position.set(0, ry + 0.04, -(cx + 0.028)); X(cx + 0.024, cx + 0.025, ry + 0.03945, ry + 0.04055, 0.0011, M.dot); return ry + 0.04; } /* a small, crisp dot */
-    if (kind === 'holo') { X(cx - 0.04, cx + 0.04, ry, ry + 0.014, 0.04, M.black); for (const sd of [-1, 1]) X(cx - 0.005, cx + 0.04, ry + 0.014, ry + 0.06, 0.004, M.black, sd * 0.019); X(cx - 0.005, cx + 0.04, ry + 0.056, ry + 0.062, 0.042, M.black);
-      const l = add(new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.04), M.lens)); l.position.set(0, ry + 0.035, -(cx + 0.03));
-      const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.0052, 0.00038, 4, 28), M.dot)); ring.position.set(0, ry + 0.036, -(cx + 0.029)); X(cx + 0.029, cx + 0.03, ry + 0.03575, ry + 0.03625, 0.0005, M.dot); return ry + 0.036; }
-    if (kind === 'acog' || kind === 'scope') { const big = kind === 'scope', y = ry + (big ? 0.042 : 0.036);
-      for (const x of [cx - 0.04, cx + 0.04]) X(x - 0.007, x + 0.007, ry, y, big ? 0.03 : 0.024, M.black);
-      Cz(big ? 0.016 : 0.015, cx - 0.06, cx + 0.07, y, M.black); Cz(big ? 0.016 : 0.015, cx + 0.07, cx + (big ? 0.13 : 0.1), y, M.black, 16, big ? 0.027 : 0.021);
-      Cz(big ? 0.022 : 0.019, cx - (big ? 0.12 : 0.095), cx - 0.06, y, M.black, 16, big ? 0.016 : 0.015);
-      const tur = add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.022, 12), M.black)); tur.position.set(0, y + 0.024, -cx);
-      if (big) { const t2 = add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.022, 12), M.black)); t2.rotation.z = Math.PI / 2; t2.position.set(0.024, y, -cx); }
-      else X(cx - 0.03, cx + 0.05, y + 0.014, y + 0.018, 0.004, M.red);
-      const l = add(new THREE.Mesh(new THREE.CircleGeometry(big ? 0.025 : 0.019, 16), M.lens)); l.position.set(0, y, -(cx + (big ? 0.131 : 0.101)));
-      if (!big) { const e = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipLensMat())); e.position.set(0, y, -(cx - 0.0962)); e.renderOrder = 2; const rt = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipReticleMat())); rt.position.set(0, y, -(cx - 0.0966)); rt.renderOrder = 3; parts.pip = [e, rt]; parts.pipEye = cx - 0.0962; e.visible = rt.visible = false; } /* the eyepiece: live magnified picture-in-picture */
+    if (kind === 'reddot') { const y = ry + 0.04; /* micro dot: forged housing, hooded tube, elevation / windage / brightness caps on a cantilever-free low mount */
+      clamp(cx - 0.024, cx + 0.02, ry, ry + 0.011, 0.025);
+      prism([[-0.0105, ry + 0.011], [0.0105, ry + 0.011], [0.0125, y - 0.012], [-0.0125, y - 0.012]], cx - 0.022, cx + 0.018, M.black); /* riser web */
+      LZ([[0.0146, -0.024], [0.0168, -0.024], [0.0178, -0.021], [0.0178, 0.018], [0.0186, 0.021], [0.0192, 0.029], [0.0168, 0.03], [0.0158, 0.027], [0.0146, 0.026], [0.0146, -0.024]].map(([r, x]) => [r, x + cx]), M.black, y);
+      prism([[-0.0105, y - 0.004], [0.0105, y - 0.004], [0.0105, y + 0.0215], [-0.0105, y + 0.0215]], cx - 0.012, cx + 0.008, M.black); /* turret housing block */
+      KN(0.0072, 0.0065, M.black, cx - 0.002, y + 0.025, 0); KN(0.0072, 0.0065, M.black, cx - 0.002, y, 0.0215, 'x'); KN(0.0092, 0.009, M.black, cx - 0.002, y, -0.022, 'x');
+      CY(0.0022, 0.001, M.steel, cx - 0.002, y + 0.0285, 0, null, 10); /* coin slot */
+      glass(0.0152, cx + 0.0268, y, OPT.amber); glass(0.0146, cx - 0.0235, y, OPT.clear);
+      X(cx + 0.024, cx + 0.025, y - 0.00055, y + 0.00055, 0.0011, M.dot); return y; } /* a small, crisp dot */
+    if (kind === 'holo') { const y = ry + 0.036; /* holographic: battery-deck body, transverse battery tube up front, a square hood with a slanted window, rear buttons */
+      clamp(cx - 0.045, cx + 0.04, ry, ry + 0.008, 0.03);
+      prism(RR(0.04, 0.012, 0.003, ry + 0.014), cx - 0.048, cx + 0.042, M.black);
+      CY(0.0095, 0.046, M.black, cx + 0.036, ry + 0.022, 0, 'x', 20); CY(0.0098, 0.004, M.poly, cx + 0.036, ry + 0.022, 0.024, 'x', 20);
+      prismH(RR(0.044, 0.05, 0.006, y + 0.002), RR(0.034, 0.038, 0.003, y + 0.001), cx - 0.03, cx + 0.028, M.black);
+      prism([[-0.022, y + 0.026], [0.022, y + 0.026], [0.02, y + 0.03], [-0.02, y + 0.03]], cx - 0.026, cx + 0.022, M.black); /* hood crown */
+      for (const sd of [-1, 1]) X(cx - 0.051, cx - 0.048, ry + 0.012, ry + 0.017, 0.007, M.poly, sd * 0.009); /* buttons */
+      X(cx - 0.02, cx + 0.01, ry + 0.005, ry + 0.011, 0.004, M.steel, -0.019); /* QD lever */
+      const l = add(new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.038), OPT.clear)); l.position.set(0, y + 0.001, -(cx + 0.024)); l.rotation.x = -0.12;
+      const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.0052, 0.00038, 4, 28), M.dot)); ring.position.set(0, y, -(cx + 0.023)); X(cx + 0.023, cx + 0.024, y - 0.00025, y + 0.00025, 0.0005, M.dot); return y; }
+    if (kind === 'acog') { const y = ry + 0.036; /* 3x prism: forged housing with flats, ocular and objective bells, fibre optic on top, flat-top mount with thumb nuts */
+      clamp(cx - 0.04, cx + 0.035, ry, ry + 0.01, 0.028);
+      prism([[-0.012, ry + 0.01], [0.012, ry + 0.01], [0.0135, y - 0.012], [-0.0135, y - 0.012]], cx - 0.04, cx + 0.035, M.black);
+      for (const sd of [-1, 1]) { CY(0.006, 0.006, M.black, cx - 0.022 + (sd + 1) * 0.022, ry + 0.005, -0.017, 'x', 8); }
+      prism(oct(0.0168, 0.0175, 0.006), cx - 0.05, cx + 0.04, M.black, g, y); /* housing */
+      LZ([[0.0168, -0.096], [0.0192, -0.095], [0.0196, -0.088], [0.0185, -0.07], [0.0148, -0.06], [0.0148, -0.045], [0, -0.045]].map(([r, x]) => [r, x + cx]), M.black, y); /* ocular bell */
+      LZ([[0, 0.03], [0.0148, 0.03], [0.0148, 0.045], [0.0198, 0.07], [0.0205, 0.097], [0.0195, 0.101], [0.0172, 0.101], [0.0172, 0.096]].map(([r, x]) => [r, x + cx]), M.black, y); /* objective bell */
+      KN(0.0068, 0.006, M.black, cx - 0.005, y + 0.02, 0); KN(0.0068, 0.006, M.black, cx - 0.005, y, 0.0198, 'x');
+      CY(0.0027, 0.075, M.black, cx + 0.005, y + 0.0195, 0, 'z', 10); CY(0.0022, 0.07, OPT.fibre, cx + 0.005, y + 0.0205, 0, 'z', 10); /* fibre optic */
+      glass(0.0172, cx + 0.098, y, OPT.coat);
+      const e = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipLensMat())); e.position.set(0, y, -(cx - 0.0962)); e.renderOrder = 2; const rt = add(new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), pipReticleMat())); rt.position.set(0, y, -(cx - 0.0966)); rt.renderOrder = 3; parts.pip = [e, rt]; parts.pipEye = cx - 0.0962; e.visible = rt.visible = false; /* the eyepiece: live magnified picture-in-picture */
       return y; }
+    if (kind === 'scope' || kind === 'thermal') { const y = ry + 0.042;
+      for (const rx of [cx - 0.04, cx + 0.045]) { clamp(rx - 0.008, rx + 0.008, ry, ry + 0.01, 0.026); prism([[-0.008, ry + 0.01], [0.008, ry + 0.01], [0.012, y - 0.012], [-0.012, y - 0.012]], rx - 0.007, rx + 0.007, M.black);
+        LZ([[0.0162, -0.007], [0.0205, -0.007], [0.021, -0.005], [0.021, 0.005], [0.0205, 0.007], [0.0162, 0.007]].map(([r, x]) => [r, x + rx]), M.black, y); for (const sd of [-1, 1]) CY(0.0022, 0.004, M.steel, rx + sd * 0.004, y + 0.0205, 0, null, 6); }
+      if (kind === 'thermal') { /* thermal: a squared electronics housing, a big germanium objective and a rubber eyecup */
+        prism(RR(0.04, 0.04, 0.006, y), cx - 0.07, cx + 0.06, M.black); LZ([[0, 0.06], [0.019, 0.06], [0.024, 0.075], [0.0255, 0.11], [0.023, 0.112], [0.02, 0.112], [0.02, 0.106]].map(([r, x]) => [r, x + cx]), M.black, y);
+        LZ([[0.016, -0.115], [0.019, -0.115], [0.0185, -0.09], [0.015, -0.07], [0, -0.07]].map(([r, x]) => [r, x + cx]), M.poly, y);
+        for (const i of [0, 1, 2]) X(cx - 0.05 + i * 0.016, cx - 0.04 + i * 0.016, y + 0.02, y + 0.023, 0.01, M.poly); KN(0.008, 0.01, M.black, cx - 0.02, y, -0.024, 'x'); CY(0.0035, 0.002, OPT.fibre, cx - 0.06, y + 0.0205, 0.012, null, 10);
+        glass(0.02, cx + 0.108, y, OPT.germ); return y; }
+      /* rifle scope: ocular with diopter ring, power ring, 30 mm tube, saddle and three turrets, objective bell and sunshade */
+      LZ([[0, -0.118], [0.0185, -0.118], [0.0215, -0.116], [0.0218, -0.1], [0.0205, -0.095], [0.0185, -0.09], [0.0172, -0.08], [0.0172, -0.062], [0.016, -0.058], [0.016, 0.065], [0.0185, 0.07], [0.0262, 0.098], [0.0268, 0.104], [0.0262, 0.106], [0.0262, 0.13], [0.0268, 0.132], [0.0244, 0.132], [0.0236, 0.122]].map(([r, x]) => [r, x + cx]), M.black, y);
+      KN(0.0222, 0.012, M.black, cx - 0.108, y, 0, 'z'); KN(0.0178, 0.014, M.black, cx - 0.072, y, 0, 'z'); X(cx - 0.072, cx - 0.064, y + 0.017, y + 0.021, 0.004, M.black); /* diopter, power ring + throw lever */
+      prism(RR(0.036, 0.036, 0.009, y), cx - 0.02, cx + 0.02, M.black); /* turret saddle */
+      KN(0.0115, 0.018, M.black, cx, y + 0.026, 0); CY(0.0118, 0.002, M.steel, cx, y + 0.0355, 0, null, 24); KN(0.0105, 0.015, M.black, cx, y, 0.0255, 'x'); KN(0.0125, 0.012, M.black, cx, y, -0.025, 'x');
+      glass(0.0236, cx + 0.123, y, OPT.coat); glass(0.0185, cx - 0.117, y, OPT.dark); return y; }
     return 0;
   };
   const muzzle = (kind, ...a) => { if (kind) keepD++; try { return muzzleRaw(kind, ...a); } finally { if (kind) keepD--; } };
   const muzzleRaw = (kind, mx, my, r, def) => {
-    if (kind === 'supp') { Cz(r * 2.4, mx, mx + 0.17, my, M.black, 18); Cz(r * 0.7, mx + 0.17, mx + 0.1705, my, M.steel, 10); return mx + 0.17; }
-    if (kind === 'comp') { Cz(r * 1.6, mx, mx + 0.055, my, M.steel, 6); for (const sd of [-1, 1]) X(mx + 0.015, mx + 0.03, my - 0.004, my + 0.004, 0.002, M.black, sd * r * 1.55); X(mx + 0.02, mx + 0.04, my + r * 1.4, my + r * 1.62, 0.006, M.black); return mx + 0.055; }
+    if (kind === 'supp') { const R = r * 2.4, L = 0.17; /* a can: mount collar on the muzzle, knurled grip band, cerakoted body, chamfered end cap with a bore */
+      LZ([[r * 0.9, 0], [R * 0.82, 0], [R * 0.86, 0.006], [R * 0.86, 0.028], [R, 0.034], [R, L - 0.01], [R * 0.93, L], [r * 1.15, L], [r * 1.05, L - 0.004], [r * 0.9, L - 0.006]].map(([q, x]) => [q, x + mx]), OPT.cera, my, 0, 28);
+      KN(R * 0.87, 0.016, M.black, mx + 0.016, my, 0, 'z'); for (const k of [0.06, 0.1]) LZ([[R + 0.0004, k - 0.0015], [R + 0.0006, k], [R + 0.0004, k + 0.0015]].map(([q, x]) => [q, x + mx]), M.black, my, 0, 28);
+      return mx + L; }
+    if (kind === 'comp') { const R = r * 1.6, L = 0.055; /* muzzle brake: square-ish body with three side ports each way and a top port pair */
+      const sec = RR(R * 2, R * 2, R * 0.45, 0), holes = []; prism(sec, mx, mx + L, M.steel, g, my);
+      for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) X(mx + 0.008 + i * 0.015, mx + 0.016 + i * 0.015, my - R * 0.6, my + R * 0.6, 0.0015, M.black, sd * (R + 0.0002));
+      for (let i = 0; i < 2; i++) X(mx + 0.012 + i * 0.02, mx + 0.019 + i * 0.02, my + R + 0.0002, my + R + 0.0008, R * 0.9, M.black);
+      LZ([[r * 0.85, L], [r * 1.2, L], [r * 1.2, L + 0.0005]].map(([q, x]) => [q, x + mx]), M.black, my, 0, 20); return mx + L; }
     if (def) def(); return mx + (def ? 0.05 : 0);
   };
   const extMag = (grp, topY) => { if (att.mag === 'ext') { grp.scale.y = 1.42; grp.position.y = topY - topY * 1.42; } };
