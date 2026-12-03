@@ -20,7 +20,7 @@ function droneEnd(msg) { if (!DR.on) return; DR.on = false; PRED.on = false; if 
 function droneTick(dt) { if (!player.alive || game.state !== 'play') return droneEnd(); DR.t += dt; if (DR.t > DR.life) return droneEnd('DRONE BATTERY FLAT');
   const f = new V3(-Math.sin(DR.yaw), 0, -Math.cos(DR.yaw)), r = new V3(Math.cos(DR.yaw), 0, -Math.sin(DR.yaw)), mv = new V3();
   if (keys.KeyW) mv.add(f); if (keys.KeyS) mv.sub(f); if (keys.KeyD) mv.add(r); if (keys.KeyA) mv.sub(r); if (gp.on && gp.lx !== undefined) { mv.addScaledVector(r, gp.lx || 0); mv.addScaledVector(f, -(gp.ly || 0)); }
-  if (keys.Space) mv.y += 1; if (keys.ControlLeft || keys.KeyC || keys.ShiftLeft) mv.y -= 1;
+  if (keys.Space || (gp.on && gp.up)) mv.y += 1; if (keys.ControlLeft || keys.KeyC || keys.ShiftLeft || (gp.on && gp.dn)) mv.y -= 1;
   if (mv.lengthSq() > 0) { mv.normalize(); const step = 9 * dt, h = raycast(DR.pos, mv, step + 0.5, false); if (h.t > step + 0.4) DR.pos.addScaledVector(mv, step); }
   const gy = TH(DR.pos.x, DR.pos.z); DR.pos.y = clamp(DR.pos.y, gy + 0.8, gy + 28); const [x0, z0, x1, z1] = world.L.bounds; DR.pos.x = clamp(DR.pos.x, x0, x1); DR.pos.z = clamp(DR.pos.z, z0, z1);
   DR.g.position.copy(DR.pos); DR.g.rotation.y = DR.yaw + Math.PI; for (const q of DR.g.userData.rot) q.rotation.y += dt * 60;
@@ -39,7 +39,7 @@ function droneTick(dt) { if (!player.alive || game.state !== 'play') return dron
         if (DR.hp <= 0) { try { spawnBoom(DR.pos.clone(), 1.2); feedLine(e.name || 'Enemy', null, e.W.short || e.W.name, false, 'Recon Drone', null, true); } catch (er) {} return droneEnd('DRONE SHOT DOWN'); } } break; } }
   const ov = $('predov'); if (!ov) return; ov.querySelector('.pbar u').style.width = (100 * (1 - DR.t / DR.life)).toFixed(1) + '%';
   setHTML(ov.querySelector('.ptop span'), `ALT ${Math.round(DR.pos.y - gy)} m · HULL ${'■'.repeat(Math.max(0, DR.hp))}${'□'.repeat(3 - Math.max(0, DR.hp))}`);
-  setHTML(ov.querySelector('.phelp'), gp.on ? '<kbd>STICKS</kbd> fly · <kbd>LB</kbd> land' : '<kbd>WASD</kbd> fly · <kbd>SPACE</kbd>/<kbd>C</kbd> up/down · <kbd>T</kbd> land');
+  setHTML(ov.querySelector('.phelp'), gp.on ? '<kbd>STICKS</kbd> fly · <kbd>A</kbd>/<kbd>B</kbd> up/down · <kbd>LB</kbd> land' : '<kbd>WASD</kbd> fly · <kbd>SPACE</kbd>/<kbd>C</kbd> up/down · <kbd>T</kbd> land');
   const bx = ov.querySelector('.pbox'); if (bx._h !== html) { bx._h = html; bx.innerHTML = html; } }
 const _drTick = predTick; predTick = function (dt) { if (DR.on) return droneTick(dt); return _drTick(dt); };
 const _drSteer = predSteer; predSteer = function (dx, dy) { if (!DR.on) return _drSteer(dx, dy); DR.yaw -= dx; DR.pitch = clamp(DR.pitch - dy, -1.4, 0.6); };

@@ -42,8 +42,8 @@ function wheelTick(dt) {
   DR.g.userData.tur.visible = false; /* you are the turret camera: don't render your own turret block in front of the lens */ camera.position.copy(DR.pos).add(new V3(0, 0.82, 0)).addScaledVector(f, 0.12); camera.lookAt(camera.position.clone().add(d)); camera.fov = 70; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); sky.position.copy(camera.position);
   /* guns */
   WH.cd -= dt; WH.heat = Math.max(0, WH.heat - dt * (WH.over ? 0.45 : 0.3)); if (WH.over && WH.heat <= 0.35) WH.over = false;
-  if (mouseL && !WH.over && WH.cd <= 0) { WH.cd = 0.1; WH.heat += 0.045; whShoot(); if (WH.heat >= 1) { WH.over = true; sfx.play('empty'); } }
-  const rr = !!mouseR; if (rr && !WH.prevR) whRocket(); WH.prevR = rr;
+  if ((mouseL || (gp.on && gp.fire)) && !WH.over && WH.cd <= 0) { WH.cd = 0.1; WH.heat += 0.045; whShoot(); if (WH.heat >= 1) { WH.over = true; sfx.play('empty'); } }
+  const rr = !!mouseR || !!(gp.on && gp.alt); if (rr && !WH.prevR) whRocket(); WH.prevR = rr;
   /* enemy bots shoot it */
   DR.aaT -= dt; if (DR.aaT <= 0 && !MP.active) { DR.aaT = 0.6; for (const e of enemies) { if (e.dead || isAlly(PLAYER_T, e) || !e.W || e.W.melee || e.W.shield) continue; if (e.pos.distanceTo(DR.pos) > 40 || Math.random() > 0.4 || !los(e.pos.x, e.pos.y + 1.45, e.pos.z, DR.pos.x, DR.pos.y + 0.5, DR.pos.z)) continue;
       try { spawnTracer(new V3(e.pos.x, e.pos.y + 1.45, e.pos.z), DR.pos.clone().add(new V3(rand(-0.3, 0.3), 0.4, rand(-0.3, 0.3))), 0xffd27a, 700, 0.014); sfx.gun(e.W.snd, spatial(e.pos)); } catch (er) {}

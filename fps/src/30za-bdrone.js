@@ -14,7 +14,7 @@ function bdroneBoom(why) { const p = DR.pos.clone(); DR.bomb = false; const ov =
 { const _dt = droneTick; droneTick = function (dt) { if (!DR.bomb) return _dt(dt);
     if (!player.alive || game.state !== 'play') { DR.bomb = false; const ov = $('predov'); if (ov) ov.classList.remove('bomb'); return droneEnd(); }
     if (DR.t + dt > DR.life) return bdroneBoom('BOMB DRONE · BATTERY FLAT');
-    if (mouseL) { mouseL = false; return bdroneBoom(); }
+    if (mouseL || (gp.on && gp.fire)) { mouseL = false; return bdroneBoom(); }
     for (const list of [enemies, remoteList]) for (const e of list) if (!e.dead && !isAlly(PLAYER_T, e) && Math.hypot(e.pos.x - DR.pos.x, e.pos.y + 1 - DR.pos.y, e.pos.z - DR.pos.z) < 1.3) return bdroneBoom();
     const led = DR.g.getObjectByName('led'); if (led) led.visible = (game.time * 4 | 0) % 2 === 0;
     const r = _dt(dt); if (!DR.on) { DR.bomb = false; const ov = $('predov'); if (ov) ov.classList.remove('bomb'); } /* shot down */
