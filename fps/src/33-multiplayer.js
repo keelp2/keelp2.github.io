@@ -230,6 +230,7 @@ function handleGame(d) {
     case 'heli': heliGhost(d.id, d); break;
     case 'auav': if (d.by !== MP.myId && MP.mode === 'tdm' && d.team === mpTeamOf(PLAYER_T)) { game.auavT = 30; showHint('FRIENDLY ADVANCED UAV ONLINE', '#7ac4ff'); } break;
     case 'emp': if (d.by !== MP.myId && (MP.mode !== 'tdm' || d.team !== mpTeamOf(PLAYER_T))) empHit((MP.players[d.by] || {}).name); break;
+    case 'clus': if (game.state === 'play' && typeof d.id === 'string') clusterStrike(new V3(clamp(num(d.x), -500, 500), 0, clamp(num(d.z), -500, 500)), d.id); break;
     case 'jam': if (d.team !== mpTeamOf(PLAYER_T) || MP.mode !== 'tdm') { game.jamT = 30; showHint('ENEMY COUNTER-UAV · RADAR JAMMED', '#ff6b5a'); } break;
     case 'nuke': if (MP.mode !== 'surv') nukeLaunch(d.id); break;
     case 'ping': pingOnMsg(d); break;

@@ -32,3 +32,20 @@ function wpMarks() { let ov = $('wpmk'); if (!ov) { ov = document.createElement(
 function wpEnd() { WP.on = false; const ov = $('wpmk'); if (ov) { ov.innerHTML = ''; ov._h = ''; } }
 function wpReset() { wpEnd(); }
 const _wpPips = decoyPips; decoyPips = function (cb) { _wpPips(cb); if (WP.on) for (const e of enemies) if (!e.dead && !isAlly(PLAYER_T, e) && wpIn(e.pos)) cb(e.pos.x, e.pos.z); };
+/* ---- CLUSTER STRIKE (7-kill streak, MW-style): mark a spot on the tablet; five cluster mortar rounds whistle in over 3 s in a tight
+   pattern, each bursting into a ring of bomblets */
+KS_DEFS.cluster = { n: 7, name: 'CLUSTER STRIKE', desc: 'Mark a spot on your tablet: five cluster mortar rounds saturate it over 3 s' };
+KS_ORDER.splice(KS_ORDER.indexOf('air3'), 0, 'cluster');
+KS_ICON.cluster = '<svg viewBox="0 0 24 24"><g fill="currentColor"><path d="M11 2h2l1 6h-4z"/><circle cx="12" cy="15" r="3"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/><circle cx="9" cy="21" r="1.6"/><circle cx="15" cy="21" r="1.6"/></g></svg>';
+KS_FEED.cluster = 'CLUSTER STRIKE';
+const _clConfirm = tabletConfirm; tabletConfirm = function () { const T = SURV.tgt; if (T && T.id === 'cluster' && T.t >= 0.25) { SURV.support.shift(); supportCancel(); clusterStrike(new V3(T.x, 0, T.z), MP.active ? MP.myId : 'player'); sfx.play('pickup'); return; } return _clConfirm(); };
+function clusterStrike(at, owner) { showHint('CLUSTER STRIKE INBOUND', '#ff6b5a'); const shells = []; for (let i = 0; i < 5; i++) { const a = rand(0, 6.283), r = i === 0 ? 0 : rand(2.5, 6.5); shells.push({ x: at.x + Math.cos(a) * r, z: at.z + Math.sin(a) * r, t: 1.6 + i * 0.6 + rand(-0.1, 0.1), wh: false, done: false }); }
+  if (MP.active && owner === MP.myId) netSend({ t: 'clus', x: Math.round(at.x * 10) / 10, z: Math.round(at.z * 10) / 10, by: MP.myId });
+  let t = 0; const W0 = world; KSFX.push(function clusterTick(dt) { if (world !== W0 || game.state === 'menu' || game.state === 'mpover') return false; t += dt; let left = 0;
+    for (const s of shells) { if (s.done) continue; left++; const y = TH(s.x, s.z);
+      if (!s.wh && t > s.t - 0.9) { s.wh = true; const sp = spatial(new V3(s.x, y + 2, s.z)); sfx.play('whiz', Object.assign({ vol: 1 }, sp)); }
+      if (t > s.t - 0.25 && !s.tr) { s.tr = true; try { spawnTracer(new V3(s.x + 3, y + 40, s.z + 1), new V3(s.x, y + 0.2, s.z), 0xffe0a0, 250, 0.05); } catch (e) {} }
+      if (t >= s.t) { s.done = true; const p = new V3(s.x, y + 0.3, s.z); game.ksKind = 'CLUSTER STRIKE'; game.ownSupport = owner === 'player' || owner === MP.myId;
+        try { explosion(p, 5, 150, owner); for (let k = 0; k < 4; k++) { const b = k / 4 * 6.283 + rand(-0.4, 0.4), q = rand(2.2, 3.6), x = s.x + Math.cos(b) * q, z = s.z + Math.sin(b) * q; setTimeout(() => { if (world !== W0 || game.state === 'menu') return; game.ksKind = 'CLUSTER STRIKE'; game.ownSupport = owner === 'player' || owner === MP.myId; try { explosion(new V3(x, TH(x, z) + 0.2, z), 2.8, 70, owner); } finally { game.ksKind = null; game.ownSupport = false; } }, 120 + k * 70); } }
+        finally { game.ksKind = null; game.ownSupport = false; } } }
+    return left > 0; }); }
