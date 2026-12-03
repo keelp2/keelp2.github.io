@@ -246,6 +246,7 @@ const sfx = {
       case 'imp_water': N({ dur: 0.15, type: 'bandpass', f: 1400, f2: 500, q: 1.3, g: 0.4 }); break;
       case 'ric': T({ type: 'sine', f: rand(2400, 3400), f2: rand(900, 1400), dur: rand(0.25, 0.4), g: 0.12, a: 0.005 }); break;
       case 'fallhurt': N({ dur: 0.12, f: 400, f2: 80, g: 0.9 }); N({ dur: 0.05, type: 'bandpass', f: 1600, q: 2, g: 0.6, delay: 0.02 }); T({ type: 'sawtooth', f: 180, f2: 110, dur: 0.28, g: 0.12, delay: 0.05, a: 0.02 }); T({ f: 70, f2: 40, dur: 0.3, g: 0.6 }); break;
+      case 'snap': N({ type: 'highpass', f: 3200, dur: 0.06, g: 0.5 }); T({ type: 'sine', f: 2600, f2: 900, dur: 0.35, g: 0.18 }); T({ type: 'square', f: 1200, dur: 0.05, g: 0.06, d: 0.08 }); break; /* snapshot: a shutter crack and a falling scan tone */
       case 'whistle': T({ type: 'sine', f: 1300, f2: 2300, dur: 0.32, g: 0.22 }); T({ type: 'sine', f: 2300, f2: 1250, dur: 0.55, g: 0.16 }); break; /* prop hunt: a two-tone wolf whistle */
       case 'cd': T({ type: 'square', f: 660, dur: 0.12, g: 0.12 }); T({ type: 'sine', f: 110, f2: 70, dur: 0.25, g: 0.35 }); break;
       case 'go': T({ type: 'square', f: 990, dur: 0.35, g: 0.12 }); T({ type: 'sawtooth', f: 220, dur: 0.6, g: 0.12, a: 0.02 }); T({ type: 'sawtooth', f: 330, dur: 0.6, g: 0.1, a: 0.02 }); N({ dur: 0.5, f: 2000, f2: 200, g: 0.4 }); break;

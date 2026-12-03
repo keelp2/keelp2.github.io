@@ -117,7 +117,7 @@ function currentSpread(w) {
 function fire() {
   if (SURV.tgt || PRED.on || game.nukeEnd || game.fin) return; /* holding the tablet / flying the missile */
   if (player.sprintOutT > 0) return; /* still bringing the gun up from a sprint */
-  if (HB.on || HB.up > 0.3) return; /* the heartbeat sensor is up in your off hand */
+  if (HB.on || HB.up > 0.3 || STIM.t > 0) return; /* the heartbeat sensor / stim is in your off hand */
   if (propOn() && (PH.me !== null || (PH.phase === 'hide' && PH.hide === 1))) { if (propMe() && game.time - (PH.lastC || -9) > 0.5) { PH.lastC = game.time; propClick(); } return; } /* prop hunt: props can't shoot; the click changes your prop */
   const w = WEAPONS[wst.cur], s = inv[wst.cur]; if (w.launcher) return fireRocket(w, s); rumble(w.vkick > 1.5 ? 0.5 : 0.25, w.vkick > 1.5 ? 0.9 : 0.35, w.vkick > 1.5 ? 140 : 70);
   s.mag--; wst.consec++; wst.sinceShot = 0; game.shots++; if (player.protT > game.time) player.protT = 0; // firing ends spawn protection wstat(w.id).shots++;
@@ -290,6 +290,7 @@ function nadeMesh(kind) {
     em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.012, 0.042, 0.01); }
   else if (kind === 'semtex') { add(new THREE.BoxGeometry(0.1, 0.045, 0.065), M.putty); add(new THREE.BoxGeometry(0.102, 0.012, 0.067), M.tape, 0, 0, 0.0); add(new THREE.BoxGeometry(0.012, 0.047, 0.067), M.tape, 0.03, 0, 0);
     add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 10), M.dark, -0.025, 0.03, 0, 0, 0, Math.PI / 2); em = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0x000000, roughness: 0.3 }); add(new THREE.SphereGeometry(0.005, 8, 6), em, -0.05, 0.03, 0); } /* putty brick, tape, detonator, LED */
+  else if (kind === 'snap') { add(new THREE.CylinderGeometry(0.03, 0.03, 0.085, 16), M.dark); add(new THREE.CylinderGeometry(0.031, 0.031, 0.012, 16), M.steel, 0, 0.03, 0); add(new THREE.SphereGeometry(0.024, 14, 10, 0, 6.3, 0, 1.6), new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x2a6a9a, roughness: 0.15 }), 0, 0.042, 0); lever(0.07, 0.03); } /* a squat canister with a glass lens dome */
   else if (kind === 'decoy') { add(new THREE.CylinderGeometry(0.028, 0.028, 0.11, 18), M.dark); for (const y of [-0.03, 0.0, 0.03]) add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.008, 18), M.green, 0, y, 0); add(new THREE.CylinderGeometry(0.0285, 0.0285, 0.016, 18), M.yellow, 0, -0.048, 0);
     add(new THREE.CylinderGeometry(0.013, 0.015, 0.02, 12), M.steel, 0, 0.064, 0); lever(0.1, 0.026); } /* decoy: dark can, vented bands */
   else if (kind === 'smoke') { add(new THREE.CylinderGeometry(0.032, 0.032, 0.115, 18), M.green); add(new THREE.CylinderGeometry(0.0325, 0.0325, 0.018, 18), M.yellow, 0, 0.025, 0); add(new THREE.CylinderGeometry(0.014, 0.016, 0.022, 12), M.steel, 0, 0.068, 0); lever(0.1, 0.032); } /* M18-style can, band, fuze */
@@ -446,6 +447,7 @@ function detonate(g) {
   if (k === 'smoke') { const sp = spatial(p); sfx.play('slide', Object.assign({ vol: 0.9 }, sp)); makeSmoke(p); for (let i = 0; i < 10; i++) setTimeout(() => spawnPuff(new V3(p.x, p.y + 0.15, p.z), new V3(rand(-1.6, 1.6), rand(0.4, 1.4), rand(-1.6, 1.6)), 0.5, 4, rand(4, 6), [0.8, 0.8, 0.8], 0.6, false, 0.15), i * 250); return; } /* billowing out of the can while the screen forms */
   if (k === 'flash') { flashBang(p, g.owner); return; }
   if (k === 'stun') { stunBang(p, g.owner); return; }
+  if (k === 'snap') { snapBang(p, g.owner); return; }
   if (k === 'claymore') { const y = g.yaw || 0; if (!g.trig && g.t > -1 && !g.blown) { /* timed out unfired: it just goes away */ } if (!g.trig) return; p.x += Math.sin(y) * 0.9; p.z += Math.cos(y) * 0.9; p.y += 0.4; explosion(p, 4.2, 190, g.shotBy || g.owner); return; }
   if (k === 'c4') { if (g.dud) { sparks.burst(p.x, p.y, p.z, 14, 3, 1, 0.8, 0.4, 0.25, 0.6); sfx.play('tick', Object.assign({ vol: 0.8 }, spatial(p))); return; } explosion(p, 6.2, 210, g.shotBy || g.owner); return; } /* shot: it breaks apart without going off */
   explosion(p, 6.5 * (g.owner === MP.myId && settings.cls === 'witch' ? 1.2 : 1), 160, g.owner);

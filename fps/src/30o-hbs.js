@@ -15,7 +15,7 @@ function hbsMesh() { if (HB.mesh) return HB.mesh; const g = new THREE.Group(), M
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.14, 10), M(0x5b5a44, 0.95, 0)); cuff.rotation.set(1.25, 0, 0.35); cuff.position.set(-0.02, -0.1, 0.05); g.add(cuff);
   g.visible = false; vmScene.add(g); return HB.mesh = g; }
 function hbsKind() { try { return eqKind('tactical') === 'hbs'; } catch (e) { return false; } }
-function eqUse(kind) { if (kind === 'hbs') return hbsToggle(); return false; }
+function eqUse(kind) { if (kind === 'hbs') return hbsToggle(); if (kind === 'stim') return stimUse(); return false; }
 function hbsToggle() { if (!player.alive) return false; if (HB.bat <= 0) { showHint('HEARTBEAT SENSOR · BATTERY DEAD', '#ff6b5a'); return false; } HB.on = !HB.on; if (HB.on) { wst.reloading = false; HB.pulse = 0.35; } sfx.play('switch'); return true; }
 function hbsScan() { const out = [], fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   for (const e of enemies) { if (e.dead || e.prop !== undefined || (typeof isAlly === 'function' && isAlly(PLAYER_T, e))) continue; const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (d > 30 || d < 0.5) continue; if ((dx * fx + dz * fz) / d < Math.SQRT1_2) continue; out.push({ dx, dz, d }); }
