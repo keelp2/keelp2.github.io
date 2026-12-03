@@ -8662,7 +8662,7 @@ function explosion0(p, radius, dmg, owner) {
   }
   if (player.alive && dp < radius) {
     let f = (1 - dp / radius) * blastExposure(p, player.pos.x, player.pos.y, player.pos.z, player.h || 1.75);
-    if (!isAlly(owner, PLAYER_T) && !game.ownSupport) damagePlayer(dmg * f * (owner instanceof Enemy ? 0.6 : MP.active && owner !== MP.myId ? 1 : 0.45) * (settings.cls === 'heavy' ? 0.6 : 1), p, owner);
+    if (!isAlly(owner, PLAYER_T) && !game.ownSupport) damagePlayer(dmg * f * (owner instanceof Enemy ? (dp < 2.2 || game._martyr ? 1 : 0.6) : MP.active && owner !== MP.myId ? 1 : 0.45) * (settings.cls === 'heavy' ? 0.6 : 1), p, owner);
     const dx = player.pos.x - p.x, dy = player.pos.y + 0.9 - p.y, dz = player.pos.z - p.z, l = Math.hypot(dx, dy, dz) || 1;
     player.vel.x += dx / l * 11 * f; player.vel.y += Math.max(3, dy / l * 11) * f; player.vel.z += dz / l * 11 * f; player.onGround = false;
   }
@@ -12700,6 +12700,7 @@ function potgMyKD(id) { if (id === 'me') return ''; const s = kdStat('me'); if (
 { const st = document.createElement('style'); st.textContent = '#potgov .ptitle .pkd{display:block;text-decoration:none;margin-top:8px;font-size:15px;font-weight:800;letter-spacing:.06em;color:#fff}#potgov .ptitle .pkd span{color:#ff8a2a;font-size:11px;letter-spacing:.22em;margin:0 6px 0 14px}#potgov .ptitle .pkd span:first-child{margin-left:0}#potgov .pmykd{position:absolute;right:4%;top:4%;padding:8px 14px;background:rgba(8,10,14,.72);border-right:4px solid #6ab0ff;font-weight:800;font-size:18px;letter-spacing:.04em;color:#fff;text-align:right}#potgov .pmykd small{display:block;font-size:10px;letter-spacing:.3em;color:#6ab0ff}#potgov .pmykd span{margin:0 4px;color:#9aa4ae}#potgov .pmykd em{display:block;font-style:normal;font-size:11px;letter-spacing:.18em;color:#cfd6dd}'; document.head.appendChild(st); }
 /* #187 MARTYRDOM like CoD: kills by the dropped grenade are credited to MARTYRDOM in the feed (and the replay's kill list) */
 KS_FEED.MARTYRDOM = 'MARTYRDOM';
+KS_ICON.MARTYRDOM = '<svg viewBox="0 0 24 24"><g fill="currentColor"><path d="M10 3h4v2h-4z"/><path d="M14 3.5l4-1.5.7 1.4-3.9 2.1z"/><ellipse cx="12" cy="14" rx="6" ry="7"/><path d="M9 6h6v2.5H9z"/></g><path d="M7 12h10M7 16h10M12 7.5v13" stroke="#000" stroke-opacity=".45" stroke-width="1.1"/></svg>';
 { const _d = detonate; detonate = function (g) { if (!g || !g.martyr) return _d.apply(this, arguments); const was = game._martyr; game._martyr = true; try { return _d.apply(this, arguments); } finally { game._martyr = was; } }; }
 { const _k = killFeed; killFeed = function (killer, kc, weapon) { if (game._martyr) { const a = Array.from(arguments); a[2] = 'MARTYRDOM'; return _k.apply(this, a); } return _k.apply(this, arguments); }; }
 /* the kill cam of a kill made after the killer died (martyrdom, a cooked grenade): their eyes stop with them, so the camera lifts into a slow
@@ -12708,10 +12709,15 @@ KS_FEED.MARTYRDOM = 'MARTYRDOM';
     try { const fr = G.fr || POTG.frames, f0 = fr[G.fi || 0]; const a = f0 && f0.a.find(x => x[0] === G.B.id); if (!a) return r;
       if (a[6]) { if (G.orb) { G.orb = null; if (G.vm) G.vm.visible = true; } return r; }
       if (!G.orb) G.orb = { ang: (a[4] || 0) + Math.PI * 0.75, t: 0, p: new V3(a[1], a[2], a[3]) }; const O = G.orb; O.t += dt; O.ang += dt * 0.35; if (G.vm) G.vm.visible = false;
+      { const hg = G.ghosts && G.ghosts[G.B.id]; if (hg && hg._seen) hg.group.visible = true; } G.xh = 0; $('xh').style.opacity = 0; /* the dying killer's own body, falling beside the grenade they dropped */
       const R = 4.6 - Math.min(1.2, O.t * 0.4), h = 2.3; let cx = O.p.x + Math.sin(O.ang) * R, cz = O.p.z + Math.cos(O.ang) * R, cy = O.p.y + h;
       const from = new V3(O.p.x, O.p.y + 1, O.p.z), d = new V3(cx, cy, cz).sub(from), L = d.length(); d.normalize(); const hit = raycast(from, d, L, false); if (hit.t < L) { const t = Math.max(1.2, hit.t - 0.3); cx = from.x + d.x * t; cy = from.y + d.y * t; cz = from.z + d.z * t; }
       camera.position.set(cx, cy, cz); camera.lookAt(O.p.x, O.p.y + 0.25, O.p.z); camera.fov = 58; camera.updateProjectionMatrix(); sky.position.copy(camera.position); } catch (e) {}
     return r; }; }
+/* #187: the death is processed a tick after the blast, outside detonate(): carry the martyrdom credit through to the feed and the killed-by card */
+{ const _dp = damagePlayer; damagePlayer = function () { if (game._martyr) player.martyrT = game.time; return _dp.apply(this, arguments); }; }
+{ const _b = botPlayerDie; botPlayerDie = function () { if (game._martyr || game.time - (player.martyrT == null ? -9 : player.martyrT) > 0.6) return _b.apply(this, arguments); player.martyrT = null; game._martyr = true; try { return _b.apply(this, arguments); } finally { game._martyr = false; } }; }
+{ const _c = killedByCard; killedByCard = function (o) { if (game._martyr && o) o = Object.assign({}, o, { weapon: 'MARTYRDOM' }); return _c.call(this, o); }; }
 // ---- #147 TOP-3 PODIUM (MW2019/BO): after the match (and the Play of the Game), the three best players stand on a lit stage — 1st in the
 //      middle and highest — holding the weapon they finished with, cheering, under spotlights, before the scoreboard. Space/click skips.
 function podiumTop() { if (MP.active || game.mode !== 'botdm' || !BD.stats || BD.stats.length < 2) return [];
