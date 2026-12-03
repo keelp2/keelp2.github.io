@@ -4478,7 +4478,7 @@ function classKit(o, tid, f) { const B = o.bones; if (!B || !B.Head || !B.Spine2
   } else if (cls === 'h') { /* HEAVY */
     H(G.half, M.steel, 0, hc - 0.07, 0.02, [0.12, 0.085, 0.125], [Math.PI, 0, 0]); /* mandible guard */
     H(G.box, M.blk, 0, hc - 0.03, face + 0.03, [0.12, 0.012, 0.012]);
-    C(G.box, M.gear2, 0, -0.12, -0.25, [0.38, 0.44, 0.2]); C(G.box, M.gear, 0, 0.12, -0.26, [0.36, 0.06, 0.18]); C(G.box, M.blk, 0, -0.12, -0.36, [0.3, 0.3, 0.02]); /* ammo pack */
+    C(G.box, M.gear2, 0, -0.12, -0.25, [0.38, 0.44, 0.2]); C(G.box, M.gear, 0, 0.12, -0.26, [0.36, 0.06, 0.18]); C(G.box, M.gear, 0, 0.04, -0.33, [0.37, 0.12, 0.09], [0.25, 0, 0]); /* lid flap over the top */ for (const y of [-0.05, -0.15, -0.25]) C(G.box, M.gear2, 0, y, -0.354, [0.33, 0.022, 0.012]); /* MOLLE webbing rows */ for (const sd of [-1, 1]) { C(G.box, M.gear, sd * 0.215, -0.17, -0.26, [0.07, 0.2, 0.13]); C(G.box, M.blk, sd * 0.07, -0.02, -0.36, [0.03, 0.06, 0.012]); } /* side pouches, buckles */ C(G.cyl, M.rub, 0, 0.13, -0.3, [0.012, 0.16, 0.012], [0, 0, Math.PI / 2]); /* carry handle */ /* ammo pack */
     for (let i = 0; i < 9; i++) { const t = i / 8; C(G.box, M.brass, 0.19 + Math.sin(t * Math.PI) * 0.06, -0.3 + t * 0.12, -0.18 + t * 0.32, [0.025, 0.055, 0.03], [0, 0, 0.3]); } /* belt feed to the gun */
     for (const sd of [-1, 1]) { add(sd * s > 0 ? 'RightArm' : 'LeftArm', G.half, M.gear2, [sd * 0.03, 0.04, 0], [0.11, 0.08, 0.12], [0, 0, -sd * 0.35]);
       add(sd * s > 0 ? 'RightArm' : 'LeftArm', G.half, M.steel, [sd * 0.035, 0.06, 0], [0.08, 0.05, 0.09], [0, 0, -sd * 0.35]); }
