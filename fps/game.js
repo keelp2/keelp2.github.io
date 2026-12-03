@@ -4724,7 +4724,7 @@ class Enemy {
     if (this.aimT > 0 && head) this.aimT += 0.35;
     this.errX += rand(-1, 1) * 0.05; this.errY += rand(-0.5, 1) * 0.04; // flinch
     { const from = src && src.pos ? src.pos : camera.position; charHit(this, from, head, d); this.lastHitFrom = from.clone ? from.clone() : null; this.lastHitHead = !!head; }
-    if (this.hp <= 0) { this.die(head, false, src); return true; }
+    if (this.hp <= 0) { if (src instanceof Enemy) try { crankBot(src); } catch (e) {} this.die(head, false, src); return true; }
     if (!this.vT || game.time - this.vT > 0.45) { this.vT = game.time; const sp = spatial(this.pos); sfx.voice(d > 30 ? 'hurt' : 'pain', { pos: sp.pos, vol: sp.vol * 1.6, pitch: this.vpitch || (this.vpitch = rand(95, 155)), occl: true }); if (this.hp < this.maxHp * 0.5 && Math.random() < 0.3) callout('hurt', this.pos, this.vpitch); }
     return false;
   }
@@ -4872,7 +4872,7 @@ function botPlayerDie() {
 }
 function checkBotEnd() { if (BD.mode === 'gun' || BD.mode === 'inf') return; /* gun game ends on the knife kill */ if (BD.teams) { for (const t of [0, 1]) if (BD.teamKills[t] >= BD.limit) endBotMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + BD.limit + (BD.mode === 'sd' || BD.mode === 'gf' ? ' rounds' : BD.mode === 'dom' ? ' points' : BD.mode === 'kc' ? ' confirmed kills' : ' kills')); return; } const top = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); if (top.kills >= BD.limit) endBotMatch(top.name + ' reached the kill limit'); }
 function updateBotMatch(dt) {
-  BD.matchT -= dt; infTick(); if (BD.matchT <= 0) return endBotMatch(BD.mode === 'inf' ? 'The survivors held out' : 'Time limit reached'); objTick(dt); crankTick(dt);
+  BD.matchT -= dt; infTick(); if (BD.matchT <= 0) return endBotMatch(BD.mode === 'inf' ? 'The survivors held out' : 'Time limit reached'); objTick(dt);
   for (let i = BD.respawn.length - 1; i >= 0; i--) { BD.respawn[i].t -= dt; if (BD.respawn[i].t <= 0 && !(BD.mode === 'hq' && hqHeld(BD.respawn[i].st.team))) { spawnBot(BD.respawn[i].st); BD.respawn.splice(i, 1); } }
   if (!player.alive && (BD.mode === 'sd' || BD.mode === 'gf')) game.deadT = (game.deadT || 0) + dt;
   if (!player.alive && BD.mode !== 'sd' && BD.mode !== 'gf' && !(BD.mode === 'hq' && hqHeld(0) && MP.respawnT <= 0)) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0) { mpRespawn(); if (ggOn()) ggGive(BD.stats[0]); if (infOn() && BD.stats[0].team === 1) infArm(BD.stats[0]); const myT = BD.mode === 'inf' ? BD.stats[0].team : 0; if (!game.tacSpawn) { const [x, y, z] = teamSpawn(myT); player.pos.set(x, y, z); player.yaw = Math.atan2(x, z); } } }
@@ -5368,12 +5368,12 @@ function gfHud() { const h = $('objhud'), G = OBJ.gf; if (!h || !G) return; cons
 // ---- CRANKED (CoD MW3-style TDM variant): your first kill cranks you — a 30 s fuse starts, every kill resets it and you move,
 //      reload and swap faster. Let it run out and you explode. Bots play by the same rules.
 const CRANK_T = 30, CR = { t: 0, beep: 0 };
-const crankOn = () => game.mode === 'botdm' && BD.mode === 'crank' && game.state === 'play';
+const crankOn = () => (game.state === 'play' || game.state === 'dying') && ((!MP.active && game.mode === 'botdm' && BD.mode === 'crank') || (MP.active && MP.mode === 'tdm' && MP.obj === 'crank'));
 const cranked = () => crankOn() && CR.t > 0 && player.alive;
 function crankReset() { CR.t = 0; CR.beep = 0; }
 function crankMe() { if (!crankOn()) return; const was = CR.t > 0; CR.t = CRANK_T; if (!was) { showMsg('CRANKED', 'Keep killing — ' + CRANK_T + ' s fuse resets on every kill', 1600); try { announce && announce('cranked'); } catch (e) {} } sfx.play('pickup'); }
-function crankBot(e) { if (crankOn() && e && !e.dead) e.crankT = CRANK_T; }
-function crankBlow(p) { try { explosionFx(p.clone(), 2.6); } catch (e) {} try { const s = spatial(p); sfx.boom(s.dist, s.pan, 1.1, s.pos); } catch (e) {} }
+function crankBot(e) { if (crankOn() && e && !e.dead && (!MP.active || MP.isHost)) e.crankT = CRANK_T; } /* online the host runs its bots' fuses */
+function crankBlow(p, net) { if (net !== false && MP.active) try { bcast({ t: 'crk', p: v3a(p) }); } catch (e) {} try { explosionFx(p.clone(), 2.6); } catch (e) {} try { const s = spatial(p); sfx.boom(s.dist, s.pan, 1.1, s.pos); } catch (e) {} }
 function crankTick(dt) { if (!crankOn()) { if (CR.t) crankReset(); crankHud(); return; }
   if (!player.alive) CR.t = 0;
   if (CR.t > 0) { CR.t -= dt; const s = Math.ceil(CR.t); if (CR.t < 5 && s !== CR.beep) { CR.beep = s; sfx.play('tick'); }
@@ -6452,7 +6452,7 @@ const lvlOf = xp => { let l = 1, need = xpNeed(1); while (xp >= need && l < 150)
   let cum = 0; for (let k = 1; k < l; k++) cum += xpNeed(k); STATS.xp = cum + Math.round(xp / need * xpNeed(l)); STATS.xpv = 2; saveStats(); } }
 // kill XP by victim: a real player is worth the most; bots and survival enemies (which come in waves of dozens) far less
 const KILL_XP = { pvp: [100, 50], bot: [50, 25], ai: [15, 10] };
-function statKill(head, kind = 'ai') { chKill(head); try { perkKill(); } catch (e) {} const id = game.lastNadeKill ? 'nade' : WEAPONS[wst.cur].id, lv0 = wLevel(id).l; wstat(id).kills++; if (head) wstat(id).heads = (wstat(id).heads || 0) + 1;
+function statKill(head, kind = 'ai') { chKill(head); if (MP.active) try { crankMe(); } catch (e) {} try { perkKill(); } catch (e) {} const id = game.lastNadeKill ? 'nade' : WEAPONS[wst.cur].id, lv0 = wLevel(id).l; wstat(id).kills++; if (head) wstat(id).heads = (wstat(id).heads || 0) + 1;
   { const lv = wLevel(id).l, W = WEAPONS.find(x => x.id === id); if (W && lv > lv0) { const got = Object.keys(ATT_REQ).filter(o => ATT_REQ[o] === lv && ((ATT_OPTS.optic[id] || []).includes(o) || (o === 'supp' || o === 'comp') && ATT_OPTS.muzzle[id] || o === 'ext' && ATT_OPTS.mag[id])); showMsg(W.short + ' LEVEL ' + lv, got.length ? got.map(o => ATT_NAMES[o].toUpperCase()).join(' · ') + ' UNLOCKED' : '', 2.2); sfx.play('levelup'); }
     if (W) for (const C of CAMOS) if ((C.kills || C.heads) && camoUnlocked(id, C) && !(STATS.camoSeen || (STATS.camoSeen = {}))[id + ':' + C.id]) { STATS.camoSeen[id + ':' + C.id] = 1; setTimeout(() => showMsg(C.name + ' CAMO UNLOCKED', W.name, 2.2), 2300); } } STATS.bestStreak = Math.max(STATS.bestStreak, game.streak || 1); const [b, h] = KILL_XP[kind] || KILL_XP.ai; gainXP(b + (head ? h : 0), head ? 'HEADSHOT' : 'KILL'); }
 // XP lands the moment you earn it (CoD-style): a small +N popup, and a full level-up moment mid-match
@@ -6902,7 +6902,7 @@ function damagePlayer(d, from, attacker, head) {
   sfx.play('hurt', { vol: 0.7 });
   if (from) { const a = Math.atan2(from.x - player.pos.x, from.z - player.pos.z); addDmgDir(a); }
   if (player.hp <= 0 && MP.active && MP.mode === 'surv') { if (!player.downed) goDown(); else { player.bleedT -= d * 0.15; } player.hp = 1; return; }
-  if (player.hp <= 0) { player.hp = 0; die(); }
+  if (player.hp <= 0) { player.hp = 0; if (attacker instanceof Enemy) try { crankBot(attacker); } catch (e) {} die(); }
 }
 const recoil = { p: 0, y: 0 };
 const spring = { x: [0, 0, 0, 0], v: [0, 0, 0, 0] }, camPunch = { x: 0, v: 0 };
@@ -9086,7 +9086,7 @@ function clientRecv(d) {
     case 'full': setMpStatus(d.why ? String(d.why).slice(0, 80) : 'Lobby unavailable.', true); return;
     case 'lobby': {
       const ps = {}; if (d.players && typeof d.players === 'object') for (const id of Object.keys(d.players).slice(0, 8)) { const p = d.players[id] || {}; ps[id] = { name: cleanName(p.name), tag: cleanTag(p.tag), cls: CLASSES[p.cls] ? p.cls : 'assault', kills: num(p.kills) | 0, deaths: num(p.deaths) | 0, color: num(p.color) | 0, ping: num(p.ping) | 0, bot: p.bot === true && /^bot-\d$/.test(id), team: p.team === 0 || p.team === 1 ? p.team : undefined }; }
-      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null;
+      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'crank'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null;
       if (!MP.active && game.state !== 'mpover') { setMpStatus(''); mpView('lobby'); } renderLobby(); return;
     }
     case 'start': startMatch(d); return;
@@ -9112,6 +9112,7 @@ function handleGame(d) {
   const r = remotes.get(d.id);
   switch (d.t) {
     case 'st': if (r) r.push(d); else if (MP.mode === 'surv' && /^z-\d+$/.test(d.id) && ETYPES[d.tp]) { const nr = new Remote(d.id, { name: ETYPES[d.tp].name, cls: 'assault', color: 0, model: ETYPES[d.tp].model }); remotes.set(d.id, nr); remoteList = [...remotes.values()]; nr.push(d); } break;
+    case 'crk': { const q = d.p; if (Array.isArray(q) && q.length === 3 && q.every(isFinite)) crankBlow(new V3(+q[0], +q[1], +q[2]), false); break; }
     case 'shot': {
       const a = arrV3(d.a), b = arrV3(d.b); if (!a || !b) break;
       spawnTracer(a, b, 0xffd27a, 750, 0.014); if (r) r.mflash = 0.06; nearMiss(a, b); { const dv = b.clone().sub(a), L = dv.length(); if (L > 0.1) { RAY_SEND = false; try { raycast(a, dv.divideScalar(L), L + 0.15, false, null, true); } finally { RAY_SEND = true; } } }
@@ -9356,7 +9357,7 @@ function hostStartMatch() {
 }
 function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · ' + Object.keys(MP.players || {}).length + ' PLAYERS', () => startMatch(d), clamp(num(d.map, 0), 0, MAPS.length - 1) | 0); }
   sfx.init(); music.stop(); MP.ending = false; if (!MP.isHost && typeof d.hostId === 'string') MP.hostId = d.hostId; if (game.potg) endPotg();
-  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
+  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'crank'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
   if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id] && (d.players[id].team === 0 || d.players[id].team === 1)) MP.players[id].team = d.players[id].team;
   MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : 'core';
   for (const id in MP.players) { MP.players[id].kills = 0; MP.players[id].deaths = 0; }
@@ -9371,7 +9372,7 @@ function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · 
   if (!MP.isHost) connectMesh();
   mpRespawn(); hudCache = {};
   game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock(); $('ping').style.display = 'block';
-  { const MN = { kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED' }[MP.obj] || (MP.mode === 'tdm' ? 'TEAM DEATHMATCH' : 'FREE-FOR-ALL'), goal = MP.obj === 'sd' ? 'First to 4 rounds' : MP.obj === 'gun' ? 'Climb the gun ladder · finish with the knife' : MP.obj === 'inf' ? 'Survivors hold out 4:00' : MP.obj === 'kc' ? `Collect dog tags · first to ${mpScoreLimit()}` : MP.obj ? `First to ${mpScoreLimit()} points` : `First to ${MP.limit} kills`; startIntro(MN, goal); if (!game.intro) showMsg(MN, goal.toUpperCase(), 3); } sfx.play('wave');
+  { const MN = { crank: 'CRANKED', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED' }[MP.obj] || (MP.mode === 'tdm' ? 'TEAM DEATHMATCH' : 'FREE-FOR-ALL'), goal = MP.obj === 'sd' ? 'First to 4 rounds' : MP.obj === 'gun' ? 'Climb the gun ladder · finish with the knife' : MP.obj === 'inf' ? 'Survivors hold out 4:00' : MP.obj === 'kc' ? `Collect dog tags · first to ${mpScoreLimit()}` : MP.obj ? `First to ${mpScoreLimit()} points` : `First to ${MP.limit} kills`; startIntro(MN, goal); if (!game.intro) showMsg(MN, goal.toUpperCase(), 3); } sfx.play('wave');
 }
 function hostEndMatch(why, nuke) {
   if (!MP.isHost || !MP.active || MP.ending) return; MP.ending = true;
@@ -9467,7 +9468,7 @@ function initMpUI() {
   $('mpHost').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(false, 0); };
   $('mpHostPub').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(true, 3); };
   $('mpQuick').onclick = quickPlay; $('mpRefresh').onclick = () => refreshPublic();
-  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' || v === 'hq' || v === 'gun' || v === 'inf' ? v : null; MP.mode = v === 'gun' ? 'ffa' : MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
+  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' || v === 'hq' || v === 'gun' || v === 'inf' || v === 'crank' ? v : null; MP.mode = v === 'gun' ? 'ffa' : MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
   $('mpBots').onchange = () => { MP.botN = +$('mpBots').value; mpBotDefs(MP.botN); broadcastLobby(); };
   $('mpPublic').onchange = () => { MP.public = $('mpPublic').value === '1'; if (MP.public) pubBeaconStart(); else pubBeaconStop(); };
   $('mpJoinBtn').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); joinLobby($('mpcode').value); };
@@ -10141,6 +10142,7 @@ function frameStep(now) {
     if (player.shieldT > 0) { player.shieldT -= dt; if (player.shieldT <= 0) player.shield = 0; }
     if (player.alive) updateWeapon(dt);
     if (MP.active) updateMP(dt); else if (game.mode === 'botdm') updateBotMatch(dt); else updateWaves(dt);
+    try { crankTick(dt); } catch (e) {}
     if (game.state === 'play') ambience.update(dt); else if (ambience.wind) ambience.stopWind();
     enemies = enemies.filter(e => e.update(dt)); potgRecord(dt);
     barrels.forEach(b => b.update(dt));

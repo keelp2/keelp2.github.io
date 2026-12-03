@@ -175,7 +175,7 @@ function clientRecv(d) {
     case 'full': setMpStatus(d.why ? String(d.why).slice(0, 80) : 'Lobby unavailable.', true); return;
     case 'lobby': {
       const ps = {}; if (d.players && typeof d.players === 'object') for (const id of Object.keys(d.players).slice(0, 8)) { const p = d.players[id] || {}; ps[id] = { name: cleanName(p.name), tag: cleanTag(p.tag), cls: CLASSES[p.cls] ? p.cls : 'assault', kills: num(p.kills) | 0, deaths: num(p.deaths) | 0, color: num(p.color) | 0, ping: num(p.ping) | 0, bot: p.bot === true && /^bot-\d$/.test(id), team: p.team === 0 || p.team === 1 ? p.team : undefined }; }
-      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null;
+      MP.players = ps; MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : MP.health; MP.hostId = String(d.hostId || ''); MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'crank'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null;
       if (!MP.active && game.state !== 'mpover') { setMpStatus(''); mpView('lobby'); } renderLobby(); return;
     }
     case 'start': startMatch(d); return;
@@ -201,6 +201,7 @@ function handleGame(d) {
   const r = remotes.get(d.id);
   switch (d.t) {
     case 'st': if (r) r.push(d); else if (MP.mode === 'surv' && /^z-\d+$/.test(d.id) && ETYPES[d.tp]) { const nr = new Remote(d.id, { name: ETYPES[d.tp].name, cls: 'assault', color: 0, model: ETYPES[d.tp].model }); remotes.set(d.id, nr); remoteList = [...remotes.values()]; nr.push(d); } break;
+    case 'crk': { const q = d.p; if (Array.isArray(q) && q.length === 3 && q.every(isFinite)) crankBlow(new V3(+q[0], +q[1], +q[2]), false); break; }
     case 'shot': {
       const a = arrV3(d.a), b = arrV3(d.b); if (!a || !b) break;
       spawnTracer(a, b, 0xffd27a, 750, 0.014); if (r) r.mflash = 0.06; nearMiss(a, b); { const dv = b.clone().sub(a), L = dv.length(); if (L > 0.1) { RAY_SEND = false; try { raycast(a, dv.divideScalar(L), L + 0.15, false, null, true); } finally { RAY_SEND = true; } } }
@@ -445,7 +446,7 @@ function hostStartMatch() {
 }
 function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · ' + Object.keys(MP.players || {}).length + ' PLAYERS', () => startMatch(d), clamp(num(d.map, 0), 0, MAPS.length - 1) | 0); }
   sfx.init(); music.stop(); MP.ending = false; if (!MP.isHost && typeof d.hostId === 'string') MP.hostId = d.hostId; if (game.potg) endPotg();
-  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
+  MP.mode = ['ffa', 'tdm', 'surv'].includes(d.mode) ? d.mode : 'ffa'; MP.obj = MP.mode === 'tdm' && ['kc', 'dom', 'sd', 'hp', 'hq', 'inf', 'crank'].includes(d.obj) ? d.obj : MP.mode === 'ffa' && d.obj === 'gun' ? 'gun' : null; MP.teamScore = [0, 0]; setTimeout(potgReset, 0);
   if (d.players && typeof d.players === 'object') for (const id in d.players) if (MP.players[id] && (d.players[id].team === 0 || d.players[id].team === 1)) MP.players[id].team = d.players[id].team;
   MP.map = clamp(num(d.map) | 0, 0, MAPS.length - 1); MP.limit = clamp(num(d.limit, 20) | 0, 1, 200); MP.time = clamp(num(d.time, 480) | 0, 60, 3600); MP.health = HEALTH[d.hp] ? d.hp : 'core';
   for (const id in MP.players) { MP.players[id].kills = 0; MP.players[id].deaths = 0; }
@@ -460,7 +461,7 @@ function startMatch(d) { if (!d._ld) { d._ld = 1; return deploy('MULTIPLAYER · 
   if (!MP.isHost) connectMesh();
   mpRespawn(); hudCache = {};
   game.state = 'play'; showScreen(null); camera.fov = settings.fov; requestLock(); $('ping').style.display = 'block';
-  { const MN = { kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED' }[MP.obj] || (MP.mode === 'tdm' ? 'TEAM DEATHMATCH' : 'FREE-FOR-ALL'), goal = MP.obj === 'sd' ? 'First to 4 rounds' : MP.obj === 'gun' ? 'Climb the gun ladder · finish with the knife' : MP.obj === 'inf' ? 'Survivors hold out 4:00' : MP.obj === 'kc' ? `Collect dog tags · first to ${mpScoreLimit()}` : MP.obj ? `First to ${mpScoreLimit()} points` : `First to ${MP.limit} kills`; startIntro(MN, goal); if (!game.intro) showMsg(MN, goal.toUpperCase(), 3); } sfx.play('wave');
+  { const MN = { crank: 'CRANKED', kc: 'KILL CONFIRMED', dom: 'DOMINATION', sd: 'SEARCH & DESTROY', hp: 'HARDPOINT', hq: 'HEADQUARTERS', gun: 'GUN GAME', inf: 'INFECTED' }[MP.obj] || (MP.mode === 'tdm' ? 'TEAM DEATHMATCH' : 'FREE-FOR-ALL'), goal = MP.obj === 'sd' ? 'First to 4 rounds' : MP.obj === 'gun' ? 'Climb the gun ladder · finish with the knife' : MP.obj === 'inf' ? 'Survivors hold out 4:00' : MP.obj === 'kc' ? `Collect dog tags · first to ${mpScoreLimit()}` : MP.obj ? `First to ${mpScoreLimit()} points` : `First to ${MP.limit} kills`; startIntro(MN, goal); if (!game.intro) showMsg(MN, goal.toUpperCase(), 3); } sfx.play('wave');
 }
 function hostEndMatch(why, nuke) {
   if (!MP.isHost || !MP.active || MP.ending) return; MP.ending = true;
@@ -556,7 +557,7 @@ function initMpUI() {
   $('mpHost').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(false, 0); };
   $('mpHostPub').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); hostLobby(true, 3); };
   $('mpQuick').onclick = quickPlay; $('mpRefresh').onclick = () => refreshPublic();
-  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' || v === 'hq' || v === 'gun' || v === 'inf' ? v : null; MP.mode = v === 'gun' ? 'ffa' : MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
+  $('mpMode').onchange = () => { const v = $('mpMode').value; MP.obj = v === 'kc' || v === 'dom' || v === 'sd' || v === 'hp' || v === 'hq' || v === 'gun' || v === 'inf' || v === 'crank' ? v : null; MP.mode = v === 'gun' ? 'ffa' : MP.obj ? 'tdm' : v; if (MP.mode === 'surv') { MP.botN = 0; mpBotDefs(0); } broadcastLobby(); };
   $('mpBots').onchange = () => { MP.botN = +$('mpBots').value; mpBotDefs(MP.botN); broadcastLobby(); };
   $('mpPublic').onchange = () => { MP.public = $('mpPublic').value === '1'; if (MP.public) pubBeaconStart(); else pubBeaconStop(); };
   $('mpJoinBtn').onclick = () => { settings.name = cleanName($('mpname').value); saveSettings(); joinLobby($('mpcode').value); };

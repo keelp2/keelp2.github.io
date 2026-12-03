@@ -1,12 +1,12 @@
 // ---- CRANKED (CoD MW3-style TDM variant): your first kill cranks you — a 30 s fuse starts, every kill resets it and you move,
 //      reload and swap faster. Let it run out and you explode. Bots play by the same rules.
 const CRANK_T = 30, CR = { t: 0, beep: 0 };
-const crankOn = () => game.mode === 'botdm' && BD.mode === 'crank' && game.state === 'play';
+const crankOn = () => (game.state === 'play' || game.state === 'dying') && ((!MP.active && game.mode === 'botdm' && BD.mode === 'crank') || (MP.active && MP.mode === 'tdm' && MP.obj === 'crank'));
 const cranked = () => crankOn() && CR.t > 0 && player.alive;
 function crankReset() { CR.t = 0; CR.beep = 0; }
 function crankMe() { if (!crankOn()) return; const was = CR.t > 0; CR.t = CRANK_T; if (!was) { showMsg('CRANKED', 'Keep killing — ' + CRANK_T + ' s fuse resets on every kill', 1600); try { announce && announce('cranked'); } catch (e) {} } sfx.play('pickup'); }
-function crankBot(e) { if (crankOn() && e && !e.dead) e.crankT = CRANK_T; }
-function crankBlow(p) { try { explosionFx(p.clone(), 2.6); } catch (e) {} try { const s = spatial(p); sfx.boom(s.dist, s.pan, 1.1, s.pos); } catch (e) {} }
+function crankBot(e) { if (crankOn() && e && !e.dead && (!MP.active || MP.isHost)) e.crankT = CRANK_T; } /* online the host runs its bots' fuses */
+function crankBlow(p, net) { if (net !== false && MP.active) try { bcast({ t: 'crk', p: v3a(p) }); } catch (e) {} try { explosionFx(p.clone(), 2.6); } catch (e) {} try { const s = spatial(p); sfx.boom(s.dist, s.pan, 1.1, s.pos); } catch (e) {} }
 function crankTick(dt) { if (!crankOn()) { if (CR.t) crankReset(); crankHud(); return; }
   if (!player.alive) CR.t = 0;
   if (CR.t > 0) { CR.t -= dt; const s = Math.ceil(CR.t); if (CR.t < 5 && s !== CR.beep) { CR.beep = s; sfx.play('tick'); }

@@ -19,7 +19,7 @@ function damagePlayer(d, from, attacker, head) {
   sfx.play('hurt', { vol: 0.7 });
   if (from) { const a = Math.atan2(from.x - player.pos.x, from.z - player.pos.z); addDmgDir(a); }
   if (player.hp <= 0 && MP.active && MP.mode === 'surv') { if (!player.downed) goDown(); else { player.bleedT -= d * 0.15; } player.hp = 1; return; }
-  if (player.hp <= 0) { player.hp = 0; die(); }
+  if (player.hp <= 0) { player.hp = 0; if (attacker instanceof Enemy) try { crankBot(attacker); } catch (e) {} die(); }
 }
 const recoil = { p: 0, y: 0 };
 const spring = { x: [0, 0, 0, 0], v: [0, 0, 0, 0] }, camPunch = { x: 0, v: 0 };

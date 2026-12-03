@@ -31,6 +31,7 @@ function frameStep(now) {
     if (player.shieldT > 0) { player.shieldT -= dt; if (player.shieldT <= 0) player.shield = 0; }
     if (player.alive) updateWeapon(dt);
     if (MP.active) updateMP(dt); else if (game.mode === 'botdm') updateBotMatch(dt); else updateWaves(dt);
+    try { crankTick(dt); } catch (e) {}
     if (game.state === 'play') ambience.update(dt); else if (ambience.wind) ambience.stopWind();
     enemies = enemies.filter(e => e.update(dt)); potgRecord(dt);
     barrels.forEach(b => b.update(dt));
