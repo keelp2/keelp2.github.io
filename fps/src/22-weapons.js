@@ -40,6 +40,7 @@ for (const [id, base, o] of [
   ['lever', 'dmr', { finish: 'wood', name: '.45-70 LEVER ACTION', short: 'LEVER ACTION', desc: 'Two-shot body kills inside 40 m, one to the head. Every round counts.', dmg: 80, head: 2.0, rpm: 90, mag: 6, reload: 2.6, range: [40, 90, 0.75], pierce: false, kick: 0.04, snd: 'revolver', gscale: 0.95, geo: 'rifle', scope: false, zoom: 1.6, ads: 0.12, adsPos: [0, -0.09, -0.26], adsSpeed: 8 }],
   ['xbow', 'dmr', { geo: 'xbow', finish: 'black', name: 'CROSSBOW', short: 'CROSSBOW', desc: 'Near-silent bolts with real drop. One bolt to the body kills inside 35 m; bolts stick where they land.', dmg: 105, head: 1.5, rpm: 55, mag: 1, res: 10, maxRes: 14, pickup: 3, reload: 1.25, spread: 0.012, range: [35, 70, 0.75], pierce: false, scope: false, zoom: 1.7, kick: 0.03, kickYaw: 0.006, vkick: 1.1, bowBolt: true }],
   ['xbowx', 'dmr', { geo: 'xbow', finish: 'od', name: 'CROSSBOW · EXPLOSIVE', short: 'EXPLOSIVE BOW', desc: 'Explosive bolts: they stick, beep, and blow 1 s later. Six in the quiver.', dmg: 60, head: 1.5, rpm: 50, mag: 1, res: 5, maxRes: 6, pickup: 2, reload: 1.4, spread: 0.012, range: [35, 70, 0.75], pierce: false, scope: false, zoom: 1.7, kick: 0.03, kickYaw: 0.006, vkick: 1.1, bowBolt: true, boltBoom: true }],
+  ['aa', 'rpg', { geo: 'aa', name: 'SKYLANCE AA LAUNCHER', short: 'SKYLANCE', desc: 'Heat-seeking anti-air launcher. Aim at an air killstreak to lock on (solid tone), then fire. Weak dumb-fire on the ground. 2 missiles.', dmg: 90, res: 1, maxRes: 2, reload: 3.6, zoom: 1.5, lockAir: true }],
   ['slug', 'shotgun', { finish: 'od', name: '12GA SLUG SHOTGUN', short: 'SLUG', desc: 'Pump gun loaded with slugs: one heavy round, two-shot kills out to 25 m.', dmg: 85, head: 1.8, pellets: 0, rpm: 70, spread: 0.006, range: [25, 55, 0.6], snd: 'shotgun' }],
 ]) { const b = WEAPONS.find(w => w.id === base); if (b) WEAPONS.splice(WEAPONS.indexOf(WEAPONS.find(w => w.id === 'rpg')), 0, Object.assign({}, b, { id, geo: b.geo || base }, o)); }
 // ---- balance pass (MW3-style Core: 100 HP, body shots). Close-range shots-to-kill: ARs 4 (SCAR 3), SMGs 4–6 at 650–1100 rpm, LMGs 4–5 → ~0.25–0.35 s TTK;
@@ -52,7 +53,7 @@ for (const [id, o] of Object.entries({
   fifty: { dmg: 100, rpm: 75, desc: 'Semi-auto .50, no damage drop-off. Two to the body, one to the head. Heavy.' },
 })) { const w = WEAPONS.find(q => q.id === id); if (w) Object.assign(w, o); }
 // ---- CoD-style unlock ladder (level each item becomes available)
-const UNLOCK = { bknife: 13, xbow: 11, xbowx: 15, prox: 7, c4: 8, decoy: 4, shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
+const UNLOCK = { aa: 6, bknife: 13, xbow: 11, xbowx: 15, prox: 7, c4: 8, decoy: 4, shield: 9, rifle: 1, smg: 1, shotgun: 1, lmg: 1, dmr: 1, pistol: 1, knife: 1, frag: 1, smoke: 1, flash: 1, ak: 2, revolver: 3, sword: 3, sniper: 4, ump: 5, semtex: 5, claymore: 4, tknife: 6, stun: 3, grau: 6, mp5: 7, pan: 7, autoshotgun: 8, molotov: 8,
   scar: 9, mpistol: 10, bullpup: 11, p90: 12, krig: 13, semi: 14, vector: 15, mg: 16, db: 17, bolt: 18, deagle: 19, fifty: 20, rpg: 22,
   blackout: 4, mini: 6, slug: 9, burst: 10, lever: 12, rpk: 14 };
 const unlockLvl = id => UNLOCK[id] || 1, isUnlocked = id => { try { return settings.unlockAll === true || (STATS.prestige | 0) > 0 || lvlOf(STATS.xp).l >= unlockLvl(id); } catch (e) { return unlockLvl(id) <= 1; } };
@@ -674,6 +675,18 @@ function buildGun(id, att = {}, withHands = true) {
       X(0.02, 0.2, -0.06, 0.0, 0.03, M.wood); P([[0.0, -0.005], [0.03, -0.005], [0.0, -0.12], [-0.03, -0.12]], 0.03, M.black); P([[0.22, -0.005], [0.25, -0.005], [0.24, -0.1], [0.21, -0.1]], 0.03, M.black);
       X(0.1, 0.13, 0.066, 0.1, 0.012, M.black, -0.022); X(0.1, 0.104, 0.1, 0.112, 0.004, M.black, -0.022); sightY = 0.106;
       hands([0.0, -0.06], [0.22, -0.055]); mz = 0.85; my = 0.03; eject = null; break;
+    }
+    case 'aa': { // shoulder-fired anti-air launcher: long slim launch tube, grip/battery unit, folding IFF antenna, open sight frame, seeker dome
+      Cz(0.033, -0.66, 0.62, 0.03, M.od, 18); Cz(0.039, 0.58, 0.66, 0.03, M.black, 18); Cz(0.04, -0.7, -0.6, 0.03, M.black, 18, 0.036);
+      for (const x of [-0.42, -0.12, 0.2, 0.44]) Cz(0.035, x, x + 0.012, 0.03, M.steel, 16); /* tube bands */
+      const WH = parts.warhead = sub(); Cz(0.03, 0.64, 0.68, 0.03, M.steel, 14, 0.02, WH); Cz(0.02, 0.68, 0.695, 0.03, M.glass || M.steel, 12, 0.006, WH); /* seeker dome behind the front cap */
+      X(-0.02, 0.2, -0.045, -0.002, 0.05, M.black); /* grip / gripstock unit */
+      P([[0.0, -0.04], [0.03, -0.04], [0.0, -0.15], [-0.03, -0.15]], 0.03, M.black); X(0.03, 0.036, -0.06, -0.044, 0.005, M.steel); /* pistol grip + trigger */
+      Cz(0.022, 0.08, 0.22, -0.075, M.black, 12); Cz(0.023, 0.21, 0.225, -0.075, M.steel, 12); /* battery/coolant unit under the tube */
+      X(0.27, 0.28, 0.05, 0.17, 0.075, M.black); X(0.272, 0.278, 0.06, 0.16, 0.08, M.steel); /* folding IFF antenna */
+      X(-0.04, -0.03, 0.062, 0.13, 0.05, M.black, -0.055); X(-0.04, 0.1, 0.122, 0.13, 0.006, M.black, -0.055); X(0.09, 0.1, 0.062, 0.13, 0.05, M.black, -0.055); /* open sight frame, offset left like the real one */
+      X(-0.33, -0.31, 0.05, 0.07, 0.03, M.black); sightY = 0.1;
+      hands([0.0, -0.1], [0.24, -0.06]); mz = 0.7; my = 0.03; eject = null; break;
     }
     case 'shield': { /* ballistic shield: dark composite slab, smoked viewport near the top, armoured rim; held left of centre */
       const sh = new THREE.Group(), comp = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.55, metalness: 0.25 }), rim = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.4, metalness: 0.6 });

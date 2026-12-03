@@ -440,3 +440,7 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
 - [ ] 146. Tactical Stance (MW2023) — a third aim state between hip and ADS: the gun cants sideways, spread tightens a lot, movement stays near hip-fire speed.
 - [ ] 147. Top-3 podium (MW2019/BO) — at match end the three best players stand on a lit stage with their weapons and short victory poses before the scoreboard.
 - [ ] 148. Weapon blueprints — named preset builds (attachments + camo) you can pick in one click from the gunsmith, plus a few unlockable "legendary" blueprints.
+- [ ] 149. Anti-air launcher (MW2019/MW3) — a launcher that locks onto air killstreaks (seeker tone, lock box, homing missile); enemy UAVs and drones can also be shot down with bullets for XP.
+- [ ] 150. Clan tags (CoD) — set a short tag in the profile that shows in brackets in the kill feed, scoreboard and nameplates; bots carry squad tags too.
+- [ ] 151. Ziplines (MW2019/Warzone) — a couple of ziplines on the bigger maps: hold use to ride up/down, can shoot a pistol while riding, bots use them.
+- [ ] 152. Weapon level-up mid-match (MW2019) — a toast when your gun levels up during a match, with the unlocked attachment, and a weapon XP bar on the after-action screen.

@@ -259,7 +259,7 @@ function updateRockets(dt) {
     if ((r.owner === 'player' || r.owner === MP.myId) && MP.active) { const hh = heliGhostHit(r.pos, dir, step + 0.5); if (hh) { netSend({ t: 'heli', hit: 1000, to: hh.id }); hitMarker(true, false); hitT = Math.min(hitT, hh.t); } } /* a rocket into a gunship: two take it down */
     if (hitT <= step + 0.1 || r.t <= 0 || r.pos.y < -5) {
       const at = r.pos.clone().addScaledVector(dir, Math.max(0, Math.min(hitT, step) - 0.15)); fx.remove(r.g); rockets.splice(i, 1);
-      explosion(at, 7, 220, r.owner === 'player' ? 'player' : r.owner); game.shake = Math.min(1.4, game.shake + 0.5); continue;
+      explosion(at, r.rad || 7, r.dmg || 220, r.owner === 'player' ? 'player' : r.owner); game.shake = Math.min(1.4, game.shake + 0.5); continue;
     }
     r.pos.addScaledVector(r.vel, dt); r.g.position.copy(r.pos); r.g.lookAt(r.pos.clone().add(r.vel));
     r.trail -= dt; if (r.trail <= 0) { r.trail = 0.012; debris.emit(r.pos.x - dir.x * 0.4, r.pos.y - dir.y * 0.4, r.pos.z - dir.z * 0.4, rand(-0.3, 0.3), rand(0.2, 0.8), rand(-0.3, 0.3), 0.55, 0.55, 0.55, 1.4, 0); sparks.emit(r.pos.x, r.pos.y, r.pos.z, -dir.x * 4, -dir.y * 4, -dir.z * 4, 1, 0.7, 0.3, 0.12, 0); }
