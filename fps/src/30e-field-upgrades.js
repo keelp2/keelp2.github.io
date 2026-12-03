@@ -1,4 +1,4 @@
-// ---- FIELD UPGRADES (CoD MW-style): a fourth loadout pick that charges over time (faster with kills), used with X / D-pad left.
+// ---- FIELD UPGRADES (CoD MW-style): a fourth loadout pick that charges over time (faster with kills), used with T / D-pad left.
 //      TROPHY SYSTEM shoots down incoming throwables and rockets; MUNITIONS BOX refills ammo and a lethal; DEPLOYABLE COVER is a
 //      waist-high ballistic barricade.
 const FIELD = {
@@ -45,7 +45,7 @@ function fieldRemove(it) { if (it.g.parent) it.g.parent.remove(it.g); if (it.box
 const fieldFoe = o => o instanceof Enemy ? !isAlly(PLAYER_T, o) : (MP.active && typeof o === 'string' && o !== MP.myId && o !== 'player' && o !== 'world');
 function fieldZap(it, p) { it.charges--; sfx.play('tick', Object.assign({ vol: 0.9 }, spatial(p))); try { sparks.burst(p.x, p.y, p.z, 14, 6, 0.6, 0.9, 1, 0.4, 0.4); } catch (e) {}
   const a = new V3(it.x, it.y + 0.5, it.z), d = p.clone().sub(a), n = Math.max(2, Math.ceil(d.length() / 0.4)); try { for (let i = 0; i <= n; i++) sparks.burst(a.x + d.x * i / n, a.y + d.y * i / n, a.z + d.z * i / n, 1, 0.3, 0.5, 0.9, 1, 0.12, 0.15); } catch (e) {} }
-function fieldTick(dt) { if (game.state !== 'play' || !world) return; try { fieldBots(dt); } catch (e) {} if (fieldOn() && FU.c < 1) { FU.c = Math.min(1, FU.c + dt / FIELD[fieldOf()].charge); if (FU.c >= 1 && !FU.rdy) { FU.rdy = true; showHint(FIELD[fieldOf()].name + ' READY · ' + (gp.on ? 'D-PAD LEFT' : 'X'), '#5dff9a'); sfx.play('pickup'); } } if (FU.c < 1) FU.rdy = false;
+function fieldTick(dt) { if (game.state !== 'play' || !world) return; try { fieldBots(dt); } catch (e) {} if (fieldOn() && FU.c < 1) { FU.c = Math.min(1, FU.c + dt / FIELD[fieldOf()].charge); if (FU.c >= 1 && !FU.rdy) { FU.rdy = true; showHint(FIELD[fieldOf()].name + ' READY · ' + (gp.on ? 'D-PAD LEFT' : 'T'), '#5dff9a'); sfx.play('pickup'); } } if (FU.c < 1) FU.rdy = false;
   for (let i = FU.items.length - 1; i >= 0; i--) { const it = FU.items[i]; it.t -= dt; if (it.t <= 0 || (it.kind === 'trophy' && it.charges <= 0)) { fieldRemove(it); FU.items.splice(i, 1); continue; }
     if (it.kind === 'trophy') { if (it.g.userData.dome) it.g.userData.dome.material.emissiveIntensity = 0.2 + 0.3 * (Math.sin(game.time * 6) > 0.6 ? 1 : 0);
       for (let k = grenades.length - 1; k >= 0 && it.charges > 0; k--) { const g = grenades[k]; if (!fieldFoeOf(it, g.owner) || g.kind === 'claymore' || Math.hypot(g.pos.x - it.x, g.pos.y - it.y - 0.5, g.pos.z - it.z) > 9) continue; fieldZap(it, g.pos); fx.remove(g.mesh); grenades.splice(k, 1); }
@@ -56,9 +56,9 @@ function fieldTick(dt) { if (game.state !== 'play' || !world) return; try { fiel
       for (const i of carry) { const W = WEAPONS[i], s = inv[i]; if (W && !W.melee && s && isFinite(s.res)) s.res = Math.max(s.res, (W.res || 0) + W.mag); } player.grenades = Math.min(cls().nadeMax, player.grenades + 1); showHint('MUNITIONS · AMMO + LETHAL', '#ffcf6b'); sfx.play('pickup'); } }
   fieldHud(); }
 function fieldHud() { let el = $('fuhud'); if (!el) { el = document.createElement('div'); el.id = 'fuhud'; $('hud').appendChild(el); }
-  if (!fieldOn()) { if (el.style.display !== 'none') el.style.display = 'none'; return; } el.style.display = ''; const k = fieldOf(), pc = Math.floor(FU.c * 100), html = `<i style="--p:${pc}%"></i><div><small>FIELD UPGRADE</small><b>${FIELD[k].short}</b></div><em>${FU.c >= 1 ? (gp.on ? 'D-PAD ◀' : 'X') : pc + '%'}</em>`;
+  if (!fieldOn()) { if (el.style.display !== 'none') el.style.display = 'none'; return; } el.style.display = ''; const k = fieldOf(), pc = Math.floor(FU.c * 100), html = `<i style="--p:${pc}%"></i><div><small>FIELD UPGRADE</small><b>${FIELD[k].short}</b></div><em>${FU.c >= 1 ? (gp.on ? 'D-PAD ◀' : 'T') : pc + '%'}</em>`;
   el.classList.toggle('rdy', FU.c >= 1); if (el._h !== html) { el._h = html; el.innerHTML = html; } }
-function fieldPanel(right, lo, rerender) { const cur = fieldOf(lo), row = document.createElement('div'); row.className = 'wcards'; const h = document.createElement('small'); h.className = 'perkh'; h.textContent = 'FIELD UPGRADE · X / D-PAD LEFT'; right.appendChild(h);
+function fieldPanel(right, lo, rerender) { const cur = fieldOf(lo), row = document.createElement('div'); row.className = 'wcards'; const h = document.createElement('small'); h.className = 'perkh'; h.textContent = 'FIELD UPGRADE · T / D-PAD LEFT'; right.appendChild(h);
   for (const [id, F] of Object.entries(FIELD)) { const b = document.createElement('button'); b.className = 'wcard' + (cur === id ? ' on' : ''); b.innerHTML = `<b>${F.name}</b><span>${F.desc} Charges in ${F.charge} s, faster with kills.</span>`; b.onclick = () => { setLO('field', id); rerender(); }; row.appendChild(b); }
   right.appendChild(row); }
 /* respawn on your planted flare (used once); null = normal spawn */

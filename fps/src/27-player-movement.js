@@ -48,10 +48,13 @@ function updatePlayer(dt) {
   // crouch height
   { /* prone: X toggles (CoD's prone button; on a pad, hold B); jump also gets you up, if there's room */ const gB = !!(gp.on && gp.held && gp.held[1]); P.gpBT = gB ? (P.gpBT || 0) + dt : 0; const gpPr = gB && P.gpBT > 0.5 && !P.gpBDone; if (gpPr) P.gpBDone = true; if (!gB) P.gpBDone = false;
     const px = !!keys.KeyX || gpPr;
-    if (px && !P.pxPrev) { if (!P.proneOn) { if (P.onGround && !P.sliding && !P.onLadder) { P.proneOn = true; sfx.play('land', { vol: 0.35 }); } } else if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; }
+    /* dolphin dive: prone while sprinting (or sliding) launches you forward and you land on your belly */
+    if (px && !P.pxPrev && !P.proneOn && !P.diving && P.onGround && !P.onLadder && (P.sprinting || P.sliding) && speed > 5.5) { const f = Math.min(Math.max(speed * 1.15, 8), 10.5) / speed; P.vel.x *= f; P.vel.z *= f; P.vel.y = 3.4; P.onGround = false; P.diving = true; P.diveT = 0; P.sliding = false; P.sprinting = false; sfx.play('jump'); camPunch.v += 2; vm.kick = 0.35; }
+    if (P.diving) { P.diveT += dt; P.sprinting = false; if (P.onGround && P.diveT > 0.12) { P.diving = false; P.proneOn = true; P.vel.x *= 0.35; P.vel.z *= 0.35; sfx.play('land', { vol: 1 }); camPunch.v -= 5; try { debris.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, 14, 2.4, 0.5, 0.45, 0.38, 0.7, 0.4, 0, 0.3, 0); } catch (e) {} } else if (P.onLadder || P.diveT > 2.5) P.diving = false; }
+    else if (px && !P.pxPrev) { if (!P.proneOn) { if (P.onGround && !P.sliding && !P.onLadder) { P.proneOn = true; sfx.play('land', { vol: 0.35 }); } } else if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; }
     if (P.proneOn && P.jumpBuf > 0) { if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; P.jumpBuf = 0; } P.pxPrev = px; if (P.proneOn) P.sprinting = false;
-    P.prone = damp(P.prone || 0, P.proneOn ? 1 : 0, 7, dt); }
-  const wantCrouch = crouchKey || P.sliding || P.proneOn;
+    P.prone = damp(P.prone || 0, P.proneOn || P.diving ? 1 : 0, P.diving ? 9 : 7, dt); }
+  const wantCrouch = crouchKey || P.sliding || P.proneOn || P.diving;
   if (wantCrouch) P.crouch = Math.min(1, P.crouch + dt * 8);
   else if (P.crouch > 0) { if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.75)) P.crouch = Math.max(0, P.crouch - dt * 7); }
   P.h = lerp(lerp(1.75, 1.1, P.crouch), 0.55, P.prone || 0);

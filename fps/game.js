@@ -6361,7 +6361,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') quickMelee();
 
   if ((e.code === 'KeyZ' || e.code === 'Digit6') && game.state === 'play') { supportStart(); return; }
-  if (e.code === 'KeyX' && game.state === 'play' && !e.repeat) { fieldUse(); return; }
+  if (e.code === 'KeyT' && game.state === 'play' && !e.repeat) { fieldUse(); return; }
   if (e.code === 'KeyG' && game.state === 'play') nadeQuickStart('lethal');
   if (e.code === 'KeyQ' && game.state === 'play') nadeQuickStart('tactical');
   if (e.code === 'Digit4' && game.state === 'play') { if (ng.on && ng.slot === 'lethal') switchTo(wst.cur); else nadeEquip(false, 'lethal'); }
@@ -7468,10 +7468,13 @@ function updatePlayer(dt) {
   // crouch height
   { /* prone: X toggles (CoD's prone button; on a pad, hold B); jump also gets you up, if there's room */ const gB = !!(gp.on && gp.held && gp.held[1]); P.gpBT = gB ? (P.gpBT || 0) + dt : 0; const gpPr = gB && P.gpBT > 0.5 && !P.gpBDone; if (gpPr) P.gpBDone = true; if (!gB) P.gpBDone = false;
     const px = !!keys.KeyX || gpPr;
-    if (px && !P.pxPrev) { if (!P.proneOn) { if (P.onGround && !P.sliding && !P.onLadder) { P.proneOn = true; sfx.play('land', { vol: 0.35 }); } } else if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; }
+    /* dolphin dive: prone while sprinting (or sliding) launches you forward and you land on your belly */
+    if (px && !P.pxPrev && !P.proneOn && !P.diving && P.onGround && !P.onLadder && (P.sprinting || P.sliding) && speed > 5.5) { const f = Math.min(Math.max(speed * 1.15, 8), 10.5) / speed; P.vel.x *= f; P.vel.z *= f; P.vel.y = 3.4; P.onGround = false; P.diving = true; P.diveT = 0; P.sliding = false; P.sprinting = false; sfx.play('jump'); camPunch.v += 2; vm.kick = 0.35; }
+    if (P.diving) { P.diveT += dt; P.sprinting = false; if (P.onGround && P.diveT > 0.12) { P.diving = false; P.proneOn = true; P.vel.x *= 0.35; P.vel.z *= 0.35; sfx.play('land', { vol: 1 }); camPunch.v -= 5; try { debris.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, 14, 2.4, 0.5, 0.45, 0.38, 0.7, 0.4, 0, 0.3, 0); } catch (e) {} } else if (P.onLadder || P.diveT > 2.5) P.diving = false; }
+    else if (px && !P.pxPrev) { if (!P.proneOn) { if (P.onGround && !P.sliding && !P.onLadder) { P.proneOn = true; sfx.play('land', { vol: 0.35 }); } } else if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; }
     if (P.proneOn && P.jumpBuf > 0) { if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.15)) P.proneOn = false; P.jumpBuf = 0; } P.pxPrev = px; if (P.proneOn) P.sprinting = false;
-    P.prone = damp(P.prone || 0, P.proneOn ? 1 : 0, 7, dt); }
-  const wantCrouch = crouchKey || P.sliding || P.proneOn;
+    P.prone = damp(P.prone || 0, P.proneOn || P.diving ? 1 : 0, P.diving ? 9 : 7, dt); }
+  const wantCrouch = crouchKey || P.sliding || P.proneOn || P.diving;
   if (wantCrouch) P.crouch = Math.min(1, P.crouch + dt * 8);
   else if (P.crouch > 0) { if (!anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.75)) P.crouch = Math.max(0, P.crouch - dt * 7); }
   P.h = lerp(lerp(1.75, 1.1, P.crouch), 0.55, P.prone || 0);
@@ -8657,7 +8660,7 @@ const VO_SHORT = ['p_15', 'p_16', 'p_7', 'p_9', 'p_11', 'p_13', 'p_2', 'p_14', '
     if (kind !== 'death') { if (now - (VO_PAINT.get(key) || 0) < 1600 || Math.random() < 0.45) return; VO_PAINT.set(key, now); if (VO_PAINT.size > 64) VO_PAINT.clear(); }
     const n = pick(VO_SHORT); if (VO.buf[n]) { const rate = clamp((o.pitch || 120) / 120, 0.88, 1.15) * (kind === 'death' ? 0.95 : 1); voPlay(n, { rate, vol: (o.vol === undefined ? 1 : o.vol) * (kind === 'death' ? 0.5 : 0.4), pos: o.self ? null : o.pos }); } return; }
   return _v(kind, o); }; }
-// ---- FIELD UPGRADES (CoD MW-style): a fourth loadout pick that charges over time (faster with kills), used with X / D-pad left.
+// ---- FIELD UPGRADES (CoD MW-style): a fourth loadout pick that charges over time (faster with kills), used with T / D-pad left.
 //      TROPHY SYSTEM shoots down incoming throwables and rockets; MUNITIONS BOX refills ammo and a lethal; DEPLOYABLE COVER is a
 //      waist-high ballistic barricade.
 const FIELD = {
@@ -8704,7 +8707,7 @@ function fieldRemove(it) { if (it.g.parent) it.g.parent.remove(it.g); if (it.box
 const fieldFoe = o => o instanceof Enemy ? !isAlly(PLAYER_T, o) : (MP.active && typeof o === 'string' && o !== MP.myId && o !== 'player' && o !== 'world');
 function fieldZap(it, p) { it.charges--; sfx.play('tick', Object.assign({ vol: 0.9 }, spatial(p))); try { sparks.burst(p.x, p.y, p.z, 14, 6, 0.6, 0.9, 1, 0.4, 0.4); } catch (e) {}
   const a = new V3(it.x, it.y + 0.5, it.z), d = p.clone().sub(a), n = Math.max(2, Math.ceil(d.length() / 0.4)); try { for (let i = 0; i <= n; i++) sparks.burst(a.x + d.x * i / n, a.y + d.y * i / n, a.z + d.z * i / n, 1, 0.3, 0.5, 0.9, 1, 0.12, 0.15); } catch (e) {} }
-function fieldTick(dt) { if (game.state !== 'play' || !world) return; try { fieldBots(dt); } catch (e) {} if (fieldOn() && FU.c < 1) { FU.c = Math.min(1, FU.c + dt / FIELD[fieldOf()].charge); if (FU.c >= 1 && !FU.rdy) { FU.rdy = true; showHint(FIELD[fieldOf()].name + ' READY · ' + (gp.on ? 'D-PAD LEFT' : 'X'), '#5dff9a'); sfx.play('pickup'); } } if (FU.c < 1) FU.rdy = false;
+function fieldTick(dt) { if (game.state !== 'play' || !world) return; try { fieldBots(dt); } catch (e) {} if (fieldOn() && FU.c < 1) { FU.c = Math.min(1, FU.c + dt / FIELD[fieldOf()].charge); if (FU.c >= 1 && !FU.rdy) { FU.rdy = true; showHint(FIELD[fieldOf()].name + ' READY · ' + (gp.on ? 'D-PAD LEFT' : 'T'), '#5dff9a'); sfx.play('pickup'); } } if (FU.c < 1) FU.rdy = false;
   for (let i = FU.items.length - 1; i >= 0; i--) { const it = FU.items[i]; it.t -= dt; if (it.t <= 0 || (it.kind === 'trophy' && it.charges <= 0)) { fieldRemove(it); FU.items.splice(i, 1); continue; }
     if (it.kind === 'trophy') { if (it.g.userData.dome) it.g.userData.dome.material.emissiveIntensity = 0.2 + 0.3 * (Math.sin(game.time * 6) > 0.6 ? 1 : 0);
       for (let k = grenades.length - 1; k >= 0 && it.charges > 0; k--) { const g = grenades[k]; if (!fieldFoeOf(it, g.owner) || g.kind === 'claymore' || Math.hypot(g.pos.x - it.x, g.pos.y - it.y - 0.5, g.pos.z - it.z) > 9) continue; fieldZap(it, g.pos); fx.remove(g.mesh); grenades.splice(k, 1); }
@@ -8715,9 +8718,9 @@ function fieldTick(dt) { if (game.state !== 'play' || !world) return; try { fiel
       for (const i of carry) { const W = WEAPONS[i], s = inv[i]; if (W && !W.melee && s && isFinite(s.res)) s.res = Math.max(s.res, (W.res || 0) + W.mag); } player.grenades = Math.min(cls().nadeMax, player.grenades + 1); showHint('MUNITIONS · AMMO + LETHAL', '#ffcf6b'); sfx.play('pickup'); } }
   fieldHud(); }
 function fieldHud() { let el = $('fuhud'); if (!el) { el = document.createElement('div'); el.id = 'fuhud'; $('hud').appendChild(el); }
-  if (!fieldOn()) { if (el.style.display !== 'none') el.style.display = 'none'; return; } el.style.display = ''; const k = fieldOf(), pc = Math.floor(FU.c * 100), html = `<i style="--p:${pc}%"></i><div><small>FIELD UPGRADE</small><b>${FIELD[k].short}</b></div><em>${FU.c >= 1 ? (gp.on ? 'D-PAD ◀' : 'X') : pc + '%'}</em>`;
+  if (!fieldOn()) { if (el.style.display !== 'none') el.style.display = 'none'; return; } el.style.display = ''; const k = fieldOf(), pc = Math.floor(FU.c * 100), html = `<i style="--p:${pc}%"></i><div><small>FIELD UPGRADE</small><b>${FIELD[k].short}</b></div><em>${FU.c >= 1 ? (gp.on ? 'D-PAD ◀' : 'T') : pc + '%'}</em>`;
   el.classList.toggle('rdy', FU.c >= 1); if (el._h !== html) { el._h = html; el.innerHTML = html; } }
-function fieldPanel(right, lo, rerender) { const cur = fieldOf(lo), row = document.createElement('div'); row.className = 'wcards'; const h = document.createElement('small'); h.className = 'perkh'; h.textContent = 'FIELD UPGRADE · X / D-PAD LEFT'; right.appendChild(h);
+function fieldPanel(right, lo, rerender) { const cur = fieldOf(lo), row = document.createElement('div'); row.className = 'wcards'; const h = document.createElement('small'); h.className = 'perkh'; h.textContent = 'FIELD UPGRADE · T / D-PAD LEFT'; right.appendChild(h);
   for (const [id, F] of Object.entries(FIELD)) { const b = document.createElement('button'); b.className = 'wcard' + (cur === id ? ' on' : ''); b.innerHTML = `<b>${F.name}</b><span>${F.desc} Charges in ${F.charge} s, faster with kills.</span>`; b.onclick = () => { setLO('field', id); rerender(); }; row.appendChild(b); }
   right.appendChild(row); }
 /* respawn on your planted flare (used once); null = normal spawn */

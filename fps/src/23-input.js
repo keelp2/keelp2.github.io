@@ -27,7 +27,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') quickMelee();
 
   if ((e.code === 'KeyZ' || e.code === 'Digit6') && game.state === 'play') { supportStart(); return; }
-  if (e.code === 'KeyX' && game.state === 'play' && !e.repeat) { fieldUse(); return; }
+  if (e.code === 'KeyT' && game.state === 'play' && !e.repeat) { fieldUse(); return; }
   if (e.code === 'KeyG' && game.state === 'play') nadeQuickStart('lethal');
   if (e.code === 'KeyQ' && game.state === 'play') nadeQuickStart('tactical');
   if (e.code === 'Digit4' && game.state === 'play') { if (ng.on && ng.slot === 'lethal') switchTo(wst.cur); else nadeEquip(false, 'lethal'); }
