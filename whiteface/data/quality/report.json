@@ -1,5 +1,5 @@
 {
- "run": "2026-12-04T07:12",
+ "run": "2026-12-04T17:01",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
@@ -28,7 +28,7 @@
    "level": "OK",
    "dataset": "log/reservoir_level.csv",
    "check": "fresh (latest within 1 day, 6:00:00)",
-   "detail": "latest 2026-12-04 00:15"
+   "detail": "latest 2026-12-04 10:15"
   },
   {
    "level": "OK",
@@ -166,7 +166,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "at least 7 days of recommendations",
-   "detail": "15"
+   "detail": "16"
   },
   {
    "level": "OK",
@@ -190,7 +190,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-12-04T07:12"
+   "detail": "2026-12-04T17:01"
   },
   {
    "level": "OK",
