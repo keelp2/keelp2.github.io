@@ -2092,6 +2092,12 @@ function warehouse(L, x0, z0, w, d, o = {}) { // big shed: corrugated walls, rol
   for (let z = mz0 + 1; z < mz1; z += 3.2) L.box(o.backX === 'min' ? mx1 - 0.05 : mx0, my, z - 0.04, o.backX === 'min' ? mx1 : mx0 + 0.05, my + 1.05, z + 0.04, 'metal', { col: false });
   for (let z = z0 + 5; z < z1 - 3; z += 8) { L.glow((x0 + x1) / 2, h - 0.6, z, 0xfff2d8, 1.4); L.box((x0 + x1) / 2 - 0.9, h - 0.5, z - 0.2, (x0 + x1) / 2 + 0.9, h - 0.4, z + 0.2, 'lampglow', { col: false }); }
   for (let z = z0 + 4; z < z1 - 4; z += 9) L.box(x0 + w * 0.3, h + 0.28, z, x1 - w * 0.3, h + 0.32, z + 2.2, 'skylight', { col: false }); // skylights
+  /* #222 the ceiling read as a black void from inside: skylight panes now show on the underside too, with steel roof trusses (bottom chord, kingpost
+     and raked rafters) every few metres and purlins running the length, so looking up shows a CoD-style shed roof against the daylight strips */
+  for (let z = z0 + 4; z < z1 - 4; z += 9) L.box(x0 + w * 0.3, h - 0.03, z, x1 - w * 0.3, h, z + 2.2, 'skylight', { col: false });
+  for (let z = z0 + 2.5; z < z1 - 1; z += 4.5) { L.box(x0 + th, h - 1.15, z - 0.1, x1 - th, h - 0.95, z + 0.1, 'metal', { col: false }); L.box((x0 + x1) / 2 - 0.09, h - 0.95, z - 0.09, (x0 + x1) / 2 + 0.09, h, z + 0.09, 'metal', { col: false });
+    for (const f of [0.25, 0.75]) L.box(x0 + w * f - 0.07, h - 0.95, z - 0.07, x0 + w * f + 0.07, h - 0.1, z + 0.07, 'metal', { col: false }); }
+  for (const f of [0.12, 0.3, 0.7, 0.88]) L.box(x0 + w * f - 0.08, h - 0.28, z0 + th, x0 + w * f + 0.08, h - 0.02, z1 - th, 'metal', { col: false });
   L.box(x0 + th, 0, z0 + th, x1 - th, 0.025, z1 - th, 'pavement', { col: false }); // concrete slab floor
   L.lights.push([(x0 + x1) / 2, h - 1.2, z0 + d * 0.3, 0xfff0d8, 60, 30], [(x0 + x1) / 2, h - 1.2, z0 + d * 0.72, 0xfff0d8, 60, 30]);
 }
