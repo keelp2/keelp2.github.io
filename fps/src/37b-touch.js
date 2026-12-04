@@ -5,12 +5,13 @@
 const TOUCH = { on: false, mx: 0, my: 0, stick: null, look: null, fire: 0, ads: false, el: null, shown: false };
 function touchBuild() { if (TOUCH.el) return; const el = TOUCH.el = document.createElement('div'); el.id = 'touchui';
   const B = (act, label, cls) => `<button class="tb ${cls || ''}" data-act="${act}">${label}</button>`;
-  el.innerHTML = `<div class="trot"><b>⟳</b>ROTATE TO LANDSCAPE<small>Touch controls are laid out for a sideways phone</small></div><div class="tstick"><i></i></div>` + B('fire', 'FIRE', 'fire') + B('fire', 'FIRE', 'fire2') + B('ads', 'AIM', 'ads') + B('jump', 'JUMP', 'jump') + B('crouch', 'CROUCH', 'crouch') + B('reload', 'R', 'reload') + B('swap', 'SWAP', 'swap') + B('nade', 'NADE', 'nade') + B('melee', 'KNIFE', 'melee') + B('ability', 'E', 'ability') + B('streak', 'STREAK', 'streak') + B('pause', 'II', 'pause');
+  el.innerHTML = `<div class="trot"><b>⟳</b>ROTATE TO LANDSCAPE<small>Touch controls are laid out for a sideways phone</small></div><div class="tstick"><i></i></div>` + B('fire', 'FIRE', 'fire') + B('fire', 'FIRE', 'fire2') + B('ads', 'AIM', 'ads') + B('jump', 'JUMP', 'jump') + B('crouch', 'CROUCH', 'crouch') + B('reload', 'R', 'reload') + B('swap', 'SWAP', 'swap') + B('nade', 'NADE', 'nade') + B('melee', 'KNIFE', 'melee') + B('ability', 'E', 'ability') + B('streak', 'STREAK', 'streak') + B('pause', 'II', 'pause') + B('score', '☰', 'score');
   document.body.appendChild(el);
   const stick = el.querySelector('.tstick'), knob = stick.firstChild, R = 56;
   const btnAt = t => { const e = document.elementFromPoint(t.clientX, t.clientY); return e && e.closest && e.closest('#touchui .tb'); };
   const press = (act, down, b) => { if (b) b.classList.toggle('on', down || (act === 'ads' && TOUCH.ads) || (act === 'crouch' && !!keys.KeyC));
     if (act === 'fire') { TOUCH.fire = Math.max(0, TOUCH.fire + (down ? 1 : -1)); return; }
+    if (act === 'score') { keys.Tab = !!down; TOUCH.el.classList.toggle('sb', !!down); return; } /* #236 hold for the scoreboard, like holding Tab */
     if (!down) { if (act === 'nade' && ng.quick) nadeRelease(); return; }
     if (game.state !== 'play') return;
     if (act === 'ads') { TOUCH.ads = !TOUCH.ads; b.classList.toggle('on', TOUCH.ads); }
@@ -42,7 +43,7 @@ const touchAA = () => settings.aimAssist !== false && settings.aimAssist !== 'of
 function touchOn() { if (TOUCH.on) return; TOUCH.on = true; document.body.classList.add('touch'); touchBuild(); }
 addEventListener('touchstart', touchOn, { passive: true, capture: true });
 function touchTick(dt) { if (!TOUCH.on) return; const show = game.state === 'play' && player.alive && !game.potg && !SURV.open && !SURV.tgt && !(game.intro && game.intro.t < 3.95);
-  if (show !== TOUCH.shown) { TOUCH.shown = show; TOUCH.el.classList.toggle('on', show); if (!show) { TOUCH.fire = 0; TOUCH.mx = TOUCH.my = 0; TOUCH.stick = TOUCH.look = null; } }
+  if (show !== TOUCH.shown) { TOUCH.shown = show; TOUCH.el.classList.toggle('on', show); if (!show) { TOUCH.fire = 0; keys.Tab = false; TOUCH.mx = TOUCH.my = 0; TOUCH.stick = TOUCH.look = null; } }
   if (game.state !== 'play') { if (TOUCH.ads) TOUCH.ads = false; return; }
   mouseL = TOUCH.fire > 0 || mL; mouseR = TOUCH.ads || mR;
   /* #231 touch aim assist: a light pull when you toggle AIM on, and rotational tracking while you move or fire with a target near the crosshair */
