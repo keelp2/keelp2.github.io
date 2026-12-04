@@ -233,7 +233,9 @@ function buildScenery(L, th, group) {
     } else if (mk === 'foliage' || mk === 'frond') { /* alpha-cut leaf cards, tinted per tree, swaying with the canopy */
       mat = MAT({ map: getTex(mk), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.75 });
       mat.onBeforeCompile = sh => { sh.uniforms.uTime = windU; sh.uniforms.uWind = windK; sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float amp = clamp(position.y * 0.014, 0.015, 0.14) * uWind; float gust = 0.6 + 0.4 * sin(uTime * 0.37 + position.x * 0.02); float ph = position.x * 0.35 + position.z * 0.27;\n  transformed.x += (sin(uTime * 1.9 + ph) * 0.7 + sin(uTime * 5.1 + ph * 3.0) * 0.3) * amp * gust; transformed.z += cos(uTime * 1.5 + ph * 1.3) * amp * 0.7 * gust; transformed.y += sin(uTime * 3.7 + ph * 2.3) * amp * 0.35; }'); };
-      mat.customProgramCacheKey = () => 'foliage-wind'; 
+      { const ob = mat.onBeforeCompile; mat.onBeforeCompile = sh => { ob(sh); /* #262 alpha-tested leaves thin out to bare stalks with distance (mip-maps average the alpha away): boost alpha by mip level so the canopy keeps its coverage */
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_MAP\n{ vec2 tsz = vec2(textureSize(map, 0)); vec2 ddx = dFdx(vMapUv * tsz), ddy = dFdy(vMapUv * tsz); float lod = max(0.0, 0.5 * log2(max(dot(ddx, ddx), dot(ddy, ddy)))); diffuseColor.a *= 1.0 + lod * 0.28; }\n#endif').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.22; /* leaves are translucent: lit through from behind, never black */'); }; }
+      mat.customProgramCacheKey = () => 'foliage-wind3'; 
     } else if (mk === 'flower') mat = new THREE.MeshBasicMaterial({ vertexColors: true });
     else if (/^rockscan\d$/.test(mk)) mat = SCANROCK.mat[+mk[8]];
     else mat = matFor(mk, th).mat;
