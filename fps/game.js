@@ -1191,7 +1191,7 @@ function getNormal(name, strength = 2.2) {
 // ---- photographed CC0 surfaces (Poly Haven) on Medium and above: [file id, metres per tile, tint]
 const PHOTO = {
   wallP1: ['peeling_painted_wall', 3], wallP2: ['painted_plaster_wall', 3], wallP3: ['blue_plaster_weathered', 3], shutter: ['painted_metal_shutter', 2.5],
-  plasterA: ['damaged_plaster', 3.2, 0xfff4e4], plasterB: ['clay_plaster', 3, 0xffffff], brickW: ['brick_wall_001', 1.8], concrete: ['chipped_concrete', 3.2], pavement: ['concrete_tiles', 2.4],
+  plasterA: ['damaged_plaster', 3.2, 0xfff4e4], plasterB: ['clay_plaster', 3, 0xffffff], brickW: ['brick_wall_001', 1.8], concrete: ['painted_plaster_wall', 3.2, 0xb8b2aa], pavement: ['concrete_tiles', 2.4],
   planks: ['brown_planks_03', 2], sandstone: ['large_sandstone_blocks', 3], castle: ['stone_wall', 3], stone: ['stone_wall', 2.2], stonewall: ['old_stone_wall', 2], hutwall: ['old_stone_wall', 2],
   tiles: ['clay_roof_tiles', 2.2], container: ['corrugated_iron', 2.6], metalwall: ['rusty_corrugated_iron', 3], hull: ['rusty_corrugated_iron', 6, 0xb08070], grate: ['metal_grate_rusty', 1.2],
   metal: ['metal_plate', 1.5, 0x9a9a9a], cliff: ['cliff_side', 6], rock: ['cliff_side', 2.5], roof: ['chipped_concrete', 3, 0xbbbbbb], floor: ['chipped_concrete', 3],
