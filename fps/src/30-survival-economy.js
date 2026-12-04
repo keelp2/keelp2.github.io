@@ -185,7 +185,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   if ((MP.active && MP.mode !== 'surv') || game.mode === 'botdm') {} else if (game.phase === 'inter') { setText('leftl', 'NEXT WAVE'); setText('left', Math.ceil(Math.max(0, game.interT)) + 's'); }
   else { setText('leftl', 'HOSTILES'); setText('left', String(MP.active && !MP.isHost ? MP.zLeft | 0 : alive + game.queue.length)); }
   if ((!MP.active || MP.mode === 'surv') && game.mode !== 'botdm') setText('score', String(game.score));
-  { const pc = $('protcue'); if (pc) { const on = player.alive && player.protT > game.time; if (pc._on !== on) { pc._on = on; pc.style.opacity = on ? 1 : 0; } } }
+  { const pc = $('protcue'); if (pc) { const on = player.alive && player.protT > game.time && !rangeOn(); if (pc._on !== on) { pc._on = on; pc.style.opacity = on ? 1 : 0; } } }
   setText('hpn', String(Math.ceil(player.hp))); setText('regen', String(player.regenCap));
   const hpf = $('hpfill'); const hpw = (player.hp / player.maxHp * 100) + '%';
   $('shfill').style.width = (player.shield / 60 * 100) + '%';
