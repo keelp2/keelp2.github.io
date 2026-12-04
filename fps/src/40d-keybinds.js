@@ -46,3 +46,6 @@ function kbRender() { try { kbLegend(); } catch (e) {} for (const b of document.
     if (e.target.closest('.kbreset')) { settings.binds = {}; saveSettings(); kbListen = null; kbBuild(); kbRender(); } });
   box.addEventListener('mousedown', e => { if (kbListen && !e.target.closest('.kbtn')) { kbListen = null; kbRender(); } });
   kbRender(); })();
+(function kbNote() { const g = document.querySelector('section.mtab[data-tab="controls"] > .cgrid'); if (!g) return; const n = document.createElement('div'); n.className = 'kbnote';
+  n.innerHTML = 'Keys in gold are ones you changed · <b>Rebind keys in Settings → Controls</b>'; g.appendChild(n);
+  n.querySelector('b').onclick = () => { const t = document.querySelector('.mtabs button[data-tab="settings"]'); if (t) t.click(); try { settingsTab(2); } catch (e) {} }; })();
