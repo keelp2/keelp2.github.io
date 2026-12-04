@@ -5,7 +5,7 @@
 const TOUCH = { on: false, mx: 0, my: 0, stick: null, look: null, fire: 0, ads: false, el: null, shown: false };
 function touchBuild() { if (TOUCH.el) return; const el = TOUCH.el = document.createElement('div'); el.id = 'touchui';
   const B = (act, label, cls) => `<button class="tb ${cls || ''}" data-act="${act}">${label}</button>`;
-  el.innerHTML = `<div class="tstick"><i></i></div>` + B('fire', 'FIRE', 'fire') + B('fire', 'FIRE', 'fire2') + B('ads', 'AIM', 'ads') + B('jump', 'JUMP', 'jump') + B('crouch', 'CROUCH', 'crouch') + B('reload', 'R', 'reload') + B('swap', 'SWAP', 'swap') + B('nade', 'NADE', 'nade') + B('melee', 'KNIFE', 'melee') + B('ability', 'E', 'ability') + B('streak', 'STREAK', 'streak') + B('pause', 'II', 'pause');
+  el.innerHTML = `<div class="trot"><b>⟳</b>ROTATE TO LANDSCAPE<small>Touch controls are laid out for a sideways phone</small></div><div class="tstick"><i></i></div>` + B('fire', 'FIRE', 'fire') + B('fire', 'FIRE', 'fire2') + B('ads', 'AIM', 'ads') + B('jump', 'JUMP', 'jump') + B('crouch', 'CROUCH', 'crouch') + B('reload', 'R', 'reload') + B('swap', 'SWAP', 'swap') + B('nade', 'NADE', 'nade') + B('melee', 'KNIFE', 'melee') + B('ability', 'E', 'ability') + B('streak', 'STREAK', 'streak') + B('pause', 'II', 'pause');
   document.body.appendChild(el);
   const stick = el.querySelector('.tstick'), knob = stick.firstChild, R = 56;
   const btnAt = t => { const e = document.elementFromPoint(t.clientX, t.clientY); return e && e.closest && e.closest('#touchui .tb'); };

@@ -355,6 +355,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 #touchui .tstick{position:absolute;left:0;top:0;width:140px;height:140px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);opacity:0;transition:opacity .15s;pointer-events:none}#touchui .tstick.on{opacity:1}
 #touchui .tstick i{position:absolute;left:44px;top:44px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.55)}
 @media (max-height:540px){body.touch :is(#radar,#top,#ammo,#hp,#abil,#fuhud,#kstrack,#streak,#feed,#objhud){zoom:.66}body.touch #touchui .tb{transform:scale(.9)}body.touch #touchui :is(.fire,.ads,.jump,.crouch,.reload,.swap,.nade,.melee,.streak){transform:translateY(-58px) scale(.86)}}
+#touchui .trot{display:none}@media (orientation:portrait) and (max-width:700px){#touchui .trot{display:flex;position:absolute;inset:0;z-index:2;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(6,8,12,.95);color:#fff;font:700 18px/1.2 var(--hf,system-ui);letter-spacing:.14em;text-align:center;padding:24px}#touchui .trot b{font-size:54px;color:var(--acc)}#touchui .trot small{font:500 12px/1.4 system-ui;letter-spacing:.04em;color:var(--mut)}}
 body.touch #lockmsg{display:none!important}body.touch .mfoot .keys,body.touch .hintkeys{display:none}
 #wpts{position:absolute;inset:0;pointer-events:none}.wpt.lbl{width:140px;margin-left:-70px}.wpt.lbl b{display:inline-block;width:auto;padding:0 10px;border-radius:13px;font-size:11px;font-weight:700;letter-spacing:.14em}.wpt{position:absolute;left:0;top:0;margin:-17px 0 0 -17px;width:34px;text-align:center;font-family:"Bahnschrift","Roboto Condensed",system-ui,sans-serif;text-shadow:0 1px 3px #000}.wpt b{display:block;width:26px;height:26px;margin:0 auto;line-height:23px;border:2px solid currentColor;border-radius:50%;background:rgba(0,0,0,.35);font-size:13px}.wpt small{display:block;font-size:11px;color:#e8e8e8;margin-top:1px}
 #hud.specmode #ammo,#hud.specmode #health,#hud.specmode #hp,#hud.specmode #blood,#hud.specmode #xh,#hud.specmode #vig{visibility:hidden}#blood.specmode{opacity:0!important}
@@ -642,7 +643,7 @@ body.touch #lockmsg{display:none!important}body.touch .mfoot .keys,body.touch .h
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=1796365622"></script>
+<script src="game.js?v=1796365708"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>
