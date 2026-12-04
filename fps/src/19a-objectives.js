@@ -247,9 +247,11 @@ function wptTick() { const root = $('wpts') || (() => { const d = document.creat
     if (OBJ.sd && OBJ.sd.sites) for (const st of OBJ.sd.sites) { const live = OBJ.sd.bomb && OBJ.sd.bomb.site === st.name; if (!OBJ.sd.bomb || live) add('s' + st.name, st.x, st.y + 1.6, st.z, st.name, live ? '#ff3030' : '#ffb030', 2.5); } }
   for (const id in WPT.els) if (!want[id]) { WPT.els[id].remove(); delete WPT.els[id]; }
   const W = innerWidth, H = innerHeight;
-  for (const id in want) { const o = want[id]; let el = WPT.els[id]; if (!el) { el = WPT.els[id] = document.createElement('div'); el.className = 'wpt'; el.innerHTML = '<b></b><small></small>'; root.appendChild(el); }
+  const placed = [], order = Object.keys(want).sort((a, b) => Math.hypot(want[a].x - player.pos.x, want[a].z - player.pos.z) - Math.hypot(want[b].x - player.pos.x, want[b].z - player.pos.z)); /* #226 nearest first; a farther marker in the same spot steps up instead of printing over it */
+  for (const id of order) { const o = want[id]; let el = WPT.els[id]; if (!el) { el = WPT.els[id] = document.createElement('div'); el.className = 'wpt'; el.innerHTML = '<b></b><small></small>'; root.appendChild(el); }
     const d = Math.hypot(o.x - player.pos.x, o.z - player.pos.z), inside = d < o.rad; WPT.v.set(o.x, o.y, o.z).project(camera); let sx = (WPT.v.x + 1) / 2 * W, sy = (1 - WPT.v.y) / 2 * H; const behind = WPT.v.z > 1;
     const m = 40; if (behind) { sx = (W - sx) < W / 2 ? m : W - m; sy = H * 0.45; } sx = clamp(sx, m, W - m); sy = clamp(sy, m + 60, H - m - 40);
+    { const hw = String(o.t).length > 2 ? 34 + String(o.t).length * 4 : 20; for (let k = 0; k < 6; k++) { const hit = placed.find(q => Math.abs(q.x - sx) < q.hw + hw && Math.abs(q.y - sy) < 40); if (!hit) break; sy = hit.y - 42; } placed.push({ x: sx, y: sy, hw }); }
     el.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; el.style.opacity = inside ? 0.25 : 0.92; el.style.color = o.col; if (el._t !== o.t) { el._t = o.t; el.classList.toggle('lbl', String(o.t).length > 2); } /* #221 words (TAKE, DEFEND, CAPTURE…) get a pill, letters keep the round badge */ el.firstChild.textContent = o.t; el.lastChild.textContent = inside ? '' : Math.round(d) + 'm'; } }
 /* ---------- Ping (CoD ping lite): middle mouse / D-pad down marks what you're looking at for your side — an enemy you can see (red, follows them
    for 4 s) or a spot (yellow, 6 s) — with an on-screen waypoint, a minimap marker and a callout; idle allied bots go and check enemy pings;
