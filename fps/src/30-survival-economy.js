@@ -139,7 +139,7 @@ function supportTick(dt) {
   if (!T) { if (n) setHTML(tile, `<span class="skey">${supKey()}</span><b>${nm(SURV.support[0])}${n > 1 ? ' +' + (n - 1) : ''}</b><small>READY · ${{ uav: 'press to launch', pred: 'press to fly it', heli: 'press to call it in', nuke: 'press to launch' }[SURV.support[0]] || 'press to open the tablet'}</small>`); return; }
   T.t += dt; const tb = $('tablet'), car = T.id === 'air3';
   setHTML(tb.querySelector('.ttop b'), nm(T.id)); setHTML(tb.querySelector('.ttop span'), game.uavT > 0 ? 'UAV LINK ACTIVE · ALL ENEMIES' : 'RED = SPOTTED · RINGS = LAST SEEN');
-  setHTML(tb.querySelector('.thelp'), gp.on ? `<kbd>L-stick</kbd> move${car ? ' · <kbd>LB</kbd><kbd>RB</kbd> rotate the run' : ''} · <kbd class="kbig">A</kbd> call it in · <kbd>B</kbd> cancel`
+  setHTML(tb.querySelector('.thelp'), TOUCH.on ? `<kbd>DRAG</kbd> move${car ? ' · <kbd>⟲</kbd> rotate the run' : ''} · <kbd class="kbig">CONFIRM</kbd> call it in · <kbd>CANCEL</kbd>` : gp.on ? `<kbd>L-stick</kbd> move${car ? ' · <kbd>LB</kbd><kbd>RB</kbd> rotate the run' : ''} · <kbd class="kbig">A</kbd> call it in · <kbd>B</kbd> cancel`
     : `<kbd>MOUSE</kbd> move${car ? ' · <kbd>WHEEL</kbd> / <kbd>Q</kbd><kbd>E</kbd> rotate the run' : ''} · <kbd class="kbig">CLICK</kbd> call it in · <kbd>RIGHT-CLICK</kbd> / <kbd>Z</kbd> cancel`);
   if (!mouseR) T.r0 = false; if (mouseR && !T.r0) { supportCancel(); mouseR = mR = false; wst.adsOn = false; return; }
   if (!mouseL) T.l0 = false; if (mouseL && !T.l0) { mouseL = mL = false; tabletConfirm(); return; }

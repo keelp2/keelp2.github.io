@@ -9318,7 +9318,7 @@ function supportTick(dt) {
   if (!T) { if (n) setHTML(tile, `<span class="skey">${supKey()}</span><b>${nm(SURV.support[0])}${n > 1 ? ' +' + (n - 1) : ''}</b><small>READY · ${{ uav: 'press to launch', pred: 'press to fly it', heli: 'press to call it in', nuke: 'press to launch' }[SURV.support[0]] || 'press to open the tablet'}</small>`); return; }
   T.t += dt; const tb = $('tablet'), car = T.id === 'air3';
   setHTML(tb.querySelector('.ttop b'), nm(T.id)); setHTML(tb.querySelector('.ttop span'), game.uavT > 0 ? 'UAV LINK ACTIVE · ALL ENEMIES' : 'RED = SPOTTED · RINGS = LAST SEEN');
-  setHTML(tb.querySelector('.thelp'), gp.on ? `<kbd>L-stick</kbd> move${car ? ' · <kbd>LB</kbd><kbd>RB</kbd> rotate the run' : ''} · <kbd class="kbig">A</kbd> call it in · <kbd>B</kbd> cancel`
+  setHTML(tb.querySelector('.thelp'), TOUCH.on ? `<kbd>DRAG</kbd> move${car ? ' · <kbd>⟲</kbd> rotate the run' : ''} · <kbd class="kbig">CONFIRM</kbd> call it in · <kbd>CANCEL</kbd>` : gp.on ? `<kbd>L-stick</kbd> move${car ? ' · <kbd>LB</kbd><kbd>RB</kbd> rotate the run' : ''} · <kbd class="kbig">A</kbd> call it in · <kbd>B</kbd> cancel`
     : `<kbd>MOUSE</kbd> move${car ? ' · <kbd>WHEEL</kbd> / <kbd>Q</kbd><kbd>E</kbd> rotate the run' : ''} · <kbd class="kbig">CLICK</kbd> call it in · <kbd>RIGHT-CLICK</kbd> / <kbd>Z</kbd> cancel`);
   if (!mouseR) T.r0 = false; if (mouseR && !T.r0) { supportCancel(); mouseR = mR = false; wst.adsOn = false; return; }
   if (!mouseL) T.l0 = false; if (mouseL && !T.l0) { mouseL = mL = false; tabletConfirm(); return; }
@@ -13092,7 +13092,7 @@ addEventListener('gamepadconnected', () => showHint('CONTROLLER CONNECTED', '#6d
 const TOUCH = { on: false, mx: 0, my: 0, stick: null, look: null, fire: 0, ads: false, el: null, shown: false };
 function touchBuild() { if (TOUCH.el) return; const el = TOUCH.el = document.createElement('div'); el.id = 'touchui';
   const B = (act, label, cls) => `<button class="tb ${cls || ''}" data-act="${act}">${label}</button>`;
-  el.innerHTML = `<div class="trot"><b>⟳</b>ROTATE TO LANDSCAPE<small>Touch controls are laid out for a sideways phone</small></div><div class="tstick"><i></i></div>` + B('fire', 'FIRE', 'fire') + B('fire', 'FIRE', 'fire2') + B('ads', 'AIM', 'ads') + B('jump', 'JUMP', 'jump') + B('crouch', 'CROUCH', 'crouch') + B('reload', 'R', 'reload') + B('swap', 'SWAP', 'swap') + B('nade', 'NADE', 'nade') + B('melee', 'KNIFE', 'melee') + B('ability', 'E', 'ability') + B('streak', 'STREAK', 'streak') + B('pause', 'II', 'pause') + B('score', '☰', 'score');
+  el.innerHTML = `<div class="trot"><b>⟳</b>ROTATE TO LANDSCAPE<small>Touch controls are laid out for a sideways phone</small></div><div class="tstick"><i></i></div>` + B('fire', 'FIRE', 'fire') + B('fire', 'FIRE', 'fire2') + B('ads', 'AIM', 'ads') + B('jump', 'JUMP', 'jump') + B('crouch', 'CROUCH', 'crouch') + B('reload', 'R', 'reload') + B('swap', 'SWAP', 'swap') + B('nade', 'NADE', 'nade') + B('melee', 'KNIFE', 'melee') + B('ability', 'E', 'ability') + B('streak', 'STREAK', 'streak') + B('pause', 'II', 'pause') + B('score', '☰', 'score') + B('tok', 'CONFIRM', 'tgtb tok') + B('tno', 'CANCEL', 'tgtb tno') + B('tspin', '⟲', 'tgtb tspin');
   document.body.appendChild(el);
   const stick = el.querySelector('.tstick'), knob = stick.firstChild, R = 56;
   const btnAt = t => { const e = document.elementFromPoint(t.clientX, t.clientY); return e && e.closest && e.closest('#touchui .tb'); };
@@ -13101,6 +13101,7 @@ function touchBuild() { if (TOUCH.el) return; const el = TOUCH.el = document.cre
     if (act === 'score') { keys.Tab = !!down; TOUCH.el.classList.toggle('sb', !!down); return; } /* #236 hold for the scoreboard, like holding Tab */
     if (!down) { if (act === 'nade' && ng.quick) nadeRelease(); return; }
     if (game.state !== 'play') return;
+    if (act === 'tok') { tabletConfirm(); return; } if (act === 'tno') { supportCancel(); return; } if (act === 'tspin') { tabletRotate(0.5); return; } /* #237 targeting tablet */
     if (act === 'ads') { TOUCH.ads = !TOUCH.ads; b.classList.toggle('on', TOUCH.ads); }
     else if (act === 'jump') { player.jumpBuf = 0.14; if (keys.KeyC) keys.KeyC = false; }
     else if (act === 'crouch') { keys.KeyC = !keys.KeyC; b.classList.toggle('on', keys.KeyC); }
@@ -13113,11 +13114,11 @@ function touchBuild() { if (TOUCH.el) return; const el = TOUCH.el = document.cre
     else if (act === 'pause') { TOUCH.fire = 0; pauseGame(); } };
   el.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) { const b = btnAt(t);
       if (b) { TOUCH['b' + t.identifier] = b; press(b.dataset.act, true, b); continue; }
-      if (t.clientX < innerWidth * 0.42 && !TOUCH.stick) { TOUCH.stick = { id: t.identifier, x: t.clientX, y: t.clientY }; stick.style.transform = `translate(${t.clientX - 70}px,${t.clientY - 70}px)`; stick.classList.add('on'); knob.style.transform = ''; }
+      if (t.clientX < innerWidth * 0.42 && !TOUCH.stick && !SURV.tgt) { TOUCH.stick = { id: t.identifier, x: t.clientX, y: t.clientY }; stick.style.transform = `translate(${t.clientX - 70}px,${t.clientY - 70}px)`; stick.classList.add('on'); knob.style.transform = ''; }
       else if (!TOUCH.look) TOUCH.look = { id: t.identifier, x: t.clientX, y: t.clientY }; } }, { passive: false });
   el.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) {
       if (TOUCH.stick && t.identifier === TOUCH.stick.id) { let dx = t.clientX - TOUCH.stick.x, dy = t.clientY - TOUCH.stick.y; const L = Math.hypot(dx, dy); if (L > R) { dx *= R / L; dy *= R / L; } knob.style.transform = `translate(${dx}px,${dy}px)`; const dz = v => Math.abs(v) < 0.12 ? 0 : v; TOUCH.mx = dz(dx / R); TOUCH.my = dz(dy / R); }
-      else if (TOUCH.look && t.identifier === TOUCH.look.id) { const dx = t.clientX - TOUCH.look.x, dy = t.clientY - TOUCH.look.y; TOUCH.look.x = t.clientX; TOUCH.look.y = t.clientY; touchLook(dx, dy); } } }, { passive: false });
+      else if (TOUCH.look && t.identifier === TOUCH.look.id) { const dx = t.clientX - TOUCH.look.x, dy = t.clientY - TOUCH.look.y; TOUCH.look.x = t.clientX; TOUCH.look.y = t.clientY; if (SURV.tgt) { const cv = document.querySelector('#tablet canvas'), w = (cv && cv.clientWidth) || 520, k = tabletScale() / w; tabletMove(dx * k, dy * k); } else touchLook(dx, dy); } } }, { passive: false });
   const end = e => { e.preventDefault(); for (const t of e.changedTouches) { const b = TOUCH['b' + t.identifier]; if (b) { press(b.dataset.act, false, b); delete TOUCH['b' + t.identifier]; continue; }
       if (TOUCH.stick && t.identifier === TOUCH.stick.id) { TOUCH.stick = null; TOUCH.mx = TOUCH.my = 0; stick.classList.remove('on'); knob.style.transform = ''; }
       if (TOUCH.look && t.identifier === TOUCH.look.id) TOUCH.look = null; } };
@@ -13129,9 +13130,11 @@ function touchLook(dx, dy) { if (game.state !== 'play' || !player.alive) return;
 const touchAA = () => settings.aimAssist !== false && settings.aimAssist !== 'off' && player.alive;
 function touchOn() { if (TOUCH.on) return; TOUCH.on = true; document.body.classList.add('touch'); touchBuild(); }
 addEventListener('touchstart', touchOn, { passive: true, capture: true });
-function touchTick(dt) { if (!TOUCH.on) return; const show = game.state === 'play' && player.alive && !game.potg && !SURV.open && !SURV.tgt && !(game.intro && game.intro.t < 3.95);
+function touchTick(dt) { if (!TOUCH.on) return; const show = game.state === 'play' && player.alive && !game.potg && !SURV.open && !(game.intro && game.intro.t < 3.95);
   if (show !== TOUCH.shown) { TOUCH.shown = show; TOUCH.el.classList.toggle('on', show); if (!show) { TOUCH.fire = 0; keys.Tab = false; TOUCH.mx = TOUCH.my = 0; TOUCH.stick = TOUCH.look = null; } }
+  TOUCH.el.classList.toggle('tgt', !!SURV.tgt);
   if (game.state !== 'play') { if (TOUCH.ads) TOUCH.ads = false; return; }
+  if (SURV.tgt) { TOUCH.fire = 0; mouseL = mL; return; } /* dragging aims the tablet; nothing fires */
   mouseL = TOUCH.fire > 0 || mL; mouseR = TOUCH.ads || mR;
   /* #231 touch aim assist: a light pull when you toggle AIM on, and rotational tracking while you move or fire with a target near the crosshair */
   if (touchAA() && settings.aimAssist !== 'precision') { if (TOUCH.ads && !TOUCH.wasAds) { const t = aaTarget(0.9965); if (t) { TOUCH.snapT = 0.12; TOUCH.sy = player.yaw + angDiff(player.yaw, yawTo(t)) * 0.6; TOUCH.sp = player.pitch + (pitchTo(t) - player.pitch) * 0.6; } }
