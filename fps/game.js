@@ -2699,7 +2699,7 @@ function buildHamra(L) {
 // stairs on both ends is the power position, countered from both quay crane bases and the warehouse roof edges. South: two warehouses in a
 // chain (CQB). Sodium lamps light the lanes; the dark corners between stacks are for weapon lights and night vision.
 function buildSaltDocks(L) {
-  L.coverKit = 'yard'; L.hills = 0; L.backdrop = 'coast'; L.postcard = { hk: 0.38, dk: 1.0 };
+  L.coverKit = 'yard'; L.hills = 0; L.backdrop = 'coast'; L.postcard = { sx: -1, hk: 0.26, dk: 0.9 };
   L.bounds = [-52, -34, 52, 30]; L.ground = 'asphalt'; L.groundScale = 5; L.groundTint = 0xa8a8a4; L.grass = 0.01; L.big = true; L.smoke = [];
   L.box(-60, -1, -42, 60, 0, 30, 'floor').noRender = true; L.water.push([-90, 30, 90, 90, -1.2]);
   L.box(-60, -1.2, 29.6, 60, 0.15, 30.2, 'concrete'); for (let x = -48; x <= 48; x += 8) L.prop('bollard', x, 0.15, 28.8, 1); /* quay edge */
@@ -12993,7 +12993,7 @@ function captureMapThumb() {
   try { const c = document.createElement('canvas'); const src = renderer.domElement, W = Math.min(1280, src.width), H = Math.round(W * src.height / src.width); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, W, H); const url = c.toDataURL('image/jpeg', 0.8); // big enough to fill the loading screen sharply
     const key = 'bp_mthumb2_' + world.def.name; try { for (const m of MAPS) localStorage.removeItem('bp_mthumb_' + m.name); localStorage.setItem(key, url); } catch (e) {} applyMapThumbs(); } catch (e) {}
 }
-const MAPIMG = i => `thumbs/${i}.jpg?v=8`, MAPHD = i => `thumbs/${i}_hd.jpg?v=1`; // full-res art for the loading screen (preloaded on hover/select) // baked aerial postcards (see postcard())
+const MAPIMG = i => `thumbs/${i}.jpg?v=9`, MAPHD = i => `thumbs/${i}_hd.jpg?v=2`; // full-res art for the loading screen (preloaded on hover/select) // baked aerial postcards (see postcard())
 function applyMapThumbs() { MAPS.forEach((m, i) => { const u = MAPIMG(i); const card = $('maps').children[i]; if (card && u) { card.style.backgroundImage = `linear-gradient(180deg,rgba(12,14,19,0) 25%,rgba(12,14,19,.55) 60%,rgba(12,14,19,.9)),url(${u})`; card.style.backgroundSize = 'cover'; card.style.backgroundPosition = 'center 68%'; } }); }
 
 // ============================================================ GAMEPAD (Xbox / PlayStation via the Gamepad API)

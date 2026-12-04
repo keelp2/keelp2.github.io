@@ -1451,7 +1451,7 @@ function buildHamra(L) {
 // stairs on both ends is the power position, countered from both quay crane bases and the warehouse roof edges. South: two warehouses in a
 // chain (CQB). Sodium lamps light the lanes; the dark corners between stacks are for weapon lights and night vision.
 function buildSaltDocks(L) {
-  L.coverKit = 'yard'; L.hills = 0; L.backdrop = 'coast'; L.postcard = { hk: 0.38, dk: 1.0 };
+  L.coverKit = 'yard'; L.hills = 0; L.backdrop = 'coast'; L.postcard = { sx: -1, hk: 0.26, dk: 0.9 };
   L.bounds = [-52, -34, 52, 30]; L.ground = 'asphalt'; L.groundScale = 5; L.groundTint = 0xa8a8a4; L.grass = 0.01; L.big = true; L.smoke = [];
   L.box(-60, -1, -42, 60, 0, 30, 'floor').noRender = true; L.water.push([-90, 30, 90, 90, -1.2]);
   L.box(-60, -1.2, 29.6, 60, 0.15, 30.2, 'concrete'); for (let x = -48; x <= 48; x += 8) L.prop('bollard', x, 0.15, 28.8, 1); /* quay edge */
