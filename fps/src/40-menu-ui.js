@@ -15,7 +15,7 @@ function initUI() {
   const setD = () => [...diff.children].forEach(c => c.classList.toggle('on', c.dataset.v === settings.difficulty));
   diff.onclick = e => { if (e.target.dataset.v) { settings.difficulty = e.target.dataset.v; saveSettings(); setD(); renderBest(); } }; setD();
   const bind = (id, key, fmt, cb) => { const el = $(id); el.value = settings[key]; const upd = () => { settings[key] = el.type === 'range' ? +el.value : el.value; if ($(id + 'v')) $(id + 'v').textContent = fmt(settings[key]); saveSettings(); cb && cb(); }; el.oninput = upd; el.onchange = upd; if ($(id + 'v')) $(id + 'v').textContent = fmt(settings[key]); };
-  if (settings.padSens === undefined) settings.padSens = 1; bind('sens', 'sens', v => v.toFixed(2)); bind('padSens', 'padSens', v => v.toFixed(2)); if (settings.adsMul === undefined) settings.adsMul = 1; bind('adsMul', 'adsMul', v => v.toFixed(2) + '×'); bind('fov', 'fov', v => v + '°');
+  if (settings.padSens === undefined) settings.padSens = 1; bind('sens', 'sens', v => v.toFixed(2)); bind('padSens', 'padSens', v => v.toFixed(2)); if (settings.adsMul === undefined) settings.adsMul = 1; bind('adsMul', 'adsMul', v => v.toFixed(2) + '×'); bind('fov', 'fov', v => v + '°'); if (settings.dlg === undefined) settings.dlg = 1; bind('dlg', 'dlg', v => Math.round(v * 100) + '%');
   $('mus').value = settings.music; $('musv').textContent = Math.round(settings.music * 100) + '%';
   $('mus').oninput = () => { settings.music = +$('mus').value; $('musv').textContent = Math.round(settings.music * 100) + '%'; sfx.setMusic(settings.music); saveSettings(); };
   $('vol').value = settings.volume; $('volv').textContent = Math.round(settings.volume * 100) + '%';
