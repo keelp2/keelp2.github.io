@@ -5,7 +5,7 @@
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
     ['GRAPHICS', ['quality', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
-    ['AUDIO', ['vol', 'mus', 'ambience', 'hmSound', 'announcer', 'voices']],
+    ['AUDIO', ['vol', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsToggle', 'invertY', 'aimAssist', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'armsStyle', 'xhair', 'xcolor', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
   const old = [...sg.querySelectorAll('.sgroup')], placed = new Set(), bar = document.createElement('div'); bar.className = 'stabs';
