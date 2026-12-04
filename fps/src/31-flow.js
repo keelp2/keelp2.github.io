@@ -117,7 +117,7 @@ function openArmory() {
   if (game.state !== 'play' || game.phase !== 'inter' || !player.alive) { if (game.state === 'play') showHint('ARMORY OPENS BETWEEN WAVES', '#ff6b5a'); return; }
   game.state = 'armory'; mouseL = mouseR = false; for (const k in keys) keys[k] = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  renderLoadout($('armlist'), applyLoadoutMidRun); showScreen('armory');
+  renderLoadout($('armlist'), applyLoadoutMidRun); { const k = $('armkey'); if (k) k.textContent = kbKey('armory'); } showScreen('armory');
 }
 function toMenu() { setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 50); $('ping').style.display = 'none'; if (MP.active) { sayBye(); mpCleanup(); clearRemotes(); } game.state = 'menu'; showScreen('menu'); if (document.pointerLockElement) document.exitPointerLock(); renderBest(); }
 function die() {
