@@ -117,6 +117,7 @@ const GMAT = {
   fde: GM(0x9c8a68, 0.0, 0.7, { normalScale: new THREE.Vector2(0.32, 0.32) }), od: GM(0x4a5038, 0.0, 0.72, { normalScale: new THREE.Vector2(0.32, 0.32) }),
   wood: GM(0x7a4a24, 0.0, 0.5), bakelite: GM(0x5c2412, 0.0, 0.38), brass: GM(0xc9a245, 1.0, 0.3), blued: GM(0x262a31, 0.95, 0.26),
   blade: GM(0xc2c8d0, 1.0, 0.16, { normalScale: new THREE.Vector2(0.15, 0.15) }), leather: GM(0x4a2c18, 0.0, 0.72), gold: GM(0xc9a227, 1.0, 0.24), iron: GM(0x2c2c2f, 0.85, 0.4),
+  anod: GM(0x16171a, 0.3, 0.62, { envMapIntensity: 0.7 }), /* #268 optic bodies: matte hard-anodised, not the chrome the gun-metal black read as */
   lens: new THREE.MeshBasicMaterial({ color: 0x4f9adf, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
   dot: new THREE.MeshBasicMaterial({ color: 0xff2a2a }), trit: new THREE.MeshBasicMaterial({ color: 0x9cff6a }), red: new THREE.MeshBasicMaterial({ color: 0xff4020 }),
 };
@@ -317,7 +318,7 @@ function clearSight(g, y0, key, arm) { if (CLEARSY[key] !== undefined) return y0
   CLEARSY[key] = add; return y0 + add; }
 function buildGun(id, att = {}, withHands = true) {
   const g = new THREE.Group(), parts = {}, M = GMAT, W0 = WEAPONS.find(x => x.id === id) || {}, gid = W0.geo || id;
-  let keepD = 0, optD = 0; const add = (m, par = g) => { if (keepD) m.userData.keep = 1; if (optD) m.userData.optic = 1; par.add(m); return m; }; /* hands / optics / attachments survive when a real model replaces the body */
+  let keepD = 0, optD = 0; const add = (m, par = g) => { if (keepD) m.userData.keep = 1; if (optD) { m.userData.optic = 1; if (m.material === GMAT.black) m.material = GMAT.anod; } par.add(m); return m; }; /* hands / optics / attachments survive when a real model replaces the body */
   const P = (pts, w, mat, par = g, holes, s = 0) => {
     const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]); sh.closePath();
     if (holes) for (const hp of holes) { const h = new THREE.Path(); h.moveTo(hp[0][0], hp[0][1]); for (let i = 1; i < hp.length; i++) h.lineTo(hp[i][0], hp[i][1]); h.closePath(); sh.holes.push(h); }
