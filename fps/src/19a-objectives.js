@@ -250,7 +250,7 @@ function wptTick() { const root = $('wpts') || (() => { const d = document.creat
   for (const id in want) { const o = want[id]; let el = WPT.els[id]; if (!el) { el = WPT.els[id] = document.createElement('div'); el.className = 'wpt'; el.innerHTML = '<b></b><small></small>'; root.appendChild(el); }
     const d = Math.hypot(o.x - player.pos.x, o.z - player.pos.z), inside = d < o.rad; WPT.v.set(o.x, o.y, o.z).project(camera); let sx = (WPT.v.x + 1) / 2 * W, sy = (1 - WPT.v.y) / 2 * H; const behind = WPT.v.z > 1;
     const m = 40; if (behind) { sx = (W - sx) < W / 2 ? m : W - m; sy = H * 0.45; } sx = clamp(sx, m, W - m); sy = clamp(sy, m + 60, H - m - 40);
-    el.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; el.style.opacity = inside ? 0.25 : 0.92; el.style.color = o.col; el.firstChild.textContent = o.t; el.lastChild.textContent = inside ? '' : Math.round(d) + 'm'; } }
+    el.style.transform = `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)`; el.style.opacity = inside ? 0.25 : 0.92; el.style.color = o.col; if (el._t !== o.t) { el._t = o.t; el.classList.toggle('lbl', String(o.t).length > 2); } /* #221 words (TAKE, DEFEND, CAPTURE…) get a pill, letters keep the round badge */ el.firstChild.textContent = o.t; el.lastChild.textContent = inside ? '' : Math.round(d) + 'm'; } }
 /* ---------- Ping (CoD ping lite): middle mouse / D-pad down marks what you're looking at for your side — an enemy you can see (red, follows them
    for 4 s) or a spot (yellow, 6 s) — with an on-screen waypoint, a minimap marker and a callout; idle allied bots go and check enemy pings;
    online the ping goes to your team (everyone in FFA sees only their own). ---------- */
