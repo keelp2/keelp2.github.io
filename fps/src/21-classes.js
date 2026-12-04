@@ -69,7 +69,7 @@ function useAbility() {
   if (settings.cls === 'assault') { P.hp = Math.min(P.maxHp, P.hp + 40); P.regenCap = Math.max(P.regenCap, Math.ceil(P.hp / 25) * 25); P.stimT = 4; P.abFx = { k: 'stim', t: 4, t0: 4 }; sfx.play('pad'); sfx.play('pin', { vol: 0.6 }); showHint('ADRENALINE — +40 HP', '#5dff9a'); }
   else if (settings.cls === 'scout') {
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
-    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), st = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - (gp.on ? gp.my || 0 : 0) - (TOUCH.on ? TOUCH.my || 0 : 0), st = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (gp.on ? gp.mx || 0 : 0) + (TOUCH.on ? TOUCH.mx || 0 : 0);
     let wx = -sy * f + cy * st, wz = -cy * f - sy * st; const l = Math.hypot(wx, wz); if (l < 0.1) { wx = -sy; wz = -cy; } else { wx /= l; wz /= l; }
     P.vel.x = wx * 17; P.vel.z = wz * 17; if (P.onGround) P.vel.y = 2.5; sfx.play('slide'); sfx.play('swing', { vol: 0.8 }); vm.kick = 0.4; P.abFx = { k: 'dash', t: 0.45, t0: 0.45 };
   }

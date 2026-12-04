@@ -31,7 +31,7 @@ function wheelTick(dt) {
   if (!player.alive || game.state !== 'play') return whEnd();
   DR.t += dt; if (DR.t > DR.life) return whEnd('WHEELSON · BATTERY FLAT');
   const f = new V3(-Math.sin(DR.yaw), 0, -Math.cos(DR.yaw)), r = new V3(Math.cos(DR.yaw), 0, -Math.sin(DR.yaw)), mv = new V3();
-  if (keys.KeyW) mv.add(f); if (keys.KeyS) mv.sub(f); if (keys.KeyD) mv.add(r); if (keys.KeyA) mv.sub(r); if (gp.on && gp.lx !== undefined) { mv.addScaledVector(r, gp.lx || 0); mv.addScaledVector(f, -(gp.ly || 0)); }
+  if (TOUCH.on && (TOUCH.mx || TOUCH.my)) { mv.addScaledVector(r, TOUCH.mx); mv.addScaledVector(f, -TOUCH.my); } /* #247 touch stick drives it */ if (keys.KeyW) mv.add(f); if (keys.KeyS) mv.sub(f); if (keys.KeyD) mv.add(r); if (keys.KeyA) mv.sub(r); if (gp.on && gp.lx !== undefined) { mv.addScaledVector(r, gp.lx || 0); mv.addScaledVector(f, -(gp.ly || 0)); }
   if (mv.lengthSq() > 0) { mv.normalize(); const step = 6.5 * dt, o = DR.pos.clone(); o.y += 0.35; const h = raycast(o, mv, step + 0.55, false);
     if (h.t > step + 0.5) { const nx = DR.pos.x + mv.x * step, nz = DR.pos.z + mv.z * step, ny = TH(nx, nz); if (ny - DR.pos.y < 0.45) { DR.pos.x = nx; DR.pos.z = nz; } }
     for (const w of DR.g.userData.wheels) w.rotation.x += dt * 30 * (mv.dot(f) >= 0 ? -1 : 1); }
