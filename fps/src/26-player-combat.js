@@ -331,6 +331,7 @@ function throwGrenade(fuse = 2.0, under = false, kind = 'frag', slot = 'lethal')
   const nm = nadeMesh(kind); nm.g.position.copy(pos); fx.add(nm.g); grenades.push({ pos, vel, mesh: nm.g, em: nm.em, t: fuse, owner: MP.active ? MP.myId : 'player', kind, spin: new V3(rand(4, 9), rand(-3, 3), rand(-2, 2)), yaw: player.yaw + Math.PI });
   if (kind === 'claymore') clayCap(MP.active ? MP.myId : 'player');
   if (MP.active) netSend({ t: 'nade', p: v3a(pos), v: v3a(vel), f: Math.round(fuse * 100) / 100, k: kind, y: Math.round((player.yaw + Math.PI) * 100) / 100 });
+  try { potgEvent('throw', { a: 'me', k: kind, u: under ? 1 : 0 }); } catch (e) {} /* #300 the replay plays the same throw in first person */
   sfx.play('throw'); sfx.voice('effort', { self: true, pitch: settings.vpitch || 120, vol: 0.7 }); vm.kick = 0.6; noise(player.pos, 6, PLAYER_T);
 }
 function nadeEquip(quick, slot = 'lethal') {
@@ -381,7 +382,7 @@ const nadeVM = new THREE.Group(); { const body = new THREE.Mesh(new THREE.Sphere
   /* throwing hand: real fingers wrapped round the body, palm behind-right, thumb over the spoon */
   for (const m of handMesh(new V3(0.004, -0.004, 0.004), new V3(0, -1, 0.25), new V3(0.55, -0.15, 0.85), 0.03, 1, { thumbAl: -0.03 })) nadeVM.add(m);
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.42, 14, 8, true), sleeveMat); arm.position.set(0.05, -0.11, 0.2); arm.rotation.x = 1.15; nadeVM.add(arm);
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 8, 16), cuffMat); cuff.position.set(0.03, -0.035, 0.065); cuff.rotation.x = 1.15 + Math.PI / 2; nadeVM.add(cuff);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.035, 16), cuffMat); cuff.position.set(0.03, -0.035, 0.065); cuff.rotation.x = 1.15; nadeVM.add(cuff); /* #300 a solid cuff: the old torus read as a floating ring whenever the forearm pointed at the lens */
   /* the support hand that pulls the pin (lives beside the throwing hand, swings in while you cook) */
   const LH = new THREE.Group(); for (const m of handMesh(new V3(0, 0, 0), new V3(0, 0, -1), new V3(-0.3, -1, 0.2), 0.008, 1, { thumbCurl: 1.2 })) LH.add(m);
   const la = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.42, 14, 8, true), sleeveMat); la.position.set(-0.08, -0.12, 0.17); la.rotation.set(1.05, 0, 0.45); LH.add(la);
@@ -395,19 +396,30 @@ const trailMesh = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.4, 24, 1, 0, 1.6
 trailMesh.position.set(0.02, -0.12, -0.5); trailMesh.renderOrder = 3; vmScene.add(trailMesh);
 function knifeTrail(side, k) { trailMesh.material.opacity = k * 0.34; trailMesh.visible = k > 0.01; trailMesh.rotation.set(-0.25, 0, side > 0 ? 2.1 : -0.55); trailMesh.scale.set(side, 1, 1); }
 const SPOONS = [];
+/* #300 the hand's pose for a held / thrown item (live view model and the kill cam / play of the game replay share it) */
+function nadePose(t, under, cook, kind, low, bob) {
+  const rel = NADE_REL / NADE_THROW;
+  if (kind === 'tknife') { /* CoD throwing knife: held by the grip at the shoulder, blade up; cock back past the ear, snap the wrist, flat follow-through */
+    let x = 0.2, y = -0.2 - low * 0.25 + bob, z = -0.47, rx = -0.25, ry = 0.15, rz = -0.15;
+    if (t > 0) { const e = (a, b) => smooth(a, b, t), cock = e(0, rel * 0.8) * (1 - e(rel * 0.8, rel * 1.15)), snap = e(rel * 0.7, rel * 1.2), fol = e(rel * 1.05, rel * 1.9);
+      x += 0.03 * cock - 0.15 * snap - 0.05 * fol; y += 0.1 * cock + 0.06 * snap * (1 - fol) - 0.7 * fol; z += 0.1 * cock - 0.16 * snap * (1 - fol * 0.5);
+      rx += -0.9 * cock + 1.2 * snap * (1 - fol * 0.5); ry += 0.2 * cock - 0.3 * snap; rz += -0.25 * cock + 0.35 * snap + 0.3 * fol; }
+    return [x, y, z, rx, ry, rz]; }
+  let x = 0.16, y = -0.15 - low * 0.25 + bob, z = -0.36, rx = 0, rz = 0;
+  if (cook) { if (under) { y -= 0.08; z += 0.05; rx = 0.4; } else { y += 0.06; z += 0.12; x += 0.03; rx = -0.6; } }
+  let ry = 0.3;
+  if (t > 0) { const e = (a, b) => smooth(a, b, t);
+    if (!under) { const wind = e(0, rel * 0.8) * (1 - e(rel * 0.8, rel * 1.5)), whip = e(rel * 0.55, rel * 1.7), fol = e(rel * 1.4, 1); // overarm: cock back -> whip -> follow through across the body
+      x += 0.06 * wind - 0.12 * fol; y += 0.13 * wind + 0.14 * whip * (1 - fol) - 0.42 * fol; z += 0.12 * wind - 0.38 * whip * (1 - fol * 0.5); rx += -0.9 * wind + 1.5 * whip * (1 - fol * 0.3) + 0.4 * fol; rz += -0.35 * wind + 0.5 * fol; ry += 0.3 * wind - 0.5 * fol; }
+    else { const back = e(0, rel) * (1 - e(rel, rel * 1.8)), swing = e(rel * 0.6, rel * 1.8), fol = e(rel * 1.6, 1); // underhand: dip back, lob up and forward
+      y += -0.1 * back + 0.08 * swing * (1 - fol) - 0.3 * fol; z += 0.08 * back - 0.25 * swing; rx += 0.7 * back - 0.9 * swing; } }
+  return [x, y, z, rx, ry, rz]; }
 function updateNadeVM(dt) {
   if (!(WEAPONS[wst.cur].id === 'knife' && wst.swingT > 0)) trailMesh.visible = false;
   for (let i = SPOONS.length - 1; i >= 0; i--) { const o = SPOONS[i], U = o.userData; U.t += dt; U.v.y -= 6 * dt; o.position.addScaledVector(U.v, dt); o.rotation.z += 22 * dt; o.rotation.x += 9 * dt; if (U.t > 0.7) { o.parent && o.parent.remove(o); SPOONS.splice(i, 1); } } /* flying spoons finish their arc even after the throw ends (they used to freeze in view: this update sat behind the early return) */
   nadeVM.visible = ng.on && player.alive; vmRoot.visible = !ng.on; if (!ng.on) return;
   const P = player, bob = Math.sin(P.bob || 0) * 0.01, t = ng.throwT > 0 ? 1 - ng.throwT / NADE_THROW : 0, cook = ng.cook >= 0 ? 1 : 0, low = 1 - ng.raise;
-  let x = 0.16, y = -0.15 - low * 0.25 + bob, z = -0.36, rx = 0, rz = 0;
-  if (cook) { if (ng.under) { y -= 0.08; z += 0.05; rx = 0.4; } else { y += 0.06; z += 0.12; x += 0.03; rx = -0.6; } }
-  let ry = 0.3; const rel = NADE_REL / NADE_THROW;
-  if (t > 0) { const e = (a, b) => smooth(a, b, t);
-    if (!ng.under) { const wind = e(0, rel * 0.8) * (1 - e(rel * 0.8, rel * 1.5)), whip = e(rel * 0.55, rel * 1.7), fol = e(rel * 1.4, 1); // overarm: cock back -> whip -> follow through across the body
-      x += 0.06 * wind - 0.12 * fol; y += 0.13 * wind + 0.14 * whip * (1 - fol) - 0.42 * fol; z += 0.12 * wind - 0.38 * whip * (1 - fol * 0.5); rx += -0.9 * wind + 1.5 * whip * (1 - fol * 0.3) + 0.4 * fol; rz += -0.35 * wind + 0.5 * fol; ry += 0.3 * wind - 0.5 * fol; }
-    else { const back = e(0, rel) * (1 - e(rel, rel * 1.8)), swing = e(rel * 0.6, rel * 1.8), fol = e(rel * 1.6, 1); // underhand: dip back, lob up and forward
-      y += -0.1 * back + 0.08 * swing * (1 - fol) - 0.3 * fol; z += 0.08 * back - 0.25 * swing; rx += 0.7 * back - 0.9 * swing; } }
+  const rel = NADE_REL / NADE_THROW, [x, y, z, rx, ry, rz] = nadePose(t, ng.under, cook, ng.kind, low, bob);
   nadeVM.position.set(x, y, z); nadeVM.rotation.set(rx, ry, rz);
   { const U = nadeVM.userData, LH = U.lh; if (cook && !ng._ck) ng.pinT = 0.5; ng._ck = cook; ng.pinT = Math.max(0, (ng.pinT || 0) - dt); /* pin pull: reach in, hook the ring, yank it out and away */
     const pp = ng.pinT > 0 ? 1 - ng.pinT / 0.5 : 1, reach = smooth(0, 0.35, pp), yank = smooth(0.4, 0.7, pp), away = smooth(0.7, 1, pp), inPull = ng.pinT > 0;

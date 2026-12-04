@@ -68,7 +68,7 @@ function frameStep(now) {
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;
   if ((game.state === 'play' || game.state === 'paused' || game.state === 'dying' || game.state === 'armory') && settings.view !== 'third' && !propMe() && !upMe() && !(game.intro && (game.intro.showAvatar || game.intro.t < 3.95)) && !(game.outro && game.outro.t > 1.4) && !game.potg && !PRED.on && !game.nukeEnd && !game.fin) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
-  else if (game.potg && game.potg.vm && game.potg.vm.visible) { vmRoot.visible = false; if (typeof nadeVM !== 'undefined') nadeVM.visible = false; vmCam.fov = 60; vmCam.updateProjectionMatrix(); renderer.clearDepth(); renderer.render(vmScene, vmCam); } /* replays use the live viewmodel pass */
+  else if (game.potg && (game.potg.vm && game.potg.vm.visible || game.potg.thOn)) { vmRoot.visible = false; if (typeof nadeVM !== 'undefined' && !game.potg.thOn) nadeVM.visible = false; vmCam.fov = 60; vmCam.updateProjectionMatrix(); renderer.clearDepth(); renderer.render(vmScene, vmCam); } /* replays use the live viewmodel pass */
 
   prof.render += performance.now() - tB;
 }

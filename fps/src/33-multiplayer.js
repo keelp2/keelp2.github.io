@@ -240,7 +240,7 @@ function handleGame(d) {
     case 'nade': {
       const p = arrV3(d.p), v = arrV3(d.v); if (!p || !v) break;
       if (d.breach) { const f = arrV3(d.v); if (f && f.lengthSq() > 0.01) breachBlast(p, f.normalize(), d.id); break; } /* another breacher's charge: the effect here; they deal the damage */
-      const kind = d.brew ? 'gas' : EQUIP[d.k] ? d.k : 'frag', nm = nadeMesh(kind); nm.g.position.copy(p); fx.add(nm.g);
+      const kind = d.brew ? 'gas' : EQUIP[d.k] ? d.k : 'frag', nm = nadeMesh(kind); nm.g.position.copy(p); fx.add(nm.g); try { potgEvent('throw', { a: 'r' + d.id, k: kind }); } catch (e) {}
       grenades.push({ pos: p, vel: v, mesh: nm.g, em: nm.em, t: d.brew ? 1.3 : d.f !== undefined ? clamp(num(d.f), 0.05, kind === 'claymore' ? 120 : kind === 'c4' ? 600 : 6) : 2.0, owner: d.id, brew: !!d.brew, kind, spin: new V3(6, 1, 0), yaw: num(d.y) || 0 });
       break;
     }

@@ -121,7 +121,13 @@ function updatePotg(dt) {
     try { const hid = []; for (const id in G.ghosts) { const g = G.ghosts[id].group; if (!g.visible) { g.visible = true; hid.push(g); } } for (const m of G.kfx || []) if (!m.visible) { m.visible = true; hid.push(m); }
       const hm = makeHeli(), jt = makeJet(false), bm = makeJet(true), bb = makeBomb(true); for (const o of [hm, jt, bm, bb]) { o.position.copy(camera.position).add(new V3(0, -50, 0)); scene.add(o); }
       renderer.compile(scene, camera); for (const o of [hm, jt, bm, bb]) scene.remove(o); for (const g of hid) g.visible = false; } catch (e) {} }
-  if (G.vm) { G.kick = Math.max(0, (G.kick || 0) - dt * 9); const bob = Math.sin(G.real * 9) * 0.006 * Math.min(1, (G.spd || 0) / 3), aa = G.adsS;
+  { /* #300 the hero's throws (knife, grenade) in first person: the same hand pose the live view model uses, from the wind-up to the follow-through */
+    if (!G.throws) G.throws = POTG.ev.filter(e => e.type === 'throw' && e.a === G.B.id && e.t >= G.B.t0 - 0.6 && e.t <= G.B.t1);
+    let th = null; for (const e of G.throws) { const u = (G.t - (e.t - NADE_REL)) / NADE_THROW; if (u >= 0 && u < 1) { th = { e, u }; break; } }
+    if (th) { if (nadeVM.userData.kind !== th.e.k) nadeVMKind(th.e.k); const [x, y, z, rx, ry, rz] = nadePose(th.u, !!th.e.u, 0, th.e.k, 0, 0); nadeVM.position.set(x, y, z); nadeVM.rotation.set(rx, ry, rz);
+      nadeVM.visible = true; const held = th.u <= NADE_REL / NADE_THROW; if (nadeVM.userData.model) nadeVM.userData.model.visible = held; if (nadeVM.userData.lh) nadeVM.userData.lh.visible = false; if (G.vm) G.vm.visible = false; G.thOn = true; }
+    else if (G.thOn) { G.thOn = false; nadeVM.visible = false; } }
+  if (G.vm && !G.thOn) { G.kick = Math.max(0, (G.kick || 0) - dt * 9); const bob = Math.sin(G.real * 9) * 0.006 * Math.min(1, (G.spd || 0) / 3), aa = G.adsS;
     /* drawn exactly like the live viewmodel: in the viewmodel pass, in camera space, with hip/ADS offsets, walk bob, kick and sway from how fast the hero turns */
     const q = camera.quaternion, pq = G.pq || (G.pq = q.clone()), dq = pq.clone().invert().multiply(q), e = new THREE.Euler().setFromQuaternion(dq, 'YXZ'); pq.copy(q);
     G.swX = damp(G.swX || 0, clamp(-e.y * 2.2, -0.05, 0.05), 9, dt); G.swY = damp(G.swY || 0, clamp(-e.x * 2.2, -0.04, 0.04), 9, dt); const sw = 1 - aa * 0.9;
@@ -133,7 +139,7 @@ function potgViewmodel(G, id, att) { // the hero's weapon, held in first person 
   if (G.vm) { vmScene.remove(G.vm); G.vm = null; } G.vmId = id; const i = widx(id); if (i < 0) return;
   try { const gm = buildGun(id, att || {}, true), g = new THREE.Group(); gm.g.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); g.add(gm.g); g.userData.flash = gm.flash; if (gm.flash) gm.flash.visible = false; vmScene.add(g); G.vm = g; G.vmParts = gm; } catch (e) { G.vm = null; }
 }
-function endPotg() {
+function endPotg() { try { nadeVM.visible = false; } catch (e) {}
   const G = game.potg; if (!G) return; if (G.kfx) for (const m of G.kfx) scene.remove(m); game.potg = null; G.unbind && G.unbind(); if (G.vm) vmScene.remove(G.vm); vmRoot.visible = true;
   for (const id in G.ghosts) { const g = G.ghosts[id].group; if (g.parent) g.parent.remove(g); } for (const o of G.hidden) o.group.visible = true;
   $('xh').style.opacity = 0; hud.hitT = 0; $('hit').style.opacity = 0;

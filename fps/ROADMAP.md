@@ -619,6 +619,13 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
   - A finisher with a grab, a stab and a body drop, with the camera framed on it.
   - Fast, weighty first-person slashes and lunges.
   - A proper wind-up and release for the throwing knife, mirrored correctly in the replay's viewmodel and third person, with the knife in flight.
+  - Progress (throwing knife + finisher done; regular slash next):
+    - Throwing knife: its own first-person flick (cock past the ear, wrist snap, hand drops away), instead of the grenade lob.
+    - Kill cams and Play of the Game now play the hero's throws in first person from a recorded 'throw' event, using the same pose code (nadePose).
+    - Every thrown knife and grenade is now a tracked replay object, so the knife visibly flies in replays (before, it was invisible).
+    - The sleeve cuff is solid.
+    - Finisher: the neck-stab takedown is now choreographed on both rigs: grab over the mouth with the head hauled back, rifle sags, knife cocks high, drives into the neck (blood, pain voice), they clutch the wound, then drop. The camera is tight at neck height and pushes in.
+    - Verified with pinned-time renders.
 - [x] 301. THROWING-KNIFE HIT MARKER LIKE COD (player request) — a distinct marker and sound for a throwing-knife hit or kill: a bigger X, the knife icon, a heavy thunk. Not the generic bullet tick.
 - [x] 302. NO AMMO PICKUPS IN KNIFE-ONLY MODES (player request) — Sticks & Stones, knife-only and similar modes must not spawn or allow gun ammo / pistol ammo pickups. In other modes, keep ammo resupply CoD-style: scavenger, ammo boxes and picking up dropped guns.
   - Done: the leak was the Scavenger ammo bag every bot drops on death, which had no mode check. noAmmoMode() (All or Nothing, Sticks & Stones, One in the Chamber) now stops the drop and hides or clears any ammo pickup. All or Nothing's bullets come only from its own Scavenger perk, as designed. Map pickups were already off in bot matches. Smoke-tested an All or Nothing match: no errors.

@@ -360,11 +360,11 @@ class Enemy {
     try { setCharWeapon(this, this.W.id); charBackShield(this, !shield); } catch (e) {} if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 25) sfx.play('switch', spatial(this.pos)); }
   startReload() { if (oitcOn() || aonOn()) return; if (this.reloadT > 0 || this.mag >= this.W.mag) return; if (Math.random() < 0.45) callout('reload', this.pos, this.vpitch); this.reloadT = this.W.reload * rand(1.0, 1.25) * (this.W.shell ? 3 : 1); if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 18) sfx.play('magout', spatial(this.pos)); }
   throwKnife(t) { const tp = t.pos || t, from = this.eye(new V3()), aim = new V3(tp.x, tp.y + (t.h || 1.75) * 0.6, tp.z).sub(from), d = aim.length(); aim.normalize().multiplyScalar(30); aim.y += G * 0.35 * (d / 30) * 0.5; /* lead the slight drop */
-    this.grenades--; this.nadeCD = rand(6, 10); const nm = nadeMesh('tknife'); nm.g.position.copy(from); fx.add(nm.g); grenades.push({ pos: from, vel: aim, mesh: nm.g, em: null, t: 25, owner: this, kind: 'tknife' });
+    try { potgEvent('throw', { a: this._pid, k: 'tknife' }); } catch (e) {} this.grenades--; this.nadeCD = rand(6, 10); const nm = nadeMesh('tknife'); nm.g.position.copy(from); fx.add(nm.g); grenades.push({ pos: from, vel: aim, mesh: nm.g, em: null, t: 25, owner: this, kind: 'tknife' });
     if (Math.hypot(this.pos.x - player.pos.x, this.pos.z - player.pos.z) < 30) sfx.play('swing', Object.assign({ vol: 0.7 }, spatial(this.pos))); }
   throwNade(at) {
     if (!this.nadeKind) this.nadeKind = botNadeKind(); if (this.nadeKind === 'tknife') return;
-    this.grenades--; this.nadeCD = rand(8, 14); const from = this.eye(new V3()), tt = 1.15; callout('nade', this.pos, this.vpitch); { const sp = spatial(this.pos); sfx.voice('effort', { pos: sp.pos, vol: sp.vol * 1.4, pitch: this.vpitch || 120 }); }
+    try { potgEvent('throw', { a: this._pid, k: this.nadeKind || 'frag' }); } catch (e) {} this.grenades--; this.nadeCD = rand(8, 14); const from = this.eye(new V3()), tt = 1.15; callout('nade', this.pos, this.vpitch); { const sp = spatial(this.pos); sfx.voice('effort', { pos: sp.pos, vol: sp.vol * 1.4, pitch: this.vpitch || 120 }); }
     const vel = new V3((at.x - from.x) / tt, (at.y + 0.3 - from.y + 0.5 * G * tt * tt) / tt, (at.z - from.z) / tt);
     if (!this.nadeKind) this.nadeKind = botNadeKind(); /* each bot carries one kind, like a loadout */ if (this.nadeKind === 'tknife') return; /* knives are for targets in sight (throwKnife) */
     const kind = this.nadeKind, nm = nadeMesh(kind); nm.g.position.copy(from); fx.add(nm.g);
