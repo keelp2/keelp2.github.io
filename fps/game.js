@@ -2835,7 +2835,7 @@ const MAPS = [
     name: 'SALT DOCKS', desc: 'Container port at night: the quay and crane legs along the water to the north, a container yard with a climbable double stack in the middle, and two warehouses in a chain to the south. Bring a weapon light.', tag: 'Three lanes · night · container stack', build: buildSaltDocks,
     theme: {
       skyTop: 0x04070e, skyBottom: 0x1c2232, sunColor: 0x9ab0d8, sunDir: [-0.4, 0.7, 0.5], fog: 0x101622, fogNear: 22, fogFar: 150,
-      hemiSky: 0x6a7ca0, hemiGround: 0x2a2c34, hemi: 1.0, sun: 0.95, sunLight: 0xa8bce0, shadowSun: [-0.4, 1, 0.5], farGround: 0x121416, water: 0x0e1a22, clouds: 0, cloudColor: 0x303846, stars: true, night: true,
+      hemiSky: 0x8494b8, hemiGround: 0x3e4252, hemi: 1.4, sun: 1.1, sunLight: 0xa8bce0, shadowSun: [-0.4, 1, 0.5], farGround: 0x121416, water: 0x0e1a22, clouds: 0, cloudColor: 0x303846, stars: true, night: true,
       mats: {},
     },
   }
