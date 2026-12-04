@@ -62,7 +62,8 @@ function pollGamepad(dt) {
     if (pr(9)) { if (document.pointerLockElement) document.exitPointerLock(); pauseGame(); }
   } else {
     if (gp.sprint || gp.crouch) { gp.sprint = gp.crouch = gp.crouchPrev = false; keys.ShiftLeft = false; keys.KeyC = false; }
-    if (gp.viewHeld) { keys.Tab = false; gp.viewHeld = false; }
+    if ((game.state === 'potg' || game.state === 'podium') && b(8)) { keys.Tab = true; gp.viewHeld = true; } /* #298 hold View for the scoreboard over the final play too */
+    else if (gp.viewHeld) { keys.Tab = false; gp.viewHeld = false; }
     gpMenu(g, b, pr, dt);
   }
   gp.prev = g.buttons.map((x, i) => b(i));

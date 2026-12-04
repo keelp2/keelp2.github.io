@@ -9397,6 +9397,12 @@ function hitTick(dt) { /* pops out, snaps in, then fades */
 function cratePrompt(pr) { if (!pr) return; if (!crateNearNow() && typeof wdropPrompt === 'function' && wdropPrompt(pr)) return; const on = crateNearNow(); if (!on) { if (pr._h) { pr._h = ''; pr.style.opacity = 0; } return; } pr.style.opacity = 1; /* beside a landed care package: what to press, and how far the hold has got */
   const h = game.crateVerb === 'RIGGED' ? 'YOUR BOOBY TRAP IS SET · KEEP CLEAR' : `HOLD <kbd>${gp.on ? 'X' : 'F'}</kbd> ${game.crateVerb || 'OPEN'} CARE PACKAGE <i class="cpbar"><b style="width:${Math.round(Math.min(1, game.crateNear) * 100)}%"></b></i>`; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } }
 const crateNearNow = () => game.state === 'play' && game.crateNearT !== undefined && game.time >= game.crateNearT && game.time - game.crateNearT < 0.2; /* the clock restarts every match: a crate from the last one must not count */
+function sbTick(dt) { /* #298 the scoreboard (hold Tab / View): also ticked during killcams, the final Play of the Game and the podium */
+  { const sb = !!keys.Tab && MP.active, el = $('mpsb'); if (el) { if (sb) { if (!hud.sbOpen) hud.sbT = 0; hud.sbT = (hud.sbT || 0) - dt; if (hud.sbT <= 0) { hud.sbT = 0.12; /* drawn the instant it opens, then kept live */ const rows = Object.entries(MP.players).sort((a, b) => MP.mode === 'surv' ? (b[1].score | 0) - (a[1].score | 0) : b[1].kills - a[1].kills); setHTML(el, `<h4>${MP.mode === 'surv' ? 'SURVIVAL CO-OP · WAVE ' + game.wave : MP.mode === 'tdm' ? 'TEAM DEATHMATCH' : 'FREE-FOR-ALL'}</h4>` + scoreTable(rows)); } } hud.sbOpen = sb; el.style.display = sb ? 'block' : 'none'; } }
+  const showInv = !!keys.Tab && !MP.active && (player.alive || game.mode === 'botdm' || game.state === 'potg' || game.state === 'podium');
+  if (showInv) { if (!hudCache.inv) hud.invT = 0; hud.invT = (hud.invT || 0) - dt; if (hud.invT <= 0) { hud.invT = 0.12; renderInventory(); } } /* fresh numbers before it is shown, never last time's */
+  if (hudCache.inv !== showInv) { hudCache.inv = showInv; $('invp').style.display = showInv ? 'block' : 'none'; }
+}
 function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active ? MP.health : settings.health) === 'hardcore' && game.mode !== 'survival' && MP.mode !== 'surv', H = $('hud'); if (H.classList.contains('hc') !== hc) H.classList.toggle('hc', hc); const u = hc && game.uavT > 0; if (H.classList.contains('hcuav') !== u) H.classList.toggle('hcuav', u); } /* Hardcore: no minimap (except your UAV), crosshair, ammo or killfeed */
   killedByTick();
   const w = WEAPONS[wst.cur], s = inv[wst.cur];
@@ -9430,10 +9436,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   $('mag').classList.toggle('low', s.mag <= Math.ceil(w.mag * 0.25));
   const slots = $('slots').children; for (let i = 0; i < slots.length; i++) { const on = +slots[i].dataset.w === wst.cur; if (slots[i].classList.contains('on') !== on) slots[i].classList.toggle('on', on); }
   // inventory overlay (hold Tab) + armory hint
-  { const sb = !!keys.Tab && MP.active, el = $('mpsb'); if (el) { if (sb) { if (!hud.sbOpen) hud.sbT = 0; hud.sbT = (hud.sbT || 0) - dt; if (hud.sbT <= 0) { hud.sbT = 0.12; /* drawn the instant it opens, then kept live */ const rows = Object.entries(MP.players).sort((a, b) => MP.mode === 'surv' ? (b[1].score | 0) - (a[1].score | 0) : b[1].kills - a[1].kills); setHTML(el, `<h4>${MP.mode === 'surv' ? 'SURVIVAL CO-OP · WAVE ' + game.wave : MP.mode === 'tdm' ? 'TEAM DEATHMATCH' : 'FREE-FOR-ALL'}</h4>` + scoreTable(rows)); } } hud.sbOpen = sb; el.style.display = sb ? 'block' : 'none'; } }
-  const showInv = !!keys.Tab && !MP.active && (player.alive || game.mode === 'botdm');
-  if (showInv) { if (!hudCache.inv) hud.invT = 0; hud.invT = (hud.invT || 0) - dt; if (hud.invT <= 0) { hud.invT = 0.12; renderInventory(); } } /* fresh numbers before it is shown, never last time's */
-  if (hudCache.inv !== showInv) { hudCache.inv = showInv; $('invp').style.display = showInv ? 'block' : 'none'; }
+  sbTick(dt);
   const canArm = game.phase === 'inter' && player.alive;
   if (hudCache.arm !== canArm) { hudCache.arm = canArm; $('armhint').style.opacity = canArm ? 1 : 0; $('armhint').textContent = survOn() ? 'BREAK — SPEND YOUR CASH AT AN ARMORY (FOLLOW THE ICONS)' : 'PRESS ' + kbKey('armory') + ' — ARMORY (CHANGE WEAPONS)'; }
   if (hud.blood > 0 || hud.bloodOn) { hud.blood = Math.max(0, (hud.blood || 0) - dt * 0.6); const bo = $('bloodov'); if (bo) bo.style.opacity = String(Math.min(0.6, hud.blood)); hud.bloodOn = hud.blood > 0; }
@@ -13128,7 +13131,8 @@ function pollGamepad(dt) {
     if (pr(9)) { if (document.pointerLockElement) document.exitPointerLock(); pauseGame(); }
   } else {
     if (gp.sprint || gp.crouch) { gp.sprint = gp.crouch = gp.crouchPrev = false; keys.ShiftLeft = false; keys.KeyC = false; }
-    if (gp.viewHeld) { keys.Tab = false; gp.viewHeld = false; }
+    if ((game.state === 'potg' || game.state === 'podium') && b(8)) { keys.Tab = true; gp.viewHeld = true; } /* #298 hold View for the scoreboard over the final play too */
+    else if (gp.viewHeld) { keys.Tab = false; gp.viewHeld = false; }
     gpMenu(g, b, pr, dt);
   }
   gp.prev = g.buttons.map((x, i) => b(i));
@@ -13375,8 +13379,8 @@ function frameStep(now) {
     }
     updateHUD(dt); updateSurvival(dt); updateDmgNumbers(dt);
     }
-  } else if (game.state === 'podium') { game.time += dt; updatePodium(dt);
-  } else if (game.state === 'potg') { game.time += dt; updatePotg(dt); barrels.forEach(b => b.update(dt));
+  } else if (game.state === 'podium') { game.time += dt; updatePodium(dt); try { sbTick(dt); } catch (e) {}
+  } else if (game.state === 'potg') { game.time += dt; updatePotg(dt); try { sbTick(dt); } catch (e) {} barrels.forEach(b => b.update(dt));
   } else if ((game.state === 'menu' || game.state === 'mpover') && world) {
     menuT += dt * 0.05; const [x0, z0, x1, z1] = world.L.bounds, r = Math.max(x1 - x0, z1 - z0) * 0.42;
     camera.position.set(Math.sin(menuT) * r, 9, Math.cos(menuT) * r); camera.fov = 70; camera.updateProjectionMatrix();

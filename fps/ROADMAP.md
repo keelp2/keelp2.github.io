@@ -607,7 +607,13 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
   - Verified: rendered all six legacy kinds with the models withheld; all are plain soldiers.
 - [x] 297. JUGGERNAUT MODE: BOT KILLS ON THE JUGG DON'T REGISTER (player request) — in the Juggernaut game mode, kills by or on the jugg (bots) don't count: score, feed, the next jugg handover. Trace and fix, and test with bots only.
   - Done: a bots-only Juggernaut match showed the bot jugg's kills do count (GUNNER 0 → 1 / 15 on the jugg HUD). But the scoreboard never showed them: its SCORE column was kills × 100, so a bot on 3 jugg kills looked like it had scored nothing. In Juggernaut mode the column is now JUGG KILLS, and the table ranks by it. Verified with codBoard().
-- [ ] 298. SCOREBOARD DURING KILLCAM / FINAL PLAY ON CONTROLLER (player request) — opening the scoreboard (Back/View, and Tab on keyboard) during a killcam or the final Play of the Game still misbehaves. Make it open and close cleanly over both, on pad and keyboard, without skipping the replay.
+- [x] 298. SCOREBOARD DURING KILLCAM / FINAL PLAY ON CONTROLLER (player request) — opening the scoreboard (Back/View, and Tab on keyboard) during a killcam or the final Play of the Game still misbehaves. Make it open and close cleanly over both, on pad and keyboard, without skipping the replay.
+  - Done: there were three causes.
+    - The killcam and POTG CSS hid every HUD element except a few, so the scoreboard opened invisibly.
+    - The final Play of the Game runs in the 'potg' state, where the HUD update (and with it the scoreboard) never ran.
+    - In any non-play state, the pad code cleared the View button.
+  - The scoreboard now has its own sbTick, run in play, 'potg' and 'podium'. View-hold works on the pad during the final play and the podium, and both scoreboards are excepted from the hide rules.
+  - Verified headless: Tab shows the scoreboard (display block, opacity 1) over a killcam and over a final-play replay, and closes on release. The replay keeps running.
 - [ ] 299. REVIEW EVERY GAME MODE (player request) — play each mode (offline with bots, and online via the harness) end to end: TDM, FFA, Kill Confirmed, Domination, Hardpoint, S&D, Control, Gun Game, Juggernaut, Infected, Survival, etc. Check scoring, win conditions, round flow, HUD, spawns and outro, and fix whatever doesn't work as intended.
 - [ ] 300. KNIFE ANIMATIONS (player request) — the behind-the-back knife finisher "isn't cool at all", the regular knife swing could be better, and the throwing-knife throw looks horrible, especially in the killcam and Play of the Game. Rework all three to CoD quality:
   - A finisher with a grab, a stab and a body drop, with the camera framed on it.

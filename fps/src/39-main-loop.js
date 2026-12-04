@@ -46,8 +46,8 @@ function frameStep(now) {
     }
     updateHUD(dt); updateSurvival(dt); updateDmgNumbers(dt);
     }
-  } else if (game.state === 'podium') { game.time += dt; updatePodium(dt);
-  } else if (game.state === 'potg') { game.time += dt; updatePotg(dt); barrels.forEach(b => b.update(dt));
+  } else if (game.state === 'podium') { game.time += dt; updatePodium(dt); try { sbTick(dt); } catch (e) {}
+  } else if (game.state === 'potg') { game.time += dt; updatePotg(dt); try { sbTick(dt); } catch (e) {} barrels.forEach(b => b.update(dt));
   } else if ((game.state === 'menu' || game.state === 'mpover') && world) {
     menuT += dt * 0.05; const [x0, z0, x1, z1] = world.L.bounds, r = Math.max(x1 - x0, z1 - z0) * 0.42;
     camera.position.set(Math.sin(menuT) * r, 9, Math.cos(menuT) * r); camera.fov = 70; camera.updateProjectionMatrix();
