@@ -13095,7 +13095,7 @@ addEventListener('gamepadconnected', () => showHint('CONTROLLER CONNECTED', '#6d
 const TOUCH = { on: false, mx: 0, my: 0, stick: null, look: null, fire: 0, ads: false, el: null, shown: false };
 function touchBuild() { if (TOUCH.el) return; const el = TOUCH.el = document.createElement('div'); el.id = 'touchui';
   const B = (act, label, cls) => `<button class="tb ${cls || ''}" data-act="${act}">${label}</button>`;
-  el.innerHTML = `<div class="trot"><b>⟳</b>ROTATE TO LANDSCAPE<small>Touch controls are laid out for a sideways phone</small></div><div class="tstick"><i></i></div>` + B('fire', 'FIRE', 'fire') + B('fire', 'FIRE', 'fire2') + B('ads', 'AIM', 'ads') + B('jump', 'JUMP', 'jump') + B('crouch', 'CROUCH', 'crouch') + B('reload', 'R', 'reload') + B('swap', 'SWAP', 'swap') + B('nade', 'NADE', 'nade') + B('melee', 'KNIFE', 'melee') + B('ability', 'E', 'ability') + B('streak', 'STREAK', 'streak') + B('pause', 'II', 'pause') + B('score', '☰', 'score') + B('tok', 'CONFIRM', 'tgtb tok') + B('tno', 'CANCEL', 'tgtb tno') + B('tspin', '⟲', 'tgtb tspin');
+  el.innerHTML = `<div class="trot"><b>⟳</b>ROTATE TO LANDSCAPE<small>Touch controls are laid out for a sideways phone</small></div><div class="tstick"><i></i></div>` + B('fire', 'FIRE', 'fire') + B('fire', 'FIRE', 'fire2') + B('ads', 'AIM', 'ads') + B('jump', 'JUMP', 'jump') + B('crouch', 'CROUCH', 'crouch') + B('reload', 'R', 'reload') + B('swap', 'SWAP', 'swap') + B('nade', 'NADE', 'nade') + B('melee', 'KNIFE', 'melee') + B('ability', 'E', 'ability') + B('streak', 'STREAK', 'streak') + B('pause', 'II', 'pause') + B('score', '☰', 'score') + B('ping', '◎', 'ping') + B('tok', 'CONFIRM', 'tgtb tok') + B('tno', 'CANCEL', 'tgtb tno') + B('tspin', '⟲', 'tgtb tspin');
   document.body.appendChild(el);
   const stick = el.querySelector('.tstick'), knob = stick.firstChild, R = 56;
   const btnAt = t => { const e = document.elementFromPoint(t.clientX, t.clientY); return e && e.closest && e.closest('#touchui .tb'); };
@@ -13114,6 +13114,7 @@ function touchBuild() { if (TOUCH.el) return; const el = TOUCH.el = document.cre
     else if (act === 'melee') quickMelee();
     else if (act === 'ability') { if (FU.c >= 1 && fieldOn()) fieldUse(); else useAbility(); }
     else if (act === 'streak') { if (supOn() && (SURV.support.length || SURV.tgt)) supportStart(); }
+    else if (act === 'ping') pingNow();
     else if (act === 'pause') { TOUCH.fire = 0; pauseGame(); } };
   el.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) { const b = btnAt(t);
       if (b) { TOUCH['b' + t.identifier] = b; press(b.dataset.act, true, b); continue; }
