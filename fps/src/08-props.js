@@ -1277,7 +1277,7 @@ function buildBazaar(L) {
   L.backdrop = 'dusty';
   L.hills = 4.6; L.hillScale = 22; L.hillFlat = 0.9; L.hillRamp = 6;
   const R = seeded(9001);
-  L.bounds = [-70, -54, 70, 54]; L.ground = 'dirtroad'; L.groundScale = 4; L.groundTint = 0xf0e6d8; L.grass = 0; L.big = true; L.noLamps = true; L.smoke = [];
+  L.bounds = [-70, -54, 70, 54]; L.ground = 'sand'; L.groundScale = 4; L.groundTint = 0xf4e8d6; L.grass = 0; L.big = true; L.noLamps = true; L.smoke = [];
   L.box(-74, -1, -58, 74, 0, 58, 'floor').noRender = true;
   for (const [a, b, c, d] of [[-71, -55, 71, -54], [-71, 54, 71, 55], [-71, -54, -70, 54], [70, -54, 71, 54]]) L.box(a, 0, b, c, 12, d, 'wallP1', { tint: 0xd8c8b0 });
   const ALLEYS = [
