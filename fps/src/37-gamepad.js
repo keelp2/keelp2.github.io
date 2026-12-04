@@ -38,7 +38,7 @@ function pollGamepad(dt) {
     gp.wasAds = gp.ads;
     // look: response curve with acceleration at full deflection (like console shooters)
     const mag = Math.hypot(lx, ly), curve = mag > 0 ? Math.pow(mag, { linear: 1, dynamic: 2.4 }[settings.padCurve] || 1.8) / mag : 0; /* #245 response curve */ gp.accel = mag > 0.95 ? Math.min(1, (gp.accel || 0) + dt * 2.2) : 0;
-    const s = 2.6 * (+settings.padSens || 1) * slow * (1 + gp.accel * 0.7) / zoom;
+    const s = 2.6 * (+settings.padSens || 1) * lerp(1, +settings.adsMul || 1, wst.ads) * slow * (1 + gp.accel * 0.7) / zoom;
     player.yaw -= lx * curve * s * dt * (1 - 0.65 * stunK()); player.pitch = clamp(player.pitch - (settings.invertY ? -1 : 1) * ly * curve * s * 0.75 * dt, -1.5, 1.5);
     // A jump · B crouch (tap toggles, slides while sprinting) · X reload · Y swap · RB lethal · LB tactical · L3 sprint · R3 melee
     if (pr(0)) { player.jumpBuf = 0.14; gp.crouch = false; }

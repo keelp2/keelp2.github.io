@@ -7604,7 +7604,7 @@ addEventListener('mousemove', e => {
   if (game.fin) return; /* the takedown owns the camera */
   if (PRED.on) { const k = 0.0016 * settings.sens; predSteer(dx * k, dy * k * (settings.invertY ? -1 : 1)); return; } /* holding the tablet: the mouse moves the marker, not your view */
   const zoom = lerp(1, adsZoomOf(WEAPONS[wst.cur]), wst.ads);
-  const s = 0.0022 * settings.sens / zoom * (1 - 0.65 * stunK());
+  const s = 0.0022 * settings.sens / zoom * lerp(1, +settings.adsMul || 1, wst.ads) * (1 - 0.65 * stunK()); /* #246 ADS sensitivity multiplier */
   player.yaw -= dx * s; player.pitch = clamp(player.pitch - dy * s * (settings.invertY ? -1 : 1), -1.5, 1.5);
   mdx += dx; mdy += dy;
 });
@@ -12955,7 +12955,7 @@ function pollGamepad(dt) {
     gp.wasAds = gp.ads;
     // look: response curve with acceleration at full deflection (like console shooters)
     const mag = Math.hypot(lx, ly), curve = mag > 0 ? Math.pow(mag, { linear: 1, dynamic: 2.4 }[settings.padCurve] || 1.8) / mag : 0; /* #245 response curve */ gp.accel = mag > 0.95 ? Math.min(1, (gp.accel || 0) + dt * 2.2) : 0;
-    const s = 2.6 * (+settings.padSens || 1) * slow * (1 + gp.accel * 0.7) / zoom;
+    const s = 2.6 * (+settings.padSens || 1) * lerp(1, +settings.adsMul || 1, wst.ads) * slow * (1 + gp.accel * 0.7) / zoom;
     player.yaw -= lx * curve * s * dt * (1 - 0.65 * stunK()); player.pitch = clamp(player.pitch - (settings.invertY ? -1 : 1) * ly * curve * s * 0.75 * dt, -1.5, 1.5);
     // A jump · B crouch (tap toggles, slides while sprinting) · X reload · Y swap · RB lethal · LB tactical · L3 sprint · R3 melee
     if (pr(0)) { player.jumpBuf = 0.14; gp.crouch = false; }
@@ -13271,7 +13271,7 @@ function initUI() {
   const setD = () => [...diff.children].forEach(c => c.classList.toggle('on', c.dataset.v === settings.difficulty));
   diff.onclick = e => { if (e.target.dataset.v) { settings.difficulty = e.target.dataset.v; saveSettings(); setD(); renderBest(); } }; setD();
   const bind = (id, key, fmt, cb) => { const el = $(id); el.value = settings[key]; const upd = () => { settings[key] = el.type === 'range' ? +el.value : el.value; if ($(id + 'v')) $(id + 'v').textContent = fmt(settings[key]); saveSettings(); cb && cb(); }; el.oninput = upd; el.onchange = upd; if ($(id + 'v')) $(id + 'v').textContent = fmt(settings[key]); };
-  if (settings.padSens === undefined) settings.padSens = 1; bind('sens', 'sens', v => v.toFixed(2)); bind('padSens', 'padSens', v => v.toFixed(2)); bind('fov', 'fov', v => v + '°');
+  if (settings.padSens === undefined) settings.padSens = 1; bind('sens', 'sens', v => v.toFixed(2)); bind('padSens', 'padSens', v => v.toFixed(2)); if (settings.adsMul === undefined) settings.adsMul = 1; bind('adsMul', 'adsMul', v => v.toFixed(2) + '×'); bind('fov', 'fov', v => v + '°');
   $('mus').value = settings.music; $('musv').textContent = Math.round(settings.music * 100) + '%';
   $('mus').oninput = () => { settings.music = +$('mus').value; $('musv').textContent = Math.round(settings.music * 100) + '%'; sfx.setMusic(settings.music); saveSettings(); };
   $('vol').value = settings.volume; $('volv').textContent = Math.round(settings.volume * 100) + '%';
@@ -13327,7 +13327,7 @@ function initUI() {
   const TABS = [
     ['GRAPHICS', ['quality', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
-    ['CONTROLS', ['sens', 'adsToggle', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
+    ['CONTROLS', ['sens', 'adsMul', 'adsToggle', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'shakeK', 'armsStyle', 'xhair', 'xcolor', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
   const old = [...sg.querySelectorAll('.sgroup')], placed = new Set(), bar = document.createElement('div'); bar.className = 'stabs';
   const groups = TABS.map(([name, ids], k) => { const g = document.createElement('div'); g.className = 'sgroup' + (k ? '' : ' on'); g.dataset.st = k;
