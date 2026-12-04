@@ -72,7 +72,7 @@ const noStreaks = () => (game.mode === 'botdm' && !MP.active && ['gf', 'gun', 'i
 const supOn = () => survOn() || pvpOn();
 /* button prompts for whichever device you are using (CoD-style): a big key cap, or a drawn D-pad with the right arm lit */
 const DPAD_R = '<svg class="dpad" viewBox="0 0 30 30"><path d="M11 2h8v9h9v8h-9v9h-8v-9H2v-8h9z" fill="rgba(255,255,255,.32)" stroke="#fff" stroke-width="1.4"/><path d="M19 11h9v8h-9z" fill="#ffcf6b"/><path d="M22 12.5l4 2.5-4 2.5z" fill="#111"/></svg>';
-const supKey = () => gp.on ? DPAD_R : '<kbd class="kbig">Z</kbd>';
+const supKey = () => gp.on ? DPAD_R : '<kbd class="kbig">' + kbKey('streak') + '</kbd>';
 const supFire = () => gp.on ? '<kbd class="kbig">RT</kbd>' : '<kbd class="kbig">CLICK</kbd>';
 const supBack = () => gp.on ? '<kbd>B</kbd>' : '<kbd>RIGHT-CLICK</kbd>';
 function ksKill() { if (!pvpOn() || (game.ksKind && !(hasPerk('chain') && game.ksKind !== 'nuke')) || noStreaks() || player.jugg) return; /* #170 Juggernaut kills don't chain streaks (MW2019) */ /* KILL CHAIN lets streak kills count */ /* no killstreaks in gunfight */ game.ks = (game.ks || 0) + 1; /* a killstreak's own kills don't feed the next one */
@@ -150,7 +150,7 @@ function updateSurvival(dt) {
   if (survOn() && !SURV.tip && game.time > 2.5 && game.state === 'play') { SURV.tip = 1; showHint('KILLS EARN CASH · WALK TO A GLOWING ARMORY · F / X TO BUY', '#ffcf6b'); hud.hintT = 6; }
   if (!survOn()) { for (const m of SURV.markers) m.style.display = 'none'; cratePrompt($('interact')); return; }
   const ns = nearStation(); if (SURV.open && SURV.open !== ns) closeBuy();
-  setText('cash', '$' + SURV.cash); const pr = $('interact'); if (pr) { pr.style.opacity = ns && !SURV.open ? 1 : 0; if (ns) pr.innerHTML = `<kbd>F</kbd> / <kbd>X</kbd> ${ARMORY[ns.kind].name}`; pr._h = ''; if (!ns) cratePrompt(pr); }
+  setText('cash', '$' + SURV.cash); const pr = $('interact'); if (pr) { pr.style.opacity = ns && !SURV.open ? 1 : 0; if (ns) pr.innerHTML = `<kbd>${kbKey("use")}</kbd> / <kbd>X</kbd> ${ARMORY[ns.kind].name}`; pr._h = ''; if (!ns) cratePrompt(pr); }
   SURV.stations.forEach((st, i) => { st.strip.material.color.setHex(ARMORY[st.kind].col).multiplyScalar(0.7 + 0.3 * Math.sin(game.time * 4 + i)); const m = SURV.markers[i]; if (!m) return; // on-screen waypoint
     const v = new V3(st.x, st.y + 2.6, st.z).project(camera), d = Math.hypot(st.x - player.pos.x, st.z - player.pos.z), behind = v.z > 1;
     let x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight; const yMax = innerHeight - Math.min(190, innerHeight * 0.26); if (behind) { x = innerWidth - x; y = yMax; } x = clamp(x, 60, innerWidth - 60); y = clamp(y, 90, yMax); /* #219 stay clear of the health/ammo/killstreak boxes along the bottom */
@@ -189,7 +189,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   setText('hpn', String(Math.ceil(player.hp))); setText('regen', String(player.regenCap));
   const hpf = $('hpfill'); const hpw = (player.hp / player.maxHp * 100) + '%';
   $('shfill').style.width = (player.shield / 60 * 100) + '%';
-  const C = cls(); setText('abn', C.ability); setText('abk', player.abilityCD > 0 ? Math.ceil(player.abilityCD) + 's' : 'READY · E');
+  const C = cls(); setText('abn', C.ability); setText('abk', player.abilityCD > 0 ? Math.ceil(player.abilityCD) + 's' : 'READY · ' + kbKey('ability'));
   $('abfill').style.width = ((1 - player.abilityCD / C.cd) * 100) + '%'; $('abil').classList.toggle('ready', player.abilityCD <= 0); if (hpf.style.width !== hpw) { hpf.style.width = hpw; hpf.style.background = player.hp < 35 ? 'linear-gradient(90deg,#ff3b3b,#ff8a6b)' : 'linear-gradient(90deg,#3ddc84,#9cf5c1)'; }
   setText('wname', w.name + (wst.reloading ? ' · RELOADING' : ''));
   setText('mag', w.melee ? 'MELEE' : `${s.mag} <span>/ ${isFinite(s.res) ? s.res : '∞'}</span>`);

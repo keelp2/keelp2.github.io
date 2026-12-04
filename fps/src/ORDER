@@ -1,5 +1,6 @@
 00-core.js
 01-settings.js
+01b-keynames.js
 02-renderer.js
 02a-cinematic.js
 03-textures.js

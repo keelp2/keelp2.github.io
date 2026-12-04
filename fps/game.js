@@ -38,6 +38,21 @@ const DIFF = {
 };
 
 settings.view = 'first'; /* third person was removed: anyone who had it saved comes back in first person */
+// ---- #255 key names: the rebindable keyboard actions and their current keys (early, so menus built during boot can print them; the rebinding itself is in 40d-keybinds.js)
+const KB_ACTS = [['fwd', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
+  ['jump', 'Jump / mantle', 'Space'], ['crouch', 'Crouch / prone (hold)', 'KeyC'], ['prone', 'Prone (toggle)', 'KeyX'], ['sprint', 'Sprint', 'ShiftLeft'], ['reload', 'Reload', 'KeyR'],
+  ['melee', 'Melee', 'KeyV'], ['w1', 'Primary weapon', 'Digit1'], ['w2', 'Secondary weapon', 'Digit2'], ['w3', 'Knife', 'Digit3'],
+  ['lethal', 'Lethal grenade', 'KeyG'], ['tactical', 'Tactical grenade', 'KeyQ'], ['ability', 'Class ability', 'KeyE'], ['use', 'Interact / plant', 'KeyF'],
+  ['field', 'Field upgrade', 'KeyT'], ['streak', 'Killstreak', 'KeyZ'], ['stance', 'Tactical stance', 'KeyN'], ['score', 'Scoreboard', 'Tab'],
+  ['armory', 'Armory / loadout', 'KeyB'], ['spray', 'Spray', 'KeyY'], ['ping', 'Ping', '']];
+const KB_FIXED = new Set(['Escape', 'Enter', 'NumpadEnter', 'MetaLeft', 'MetaRight', 'ContextMenu', 'F5', 'F11', 'F12']);
+let KB_T = {};
+const kbCur = a => { const b = settings.binds || {}, d = KB_ACTS.find(x => x[0] === a); return d ? (a in b ? b[a] : d[2]) : ''; };
+function kbName(c) { if (!c) return 'MOUSE 3'; const m = { Space: 'SPACE', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT',
+    Tab: 'TAB', CapsLock: 'CAPS', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backspace: 'BKSP',
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Delete: 'DEL', Insert: 'INS', Home: 'HOME', End: 'END', PageUp: 'PGUP', PageDown: 'PGDN' };
+  return m[c] || c.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'NUM ').toUpperCase(); }
+const kbKey = a => kbName(kbCur(a));
 // ============================================================ RENDERER
 const renderer = new THREE.WebGLRenderer({ antialias: GFX === 'medium' && !/aa=0/.test(location.search), powerPreference: 'high-performance', stencil: false });
 renderer.autoClear = false;
@@ -9317,7 +9332,7 @@ const noStreaks = () => (game.mode === 'botdm' && !MP.active && ['gf', 'gun', 'i
 const supOn = () => survOn() || pvpOn();
 /* button prompts for whichever device you are using (CoD-style): a big key cap, or a drawn D-pad with the right arm lit */
 const DPAD_R = '<svg class="dpad" viewBox="0 0 30 30"><path d="M11 2h8v9h9v8h-9v9h-8v-9H2v-8h9z" fill="rgba(255,255,255,.32)" stroke="#fff" stroke-width="1.4"/><path d="M19 11h9v8h-9z" fill="#ffcf6b"/><path d="M22 12.5l4 2.5-4 2.5z" fill="#111"/></svg>';
-const supKey = () => gp.on ? DPAD_R : '<kbd class="kbig">Z</kbd>';
+const supKey = () => gp.on ? DPAD_R : '<kbd class="kbig">' + kbKey('streak') + '</kbd>';
 const supFire = () => gp.on ? '<kbd class="kbig">RT</kbd>' : '<kbd class="kbig">CLICK</kbd>';
 const supBack = () => gp.on ? '<kbd>B</kbd>' : '<kbd>RIGHT-CLICK</kbd>';
 function ksKill() { if (!pvpOn() || (game.ksKind && !(hasPerk('chain') && game.ksKind !== 'nuke')) || noStreaks() || player.jugg) return; /* #170 Juggernaut kills don't chain streaks (MW2019) */ /* KILL CHAIN lets streak kills count */ /* no killstreaks in gunfight */ game.ks = (game.ks || 0) + 1; /* a killstreak's own kills don't feed the next one */
@@ -9395,7 +9410,7 @@ function updateSurvival(dt) {
   if (survOn() && !SURV.tip && game.time > 2.5 && game.state === 'play') { SURV.tip = 1; showHint('KILLS EARN CASH · WALK TO A GLOWING ARMORY · F / X TO BUY', '#ffcf6b'); hud.hintT = 6; }
   if (!survOn()) { for (const m of SURV.markers) m.style.display = 'none'; cratePrompt($('interact')); return; }
   const ns = nearStation(); if (SURV.open && SURV.open !== ns) closeBuy();
-  setText('cash', '$' + SURV.cash); const pr = $('interact'); if (pr) { pr.style.opacity = ns && !SURV.open ? 1 : 0; if (ns) pr.innerHTML = `<kbd>F</kbd> / <kbd>X</kbd> ${ARMORY[ns.kind].name}`; pr._h = ''; if (!ns) cratePrompt(pr); }
+  setText('cash', '$' + SURV.cash); const pr = $('interact'); if (pr) { pr.style.opacity = ns && !SURV.open ? 1 : 0; if (ns) pr.innerHTML = `<kbd>${kbKey("use")}</kbd> / <kbd>X</kbd> ${ARMORY[ns.kind].name}`; pr._h = ''; if (!ns) cratePrompt(pr); }
   SURV.stations.forEach((st, i) => { st.strip.material.color.setHex(ARMORY[st.kind].col).multiplyScalar(0.7 + 0.3 * Math.sin(game.time * 4 + i)); const m = SURV.markers[i]; if (!m) return; // on-screen waypoint
     const v = new V3(st.x, st.y + 2.6, st.z).project(camera), d = Math.hypot(st.x - player.pos.x, st.z - player.pos.z), behind = v.z > 1;
     let x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight; const yMax = innerHeight - Math.min(190, innerHeight * 0.26); if (behind) { x = innerWidth - x; y = yMax; } x = clamp(x, 60, innerWidth - 60); y = clamp(y, 90, yMax); /* #219 stay clear of the health/ammo/killstreak boxes along the bottom */
@@ -9434,7 +9449,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   setText('hpn', String(Math.ceil(player.hp))); setText('regen', String(player.regenCap));
   const hpf = $('hpfill'); const hpw = (player.hp / player.maxHp * 100) + '%';
   $('shfill').style.width = (player.shield / 60 * 100) + '%';
-  const C = cls(); setText('abn', C.ability); setText('abk', player.abilityCD > 0 ? Math.ceil(player.abilityCD) + 's' : 'READY · E');
+  const C = cls(); setText('abn', C.ability); setText('abk', player.abilityCD > 0 ? Math.ceil(player.abilityCD) + 's' : 'READY · ' + kbKey('ability'));
   $('abfill').style.width = ((1 - player.abilityCD / C.cd) * 100) + '%'; $('abil').classList.toggle('ready', player.abilityCD <= 0); if (hpf.style.width !== hpw) { hpf.style.width = hpw; hpf.style.background = player.hp < 35 ? 'linear-gradient(90deg,#ff3b3b,#ff8a6b)' : 'linear-gradient(90deg,#3ddc84,#9cf5c1)'; }
   setText('wname', w.name + (wst.reloading ? ' · RELOADING' : ''));
   setText('mag', w.melee ? 'MELEE' : `${s.mag} <span>/ ${isFinite(s.res) ? s.res : '∞'}</span>`);
@@ -11394,7 +11409,7 @@ KSFX.push(function sprayTick(dt) { if (!world || game.mode !== 'botdm' || game.s
   const y = e.yaw || 0, o = new V3(e.pos.x, e.pos.y + 1.5, e.pos.z); for (const a of [0, 1.57, -1.57, 3.14]) { const d = new V3(Math.sin(y + a), 0, Math.cos(y + a)), m = sprayAt(o, d, SPRAYS[hashStr(String(e.name)) % SPRAYS.length][0], e.name); if (m) { SPR.bots.push(m); if (SPR.bots.length > 6) { const old = SPR.bots.shift(); if (old.parent) old.parent.remove(old); } break; } } });
 /* the picker in PROFILE */
 { const _pc = profileCard; profileCard = function () { const h = _pc.apply(this, arguments), cur = sprayId();
-    const row = `<div class="prow sprays"><span class="psync" style="flex-basis:100%">SPRAY · press <kbd>Y</kbd> in a match (hold D-pad down on a controller) to tag a wall</span>${SPRAYS.map(([id, n]) => `<button class="spk${id === cur ? ' on' : ''}" data-spray="${id}" title="${n}"><img alt="" src="${sprayThumb(id)}"><small>${n}</small></button>`).join('')}</div>`;
+    const row = `<div class="prow sprays"><span class="psync" style="flex-basis:100%">SPRAY · press <kbd>${kbKey("spray")}</kbd> in a match (hold D-pad down on a controller) to tag a wall</span>${SPRAYS.map(([id, n]) => `<button class="spk${id === cur ? ' on' : ''}" data-spray="${id}" title="${n}"><img alt="" src="${sprayThumb(id)}"><small>${n}</small></button>`).join('')}</div>`;
     const i = h.lastIndexOf('</div>'); return i > 0 ? h.slice(0, i) + row + h.slice(i) : h + row; }; }
 function sprayThumb(id) { SPR.thumb = SPR.thumb || {}; if (!SPR.thumb[id]) { const c = sprayCanvas(id), s = document.createElement('canvas'); s.width = s.height = 64; const g = s.getContext('2d'); g.fillStyle = '#3a3d42'; g.fillRect(0, 0, 64, 64); g.drawImage(c, 0, 0, 64, 64); SPR.thumb[id] = s.toDataURL(); } return SPR.thumb[id]; }
 { const _wp = wireProfile; wireProfile = function () { _wp.apply(this, arguments); document.querySelectorAll('.spk').forEach(b => b.onclick = () => { settings.spray = b.dataset.spray; saveSettings(); document.querySelectorAll('.spk').forEach(x => x.classList.toggle('on', x === b)); try { showMenuToast('Spray set to ' + b.title); } catch (e) {} }); }; }
@@ -11732,7 +11747,7 @@ let LO_SLOT = 'primary', LO_CAT = 'ALL';
 function refreshMenuChar() { if (window.renderClassesUI) window.renderClassesUI(); if (typeof sendInfo === 'function' && MP.peer) sendInfo(); PV.mode = 'char'; PV.weapon = null; buildPreview(); const mc = $('mclass'); if (mc) mc.textContent = cls().name + ' · ' + WEAPONS[widx(getLO().primary)].short; }
 function renderLoadout(el, onChange) {
   el.innerHTML = ''; el.classList.add('lopick'); const lo = getLO(), mk = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
-  const SLOTS = [['primary', 'PRIMARY', '1'], ['secondary', 'SECONDARY', '2'], ['melee', 'MELEE', '3 / V'], ['lethal', 'LETHAL', 'G'], ['tactical', 'TACTICAL', 'Q'], ['perks', 'PERKS', ''], ['streaks', 'KILLSTREAKS', 'Z']], isW = k => k === 'primary' || k === 'secondary' || k === 'melee';
+  const SLOTS = [['primary', 'PRIMARY', kbKey('w1')], ['secondary', 'SECONDARY', kbKey('w2')], ['melee', 'MELEE', kbKey('w3') + ' / ' + kbKey('melee')], ['lethal', 'LETHAL', kbKey('lethal')], ['tactical', 'TACTICAL', kbKey('tactical')], ['perks', 'PERKS', ''], ['streaks', 'KILLSTREAKS', kbKey('streak')]] /* #255 your bound keys */, isW = k => k === 'primary' || k === 'secondary' || k === 'melee';
   const left = mk('div', 'loslots'), tabs = mk('div', 'lotabs');
   customs().forEach((L, i) => { const b = mk('button', 'lotab' + (settings.activeLO === i ? ' on' : '')); b.textContent = i + 1; b.title = L.name; b.onclick = () => { applyCustom(i); LO_SLOT = 'primary'; renderLoadout(el, onChange); onChange && onChange(); refreshMenuChar(); }; tabs.appendChild(b); });
   left.appendChild(tabs); const nm = mk('button', 'loname'); nm.innerHTML = `<b>${esc(customs()[settings.activeLO].name)}</b><small>✎ rename</small>`; nm.onclick = () => { const v = prompt('Loadout name', customs()[settings.activeLO].name); if (v) { customs()[settings.activeLO].name = v.slice(0, 18).toUpperCase(); saveSettings(); renderLoadout(el, onChange); } }; left.appendChild(nm);
@@ -13458,20 +13473,6 @@ function applyColorBlind() {
 // ---- #255 KEY REBINDING (CoD: every keyboard action can be moved). The game reads physical key codes everywhere, so instead of touching
 //      each check, a capture-phase listener translates a rebound key into the code of the action's default key and re-dispatches it.
 //      Binding a key that another action uses swaps the two, so every action always has exactly one key. Esc, Enter and mouse stay fixed.
-const KB_ACTS = [['fwd', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
-  ['jump', 'Jump / mantle', 'Space'], ['crouch', 'Crouch / prone (hold)', 'KeyC'], ['prone', 'Prone (toggle)', 'KeyX'], ['sprint', 'Sprint', 'ShiftLeft'], ['reload', 'Reload', 'KeyR'],
-  ['melee', 'Melee', 'KeyV'], ['w1', 'Primary weapon', 'Digit1'], ['w2', 'Secondary weapon', 'Digit2'], ['w3', 'Knife', 'Digit3'],
-  ['lethal', 'Lethal grenade', 'KeyG'], ['tactical', 'Tactical grenade', 'KeyQ'], ['ability', 'Class ability', 'KeyE'], ['use', 'Interact / plant', 'KeyF'],
-  ['field', 'Field upgrade', 'KeyT'], ['streak', 'Killstreak', 'KeyZ'], ['stance', 'Tactical stance', 'KeyN'], ['score', 'Scoreboard', 'Tab'],
-  ['armory', 'Armory / loadout', 'KeyB'], ['spray', 'Spray', 'KeyY'], ['ping', 'Ping', '']];
-const KB_FIXED = new Set(['Escape', 'Enter', 'NumpadEnter', 'MetaLeft', 'MetaRight', 'ContextMenu', 'F5', 'F11', 'F12']);
-let KB_T = {};
-const kbCur = a => { const b = settings.binds || {}, d = KB_ACTS.find(x => x[0] === a); return d ? (a in b ? b[a] : d[2]) : ''; };
-function kbName(c) { if (!c) return 'MOUSE 3'; const m = { Space: 'SPACE', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT',
-    Tab: 'TAB', CapsLock: 'CAPS', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backspace: 'BKSP',
-    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Delete: 'DEL', Insert: 'INS', Home: 'HOME', End: 'END', PageUp: 'PGUP', PageDown: 'PGDN' };
-  return m[c] || c.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'NUM ').toUpperCase(); }
-const kbKey = a => kbName(kbCur(a));
 function kbBuild() { const T = {}, used = new Set();
   for (const [a, , d] of KB_ACTS) { const c = kbCur(a); if (c) { used.add(c); T[c] = a === 'ping' ? '@ping' : d; } }
   for (const [a, , d] of KB_ACTS) if (d && !used.has(d)) T[d] = null; /* a default key whose action moved away does nothing now */

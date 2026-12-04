@@ -1,20 +1,6 @@
 // ---- #255 KEY REBINDING (CoD: every keyboard action can be moved). The game reads physical key codes everywhere, so instead of touching
 //      each check, a capture-phase listener translates a rebound key into the code of the action's default key and re-dispatches it.
 //      Binding a key that another action uses swaps the two, so every action always has exactly one key. Esc, Enter and mouse stay fixed.
-const KB_ACTS = [['fwd', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
-  ['jump', 'Jump / mantle', 'Space'], ['crouch', 'Crouch / prone (hold)', 'KeyC'], ['prone', 'Prone (toggle)', 'KeyX'], ['sprint', 'Sprint', 'ShiftLeft'], ['reload', 'Reload', 'KeyR'],
-  ['melee', 'Melee', 'KeyV'], ['w1', 'Primary weapon', 'Digit1'], ['w2', 'Secondary weapon', 'Digit2'], ['w3', 'Knife', 'Digit3'],
-  ['lethal', 'Lethal grenade', 'KeyG'], ['tactical', 'Tactical grenade', 'KeyQ'], ['ability', 'Class ability', 'KeyE'], ['use', 'Interact / plant', 'KeyF'],
-  ['field', 'Field upgrade', 'KeyT'], ['streak', 'Killstreak', 'KeyZ'], ['stance', 'Tactical stance', 'KeyN'], ['score', 'Scoreboard', 'Tab'],
-  ['armory', 'Armory / loadout', 'KeyB'], ['spray', 'Spray', 'KeyY'], ['ping', 'Ping', '']];
-const KB_FIXED = new Set(['Escape', 'Enter', 'NumpadEnter', 'MetaLeft', 'MetaRight', 'ContextMenu', 'F5', 'F11', 'F12']);
-let KB_T = {};
-const kbCur = a => { const b = settings.binds || {}, d = KB_ACTS.find(x => x[0] === a); return d ? (a in b ? b[a] : d[2]) : ''; };
-function kbName(c) { if (!c) return 'MOUSE 3'; const m = { Space: 'SPACE', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT',
-    Tab: 'TAB', CapsLock: 'CAPS', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backspace: 'BKSP',
-    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Delete: 'DEL', Insert: 'INS', Home: 'HOME', End: 'END', PageUp: 'PGUP', PageDown: 'PGDN' };
-  return m[c] || c.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'NUM ').toUpperCase(); }
-const kbKey = a => kbName(kbCur(a));
 function kbBuild() { const T = {}, used = new Set();
   for (const [a, , d] of KB_ACTS) { const c = kbCur(a); if (c) { used.add(c); T[c] = a === 'ping' ? '@ping' : d; } }
   for (const [a, , d] of KB_ACTS) if (d && !used.has(d)) T[d] = null; /* a default key whose action moved away does nothing now */
