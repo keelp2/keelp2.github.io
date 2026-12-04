@@ -34,8 +34,8 @@ function rangeDummy(e, L) { e.protT = 0; e.lane = L; e.pos.set(L.x, L.y, L.z); e
     return false; };
   const lab = labelSprite(L.d + ' m', 0xffcf6b); lab.position.set(L.x, L.y + 2.35, L.z); lab.scale.set(1.3, 0.33, 1); fx.add(lab); RNG.labels.push(lab);
 }
-function rangeTick(dt) { const el0 = $('rnghud'); if (!rangeOn()) { if (el0 && el0.style.display !== 'none') el0.style.display = 'none'; if (RNG.labels.length && game.state !== 'play') { for (const s of RNG.labels) fx.remove(s); RNG.labels = []; } return; }
-  BD.matchT = 1e9; player.hp = player.maxHp; const i = wst.cur, W = WEAPONS[i]; if (inv[i] && !W.melee) inv[i].res = Math.max(inv[i].res, W.mag * 3); /* endless reserve */
+function rangeTick(dt) { const el0 = $('rnghud'); if (!rangeOn()) { if (el0 && el0.style.display !== 'none') { el0.style.display = 'none'; const t = $('top'); if (t) t.classList.remove('rng'); } if (RNG.labels.length && game.state !== 'play') { for (const s of RNG.labels) fx.remove(s); RNG.labels = []; } return; }
+  BD.matchT = 1e9; player.hp = player.maxHp; { const t = $('top'); if (t && !t.classList.contains('rng')) t.classList.add('rng'); } const i = wst.cur, W = WEAPONS[i]; if (inv[i] && !W.melee) inv[i].res = Math.max(inv[i].res, W.mag * 3); /* endless reserve */
   for (const e of enemies) if (!e.dead && e.rngT0 && game.time - e.rngT0 > 3) { e.rngT0 = 0; e.rngHits = 0; e.hp = e.maxHp || 100; } /* a string that stalls resets the dummy */
   let el = el0; if (!el) { el = document.createElement('div'); el.id = 'rnghud'; $('hud').appendChild(el); } el.style.display = '';
   const L = RNG.last, best = L ? RNG.best[WEAPONS[wst.cur].id + '@' + L.d] : 0;

@@ -40,9 +40,10 @@ function initUI() {
     el.innerHTML = (tdm ? [2, 3, 4, 5, 6].map(n => `<option value="${2 * n - 1}">${n} vs ${n}</option>`) : [4, 6, 8, 10, 12].map(n => `<option value="${n - 1}">${n} players</option>`)).join('');
     el.value = String(cur); if (el.selectedIndex < 0) { el.selectedIndex = 1; } settings.bots = +el.value;
     lim.innerHTML = (tdm ? [25, 50, 75, 100, 150] : [10, 20, 30, 50, 75]).map(n => `<option value="${n}">${n} kills</option>`).join(''); lim.value = String(tdm ? settings.botLimitT || 50 : settings.botLimitF || 30);
-    const desc = () => { const n = +settings.bots, d = $('botDesc'); if (!d) return; d.textContent = tdm ? `You + ${(n - 1) / 2} bot teammate${(n - 1) / 2 === 1 ? '' : 's'} vs ${(n + 1) / 2} enemy bots` : `You vs ${n} bots · every player for themselves`; };
+    const desc = () => { const n = +settings.bots, d = $('botDesc'); if (!d) return; d.textContent = settings.botMode === 'range' ? '5 practice dummies at 10 to 60 m · infinite ammo · no clock' : tdm ? `You + ${(n - 1) / 2} bot teammate${(n - 1) / 2 === 1 ? '' : 's'} vs ${(n + 1) / 2} enemy bots` : `You vs ${n} bots · every player for themselves`; };
     el.onchange = () => { settings.bots = +el.value; saveSettings(); desc(); }; desc();
-    if (window.spinify) window.spinify(el), window.spinify(lim); lim.onchange = () => { if (tdm) settings.botLimitT = +lim.value; else settings.botLimitF = +lim.value; saveSettings(); }; };
+    if (window.spinify) window.spinify(el), window.spinify(lim); lim.onchange = () => { if (tdm) settings.botLimitT = +lim.value; else settings.botLimitF = +lim.value; saveSettings(); };
+    { const rg = settings.botMode === 'range'; for (const id of ['bots', 'botLimit', 'botTime', 'botDiff', 'health']) { const l = $(id) && $(id).closest('.set'); if (l) l.style.display = rg ? 'none' : ''; } } /* #253 the range has no players, limits or clock */ };
   botOpts(); $('botTime').value = String(settings.botTime === undefined ? 600 : settings.botTime); $('botTime').onchange = () => { settings.botTime = +$('botTime').value; saveSettings(); };
   $('health').value = settings.health; $('health').onchange = () => { settings.health = $('health').value; saveSettings(); };
   for (const [id, key, def] of [['botDiff', 'botDiff', 'normal'], ['botMode', 'botMode', 'ffa']]) { const el = $(id); el.value = settings[key] || def; el.onchange = () => { settings[key] = id === 'bots' ? +el.value : el.value; saveSettings(); }; }
