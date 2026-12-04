@@ -615,17 +615,18 @@ The Sketchfab API token is saved on the environment (proxy-injected for api.sket
   - The scoreboard now has its own sbTick, run in play, 'potg' and 'podium'. View-hold works on the pad during the final play and the podium, and both scoreboards are excepted from the hide rules.
   - Verified headless: Tab shows the scoreboard (display block, opacity 1) over a killcam and over a final-play replay, and closes on release. The replay keeps running.
 - [ ] 299. REVIEW EVERY GAME MODE (player request) — play each mode (offline with bots, and online via the harness) end to end: TDM, FFA, Kill Confirmed, Domination, Hardpoint, S&D, Control, Gun Game, Juggernaut, Infected, Survival, etc. Check scoring, win conditions, round flow, HUD, spawns and outro, and fix whatever doesn't work as intended.
-- [ ] 300. KNIFE ANIMATIONS (player request) — the behind-the-back knife finisher "isn't cool at all", the regular knife swing could be better, and the throwing-knife throw looks horrible, especially in the killcam and Play of the Game. Rework all three to CoD quality:
+- [x] 300. KNIFE ANIMATIONS (player request) — the behind-the-back knife finisher "isn't cool at all", the regular knife swing could be better, and the throwing-knife throw looks horrible, especially in the killcam and Play of the Game. Rework all three to CoD quality:
   - A finisher with a grab, a stab and a body drop, with the camera framed on it.
   - Fast, weighty first-person slashes and lunges.
   - A proper wind-up and release for the throwing knife, mirrored correctly in the replay's viewmodel and third person, with the knife in flight.
-  - Progress (throwing knife + finisher done; regular slash next):
+  - Done (all three parts):
     - Throwing knife: its own first-person flick (cock past the ear, wrist snap, hand drops away), instead of the grenade lob.
     - Kill cams and Play of the Game now play the hero's throws in first person from a recorded 'throw' event, using the same pose code (nadePose).
     - Every thrown knife and grenade is now a tracked replay object, so the knife visibly flies in replays (before, it was invisible).
     - The sleeve cuff is solid.
     - Finisher: the neck-stab takedown is now choreographed on both rigs: grab over the mouth with the head hauled back, rifle sags, knife cocks high, drives into the neck (blood, pain voice), they clutch the wound, then drop. The camera is tight at neck height and pushes in.
     - Verified with pinned-time renders.
+    - Slash: the knife now uses the real rigged first-person hand (it was a glove-coloured box) and a satin blade (the mirror finish read sky-blue). At rest the blade angles up past the fist. The slash cocks from the right edge, then rips diagonally through the screen centre to low left with a visible trail. Verified frame by frame.
 - [x] 301. THROWING-KNIFE HIT MARKER LIKE COD (player request) — a distinct marker and sound for a throwing-knife hit or kill: a bigger X, the knife icon, a heavy thunk. Not the generic bullet tick.
 - [x] 302. NO AMMO PICKUPS IN KNIFE-ONLY MODES (player request) — Sticks & Stones, knife-only and similar modes must not spawn or allow gun ammo / pistol ammo pickups. In other modes, keep ammo resupply CoD-style: scavenger, ammo boxes and picking up dropped guns.
   - Done: the leak was the Scavenger ammo bag every bot drops on death, which had no mode check. noAmmoMode() (All or Nothing, Sticks & Stones, One in the Chamber) now stops the drop and hides or clears any ammo pickup. All or Nothing's bullets come only from its own Scavenger perk, as designed. Map pickups were already off in bot matches. Smoke-tested an All or Nothing match: no errors.

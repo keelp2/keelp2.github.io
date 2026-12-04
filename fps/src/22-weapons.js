@@ -116,7 +116,7 @@ const GMAT = {
   steel: GM(0x3c3f45, 0.9, 0.42), black: GM(0x1b1c1f, 0.55, 0.5), park: GM(0x363830, 0.6, 0.62), poly: GM(0x202124, 0.0, 0.62, { normalScale: new THREE.Vector2(0.32, 0.32) }),
   fde: GM(0x9c8a68, 0.0, 0.7, { normalScale: new THREE.Vector2(0.32, 0.32) }), od: GM(0x4a5038, 0.0, 0.72, { normalScale: new THREE.Vector2(0.32, 0.32) }),
   wood: GM(0x7a4a24, 0.0, 0.5), bakelite: GM(0x5c2412, 0.0, 0.38), brass: GM(0xc9a245, 1.0, 0.3), blued: GM(0x262a31, 0.95, 0.26),
-  blade: GM(0xc2c8d0, 1.0, 0.16, { normalScale: new THREE.Vector2(0.15, 0.15) }), leather: GM(0x4a2c18, 0.0, 0.72), gold: GM(0xc9a227, 1.0, 0.24), iron: GM(0x2c2c2f, 0.85, 0.4),
+  blade: GM(0xb4b6b4, 0.85, 0.3, { normalScale: new THREE.Vector2(0.15, 0.15) }), /* #300 satin steel: the mirror finish read as a blue sky-coloured blade */ leather: GM(0x4a2c18, 0.0, 0.72), gold: GM(0xc9a227, 1.0, 0.24), iron: GM(0x2c2c2f, 0.85, 0.4),
   anod: GM(0x16171a, 0.3, 0.62, { envMapIntensity: 0.7 }), /* #268 optic bodies: matte hard-anodised, not the chrome the gun-metal black read as */
   lens: new THREE.MeshBasicMaterial({ color: 0x4f9adf, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
   dot: new THREE.MeshBasicMaterial({ color: 0xff2a2a }), trit: new THREE.MeshBasicMaterial({ color: 0x9cff6a }), red: new THREE.MeshBasicMaterial({ color: 0xff4020 }),
@@ -722,7 +722,7 @@ function buildGun(id, att = {}, withHands = true) {
     case 'knife': {
       P([[0.0, 0.0], [0.15, 0.003], [0.185, 0.012], [0.16, 0.022], [0.0, 0.022]], 0.0045, M.blade); X(0.005, 0.14, 0.017, 0.019, 0.005, M.steel);
       X(-0.01, 0.0, -0.012, 0.034, 0.03, M.black); Cz(0.013, -0.115, -0.01, 0.011, M.black, 10); for (let x = -0.1; x < -0.02; x += 0.012) Cz(0.0136, x, x + 0.003, 0.011, M.poly, 10);
-      parts.gripPt = mark(-0.06, 0.011); if (withHands) { X(-0.095, -0.025, -0.02, 0.04, 0.05, gloveMat); limb(new V3(0.0, -0.01, 0.06), new V3(0.08, -0.22, 0.4), 0.036, sleeveMat); }
+      hands([-0.06, 0.011]); /* #300 the real rigged hand round the grip, not the old glove box */
       mz = 0.18; my = 0.01; sightY = 0; break;
     }
     case 'bknife': { // ballistic knife: a fat tube handle holding the spring, release lever, and the blade (fired off when the mag is empty)

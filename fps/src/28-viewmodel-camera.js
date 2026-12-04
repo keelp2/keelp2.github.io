@@ -115,12 +115,14 @@ function updateCamera(dt) {
   if (P.revK) { y -= P.revK * 0.32; rx -= P.revK * 0.7; rz += P.revK * 0.5; x += P.revK * 0.08; } // gun lowered aside while you work on a teammate
   if (!P.alive) y -= 0.5;
   z += spring.x[0] * 0.045; rx += spring.x[1] * 0.012; ry += spring.x[2] * 0.012; rz += spring.x[3] * 0.012;
+  if (w.id === 'knife') { rx += 0.32; rz += 0.3; y += 0.015; } /* #300 at rest the blade angles up and out, readable past the fist (it hid straight behind it) */
   if (w.melee && wst.swingT > 0) { const p = 1 - wst.swingT / (wst.swingDur || w.swing), k = Math.sin(Math.min(1, p / 0.7) * Math.PI);
     if (w.id === 'knife' || w.id === 'sword' || wst.stab) { const S = wst.side || 1, e = (a, b) => smooth(a, b, p);
       if (wst.stab) { const wind = e(0, 0.14) * (1 - e(0.14, 0.24)), th = e(0.1, 0.26) * (1 - e(0.48, 1)); // thrust straight at the target
         z += 0.07 * wind - 0.34 * th; y += 0.03 * wind + 0.04 * th; x -= 0.1 * th; rx += -0.3 * wind + 0.12 * th; ry += 0.35 * th; rz -= 0.25 * th; knifeTrail(S, 0); }
       else { const wind = e(0, 0.16) * (1 - e(0.16, 0.26)), cut = e(0.12, 0.3), rec = e(0.42, 1), a = cut * (1 - rec); // wind up, rip across, recover
-        x += S * (0.13 * wind - 0.28 * a); y += 0.07 * wind - 0.04 * a + 0.04 * rec * (1 - rec); z += 0.03 * wind - 0.17 * a; rz += S * (0.95 * wind - 1.25 * a); ry += S * (-0.6 * wind + 1.05 * a); rx += -0.32 * wind + 0.28 * a;
+        const arc = Math.sin(Math.PI * clamp(cut, 0, 1)) * (1 - rec); /* #300 CoD slash: cocked high by the right ear, then a diagonal rip through the middle of the screen to low left */
+        x += S * (0.11 * wind - 0.42 * a); y += 0.11 * wind - 0.07 * a + 0.09 * arc + 0.04 * rec * (1 - rec); z += -0.06 * wind - 0.2 * a; rz += S * (0.65 * wind - 1.3 * a); ry += S * (-0.35 * wind + 1.15 * a); rx += -0.3 * wind + 0.38 * a;
         knifeTrail(S, p > 0.12 && p < 0.42 ? Math.sin((p - 0.12) / 0.3 * Math.PI) : 0); } }
     else if (w.shield) { const sh = Math.sin(Math.min(1, p / 0.55) * Math.PI); z -= 0.2 * sh; x += 0.06 * sh; ry -= 0.25 * sh; y += 0.03 * sh; }
     else if (w.id === 'pan') { rx += -1.2 + Math.min(1, p / 0.45) * 2.0 - (p > 0.45 ? (p - 0.45) * 1.5 : 0); y += 0.12 * (1 - p); z -= k * 0.1; }
