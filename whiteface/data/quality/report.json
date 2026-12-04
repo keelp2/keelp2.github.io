@@ -1,5 +1,5 @@
 {
- "run": "2026-12-03T10:16",
+ "run": "2026-12-04T07:11",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
@@ -28,7 +28,7 @@
    "level": "OK",
    "dataset": "log/reservoir_level.csv",
    "check": "fresh (latest within 1 day, 6:00:00)",
-   "detail": "latest 2026-12-03 04:15"
+   "detail": "latest 2026-12-04 00:15"
   },
   {
    "level": "OK",
@@ -52,13 +52,13 @@
    "level": "OK",
    "dataset": "log/weather_daily.csv",
    "check": "continuous daily record",
-   "detail": "1980-01-01 .. 2026-12-02"
+   "detail": "1980-01-01 .. 2026-12-03"
   },
   {
    "level": "OK",
    "dataset": "log/weather_daily.csv",
    "check": "fresh (latest within 6 days, 0:00:00)",
-   "detail": "latest 2026-12-02 00:00"
+   "detail": "latest 2026-12-03 00:00"
   },
   {
    "level": "OK",
@@ -190,7 +190,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-12-03T10:16"
+   "detail": "2026-12-04T07:11"
   },
   {
    "level": "OK",
@@ -232,7 +232,7 @@
    "level": "OK",
    "dataset": "quality/source_refresh.json",
    "check": "monthly DNR / water-quality refresh ran",
-   "detail": "2 days ago"
+   "detail": "3 days ago"
   },
   {
    "level": "OK",
@@ -244,7 +244,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "depth adjustment for water level within -6..+2 ft",
-   "detail": "-0.16 ft vs map pool 1452.9"
+   "detail": "-0.19 ft vs map pool 1452.9"
   },
   {
    "level": "OK",
