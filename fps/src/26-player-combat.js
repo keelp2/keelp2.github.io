@@ -483,7 +483,7 @@ function knifeFly(g, dt) {
     const s = e.s || 1, hh = e.h || 1.75, hit = capHit(e.pos.x, e.pos.y + 0.1, e.pos.y + hh, e.pos.z, 0.4 * s), head = hit && hit.y > e.pos.y + hh * 0.8, body = !!hit;
     if (!body) continue; const dir = { x: g.vel.x / g.vel.length() * 4, z: g.vel.z / g.vel.length() * 4 };
     e.knifedT = game.time; game.nadeDmg = game.lastNadeKill = game.knifeKill = true; try { e.damage(400, head, dir, atk); } finally { game.nadeDmg = game.lastNadeKill = game.knifeKill = false; }
-    if (atk === 'player') hitMarker(true, head); sfx.play('stab', spatial(e.pos)); try { bloodHit(new V3(e.pos.x, e.pos.y + hh * (head ? 0.9 : 0.55), e.pos.z), g.vel.clone().normalize(), head); } catch (err) {}
+    if (atk === 'player') hitMarker(true, head, 'knife'); sfx.play('stab', spatial(e.pos)); try { bloodHit(new V3(e.pos.x, e.pos.y + hh * (head ? 0.9 : 0.55), e.pos.z), g.vel.clone().normalize(), head); } catch (err) {}
     fx.remove(g.mesh); return true; }
   if (g.owner instanceof Enemy && player.alive && capHit(player.pos.x, player.pos.y + 0.1, player.pos.y + (player.h || 1.75), player.pos.z, 0.38) && !isAlly(g.owner, PLAYER_T)) { player.knifedT = game.time; damagePlayer(400, g.pos, g.owner); fx.remove(g.mesh); return true; }
   const n = Math.ceil(len / 0.12); for (let k = 1; k <= n; k++) { const q = _kA.clone().lerp(_kB, k / n); if (pointInBox(q.x, q.y, q.z, 0.03)) { g.pos.copy(_kA.clone().lerp(_kB, (k - 1) / n)); g.stuck = true; g.t = EQUIP.tknife.fuse; g.mesh.position.copy(g.pos); sfx.play('bounce', spatial(g.pos)); try { sparks.burst(g.pos.x, g.pos.y, g.pos.z, 6, 3, 1, 0.8, 0.5, 0.3, 0.3); } catch (e) {} return false; } }

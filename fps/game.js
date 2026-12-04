@@ -580,6 +580,7 @@ const sfx = {
       case 'board': N({ dur: 0.09, type: 'bandpass', f: 900, q: 1.2, g: 0.8 }); T({ type: 'triangle', f: 190, f2: 90, dur: 0.12, g: 0.35 }); N({ dur: 0.05, type: 'bandpass', f: 2400, q: 2, g: 0.35, delay: 0.04 }); break;
       // CoD-style hit markers: dry, crisp tick you can feel through a firefight
       case 'hm': case 'hmhead': case 'hmkill': this.hmPlay(n, dest); break;
+      case 'hmknife': T({ type: 'sine', f: 140, f2: 42, dur: 0.2, g: 0.9 }); N({ dur: 0.06, type: 'bandpass', f: 600, q: 1.2, g: 0.9 }); T({ type: 'triangle', f: 2650, f2: 2500, dur: 0.32, g: 0.07, d: 0.03 }); T({ type: 'triangle', f: 3900, f2: 3800, dur: 0.22, g: 0.04, d: 0.035 }); N({ dur: 0.03, type: 'highpass', f: 4200, g: 0.35, delay: 0.01 }); break; /* #301 knife lands: body thunk + blade ring */
       case 'hmstun': N({ dur: 0.02, type: 'highpass', f: 2200, q: 0.7, g: 0.4 }); T({ type: 'sine', f: 2100, f2: 2400, dur: 0.09, g: 0.1 }); break;
       case 'hurt': N({ dur: 0.2, f: 700, f2: 150, g: 0.7 }); T({ f: 90, f2: 45, dur: 0.18, g: 0.55 }); break;
       case 'step': N({ dur: 0.08, f: rand(450, 750), f2: 140, g: 0.2 }); N({ dur: 0.03, type: 'highpass', f: 3000, g: 0.03, delay: 0.01 }); break;
@@ -8624,7 +8625,7 @@ function knifeFly(g, dt) {
     const s = e.s || 1, hh = e.h || 1.75, hit = capHit(e.pos.x, e.pos.y + 0.1, e.pos.y + hh, e.pos.z, 0.4 * s), head = hit && hit.y > e.pos.y + hh * 0.8, body = !!hit;
     if (!body) continue; const dir = { x: g.vel.x / g.vel.length() * 4, z: g.vel.z / g.vel.length() * 4 };
     e.knifedT = game.time; game.nadeDmg = game.lastNadeKill = game.knifeKill = true; try { e.damage(400, head, dir, atk); } finally { game.nadeDmg = game.lastNadeKill = game.knifeKill = false; }
-    if (atk === 'player') hitMarker(true, head); sfx.play('stab', spatial(e.pos)); try { bloodHit(new V3(e.pos.x, e.pos.y + hh * (head ? 0.9 : 0.55), e.pos.z), g.vel.clone().normalize(), head); } catch (err) {}
+    if (atk === 'player') hitMarker(true, head, 'knife'); sfx.play('stab', spatial(e.pos)); try { bloodHit(new V3(e.pos.x, e.pos.y + hh * (head ? 0.9 : 0.55), e.pos.z), g.vel.clone().normalize(), head); } catch (err) {}
     fx.remove(g.mesh); return true; }
   if (g.owner instanceof Enemy && player.alive && capHit(player.pos.x, player.pos.y + 0.1, player.pos.y + (player.h || 1.75), player.pos.z, 0.38) && !isAlly(g.owner, PLAYER_T)) { player.knifedT = game.time; damagePlayer(400, g.pos, g.owner); fx.remove(g.mesh); return true; }
   const n = Math.ceil(len / 0.12); for (let k = 1; k <= n; k++) { const q = _kA.clone().lerp(_kB, k / n); if (pointInBox(q.x, q.y, q.z, 0.03)) { g.pos.copy(_kA.clone().lerp(_kB, (k - 1) / n)); g.stuck = true; g.t = EQUIP.tknife.fuse; g.mesh.position.copy(g.pos); sfx.play('bounce', spatial(g.pos)); try { sparks.burst(g.pos.x, g.pos.y, g.pos.z, 6, 3, 1, 0.8, 0.5, 0.3, 0.3); } catch (e) {} return false; } }
@@ -9090,7 +9091,9 @@ const setText = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).i
 function showMsg(h, p, t) { $('msgh').textContent = h; $('msgp').textContent = p || ''; hud.msgT = t; }
 function showStreak(t) { $('streak').textContent = t; hud.streakT = 1.6; }
 function showHint(t, c) { const el = $('hint'); el.textContent = t; el.style.color = c || '#ffcf6b'; hud.hintT = 1.4; }
-function hitMarker(kill, head, kind) { // kind: undefined (bullet) | 'nade' | 'fire' | 'stun'
+function hitMarker(kill, head, kind) { // kind: undefined (bullet) | 'nade' | 'fire' | 'stun' | 'knife'
+  if (game.knifeKill) kind = 'knife'; /* #301 a throwing-knife hit gets its own heavy marker, like CoD */
+  if (kind === 'knife') { const h = $('hit'); h.className = 'knife'; hud.hitCls = 'kill'; hud.hitT = hud.hitDur = 0.75; hud.hitPop = 8; const now = performance.now(); if (now - (hud.hmKn || 0) > 120) { hud.hmKn = hud.hmSnd = now; sfx.play('hmknife'); } return; }
   const h = $('hit'), cls = kill ? 'kill' : kind === 'stun' ? 'stun' : head ? 'head' : '';
   if (!(hud.hitT > 0 && hud.hitCls === 'kill' && !kill)) { h.className = cls; hud.hitCls = cls; } // a kill marker isn't overwritten by trailing pellets
   hud.hitT = kill ? 0.55 : 0.3; hud.hitDur = hud.hitT; hud.hitPop = kill ? 6 : head ? 4.5 : 3.5;
@@ -12670,7 +12673,7 @@ function updatePotg(dt) {
       if (e.k === 'air' || carpet) { const t0 = carpet ? 3.2 : 2.6, st = carpet ? 0.22 : 0.16; if (carpet) flyover(mid, dir, t0 + st * (pts.length - 1) / 2, 46, 55, true); else [-9, 0, 9].forEach((sd, j) => flyover(mid, dir, t0 - 0.9 + j * 0.12, 34 + j * 2, 110, false, sd)); pts.forEach((p, i) => dropBomb(p, t0 + i * st, !carpet, dir)); } }
     else if (e.type === 'boom') { sfx.boom(Math.hypot(e.p[0] - cp.x, e.p[2] - cp.z), 0, 1, { x: e.p[0], y: e.p[1], z: e.p[2] }); debris.burst(e.p[0], e.p[1] + 0.3, e.p[2], 24, 9, 1, 0.75, 0.4, 0.9, 1); }
     else if (e.type === 'kill' && e.vn != null && !(POTG.names[e.k] === G.B.id)) feedLine(e.k, e.kc, e.w, e.h, e.vn, e.vc, false);
-    if (e.type === 'kill' && POTG.names[e.k] === G.B.id) { if (e.vn != null) feedLine(e.k, e.kc, e.w, e.h, e.vn, e.vc, true); hitMarker(true, !!e.h); G.kc++; const c = $('potgCall'); if (c) { c.textContent = (e.h ? 'HEADSHOT · ' : '') + (['', 'ELIMINATED ' + (e.v || '').toUpperCase(), 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'RAMPAGE'][Math.min(5, G.kc)]); if (c.animate) c.animate([{ transform: 'scale(1.35)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.14 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1600, easing: 'ease-out' }); else { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } /* no forced layout mid-frame (that was a replay hitch) */ } if (e.h) sfx.play('hmhead'); } }
+    if (e.type === 'kill' && POTG.names[e.k] === G.B.id) { if (e.vn != null) feedLine(e.k, e.kc, e.w, e.h, e.vn, e.vc, true); hitMarker(true, !!e.h, /THROW/i.test(e.w || '') ? 'knife' : undefined); G.kc++; const c = $('potgCall'); if (c) { c.textContent = (e.h ? 'HEADSHOT · ' : '') + (['', 'ELIMINATED ' + (e.v || '').toUpperCase(), 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'RAMPAGE'][Math.min(5, G.kc)]); if (c.animate) c.animate([{ transform: 'scale(1.35)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.14 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1600, easing: 'ease-out' }); else { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } /* no forced layout mid-frame (that was a replay hitch) */ } if (e.h) sfx.play('hmhead'); } }
   ksFxTick(dt * slow); { const K0 = f0.k || [], K1 = f1.k || K0; G.kfx = G.kfx || []; let hi = 0; /* gunships and missiles, straight from the recording */
     for (let j = 0; j < K0.length; j++) { const a = K0[j], b2 = K1.find(x => x[0] === a[0]) || a; if (a[0] !== 'h' || f0.o) continue; /* #168: recorded models draw it now */ let m = G.kfx[hi]; if (!m) { m = G.kfx[hi] = makeHeli(); scene.add(m); } m.visible = true; m.position.set(lerp(a[1], b2[1], k), lerp(a[2], b2[2], k), lerp(a[3], b2[3], k)); m.rotation.set(0.12, a[4] + angDiff(a[4], b2[4]) * k, 0); m.userData.rotor.rotation.y += dt * 30; hi++; }
     for (let j = hi; j < G.kfx.length; j++) G.kfx[j].visible = false; }

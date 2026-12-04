@@ -5,7 +5,9 @@ const setText = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).i
 function showMsg(h, p, t) { $('msgh').textContent = h; $('msgp').textContent = p || ''; hud.msgT = t; }
 function showStreak(t) { $('streak').textContent = t; hud.streakT = 1.6; }
 function showHint(t, c) { const el = $('hint'); el.textContent = t; el.style.color = c || '#ffcf6b'; hud.hintT = 1.4; }
-function hitMarker(kill, head, kind) { // kind: undefined (bullet) | 'nade' | 'fire' | 'stun'
+function hitMarker(kill, head, kind) { // kind: undefined (bullet) | 'nade' | 'fire' | 'stun' | 'knife'
+  if (game.knifeKill) kind = 'knife'; /* #301 a throwing-knife hit gets its own heavy marker, like CoD */
+  if (kind === 'knife') { const h = $('hit'); h.className = 'knife'; hud.hitCls = 'kill'; hud.hitT = hud.hitDur = 0.75; hud.hitPop = 8; const now = performance.now(); if (now - (hud.hmKn || 0) > 120) { hud.hmKn = hud.hmSnd = now; sfx.play('hmknife'); } return; }
   const h = $('hit'), cls = kill ? 'kill' : kind === 'stun' ? 'stun' : head ? 'head' : '';
   if (!(hud.hitT > 0 && hud.hitCls === 'kill' && !kill)) { h.className = cls; hud.hitCls = cls; } // a kill marker isn't overwritten by trailing pellets
   hud.hitT = kill ? 0.55 : 0.3; hud.hitDur = hud.hitT; hud.hitPop = kill ? 6 : head ? 4.5 : 3.5;

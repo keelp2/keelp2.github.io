@@ -24,7 +24,7 @@ body.cb #hud{filter:url(#cbf)}
 #hit i{position:absolute;width:var(--w);height:var(--l);background:var(--c);left:calc(var(--w) / -2);top:calc(var(--l) / -2);border-radius:0;box-shadow:0 0 0 1px #000}
 #hit.head{--w:2.2px;--l:8px}#hit.head i{box-shadow:0 0 0 1px #000}
 #hit.kill{--c:#fff;--w:2.4px;--l:10px}#hit.kill i{box-shadow:0 0 0 1px #000}
-#hit.stun{--c:#8fd6ff}
+#hit.stun{--c:#8fd6ff}#hit.knife{--c:#ff3a2a;--w:3.4px;--l:15px;--g:7px}#hit.knife i{box-shadow:0 0 0 1px #000,0 0 6px rgba(255,40,20,.55)}#hit.knife:after{content:"";position:absolute;left:-15px;top:26px;width:30px;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 12'%3E%3Cpath d='M1 6 L17 3.2 L29 6 L17 8.8 Z' fill='%23fff' stroke='%23000' stroke-width='.8'/%3E%3Crect x='0' y='4.6' width='6' height='2.8' fill='%23ff3a2a' stroke='%23000' stroke-width='.6'/%3E%3C/svg%3E") center/contain no-repeat}
 #scope{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at center,transparent 0,transparent 33vmin,rgba(0,0,0,.92) 33.4vmin,#000 60vmin)}
 #scope:before,#scope:after{content:"";position:absolute;background:rgba(0,0,0,.85)}
 #scope:before{left:0;right:0;top:50%;height:1px}
@@ -655,7 +655,7 @@ body.mmsq #hud #radar,body.mmsq #radar{border-radius:6px}.accth{margin:26px 0 10
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=1796403286"></script>
+<script src="game.js?v=1796403435"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>

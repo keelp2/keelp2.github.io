@@ -236,6 +236,7 @@ const sfx = {
       case 'board': N({ dur: 0.09, type: 'bandpass', f: 900, q: 1.2, g: 0.8 }); T({ type: 'triangle', f: 190, f2: 90, dur: 0.12, g: 0.35 }); N({ dur: 0.05, type: 'bandpass', f: 2400, q: 2, g: 0.35, delay: 0.04 }); break;
       // CoD-style hit markers: dry, crisp tick you can feel through a firefight
       case 'hm': case 'hmhead': case 'hmkill': this.hmPlay(n, dest); break;
+      case 'hmknife': T({ type: 'sine', f: 140, f2: 42, dur: 0.2, g: 0.9 }); N({ dur: 0.06, type: 'bandpass', f: 600, q: 1.2, g: 0.9 }); T({ type: 'triangle', f: 2650, f2: 2500, dur: 0.32, g: 0.07, d: 0.03 }); T({ type: 'triangle', f: 3900, f2: 3800, dur: 0.22, g: 0.04, d: 0.035 }); N({ dur: 0.03, type: 'highpass', f: 4200, g: 0.35, delay: 0.01 }); break; /* #301 knife lands: body thunk + blade ring */
       case 'hmstun': N({ dur: 0.02, type: 'highpass', f: 2200, q: 0.7, g: 0.4 }); T({ type: 'sine', f: 2100, f2: 2400, dur: 0.09, g: 0.1 }); break;
       case 'hurt': N({ dur: 0.2, f: 700, f2: 150, g: 0.7 }); T({ f: 90, f2: 45, dur: 0.18, g: 0.55 }); break;
       case 'step': N({ dur: 0.08, f: rand(450, 750), f2: 140, g: 0.2 }); N({ dur: 0.03, type: 'highpass', f: 3000, g: 0.03, delay: 0.01 }); break;
