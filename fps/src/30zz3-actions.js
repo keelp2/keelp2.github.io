@@ -17,8 +17,9 @@ function myActBits() { let b = 0; const P = player; if (!P || !P.alive) return 0
   return b; }
 function botActBits(e) { let b = 0; if (!e || e.dead) return 0;
   if (e.reloadT > 0) b |= AC.RL; if (e._thT && game.time - e._thT < 0.3) b |= AC.TH; if (e.plantT > 0 || e.defuseT > 0) b |= AC.KN; return b; }
-const botAds = e => e.visible && e.target && (e.aimT > 0 || e.state === 'engage') && !(e.reloadT > 0) ? 1 : 0;
-{ const P = Enemy.prototype; for (const k of ['throwNade', 'throwKnife']) { const _f = P[k]; if (_f) P[k] = function () { this._thT = game.time; return _f.apply(this, arguments); }; } }
+const botAds = e => !e.dead && !(e.reloadT > 0) && !(e.W && e.W.melee) && (e.visible && e.target && (e.aimT > 0 || e.state === 'engage' || e.seeT > 0.3) || game.time - (e._shotT || -9) < 0.8) ? 1 : 0; /* #291b: up on the sights whenever it is fighting, like a player, not only in the 'engage' state */
+{ const P = Enemy.prototype; for (const k of ['throwNade', 'throwKnife']) { const _f = P[k]; if (_f) P[k] = function () { this._thT = game.time; return _f.apply(this, arguments); }; }
+  const _sh = P.shoot; if (_sh) P.shoot = function () { this._shotT = game.time; return _sh.apply(this, arguments); }; }
 const isAvatar = o => { try { return o === avatar; } catch (e) { return false; } };
 function actSrc(o) { if (o._acForce) return o._acForce; if (isAvatar(o)) return [myActBits(), wst.ads];
   if (o.isRemote) return [o.acBits | 0, o.lastAd || 0];
