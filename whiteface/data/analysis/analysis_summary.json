@@ -28,7 +28,7 @@
    "median": "Nov 20",
    "earliest": "Nov 05",
    "latest": "Dec 04",
-   "trend_days_per_decade": 1.2
+   "trend_days_per_decade": 1.4
   },
   "open_water_days": {
    "median": 212.5,
@@ -142,7 +142,7 @@
    "pct_oxygen_high": 0,
    "pct_oxygen_moderate": 0,
    "pct_days_wind_under_20mph": 98,
-   "pct_days_wind_under_12mph": 60,
+   "pct_days_wind_under_12mph": 61,
    "main_stages": [
     "late fall 57%",
     "ice 37%"
