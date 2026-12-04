@@ -202,8 +202,13 @@ function buildScenery(L, th, group) {
       if (Math.random() < 0.06 * (L.flowers || 1)) push('flower', PG.blob0, M4(x + 0.1, gy + s * 0.7, z, 0, 0, 0, 0.05, 0.04, 0.05), new THREE.Color(pick([0xffe14d, 0xffffff, 0xd85ad8, 0xff6a5a, 0x7ab8ff])));
     }
   }
-  for (const mk in parts) {
-    const list = parts[mk]; let n = 0;
+  /* #254 heavy batches (scanned rocks, sandbags, grass…) are split into 48 m tiles: a single map-wide mesh can never be frustum-culled,
+     so every rock on the map was drawn every frame, twice with the shadow pass. Tiles keep draw calls low and let both passes cull. */
+  for (const mk of Object.keys(parts)) { if (['mountain', 'snow', 'lampglow', 'glass'].includes(mk)) continue; const L0 = parts[mk];
+    let nv = 0; for (const it of L0) nv += it.g.attributes.position.count; if (nv < 30000) continue;
+    delete parts[mk]; for (const it of L0) { const e = it.m.elements, key = mk + '#' + Math.floor(e[12] / 48) + ',' + Math.floor(e[14] / 48); (parts[key] || (parts[key] = [])).push(it); } }
+  for (const mkey in parts) {
+    const mk = mkey.split('#')[0], list = parts[mkey]; let n = 0;
     const geos = list.map(it => { const g = it.g.index ? it.g.toNonIndexed() : it.g; n += g.attributes.position.count; return g; });
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
     const v = new V3(), nm = new THREE.Matrix3(); let o = 0;
@@ -237,7 +242,7 @@ function buildScenery(L, th, group) {
       mat.onBeforeCompile = sh => { if (prev) prev(sh); sh.uniforms.uTime = windU; sh.uniforms.uWind = windK; sh.vertexShader = 'uniform float uTime, uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float amp = clamp(position.y * 0.012, 0.012, 0.1) * uWind; float gust = 0.6 + 0.4 * sin(uTime * 0.37 + position.x * 0.02);\n  float ph = position.x * 0.35 + position.z * 0.27; transformed.x += (sin(uTime * 1.9 + ph) * 0.7 + sin(uTime * 4.3 + ph * 2.1) * 0.3) * amp * gust; transformed.z += cos(uTime * 1.5 + ph * 1.3) * amp * 0.7 * gust; transformed.y += sin(uTime * 3.1 + ph * 1.7) * amp * 0.25; }'); };
       mat.customProgramCacheKey = () => (pk || '') + 'wind'; }
     if (mk === 'mountain' || mk === 'snow') mat.vertexColors = true;
-    const mesh = new THREE.Mesh(geo, mat); if (mk === 'grassBlade' || mk === 'flower') mesh.userData.noAO = true;
+    const mesh = new THREE.Mesh(geo, mat); mesh.name = 'props:' + mk; if (mk === 'grassBlade' || mk === 'flower') mesh.userData.noAO = true;
     if (mk === 'foliage' || mk === 'frond') mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: 0.5 }); /* leaf-shaped shadows, not squares */
     mesh.castShadow = !['grassBlade', 'flower', 'mountain', 'snow', 'glass', 'lampglow'].includes(mk); mesh.receiveShadow = !['mountain', 'snow'].includes(mk);
     if (mk === 'mountain' || mk === 'snow') mesh.renderOrder = -2;
