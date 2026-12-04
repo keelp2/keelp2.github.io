@@ -131,6 +131,7 @@
 35c-assists.js
 36-menu-preview.js
 37-gamepad.js
+37b-touch.js
 38-third-person-view.js
 39-main-loop.js
 40-menu-ui.js

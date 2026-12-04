@@ -343,6 +343,19 @@ img.thumb.tall{height:110px;object-fit:cover}
 #bloodov{position:absolute;inset:0;background-size:100% 100%;opacity:0;pointer-events:none;z-index:3}
 #hud.cine>*:not(#flashov){visibility:hidden}
 #hud.hc #radar,#hud.hc #xh,#hud.hc #ammo,#hud.hc #feed,#hud.hc #health,#hud.hc #hp{visibility:hidden}#hud.hc.hcuav #radar{visibility:visible}
+#touchui{position:fixed;inset:0;z-index:40;display:none;touch-action:none;-webkit-user-select:none;user-select:none}#touchui.on{display:block}
+#touchui .tb{position:absolute;width:62px;height:62px;margin:0;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(10,12,16,.35);color:#fff;font:700 11px/1 var(--hf,system-ui);letter-spacing:.08em;touch-action:none;backdrop-filter:blur(2px)}
+#touchui .tb.on{background:rgba(255,122,26,.55);border-color:var(--acc)}
+#touchui .fire{right:4%;bottom:30%;width:92px;height:92px;font-size:14px;border-color:rgba(255,120,90,.9)}#touchui .fire2{left:4%;top:34%;width:66px;height:66px;border-color:rgba(255,120,90,.9)}
+#touchui .ads{right:calc(4% + 104px);bottom:calc(30% + 40px)}#touchui .jump{right:2%;bottom:calc(30% - 76px)}#touchui .crouch{right:calc(2% + 74px);bottom:calc(30% - 92px)}
+#touchui .reload{right:calc(4% + 108px);bottom:calc(30% - 34px);width:50px;height:50px}#touchui .swap{right:calc(4% + 10px);bottom:calc(30% + 104px);width:54px;height:54px}
+#touchui .nade{right:calc(4% + 82px);bottom:calc(30% + 112px);width:54px;height:54px}#touchui .melee{right:calc(4% + 170px);bottom:calc(30% + 80px);width:54px;height:54px}
+#touchui .ability{left:calc(4% + 84px);top:34%;width:50px;height:50px}#touchui .streak{right:calc(4% + 160px);bottom:calc(30% + 150px);width:64px;height:40px;border-radius:10px}
+#touchui .pause{left:50%;top:8px;margin-left:-20px;width:40px;height:32px;border-radius:8px;font-size:12px;top:auto;bottom:8px}
+#touchui .tstick{position:absolute;left:0;top:0;width:140px;height:140px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);opacity:0;transition:opacity .15s;pointer-events:none}#touchui .tstick.on{opacity:1}
+#touchui .tstick i{position:absolute;left:44px;top:44px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.55)}
+@media (max-height:540px){body.touch :is(#radar,#top,#ammo,#hp,#abil,#fuhud,#kstrack,#streak,#feed,#objhud){zoom:.66}body.touch #touchui .tb{transform:scale(.9)}body.touch #touchui :is(.fire,.ads,.jump,.crouch,.reload,.swap,.nade,.melee,.streak){transform:translateY(-58px) scale(.86)}}
+body.touch #lockmsg{display:none!important}body.touch .mfoot .keys,body.touch .hintkeys{display:none}
 #wpts{position:absolute;inset:0;pointer-events:none}.wpt.lbl{width:140px;margin-left:-70px}.wpt.lbl b{display:inline-block;width:auto;padding:0 10px;border-radius:13px;font-size:11px;font-weight:700;letter-spacing:.14em}.wpt{position:absolute;left:0;top:0;margin:-17px 0 0 -17px;width:34px;text-align:center;font-family:"Bahnschrift","Roboto Condensed",system-ui,sans-serif;text-shadow:0 1px 3px #000}.wpt b{display:block;width:26px;height:26px;margin:0 auto;line-height:23px;border:2px solid currentColor;border-radius:50%;background:rgba(0,0,0,.35);font-size:13px}.wpt small{display:block;font-size:11px;color:#e8e8e8;margin-top:1px}
 #hud.specmode #ammo,#hud.specmode #health,#hud.specmode #hp,#hud.specmode #blood,#hud.specmode #xh,#hud.specmode #vig{visibility:hidden}#blood.specmode{opacity:0!important}
 #nvgov{position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(0,8,0,.92) 78%),repeating-linear-gradient(0deg,rgba(0,40,0,.18) 0 1px,transparent 1px 3px)}#nvgov.on{display:block;animation:nvgfl .12s steps(2) infinite}@keyframes nvgfl{50%{opacity:.93}}
@@ -629,7 +642,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=1796365048"></script>
+<script src="game.js?v=1796365465"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>
