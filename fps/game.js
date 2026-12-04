@@ -11734,10 +11734,11 @@ function finishDeath() {
   $('overmap').textContent = world.def.name + ' · ' + { easy: 'RECRUIT', normal: 'VETERAN', hard: 'ELITE' }[settings.difficulty];
   $('s_score').textContent = game.score; $('s_wave').textContent = game.wave; $('s_kills').textContent = game.kills; $('s_hs').textContent = game.heads;
   $('s_acc').textContent = (game.shots ? Math.round(game.hits / game.shots * 100) : 0) + '%';
-  const t = Math.floor(game.runTime); $('s_time').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); statEnd('SURVIVAL', 'run', 1);
+  const t = Math.floor(game.runTime); $('s_time').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); const sum = statEnd('SURVIVAL', 'run', 1); /* #235 the after-action summary (XP, level bar, weapon progress, accolades) was built and thrown away */
   const key = 'bp_best_' + settings.map + '_' + settings.difficulty; let best = 0; try { best = +localStorage.getItem(key) || 0; } catch (e) {}
   if (game.score > best) { try { localStorage.setItem(key, game.score); } catch (e) {} $('newbest').textContent = 'NEW BEST SCORE'; } else $('newbest').textContent = 'BEST: ' + best;
-  showScreen('over');
+  { let el = $('oversum'); if (!el) { el = document.createElement('div'); el.id = 'oversum'; el.className = 'mysum'; $('newbest').after(el); } el.innerHTML = sum || ''; }
+  showScreen('over'); try { animateXP(); } catch (e) {}
 }
 
 // ============================================================ DAMAGE NUMBERS
