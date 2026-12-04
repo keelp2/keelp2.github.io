@@ -12,6 +12,6 @@ function napalmStrike(at) { let dir = new V3(at.x - player.pos.x, 0, at.z - play
   KSFX.push(function npTick(dt) { t += dt; g.position.addScaledVector(dir, dt * speed); const along = (t * speed) - 150; /* the jet's distance past the marked spot */
     snd -= dt; if (snd <= 0) { snd = 0.18; const sp = spatial(g.position); sfx.play('heli', { pan: sp.pan, pos: sp.pos, vol: Math.max(0.12, sp.vol * 0.8) }); }
     for (const q of pts) { if (q.done || along < q.s + 6) continue; q.done = true; const gy = TH(q.x, q.z), p = new V3(q.x, gy + 0.3, q.z); /* canisters released ~6 m early: they arc down onto the line */
-      setTimeout(() => { if (game.state !== 'play' && game.state !== 'dying') return; game.ksKind = 'napalm'; game.ownSupport = true; try { explosion(p, 3.2, 70, MP.active ? MP.myId : 'player'); bigFireball(p, false); } catch (e) {} finally { game.ksKind = null; game.ownSupport = false; }
+      setTimeout(() => { if (game.state !== 'play' && game.state !== 'dying') return; game.ksKind = 'napalm'; game.ownSupport = true; try { explosion(p, 4.2, 140, MP.active ? MP.myId : 'player'); bigFireball(p, false); /* #167 lethal along the line like CoD */ } catch (e) {} finally { game.ksKind = null; game.ownSupport = false; }
         clouds.push({ x: q.x, y: gy, z: q.z, r: 3.1, t: 10 + rand(-1, 1), tick: 0, owner: MP.active ? MP.myId : 'player', fire: true }); }, 380); }
     if (t > 320 / speed || game.state === 'menu') { scene.remove(g); return false; } return true; }); }
