@@ -88,6 +88,7 @@ class Barrel {
 const hpGeo = new THREE.BoxGeometry(0.55, 0.35, 0.55), crossA = new THREE.BoxGeometry(0.56, 0.12, 0.16), crossB = new THREE.BoxGeometry(0.16, 0.12, 0.56);
 const potionGeo = new THREE.SphereGeometry(0.17, 16, 12), roundGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8);
 const amGeo = new THREE.BoxGeometry(0.65, 0.34, 0.42), ringGeo = new THREE.RingGeometry(0.45, 0.6, 24);
+const noAmmoMode = () => !MP.active && game.mode === 'botdm' && typeof BD !== 'undefined' && ['aon', 'sns', 'oitc'].includes(BD.mode); /* #302 All or Nothing (bullets only via its Scavenger perk), Sticks & Stones, One in the Chamber */
 class Pickup {
   constructor(type, x, y, z, temp) {
     this.type = type; this.pos = new V3(x, y, z); this.active = true; this.timer = 0; this.temp = temp; this.life = temp ? 20 : 0;
@@ -108,6 +109,7 @@ class Pickup {
     g.position.copy(this.pos); world.group.add(g);
   }
   update(dt, t) {
+    if (this.type === 'ammo' && noAmmoMode()) { this.mesh.visible = false; if (this.temp) { world.group.remove(this.mesh); return false; } return true; } /* #302 knife / one-bullet modes: no ammo off the floor */
     if (this.type === 'health' || (!this.temp && pvpOn())) { this.mesh.visible = false; return true; } /* like CoD: health only regenerates; multiplayer has no map pickups (Scavenger bags from kills only) */
     if (!this.active) { this.timer -= dt; if (this.timer <= 0) { this.active = true; this.mesh.visible = true; } return true; }
     if (this.temp) { this.life -= dt; if (this.life <= 0) { world.group.remove(this.mesh); return false; } this.mesh.visible = this.life > 4 || Math.floor(t * 8) % 2 === 0; }

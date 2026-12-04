@@ -3934,6 +3934,7 @@ class Barrel {
 const hpGeo = new THREE.BoxGeometry(0.55, 0.35, 0.55), crossA = new THREE.BoxGeometry(0.56, 0.12, 0.16), crossB = new THREE.BoxGeometry(0.16, 0.12, 0.56);
 const potionGeo = new THREE.SphereGeometry(0.17, 16, 12), roundGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8);
 const amGeo = new THREE.BoxGeometry(0.65, 0.34, 0.42), ringGeo = new THREE.RingGeometry(0.45, 0.6, 24);
+const noAmmoMode = () => !MP.active && game.mode === 'botdm' && typeof BD !== 'undefined' && ['aon', 'sns', 'oitc'].includes(BD.mode); /* #302 All or Nothing (bullets only via its Scavenger perk), Sticks & Stones, One in the Chamber */
 class Pickup {
   constructor(type, x, y, z, temp) {
     this.type = type; this.pos = new V3(x, y, z); this.active = true; this.timer = 0; this.temp = temp; this.life = temp ? 20 : 0;
@@ -3954,6 +3955,7 @@ class Pickup {
     g.position.copy(this.pos); world.group.add(g);
   }
   update(dt, t) {
+    if (this.type === 'ammo' && noAmmoMode()) { this.mesh.visible = false; if (this.temp) { world.group.remove(this.mesh); return false; } return true; } /* #302 knife / one-bullet modes: no ammo off the floor */
     if (this.type === 'health' || (!this.temp && pvpOn())) { this.mesh.visible = false; return true; } /* like CoD: health only regenerates; multiplayer has no map pickups (Scavenger bags from kills only) */
     if (!this.active) { this.timer -= dt; if (this.timer <= 0) { this.active = true; this.mesh.visible = true; } return true; }
     if (this.temp) { this.life -= dt; if (this.life <= 0) { world.group.remove(this.mesh); return false; } this.mesh.visible = this.life > 4 || Math.floor(t * 8) % 2 === 0; }
@@ -4960,7 +4962,7 @@ class Enemy {
   }
   die(head, silent, killer) {
     this.dead = true; this.fallDir = Math.random() < 0.5 ? 1 : -1; if (this.flash) this.flash.visible = false; if (this.glint) this.glint.visible = false;
-    if (this.bot && pvpOn() && !silent) pickups.push(new Pickup('ammo', this.pos.x, this.pos.y, this.pos.z, true)); /* Scavenger bag where they fell */
+    if (this.bot && pvpOn() && !silent && !noAmmoMode()) pickups.push(new Pickup('ammo', this.pos.x, this.pos.y, this.pos.z, true)); /* Scavenger bag where they fell */
     if (this.bot && !silent && this.T && this.T.martyr) try { const pos = new V3(this.pos.x, this.pos.y + 0.6, this.pos.z), nm = nadeMesh('frag'); nm.g.position.copy(pos); fx.add(nm.g); grenades.push({ pos, vel: new V3(rand(-0.6, 0.6), 1.2, rand(-0.6, 0.6)), mesh: nm.g, em: nm.em, t: 2.2, owner: this, kind: 'frag', martyr: true, spin: new V3(rand(4, 9), 0, rand(-2, 2)) }); } catch (e) {} /* martyrdom: a live frag rolls out of their hand */
     if (this.bot && !silent && this.W && typeof wdropSpawn === 'function') { try { wdropSpawn(this.pos.x, this.pos.y, this.pos.z, this.W.id); if (this.gunHolder && wdropOn() && !this.W.melee) this.gunHolder.visible = false; } catch (e) {} } /* their gun falls with them */
     { const f = this.lastHitFrom, gp = this.group.position, yaw = this.group.rotation.y; if (f) { const dx = f.x - gp.x, dz = f.z - gp.z, fw = Math.sin(yaw) * dx + Math.cos(yaw) * dz, rt = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
