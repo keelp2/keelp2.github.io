@@ -11977,6 +11977,7 @@ function handleGame(d) {
       killFeed(killer === victim ? null : pname(killer), null, wShort(d.w), !!d.head && killer !== victim, pname(victim), null, killer === MP.myId || victim === MP.myId);
       { const KP = MP.players[killer], VP = MP.players[victim]; if (killer !== victim && KP && killer !== MP.myId) { KP.lifeK = (KP.lifeK || 0) + 1; feedStreak(KP.name, KP.lifeK, false); } if (VP && (VP.lifeK || 0) >= 5 && killer !== victim) feedEnded(killer === MP.myId ? 'You' : pname(killer), victim === MP.myId ? 'Your' : VP.name, VP.lifeK, killer === MP.myId || victim === MP.myId); if (victim === MP.myId && killer !== victim) game.nemesis = killer; if (killer !== victim) game.firstBlood = game.firstBlood || killer !== MP.myId; }
       if (killer === MP.myId && victim !== MP.myId) mpKillConfirm(victim, !!d.head);
+      try { mpAssistCheck(victim, killer); } catch (e) {} /* #216 */
       { const VP = MP.players[victim]; if (VP) VP.lifeK = 0; }
       break;
     }
@@ -12809,6 +12810,11 @@ function asCredit(victim, vTeam, killerSt) { const L = victim && victim._as; if 
 { const _dp = damagePlayer; damagePlayer = function (d, from, attacker, head) { const hp0 = player.hp, r = _dp.apply(this, arguments); if ((game.mode === 'botdm') && attacker instanceof Enemy && attacker.stat && player.hp < hp0) asTag(player, attacker.stat); return r; }; }
 { const _bk = botKilled; botKilled = function (victim, killer, head) { try { asCredit(victim, victim.team, killer === PLAYER_T ? BD.stats[0] : killer && killer.stat); } catch (e) {} return _bk.apply(this, arguments); }; }
 { const _bpd = botPlayerDie; botPlayerDie = function () { try { const k = BD.lastAttacker instanceof Enemy ? BD.lastAttacker : null; asCredit(player, BD.stats[0] ? BD.stats[0].team : 0, k && k.stat); } catch (e) {} return _bpd.apply(this, arguments); }; }
+/* online (#216): every client knows whom it hit; when that player dies to someone else within the window, you get the assist */
+{ const _rd = Remote.prototype.damage; Remote.prototype.damage = function (d, head, impulse, attacker) { if (!this.dead && !(attacker && attacker.netId) && !(typeof isAlly === 'function' && isAlly(PLAYER_T, this))) this._myHitT = game.time; return _rd.apply(this, arguments); }; }
+function mpAssistCheck(victim, killer) { const r = remotes.get(victim); if (!r) return; const t = r._myHitT; r._myHitT = 0;
+  if (!t || game.time - t > ASSIST_WIN || killer === MP.myId || killer === victim || victim === MP.myId || MP.mode === 'surv') return;
+  STATS.assists = (STATS.assists || 0) + 1; const me = MP.players[MP.myId]; if (me) me.assists = (me.assists || 0) + 1; try { gainXP(50, 'ASSIST'); } catch (e) {} }
 // ============================================================ MENU PREVIEW (live 3D) + THUMBNAILS
 const PV = { r: null, scene: null, cam: null, obj: null, mode: 'char', t: 0, id: null };
 function initPreview() {
