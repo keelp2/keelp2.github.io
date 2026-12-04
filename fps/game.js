@@ -7861,7 +7861,8 @@ function makeEnvMap(th) {
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
     const skyC = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), skyMat); es.add(skyC);
     const gnd = new THREE.Mesh(new THREE.CircleGeometry(99, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(th.farGround || 0x5a5a4a).multiplyScalar(0.7) })); gnd.position.y = -2; es.add(gnd);
-    if (envRT) envRT.dispose(); envRT = pm.fromScene(es, 0.02); pm.dispose(); skyC.geometry.dispose(); gnd.geometry.dispose(); gnd.material.dispose();
+    const veil = HQ ? null : new THREE.Mesh(new THREE.SphereGeometry(97, 24, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, side: THREE.BackSide, depthWrite: false })); if (veil) es.add(veil); /* #209: below High the gun's reflections read as chrome — dim the sky it mirrors so it stays matte gunmetal like High */
+    if (envRT) envRT.dispose(); envRT = pm.fromScene(es, 0.02); pm.dispose(); skyC.geometry.dispose(); gnd.geometry.dispose(); gnd.material.dispose(); if (veil) { veil.geometry.dispose(); veil.material.dispose(); }
     scene.environment = HQ ? envRT.texture : null; vmScene.environment = envRT.texture; /* Medium keeps its tuned world lighting; the gun always gets reflections */
   } catch (e) { console.warn('env map failed', e); }
 }
