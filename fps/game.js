@@ -8812,7 +8812,13 @@ function updatePlayer(dt) {
   if (ladderTick(P, fwd, dt)) return;
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const wmag = Math.min(1, Math.hypot(wx, wz)); const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
-  const crouchKey = !!(keys.KeyC || (kbLocked && keys.ControlLeft));
+  const crouchRaw = !!(keys.KeyC || (kbLocked && keys.ControlLeft));
+  { /* #294 CoD: sprint gets you up — a sprint press while crouched (holding C) or prone stands you up and runs, if there's headroom; crouch stays cancelled until C is pressed again */
+    const sp = !!(keys.ShiftLeft || keys.ShiftRight || (gp.on && gp.sprint)), edge = sp && !P._spUpPrev; P._spUpPrev = sp;
+    if (edge && fwd > 0 && P.onGround && !P.onLadder && !P.diving && !P.downed && !P.jugg && (crouchRaw || P.proneOn) && !anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.75)) {
+      if (P.proneOn) { P.proneOn = false; P.cHoldDone = true; sfx.play('switch', { vol: 0.3 }); camPunch.v += 1.2; } if (crouchRaw) P.sprOverC = true; P.cHoldT = 0; P.cHoldDone = true; }
+    if (!crouchRaw) P.sprOverC = false; }
+  const crouchKey = crouchRaw && !P.sprOverC;
   const speed = Math.hypot(P.vel.x, P.vel.z);
   const aimHeld = settings.adsToggle ? wst.adsOn : mouseR;
   const canRun = !P.jugg && fwd > 0 && !mouseL && !aimHeld && wst.ads < 0.3 && !crouchKey && !P.sliding, shDown = !!(keys.ShiftLeft || keys.ShiftRight);
