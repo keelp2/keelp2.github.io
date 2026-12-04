@@ -155,7 +155,7 @@ function updateCamera(dt) {
   vm.flashT -= dt; if (vm.flashT <= 0) { m.flash.visible = false; if (m.twin) m.twin.flash.visible = false; if (m.flame) m.flame.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 600);
   m.g.visible = !(w.scope && !pipOn && a > 0.92); /* a 3× optic never blacks out the screen like a sniper scope: without the lens render you look through the sight body */ if (m.pip) for (const o of m.pip) o.visible = pipOn && a > 0.05;
-  vmCam.fov = 60; updateNadeVM(dt); vmLightTick(dt);
+  { const wf = { wide: 68, widest: 76 }[settings.wfov] || 60; if (vmCam.fov !== wf) { vmCam.fov = wf; vmCam.updateProjectionMatrix(); } } /* #241 Settings › Weapon field of view */ updateNadeVM(dt); vmLightTick(dt);
 }
 
 
