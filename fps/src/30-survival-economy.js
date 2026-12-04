@@ -147,7 +147,7 @@ function supportTick(dt) {
 }
 function updateSurvival(dt) {
   supportTick(dt);
-  if (survOn() && !SURV.tip && game.time > 2.5 && game.state === 'play') { SURV.tip = 1; showHint('KILLS EARN CASH · WALK TO A GLOWING ARMORY · F / X TO BUY', '#ffcf6b'); hud.hintT = 6; }
+  if (survOn() && !SURV.tip && game.time > 2.5 && game.state === 'play') { SURV.tip = 1; showHint('KILLS EARN CASH · WALK TO A GLOWING ARMORY · ' + kbKey('use') + ' / X TO BUY', '#ffcf6b'); hud.hintT = 6; }
   if (!survOn()) { for (const m of SURV.markers) m.style.display = 'none'; cratePrompt($('interact')); return; }
   const ns = nearStation(); if (SURV.open && SURV.open !== ns) closeBuy();
   setText('cash', '$' + SURV.cash); const pr = $('interact'); if (pr) { pr.style.opacity = ns && !SURV.open ? 1 : 0; if (ns) pr.innerHTML = `<kbd>${kbKey("use")}</kbd> / <kbd>X</kbd> ${ARMORY[ns.kind].name}`; pr._h = ''; if (!ns) cratePrompt(pr); }
@@ -201,7 +201,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   if (showInv) { if (!hudCache.inv) hud.invT = 0; hud.invT = (hud.invT || 0) - dt; if (hud.invT <= 0) { hud.invT = 0.12; renderInventory(); } } /* fresh numbers before it is shown, never last time's */
   if (hudCache.inv !== showInv) { hudCache.inv = showInv; $('invp').style.display = showInv ? 'block' : 'none'; }
   const canArm = game.phase === 'inter' && player.alive;
-  if (hudCache.arm !== canArm) { hudCache.arm = canArm; $('armhint').style.opacity = canArm ? 1 : 0; $('armhint').textContent = survOn() ? 'BREAK — SPEND YOUR CASH AT AN ARMORY (FOLLOW THE ICONS)' : 'PRESS B — ARMORY (CHANGE WEAPONS)'; }
+  if (hudCache.arm !== canArm) { hudCache.arm = canArm; $('armhint').style.opacity = canArm ? 1 : 0; $('armhint').textContent = survOn() ? 'BREAK — SPEND YOUR CASH AT AN ARMORY (FOLLOW THE ICONS)' : 'PRESS ' + kbKey('armory') + ' — ARMORY (CHANGE WEAPONS)'; }
   if (hud.blood > 0 || hud.bloodOn) { hud.blood = Math.max(0, (hud.blood || 0) - dt * 0.6); const bo = $('bloodov'); if (bo) bo.style.opacity = String(Math.min(0.6, hud.blood)); hud.bloodOn = hud.blood > 0; }
   if (hud.flashT > 0 || hud.flashOn) { hud.flashT = Math.max(0, hud.flashT - dt); const fo = $('flashov'); fo.style.opacity = String(Math.min(1, hud.flashT / 1.3)); hud.flashOn = hud.flashT > 0; }
   try { abilityVMTick(); } catch (e) {}
