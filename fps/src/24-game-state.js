@@ -240,8 +240,8 @@ function loadMap(i) { game.ksMarks = []; game.deathMarks = [];
   const [x0, z0, x1, z1] = L.bounds, RS = 3; const c = document.createElement('canvas'); c.width = (x1 - x0 + 4) * RS; c.height = (z1 - z0 + 4) * RS;
   const g = c.getContext('2d'); g.fillStyle = 'rgba(60,70,85,.35)'; g.fillRect(0, 0, c.width, c.height);
   for (const b of L.boxes.slice().sort((a, b) => a.y1 - b.y1)) {
-    if (b.y1 <= 0.3) continue; const v = clamp(90 + b.y1 * 16, 90, 230) | 0;
-    g.fillStyle = b.pad ? '#39ff88' : `rgb(${v},${v},${v + 10})`; g.fillRect((b.x0 - x0 + 2) * RS, (b.z0 - z0 + 2) * RS, (b.x1 - b.x0) * RS, (b.z1 - b.z0) * RS);
+    if (b.y1 <= 0.3) continue; const v = clamp(78 + b.y1 * 7, 78, 150) | 0, rx = (b.x0 - x0 + 2) * RS, rz = (b.z0 - z0 + 2) * RS, rw = (b.x1 - b.x0) * RS, rh = (b.z1 - b.z0) * RS; /* #274 CoD-style muted map: tall buildings were near-white slabs */
+    g.fillStyle = b.pad ? '#39ff88' : `rgb(${v},${v + 3},${v + 10})`; g.fillRect(rx, rz, rw, rh); if (!b.pad && b.y1 > 1.2 && rw > 3 && rh > 3) { g.strokeStyle = `rgba(${v + 70},${v + 75},${v + 85},.75)`; g.lineWidth = 1; g.strokeRect(rx + 0.5, rz + 0.5, rw - 1, rh - 1); }
   }
   radarImg = { c, x0: x0 - 2, z0: z0 - 2, RS };
   { const w0 = world; setTimeout(() => { if (world === w0) cinBounce(); }, 1500); } try { weatherStart(); } catch (e) { console.warn('weather failed', e); } try { cinLight(); } catch (e) { console.warn('window light failed', e); } /* after textures arrive, so the bounce picks up real wall colours */
