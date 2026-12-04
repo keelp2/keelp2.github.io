@@ -1,7 +1,7 @@
 // ============================================================ NIGHT & SANDSTORM variants (Settings → Weather). Night: moonlight, stars, your weapon light
 // (L) and night vision (N); enemy weapon lights give them away. Sandstorm: a thick orange haze that gusts, blowing grit, loud wind.
 const _wTheme = weatherTheme; weatherTheme = function (th) { const w = settings.weather || 'clear';
-  if (w === 'night') { const sd = th.shadowSun || th.sunDir; return Object.assign({}, th, { skyTop: 0x03060c, skyBottom: 0x121a28, sunColor: 0x8ea8d8, fog: 0x080c14, fogNear: 6, fogFar: 105, hemiSky: 0x40506e, hemiGround: 0x0a0a0e, hemi: th.hemi * 0.16, sunLight: 0x9ab4e8, sun: th.sun * 0.14,
+  if (w === 'night') { const sd = th.shadowSun || th.sunDir; return Object.assign({}, th, { skyTop: 0x03060c, skyBottom: 0x121a28, sunColor: 0x8ea8d8, fog: 0x0c1018, fogNear: 14, fogFar: 115, hemiSky: 0x40506e, hemiGround: 0x1c1e24, hemi: th.hemi * 0.3, sunLight: 0x9ab4e8, sun: th.sun * 0.22,
       stars: true, clouds: 0, cloudColor: 0x303846, farGround: 0x141618, sunDir: [-sd[0], 0.75, -sd[2]], shadowSun: [-sd[0], 1, -sd[2]], night: true }); }
   if (w === 'sand') return Object.assign({}, th, { skyTop: 0xa87a4c, skyBottom: 0xd6ae7c, sunColor: 0xffd8a0, fog: 0xbe9466, fogNear: 2, fogFar: 62, hemiSky: 0xe2c49a, hemiGround: 0x7a5a3a, hemi: th.hemi * 0.95, sunLight: 0xffd2a0, sun: th.sun * 0.33, clouds: 0, farGround: 0xb08a5c, sand: true });
   return _wTheme(th); };

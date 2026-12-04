@@ -1383,7 +1383,7 @@ function buildBazaar(L) {
 // South: a dry orchard of low stone terraces (the long lane). Cross-alleys join every lane on both sides.
 function buildHamra(L) {
   L.coverKit = 'town'; L.hills = 0.6; L.backdrop = 'desert'; L.postcard = { hk: 0.44, dk: 1.05 };
-  L.bounds = [-44, -30, 44, 30]; L.ground = 'dirt'; L.groundScale = 4; L.groundTint = 0xa88e68; L.grass = 0.02; L.noLamps = true; L.smoke = [[-30, 6, -2]];
+  L.bounds = [-44, -30, 44, 30]; L.ground = 'sand'; L.groundScale = 4; L.groundTint = 0xf2dcbc; /* #208: 'dirt' had no photo set and drew flat */ L.grass = 0.02; L.noLamps = true; L.smoke = [[-30, 6, -2]];
   L.box(-52, -1, -38, 52, 0, 38, 'floor').noRender = true;
   const R = seeded(4471), mats = ['sandstone', 'plasterA', 'plasterB', 'sandstone'], awn = [0xb8482e, 0x2f6a8a, 0xd8b048, 0x6a8a3a, 0xc8c0a8];
   for (const z0 of [30, -34]) for (let x = -48; x < 48; x += 12) solid(L, x, z0, x + 12, z0 + 4, 6 + Math.round(R() * 4), mats[Math.floor(R() * mats.length)], { roof: false });
@@ -1449,7 +1449,7 @@ function buildSaltDocks(L) {
     // MID lane: the stacks — rows with gaps you can cut through, a single-high row to vault the sightline
     container(L, mx(9), 9, 12.2, 'x', 2, cc()); container(L, mx(9), -9, 12.2, 'x', 1, cc()); container(L, mx(24), 2, 12.2, 'z', 1, cc()); container(L, mx(34), 9, 6.1, 'x', 2, cc());
     container(L, mx(33), -8.5, 6.1, 'x', 1, cc()); crates(L, mx(17), -2, 1); sandbags(L, mx(28), -3, 3, 'z');
-    for (const [x, z] of [[16, 13], [29, -13], [38, 3]]) L.prop('lantern', mx(x), 0, z, 1);
+    for (const [x, z] of [[16, 13], [29, -13], [38, 3], [5, 16], [21, -3]]) { L.prop('lantern', mx(x), 0, z, 1); L.lights.push([mx(x), 4.6, z, 0xffb468, 34, 24]); } /* sodium lamps really light their pools (#207) */
     // SOUTH lane: two warehouses in a chain, doors lined up, racking inside
     BK(6, -32, 14, 12, { n: [10, 16], e: [-26], w: [-26] }, 'metalwall'); BK(24, -32, 14, 12, { n: [31], e: [-26], w: [-26] }, 'metalwall'); L.ladder(mx(27), -20, 0, 1, 0, 3.5); /* ladder up the warehouse front: a roof over the south yard */
     for (const [x, z] of [[13, -28], [13, -24], [31, -29]]) L.B(mx(x), z, 4, 0.9, 2.4, 0, 'metal'); crates(L, mx(9), -23.5, 1); crates(L, mx(35), -23, 2);
@@ -1562,8 +1562,8 @@ const MAPS = [
   {
     name: 'SALT DOCKS', desc: 'Container port at night: the quay and crane legs along the water to the north, a container yard with a climbable double stack in the middle, and two warehouses in a chain to the south. Bring a weapon light.', tag: 'Three lanes · night · container stack', build: buildSaltDocks,
     theme: {
-      skyTop: 0x04070e, skyBottom: 0x1c2232, sunColor: 0x9ab0d8, sunDir: [-0.4, 0.7, 0.5], fog: 0x0c1018, fogNear: 12, fogFar: 140,
-      hemiSky: 0x506080, hemiGround: 0x101014, hemi: 0.5, sun: 0.6, sunLight: 0xa8bce0, shadowSun: [-0.4, 1, 0.5], farGround: 0x121416, water: 0x0e1a22, clouds: 0, cloudColor: 0x303846, stars: true, night: true,
+      skyTop: 0x04070e, skyBottom: 0x1c2232, sunColor: 0x9ab0d8, sunDir: [-0.4, 0.7, 0.5], fog: 0x101622, fogNear: 22, fogFar: 150,
+      hemiSky: 0x6a7ca0, hemiGround: 0x2a2c34, hemi: 1.0, sun: 0.95, sunLight: 0xa8bce0, shadowSun: [-0.4, 1, 0.5], farGround: 0x121416, water: 0x0e1a22, clouds: 0, cloudColor: 0x303846, stars: true, night: true,
       mats: {},
     },
   }
