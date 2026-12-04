@@ -115,7 +115,7 @@ function spinLabel(sp) { const s = sp._sel, o = s.options[s.selectedIndex]; sp.q
 function spinStep(sp, d) { const s = sp._sel; const n = clamp(s.selectedIndex + d, 0, s.options.length - 1); if (n === s.selectedIndex) return; s.selectedIndex = n; s.dispatchEvent(new Event('change', { bubbles: true })); spinLabel(sp); sfx.play('pickup'); }
 window.spinify = spinify;
 function updatePrompts() { const el = document.querySelector('.mfoot .hints'); if (!el) return; const pad = gp.on, k = pad ? ['LB', 'RB', 'A', 'B', '◀▶', 'Menu'] : ['[', ']', 'Enter', 'Esc', '← →', 'Click'];
-  const html = `<kbd>${k[0]}</kbd><kbd>${k[1]}</kbd> tabs · <kbd>${k[2]}</kbd> select / open · <kbd>${k[3]}</kbd> back` + (pad ? ' · <kbd>LT</kbd><kbd>RT</kbd> categories · <kbd>R-stick</kbd> rotate operator · <kbd>Menu</kbd> deploy' : ' · drag the operator to rotate'); if (el.innerHTML !== html) el.innerHTML = html; }
+  const html = `<kbd>${k[0]}</kbd><kbd>${k[1]}</kbd> tabs · <kbd>${k[2]}</kbd> select / open · <kbd>${k[3]}</kbd> back` + (pad ? ' · <kbd>LT</kbd><kbd>RT</kbd> categories · <kbd>R-stick</kbd> rotate operator · <kbd>Menu</kbd> deploy' : '<span class="hdrag"> · drag the operator to rotate</span>'); if (el.innerHTML !== html) el.innerHTML = html; }
 function menuNav(dir, f, items) {
 
   const horiz = dir === 'left' || dir === 'right', sgn = dir === 'left' || dir === 'up' ? -1 : 1;
