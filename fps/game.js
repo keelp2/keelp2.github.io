@@ -1170,7 +1170,7 @@ const GROUNDPHOTO = { dirtroad: ['stony_dirt_path', 4], asphalt: ['asphalt_02', 
 const PHC = {}, phLoader = new THREE.TextureLoader();
 function photoTex(id, kind) {
   const k = id + kind; if (PHC[k]) return PHC[k];
-  const t = phLoader.load('tex/' + id + '_' + kind + '.jpg', undefined, undefined, () => console.warn('texture failed', id));
+  const t = phLoader.load('tex/' + id + '_' + kind + '.jpg' + (id === 'large_sandstone_blocks' ? '?v=2' : ''), undefined, undefined, () => console.warn('texture failed', id));
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.colorSpace = kind === 'diff' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   return (PHC[k] = t);
 }
