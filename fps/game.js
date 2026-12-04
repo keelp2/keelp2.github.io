@@ -1836,7 +1836,7 @@ function solid(L, x0, z0, x1, z1, h, m, o = {}) { // a building block that frame
   for (const [fc, a0, a1] of [['s', x0, x1], ['n', x0, x1], ['w', z0, z1], ['e', z0, z1]]) { F(fc, a0 - 0.9, a1 + 0.9, 0, 0.06, 0, 0.9, 'pavement'); F(fc, a0 - 0.9, a1 + 0.9, 0, 0.13, 0.9, 1.05, 'concrete');
     if (h > 4 && hs(a0, 7) < 0.45) { const c = lerp(a0 + 1.2, a1 - 1.2, hs(a1, 3)); F(fc, c - 0.04, c + 0.04, 3.05, 3.12, 0, 0.95, 'metal'); F(fc, c - 0.03, c + 0.03, 2.25, 3.0, 0.2, 0.9, 'sign'); F(fc, c - 0.01, c + 0.01, 3.0, 3.05, 0.3, 0.32, 'metal'); F(fc, c - 0.01, c + 0.01, 3.0, 3.05, 0.78, 0.8, 'metal'); } /* bracket, board, chains */
     for (let k = 0, n = Math.floor(hs(a0, a1) * 3); k < n; k++) { const c = lerp(a0 + 0.8, a1 - 0.8, hs(k, a0 + 5)), pw = 0.4 + hs(k, 2) * 0.3; F(fc, c - pw / 2, c + pw / 2, 1.1 + hs(k, 9) * 0.3, 1.75 + hs(k, 9) * 0.3, 0, 0.012, 'poster'); }
-    for (let k = 0; k < 2; k++) if (hs(k + 11, a0) < 0.55) { const c = lerp(a0 + 0.6, a1 - 0.6, hs(k + 3, a1)), sw = 0.8 + hs(k, 5) * 1.6; F(fc, c - sw / 2, c + sw / 2, 0.45, 0.75 + hs(k, 8) * 0.5, 0, 0.008, 'burnt'); } }
+  } /* #213 the 'rising damp' slabs drew as hard black rectangles along every street (no such material); wall grime already covers it */
   if (h > 4 && hs(1, 2) < 0.6) { const qx = hs(3, 4) < 0.5 ? x0 + 0.5 : x1 - 0.5; L.box(qx - 0.06, 0.2, z0 - 0.16, qx + 0.06, h + 0.2, z0 - 0.06, 'metal', VF); L.box(qx - 0.12, h - 0.1, z0 - 0.3, qx + 0.12, h + 0.25, z0 - 0.06, 'metal', VF); } /* drainpipe + hopper head */
   if (o.roof) L.prop('gable', (x0 + x1) / 2, h + 0.35, (z0 + z1) / 2, 1, { w: x1 - x0, d: z1 - z0, h: Math.min(x1 - x0, z1 - z0) * 0.3, oh: 0.3, axis: x1 - x0 >= z1 - z0 ? 'x' : 'z', mat: 'tiles' });
 }
@@ -2469,7 +2469,7 @@ function facade(L, R, x0, z0, x1, z1, h, side) {
         if (R() < 0.35) B(c - 0.9, c + 0.9, 2.95, 3.5, 0, 0.08, 'sign', { tint: awn[Math.floor(R() * awn.length)] });
         if (R() < 0.3) B(c - 0.3, c + 0.25, 1.1, 1.75, 0, 0.012, 'poster', { tint: [0xf0e0c0, 0xd0a080, 0xe8e8e0, 0xc06050][Math.floor(R() * 4)] });
       } else if (r < 0.82) {
-        B(c - 0.5, c + 0.5, y + 0.9, y + 2.2, -0.02, 0.03, R() < 0.35 ? 'carglass' : 'dark'); B(c - 0.6, c + 0.6, y + 0.82, y + 0.92, 0, 0.12, 'stone');
+        B(c - 0.5, c + 0.5, y + 0.9, y + 2.2, -0.02, 0.03, R() < 0.35 ? 'carglass' : L.night ? 'dark' : 'winpane'); B(c - 0.6, c + 0.6, y + 0.82, y + 0.92, 0, 0.12, 'stone');
         if (R() < 0.35) { const sc = [0x3f6f5a, 0x7a3a2a, 0x2f5f8a, 0x8a7a4a][Math.floor(R() * 4)]; B(c - 0.98, c - 0.52, y + 0.9, y + 2.2, 0, 0.05, 'planks', { tint: sc }); B(c + 0.52, c + 0.98, y + 0.9, y + 2.2, 0, 0.05, 'planks', { tint: sc }); }
         if (R() < 0.16) { B(c - 0.9, c + 0.9, y - 0.05, y + 0.1, 0, 0.85, 'concrete'); B(c - 0.9, c + 0.9, y + 0.1, y + 1.0, 0.8, 0.85, 'metal'); B(c - 0.9, c - 0.85, y + 0.1, y + 1.0, 0, 0.85, 'metal'); B(c + 0.85, c + 0.9, y + 0.1, y + 1.0, 0, 0.85, 'metal'); }
         else if (R() < 0.22) { B(c - 0.38, c + 0.38, y + 0.3, y + 0.82, 0, 0.42, 'acunit'); }
