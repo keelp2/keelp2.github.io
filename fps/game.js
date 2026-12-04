@@ -13325,7 +13325,7 @@ function initUI() {
 (function settingsTabs() {
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
-    ['GRAPHICS', ['quality', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
+    ['GRAPHICS', ['quality', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsToggle', 'invertY', 'aimAssist', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'armsStyle', 'xhair', 'xcolor', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
@@ -13384,8 +13384,10 @@ function applyColorBlind() {
     svg.querySelector('feColorMatrix').setAttribute('values', [0, 1, 2].map(r => f(M[r * 3]) + ' ' + f(M[r * 3 + 1]) + ' ' + f(M[r * 3 + 2]) + ' 0 0').join(' ') + ' 0 0 0 1 0');
   }
   document.body.classList.toggle('cb', !!k);
+  const b = +settings.bright || 1, g = $('game'); if (g) g.style.filter = [b !== 1 ? 'brightness(' + b + ')' : '', k ? 'url(#cbf)' : ''].join(' ').trim(); /* #242 */
 }
 { const el = $('cblind'); if (el) { el.value = settings.cblind || 'off'; el.addEventListener('change', () => { settings.cblind = el.value; saveSettings(); applyColorBlind(); }); } applyColorBlind(); }
+{ const el = $('bright'), v = $('brightv'); if (el) { el.value = settings.bright || 1; const lab = () => { if (v) v.textContent = Math.round((+el.value) * 100) + '%'; }; lab(); el.addEventListener('input', () => { settings.bright = +el.value; lab(); applyColorBlind(); }); el.addEventListener('change', saveSettings); } }
 // ============================================================ BOOT
 makeTextures();
 sparks = new Particles(500, true, 0.12); debris = new Particles(300, false, 0.1);

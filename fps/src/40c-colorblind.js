@@ -20,5 +20,7 @@ function applyColorBlind() {
     svg.querySelector('feColorMatrix').setAttribute('values', [0, 1, 2].map(r => f(M[r * 3]) + ' ' + f(M[r * 3 + 1]) + ' ' + f(M[r * 3 + 2]) + ' 0 0').join(' ') + ' 0 0 0 1 0');
   }
   document.body.classList.toggle('cb', !!k);
+  const b = +settings.bright || 1, g = $('game'); if (g) g.style.filter = [b !== 1 ? 'brightness(' + b + ')' : '', k ? 'url(#cbf)' : ''].join(' ').trim(); /* #242 */
 }
 { const el = $('cblind'); if (el) { el.value = settings.cblind || 'off'; el.addEventListener('change', () => { settings.cblind = el.value; saveSettings(); applyColorBlind(); }); } applyColorBlind(); }
+{ const el = $('bright'), v = $('brightv'); if (el) { el.value = settings.bright || 1; const lab = () => { if (v) v.textContent = Math.round((+el.value) * 100) + '%'; }; lab(); el.addEventListener('input', () => { settings.bright = +el.value; lab(); applyColorBlind(); }); el.addEventListener('change', saveSettings); } }
