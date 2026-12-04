@@ -26,7 +26,7 @@ function updateCamera(dt) {
   P.tilt = damp(P.tilt, P.sliding ? 0.11 : -strafe * 0.012, 9, dt);
   recoil.p = damp(recoil.p, 0, wst.sinceShot > 0.06 ? 9 : 2, dt); recoil.y = damp(recoil.y, 0, 7, dt);
   game.shake = Math.max(0, game.shake - dt * 1.6);
-  const sh = game.shake * game.shake * 0.05;
+  const sh = game.shake * game.shake * 0.05 * ({ reduced: 0.5, minimal: 0.15 }[settings.shakeK] || 1); /* #243 Settings › Camera shake */
   let breathe = 0, breatheY = 0;
   { const hold = (keys.ShiftLeft || keys.ShiftRight) && w.scope && wst.ads > 0.9; if (P.breath === undefined) P.breath = 1; /* hold breath: ~4 s steady, then the sway gets worse until you recover */
     if (hold && P.breath > 0 && !(P.breathOut > 0)) { P.breath = Math.max(0, P.breath - dt / 4); if (P.breath <= 0) { P.breathOut = 2.5; sfx.voice('breath', { self: true, vol: 0.9 }); } } else P.breath = Math.min(1, P.breath + dt / 3); P.breathOut = Math.max(0, (P.breathOut || 0) - dt);
