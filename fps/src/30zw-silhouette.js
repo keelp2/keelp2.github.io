@@ -13,11 +13,29 @@ function wsilImg(W) { if (!W || W.melee && W.id !== 'knife') return null; if (WS
     g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } catch (e) { WSIL.err = String(e && e.stack || e).slice(0, 300); url = null; }
   return WSIL.cache[W.id] = url; }
 const wsilHtml = (label, cls = 'fwi') => { const W = wsilFind(label), u = W && wsilImg(W); return u ? `<img class="${cls}" src="${u}" alt="${esc(W.short || W.name)}" title="${esc(W.short || W.name)}">` : ''; };
-/* kill feed: replace the gun's name with its silhouette */
-{ const _fl = feedLine; feedLine = function (killer, kc, weapon, head, victim, vc, mine) { const img = !KS_FEED[weapon] && wsilHtml(weapon); if (!img) return _fl.apply(this, arguments);
-    const nm = (n, c) => `<span class="fn"${c ? ` style="color:${c}"` : ''}>${clanByName(n)}${esc(n)}</span>`, mid = `<span class="fw fwg">${img}</span>` + (head ? '<span class="fh">◎</span>' : '');
-    addFeed(killer ? `${nm(killer, kc)} ${mid} ${nm(victim, vc)}` : `${mid} ${nm(victim, vc)}`, head, mine); }; }
+/* kill feed (#156, #289): every line says HOW the kill happened — the gun's silhouette AND its name, or an icon for grenades, fire,
+   knives and falls; a red headshot badge; and on your own kills a backstab tag or the range of a long shot (from the medal check) */
+const FEED_SVG = {
+  nade: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M10 3h5v2h-1v2.1A7 7 0 1 1 7.6 9.4L6.2 8l1.4-1.4L9 8a7 7 0 0 1 2-0.8V5h-1z"/><path fill="currentColor" d="M15 4l4-1 1 1.5-4.5 1.5z"/></svg>',
+  fire: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 .5 2 1.5 3 2.5 3-1-3 .5-6 .5-8z"/></svg>',
+  knife: '<svg viewBox="0 0 32 14"><path fill="currentColor" d="M2 7l17-5h3v10h-3z"/><rect fill="currentColor" x="22" y="4" width="9" height="6" rx="1.5"/></svg>',
+  boom: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 1l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3z"/></svg>',
+  skull: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a9 9 0 0 0-9 9c0 3 1.5 5 3 6v3h3v-2h2v2h2v-2h2v2h3v-3c1.5-1 3-3 3-6a9 9 0 0 0-9-9zM8 9a2.2 2.2 0 1 1 0 4.4A2.2 2.2 0 0 1 8 9zm8 0a2.2 2.2 0 1 1 0 4.4A2.2 2.2 0 0 1 16 9zm-4 5l1.5 2.5h-3z"/></svg>',
+  head: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path stroke="currentColor" stroke-width="2.4" d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>'
+};
+const feedIcon = label => { const s = String(label || '').toUpperCase(); if (!s) return ['skull', '']; if (/MOLOTOV|FIRE|THERMITE|NAPALM/.test(s)) return ['fire', s]; if (/KNIFE|MELEE|BASH/.test(s)) return ['knife', s];
+  if (/GRENADE|SEMTEX|FRAG|NADE|C4|CLAYMORE|MINE|DRILL/.test(s)) return ['nade', s === 'NADE' ? 'GRENADE' : s]; if (/ROCKET|LAUNCH|RPG|EXPLO|BARREL/.test(s)) return ['boom', s]; return null; };
+{ const _km = killMedals; killMedals = function (o) { game._kmo = { dist: o.dist, back: o.back, melee: o.melee, ks: o.ks, t: game.time }; return _km.apply(this, arguments); }; }
+feedLine = function (killer, kc, weapon, head, victim, vc, mine) {
+  const nm = (n, c) => `<span class="fn"${c ? ` style="color:${c}"` : ''}>${clanByName(n)}${esc(n)}</span>`; let mid;
+  if (KS_FEED[weapon]) mid = `<span class="fw fks">${KS_ICON[weapon]}${KS_FEED[weapon]}</span>`;
+  else { const W = wsilFind(weapon), img = W && !W.melee && wsilHtml(weapon), ic = img ? null : W && W.melee ? ['knife', W.short || W.name] : feedIcon(weapon);
+    const art = img || (ic ? `<i class="fic fic-${ic[0]}">${FEED_SVG[ic[0]]}</i>` : ''), name = img ? W.short || W.name : ic ? ic[1] || (killer ? '' : 'KILLED') : String(weapon || '');
+    mid = `<span class="fw fwg">${art}${name ? `<small class="fwn">${esc(name)}</small>` : ''}</span>`; }
+  if (head) mid += `<span class="fhs" title="Headshot">${FEED_SVG.head}</span>`;
+  const k = game._kmo; if (mine && killer && k && game.time - k.t < 0.05 && !k.ks) { if (k.back) mid += '<span class="ftag">BACKSTAB</span>'; else if (k.dist > 30 && !k.melee) mid += `<span class="ftag">${Math.round(k.dist)}m</span>`; }
+  addFeed(killer ? `${nm(killer, kc)} ${mid} ${nm(victim, vc)}` : `${mid} ${nm(victim, vc)}`, head, mine); };
 /* ammo panel: the current gun's silhouette above its name */
 KSFX.push(function wsilHud() { const n = document.getElementById('wname'); if (!n) return; let el = document.getElementById('wsil'); if (!el) { el = document.createElement('img'); el.id = 'wsil'; el.alt = ''; n.parentNode.insertBefore(el, n); }
   const W = WEAPONS[wst.cur], id = W ? W.id : null; if (id === WSIL.hudId) return; WSIL.hudId = id; const u = W && wsilImg(W); el.style.display = u ? 'block' : 'none'; if (u) el.src = u; });
-{ const st = document.createElement('style'); st.textContent = '.fwi{height:18px;width:auto;vertical-align:middle;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8));margin:0 2px}.fw.fwg{background:none;padding:0 2px}#wsil{height:34px;width:auto;margin:0 0 2px auto;opacity:.92;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}'; document.head.appendChild(st); }
+{ const st = document.createElement('style'); st.textContent = '.fwi{height:22px;width:auto;vertical-align:middle;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8));margin:0 2px}#feed .fw.fwg{background:none;padding:0 2px;display:inline-flex;align-items:center;gap:5px}#feed .fwn{font:700 10px var(--hf);letter-spacing:.1em;color:#e8e2c0;opacity:.8}#feed .fic{display:inline-flex;width:22px;height:22px;color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}#feed .fic svg{width:100%;height:100%}#feed .fic-knife{width:34px}#feed .fic-fire{color:#ff9a3c}#feed .fic-skull{color:#cfd3da}#feed .fhs{display:inline-flex;width:17px;height:17px;color:#ff5a4a;filter:drop-shadow(0 0 3px rgba(255,60,40,.55))}#feed .fhs svg{width:100%;height:100%}#feed .ftag{font:800 10px var(--hf);letter-spacing:.1em;color:#ffcf6b;border:1px solid rgba(255,207,107,.5);padding:0 4px;border-radius:2px}#wsil{height:34px;width:auto;margin:0 0 2px auto;opacity:.92;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}'; document.head.appendChild(st); }

@@ -15,7 +15,7 @@ function hitMarker(kill, head, kind) { // kind: undefined (bullet) | 'nade' | 'f
 }
 function addFeed(html, hs, mine) {
   const f = $('feed'), d = document.createElement('div'); d.innerHTML = html; d.className = (hs ? 'hs' : '') + (mine ? ' me' : ''); f.prepend(d);
-  while (f.children.length > 6) f.lastChild.remove();
+  while (f.children.length > 5) f.lastChild.remove();
   setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 450); }, 6000);
 }
 // killer [WEAPON] (◎ = headshot) victim

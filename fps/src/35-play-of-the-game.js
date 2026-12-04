@@ -132,7 +132,7 @@ function endPotg() {
   const G = game.potg; if (!G) return; if (G.kfx) for (const m of G.kfx) scene.remove(m); game.potg = null; G.unbind && G.unbind(); if (G.vm) vmScene.remove(G.vm); vmRoot.visible = true;
   for (const id in G.ghosts) { const g = G.ghosts[id].group; if (g.parent) g.parent.remove(g); } for (const o of G.hidden) o.group.visible = true;
   $('xh').style.opacity = 0; hud.hitT = 0; $('hit').style.opacity = 0;
-  const ov = $('potgov'); if (ov) ov.className = ''; $('hud').classList.remove('cine'); $('hud').classList.remove('potgmode'); $('hud').classList.remove('kcmode');
+  const ov = $('potgov'); if (ov) ov.className = ''; $('hud').classList.remove('cine'); $('hud').classList.remove('potgmode'); $('hud').classList.remove('kcmode'); $('feed').innerHTML = ''; /* #289 replay feed lines never leak into the live feed */
   if (!G.killcam) game.state = 'play'; camera.fov = settings.fov; camera.updateProjectionMatrix(); G.done();
 }
 function startOutro(res, why, done) {
