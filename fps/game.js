@@ -5876,7 +5876,7 @@ const propMe = () => propOn() && PH.me !== null && player.alive && PH.phase !== 
 function propHidden(bot, c, d) { if (!propOn() || PH.phase !== 'hunt') return false; const isMe = c === PLAYER_T; if (isMe ? PH.me === null : !(c && c.prop !== undefined)) return false;
   if (d < 2.6) return false; if (game.time - PH.lastW < 3 && d < 40) return false; if (isMe && Math.hypot(player.vel.x, player.vel.z) > 1.2 && d < 30) return false;
   if (bot.phC !== c) { bot.phC = c; bot.phT = game.time; } if (d < 9 && game.time - bot.phT > 2.5) return false; return true; }
-function propTick(dt) { if (!propOn()) { if (PH.mesh) { world.group.remove(PH.mesh); PH.mesh = null; } const o = $('prophud'); if (o && o.style.display !== 'none') o.style.display = 'none'; const b = $('propblk'); if (b) b.style.display = 'none'; return; }
+function propTick(dt) { { const hd = $('hud'), on = propMe(); if (hd && hd.classList.contains('asprop') !== on) hd.classList.toggle('asprop', on); } /* #225 a prop has no gun: hide the ammo / weapon / slots readout */ if (!propOn()) { if (PH.mesh) { world.group.remove(PH.mesh); PH.mesh = null; } const o = $('prophud'); if (o && o.style.display !== 'none') o.style.display = 'none'; const b = $('propblk'); if (b) b.style.display = 'none'; return; }
   if (PH.phase === 'end') { PH.t -= dt; if (PH.t <= 0) { if (PH.round >= 2) { PH.phase = 'done'; endBotMatch(PH.wins[0] === PH.wins[1] ? 'Rounds split 1–1' : (PH.wins[0] > PH.wins[1] ? 'Coalition' : 'Republican Guard') + ' won Prop Hunt'); } else propRound(); } }
   else if (PH.phase !== 'done') { PH.t -= dt;
     for (const e of enemies) { if (e.dead) { if (e.propMesh && e.propMesh.visible) { e.propMesh.visible = false; try { debris.burst(e.pos.x, e.pos.y + 0.4, e.pos.z, 22, 3.5, 0.5, 0.38, 0.22, 1.1, 1, 0, 0.6, 0); } catch (er) {} } continue; } if (e.prop !== undefined) { e.pos.copy(e.propAt); e.group.position.copy(e.propAt); } else if (PH.phase === 'hide' && e.phFrozen) { e.pos.copy(e.phFrozen); e.group.position.copy(e.phFrozen); e.target = null; e.visible = false; } }
@@ -13102,6 +13102,9 @@ function updateAvatar(dt) {
   const dist = lerp(2.9, 1.5, wst.ads), want = piv.clone().addScaledVector(_f, -dist).addScaledVector(_r, lerp(0.6, 0.45, wst.ads)).addScaledVector(_u, 0.25);
   const dir = want.clone().sub(piv), len = dir.length(); dir.divideScalar(len); const h = raycast(piv, dir, len, false);
   camera.position.copy(piv).addScaledVector(dir, Math.max(0.3, Math.min(len, h.t - 0.25)));
+  /* #225 a ray grazing a wall left the lens a few cm off it, and the wide frustum showed half the room behind (seen hiding as a prop by a house):
+     probe sideways and up/down and push the lens out to a 0.4 m clearance */
+  for (const v of [_r, _u]) for (const sg of [1, -1]) { const pd = v.clone().multiplyScalar(sg), ph = raycast(camera.position, pd, 0.4, false); if (ph.t < 0.4) camera.position.addScaledVector(pd, ph.t - 0.4); }
   return true;
 }
 

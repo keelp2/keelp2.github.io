@@ -19,6 +19,9 @@ function updateAvatar(dt) {
   const dist = lerp(2.9, 1.5, wst.ads), want = piv.clone().addScaledVector(_f, -dist).addScaledVector(_r, lerp(0.6, 0.45, wst.ads)).addScaledVector(_u, 0.25);
   const dir = want.clone().sub(piv), len = dir.length(); dir.divideScalar(len); const h = raycast(piv, dir, len, false);
   camera.position.copy(piv).addScaledVector(dir, Math.max(0.3, Math.min(len, h.t - 0.25)));
+  /* #225 a ray grazing a wall left the lens a few cm off it, and the wide frustum showed half the room behind (seen hiding as a prop by a house):
+     probe sideways and up/down and push the lens out to a 0.4 m clearance */
+  for (const v of [_r, _u]) for (const sg of [1, -1]) { const pd = v.clone().multiplyScalar(sg), ph = raycast(camera.position, pd, 0.4, false); if (ph.t < 0.4) camera.position.addScaledVector(pd, ph.t - 0.4); }
   return true;
 }
 
