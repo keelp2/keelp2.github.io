@@ -45,7 +45,7 @@ function snap(obj, camPos, look, w = 220, h = 120) {
   const sc = new THREE.Scene(); PV.scene.children.filter(o => o.isLight).forEach(l => sc.add(l.clone())); sc.add(obj);
   const cam = new THREE.PerspectiveCamera(30, w / h, 0.01, 50); cam.position.copy(camPos); cam.lookAt(look);
   const prev = new THREE.Vector2(); PV.r.getSize(prev); PV.r.setSize(w, h, false); PV.r.setClearColor(0x000000, 0); PV.r.clear(); PV.r.render(sc, cam);
-  const url = PV.r.domElement.toDataURL('image/webp', 0.92); PV.r.setSize(prev.x, prev.y, false); return url; // webp keeps alpha, encodes far faster than png
+  const url = PV.r.domElement.toDataURL('image/webp', 0.92); PV.r.setSize(prev.x, prev.y, false); if (PV.obj && game.state === 'menu') PV.r.render(PV.scene, PV.cam); /* #275 resizing wiped the live operator: redraw it, or the Loadout preview sat blank until every thumbnail was baked */ return url; // webp keeps alpha, encodes far faster than png
 }
 function makeThumbs() { // built in small slices while the browser is idle, so the menu never freezes
   if (!PV.r) return; const jobs = [];
