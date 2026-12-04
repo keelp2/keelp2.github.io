@@ -1,6 +1,6 @@
 # Whiteface Reservoir: DNR survey narratives (69037500)
 
-Source: MN DNR LakeFinder, retrieved 2026-11-30.
+Source: MN DNR LakeFinder, retrieved 2026-12-04.
 
 ## 1968-07-11 Re-Survey
 

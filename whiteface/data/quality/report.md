@@ -1,6 +1,6 @@
 # Data quality report
 
-Run 2026-12-04 07:11: 0 errors, 0 warnings, 43 passed.
+Run 2026-12-04 07:12: 0 errors, 0 warnings, 43 passed.
 
 | | Dataset | Check | Detail |
 |---|---|---|---|
@@ -8,7 +8,7 @@ Run 2026-12-04 07:11: 0 errors, 0 warnings, 43 passed.
 | ✅ | `app/conditions.json` | every recommendation has rating 0-5 and summary |  |
 | ✅ | `app/conditions.json` | no recommended depth deeper than the lake |  |
 | ✅ | `app/conditions.json` | NWS alerts checked this run | 0 active |
-| ✅ | `app/conditions.json` | generated within 30 h | 2026-12-04T07:11 |
+| ✅ | `app/conditions.json` | generated within 30 h | 2026-12-04T07:12 |
 | ✅ | `app/conditions.json` | depth adjustment for water level within -6..+2 ft | -0.19 ft vs map pool 1452.9 |
 | ✅ | `app/lake.json` | displayed lake/fish stats match raw sources | 4 facts, 58 survey values, creel rates |
 | ✅ | `derived/daily_conditions.csv` | no duplicate date |  |
@@ -44,6 +44,6 @@ Run 2026-12-04 07:11: 0 errors, 0 warnings, 43 passed.
 | ✅ | `processed/temp_oxygen_profiles.csv` | depth_ft in [0, 40] |  |
 | ✅ | `processed/water_quality.csv` | value in [0.3, 20] |  |
 | ✅ | `processed/water_quality.csv` | value in [32, 90] |  |
-| ✅ | `quality/source_refresh.json` | monthly DNR / water-quality refresh ran | 3 days ago |
+| ✅ | `quality/source_refresh.json` | monthly DNR / water-quality refresh ran | 0 days ago |
 | ✅ | `regulations.json` | regulations cover today | valid through 2027-02-28 |
 | ✅ | `regulations.json` | opener known for 2027 | 2027-05-15 |

@@ -1,5 +1,5 @@
 {
- "run": "2026-12-04T07:11",
+ "run": "2026-12-04T07:12",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
@@ -190,7 +190,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-12-04T07:11"
+   "detail": "2026-12-04T07:12"
   },
   {
    "level": "OK",
@@ -232,7 +232,7 @@
    "level": "OK",
    "dataset": "quality/source_refresh.json",
    "check": "monthly DNR / water-quality refresh ran",
-   "detail": "3 days ago"
+   "detail": "0 days ago"
   },
   {
    "level": "OK",
