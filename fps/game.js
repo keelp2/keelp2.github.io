@@ -12878,9 +12878,11 @@ function makeThumbs() { // built in small slices while the browser is idle, so t
     const d = Math.max(sz.x / (2 * Math.tan(15 * Math.PI / 180) * (220 / 120)), sz.y / (2 * Math.tan(15 * Math.PI / 180))) * 1.12 + sz.z / 2;
     const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(0.6, 1, 1.2); const rim = new THREE.DirectionalLight(0xbfd4ff, 1.4); rim.position.set(-1, 0.4, -1); g.add(key, rim);
     THUMBS[w.id] = snap(g, new V3(0, sz.y * 0.08, d), new V3(0, 0, 0)); });
-  for (const k in CLASSES) jobs.push(() => { const ch = makeCharacter(CLASSES[k].model, { weapon: DEFAULT_LO[k][0], faction: 0, seed: 'class-' + k, byClass: true }); ch.group.rotation.y = 0.5; animChar(ch, 0.016, 0, 0); THUMBS['cls_' + k] = snap(ch.group, new V3(0, 1.05, 4.4), new V3(0, 0.98, 0), 160, 160);  });
+  const nW = jobs.length; for (const k in CLASSES) jobs.push(() => { const ch = makeCharacter(CLASSES[k].model, { weapon: DEFAULT_LO[k][0], faction: 0, seed: 'class-' + k, byClass: true }); ch.group.rotation.y = 0.5; animChar(ch, 0.016, 0, 0); THUMBS['cls_' + k] = snap(ch.group, new V3(0, 1.05, 4.4), new V3(0, 0.98, 0), 160, 160);  });
+  jobs.unshift(...jobs.splice(nW)); const nC = jobs.length - nW; /* #223 operator portraits first: the Operators tab sat text-only for ~20 s while every weapon thumbnail rendered ahead of them */
   let i = 0; const later = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 250 }) : f => setTimeout(f, 16);
   const step = () => { if (game.state === 'play' || game.state === 'potg' || game.state === 'dying') { setTimeout(step, 1500); return; } /* never render thumbnails mid-match: each one is an off-screen render + encode */ const t = performance.now(); while (i < jobs.length && performance.now() - t < 10) { try { jobs[i](); } catch (e) {} i++; }
+    if (i >= nC && !step.cDone) { step.cDone = true; if (window.renderClassesUI) window.renderClassesUI(); if (document.querySelector('.mtab.on[data-tab="loadout"]')) renderLoadout($('loadout')); }
     if (i < jobs.length) { if (i % 12 < 3 && document.querySelector('.mtab.on[data-tab="loadout"]')) renderLoadout($('loadout')); later(step); }
     else { renderLoadout($('loadout')); if (window.renderClassesUI) window.renderClassesUI(); } };
   later(step);
