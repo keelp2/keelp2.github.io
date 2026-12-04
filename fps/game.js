@@ -4989,6 +4989,7 @@ class Enemy {
       this.hp += d; this.flashT = 0; const p = this.pos.clone().add(new V3(dx / L * 0.55, 1.1, dz / L * 0.55)); try { sparks.burst(p.x, p.y, p.z, 6, 3, 1, 0.85, 0.5, 0.25, 0.5); } catch (e) {} const sp = spatial(p); sfx.play('clang', { vol: 0.5, pan: sp.pan }); return false; } }
     if (this.backShield && this.backShield.visible && this.W && !this.W.shield && src && src.pos && !game.nadeDmg) { const dx = src.pos.x - this.pos.x, dz = src.pos.z - this.pos.z, L = Math.hypot(dx, dz) || 1; if ((Math.sin(this.yaw) * dx + Math.cos(this.yaw) * dz) / L < -0.6) { /* the slung shield covers their back */
       this.hp += d; this.flashT = 0; const p = this.pos.clone().add(new V3(dx / L * 0.3, 1.2, dz / L * 0.3)); try { sparks.burst(p.x, p.y, p.z, 6, 3, 1, 0.85, 0.5, 0.25, 0.5); } catch (e) {} sfx.play('clang', { vol: 0.5, pan: spatial(p).pan }); return false; } }
+    potgHit(src === PLAYER_T ? 'me' : src instanceof Enemy ? src._pid : this.mpAttacker ? 'r' + this.mpAttacker : null, this._pid, head); /* #291 every hit, for the killcam / Play of the Game markers */
     if (src && !this.visible && (this.bot || src === PLAYER_T)) { this.target = src; this.attacker = src; this.lastKnown.copy(src.pos); this.investigate = src.pos.clone(); this.lostT = 0; this.repathT = 0; this.yaw += angDiff(this.yaw, Math.atan2(src.pos.x - this.pos.x, src.pos.z - this.pos.z)) * 0.5; }
     if (impulse) { this.vel.x += impulse.x; this.vel.z += impulse.z; }
     if (this.aimT > 0 && head) this.aimT += 0.35;
@@ -8187,6 +8188,7 @@ function shieldBlocks(from) { if (!from || typeof from !== 'object' || from.x ==
 function damagePlayer(d, from, attacker, head) {
   if (!player.alive || game.time < player.protT) return;
   if (shieldBlocks(from)) return;
+  potgHit(attacker instanceof Enemy ? attacker._pid : typeof attacker === 'string' && attacker !== 'world' && attacker !== 'player' && typeof remotes !== 'undefined' && remotes.has(attacker) ? 'r' + attacker : null, 'me', head); /* #291 */
   if (oitcOn() && !game.nadeDmg && attacker !== 'world' && from !== 'fire') d = Math.max(d, player.hp + 50); /* One in the Chamber */
   if (hasPerk('flak') && (game.nadeDmg || game.ksKind || from === 'fire' || from === 'blast' || attacker === 'world')) d *= 0.5; /* Flak Jacket */ if (hasPerk('eod') && game.nadeDmg && !game.ksKind) d *= 0.5; /* E.O.D. */
   if (attacker instanceof Enemy) { BD.lastAttacker = attacker; BD.lastHead = !!head; }
@@ -12290,6 +12292,7 @@ class Remote {
   }
   damage(d, head, impulse, attacker) {
     if (this.dead) return false;
+    potgHit(attacker && attacker.netId ? attacker._pid : 'me', 'r' + this.id, head); /* #291 */
     if (attacker && attacker.netId) { netSend({ t: 'hit', to: this.id, dmg: Math.round(d), head: !!head, w: attacker.W ? attacker.W.id : 'rifle', by: attacker.netId }); return false; }
     if (this.bsOn && this.backShield && this.backShield.visible && !game.nadeDmg && !game.ksKind) { const dx = camera.position.x - this.pos.x, dz = camera.position.z - this.pos.z, L = Math.hypot(dx, dz) || 1; /* #290 shot from behind: the slung shield takes it (their client blocks it too) */
       if ((-Math.sin(this.yaw) * dx - Math.cos(this.yaw) * dz) / L < -0.6) { try { sparks.burst(this.pos.x + dx / L * 0.35, this.pos.y + 1.2, this.pos.z + dz / L * 0.35, 7, 3.5, 1, 0.85, 0.5, 0.25, 0.5); sfx.play('clang', Object.assign({ vol: 0.5 }, spatial(this.pos))); } catch (e) {} return false; } }
@@ -12563,7 +12566,7 @@ const TIPS = ['Crouch-walking and holding Alt are silent — sneak up for a knif
 // explosions and kills. At the end the best ~8 s is scored from the kill feed (which every client shares, so everyone picks
 // the same hero) and replayed over the hero's shoulder before the results. Nothing extra goes over the network.
 const POTG = { on: false, t: 0, acc: 0, frames: [], ev: [], actors: {}, names: {}, nid: 0 };
-function potgReset() { const on = game.mode === 'botdm' || (MP.active && MP.mode !== 'surv'); Object.assign(POTG, { on, t: 0, acc: 0, frames: [], ev: [], actors: {}, names: {}, nid: 0 }); }
+function potgReset() { const on = game.mode === 'botdm' || (MP.active && MP.mode !== 'surv'); Object.assign(POTG, { on, t: 0, acc: 0, frames: [], ev: [], actors: {}, names: {}, nid: 0, hasHit: false }); }
 function potgActor(id, info) { if (!POTG.actors[id]) { POTG.actors[id] = info; for (const n of info.names) POTG.names[n] = id; } }
 function potgRecord(dt) {
   if (!POTG.on || game.outro || game.introT > 0) return; POTG.t += dt; POTG.acc += dt; if (POTG.acc < 1 / 60) return; POTG.acc -= 1 / 60; if (POTG.acc > 0.1) POTG.acc = 0; /* 60 Hz, like the screen: replays move exactly like play */
@@ -12580,6 +12583,8 @@ function potgRecord(dt) {
   const k = []; if (HELI.on) k.push(['h', HELI.pos.x, HELI.pos.y, HELI.pos.z, HELI.g.rotation.y]); for (const id in HELI.ghosts) { const G = HELI.ghosts[id].g; k.push(['h', G.position.x, G.position.y, G.position.z, G.rotation.y]); } if (PRED.on && !GS.on && !DR.on && PRED.pos) k.push(['p', PRED.pos.x, PRED.pos.y, PRED.pos.z, PRED.yaw, PRED.pitch]);
   POTG.frames.push(k.length ? { t: POTG.t, a, k } : { t: POTG.t, a });
 }
+/* #291 a hit lands: who shot (replay actor id) and whether it was a headshot, so replays show every marker the shooter saw */
+const potgHit = (ka, kv, h) => { if (ka && POTG.on) { POTG.hasHit = true; potgEvent('hit', { ka, kv, h: h ? 1 : 0 }); } };
 const potgEvent = (type, o) => { if (POTG.on && !game.outro && game.state === 'play' && !game.potg) POTG.ev.push(Object.assign({ t: POTG.t, type }, o)); };
 function potgPick() { // CoD-style scoring: kills, headshots, kill chains, long shots, the match winner; online, real players beat bots
   const posAt = (id, t) => { let best = null, bd = 1e9; for (let i = Math.max(0, Math.floor(POTG.frames.length * t / Math.max(POTG.t, 1)) - 40); i < POTG.frames.length; i++) { const f = POTG.frames[i], d = Math.abs(f.t - t); if (d < bd) { bd = d; best = f; } else if (f.t > t) break; } const a = best && best.a.find(x => x[0] === id); return a ? new V3(a[1], a[2], a[3]) : null; };
@@ -12605,7 +12610,9 @@ function finalKillcam(then) { return then(); /* #172 the match ends on the outro
 function potgKillcam(id) { if (!(MP.active || game.mode === 'botdm') || !POTG.on || !id || !POTG.actors[id]) return; game.killcamQ = { id, t: POTG.t, at: game.time + 0.8 }; MP.respawnT = Math.max(MP.respawnT, 4.4); } // online and Bot Deathmatch
 function killcamTick(dt) {
   const Q = game.killcamQ; if (Q && !game.potg && !player.alive && game.time >= Q.at) { game.killcamQ = null; const t1 = Math.min(Q.t + 0.9, POTG.t), ev = POTG.ev.filter(e => e.type === 'kill' && e.t >= Q.t - 0.5 && e.t <= Q.t + 0.5);
-    startPotg(() => {}, { id: Q.id, sc: 0, n: 1, t0: Math.max(0, t1 - 3.4), t1, kills: ev }, true); }
+    /* #291 CoD: the killcam starts where the fight started — just before the killer's first hit on you in this engagement (hits <3 s apart), up to 7 s back */
+    let f = Q.t; for (let i = POTG.ev.length - 1; i >= 0; i--) { const e = POTG.ev[i]; if (e.t > Q.t + 0.1) continue; if (e.t < Q.t - 7 || e.t < f - 3) break; if (e.type === 'hit' && e.ka === Q.id && e.kv === 'me') f = e.t; }
+    startPotg(() => {}, { id: Q.id, sc: 0, n: 1, t0: Math.max(0, Math.min(t1 - 3.4, f - 0.6)), t1, kills: ev }, true); }
   if (game.potg && game.potg.killcam) { if (player.alive) endPotg(); else updatePotg(dt); }
 }
 /* #202 was this blood the hero's? Find one of the hero's tracers within 0.15 s either side whose line passes within 0.7 m of the hit (tracers end at the wall behind, and the blood can be logged before its tracer) */
@@ -12652,7 +12659,8 @@ function updatePotg(dt) {
   for (; G.ei >= 0 && G.ei < POTG.ev.length && POTG.ev[G.ei].t <= G.t; G.ei++) { const e = POTG.ev[G.ei]; if (e.t < G.B.t0) continue; const cp = camera.position;
     if (e.type === 'tr') { const mine = G.hero && Math.hypot(e.a[0] - G.hero.x, e.a[2] - G.hero.z) < 1.6; if (mine) { G.lastTr = { t: e.t, b: e.b }; G.kick = 1; if (G.vm && G.vm.userData.flash) { G.vm.userData.flash.visible = true; setTimeout(() => { if (G.vm) G.vm.userData.flash.visible = false; }, 50); } }
       spawnTracer(mine && G.vm ? camera.localToWorld(G.vm.localToWorld(new V3(0, 0.03, -0.75))) : new V3(...e.a), new V3(...e.b), 0xffd890, 700, 0.016); const d = Math.hypot(e.a[0] - cp.x, e.a[2] - cp.z); sfx.gun(e.g || 'rifle', { dist: d, pos: { x: e.a[0], y: e.a[1], z: e.a[2] }, vol: 0.9 }); }
-    else if (e.type === 'blood') { bloodHit(new V3(...e.p), new V3(...e.d), !!e.h); if (potgHeroHit(G, e)) hitMarker(false, !!e.h); } /* #202 every hit the hero lands shows its marker, not just the last */
+    else if (e.type === 'blood') { bloodHit(new V3(...e.p), new V3(...e.d), !!e.h); if (!POTG.hasHit && potgHeroHit(G, e)) hitMarker(false, !!e.h); }
+    else if (e.type === 'hit') { if (e.ka === G.B.id) hitMarker(false, !!e.h); } /* #202 every hit the hero lands shows its marker, not just the last */
     else if (e.type === 'imp') impactFx(new V3(...e.p), e.n[0], e.n[1], e.n[2], e.b, false);
     else if (e.type === 'ks') { const pts = e.pts.map(q => new V3(q[0], q[1], q[2])), dir = new V3(e.h[0], 0, e.h[1]), mid = pts[Math.floor(pts.length / 2)], carpet = e.k === 'air3';
       if (e.k === 'air' || carpet) { const t0 = carpet ? 3.2 : 2.6, st = carpet ? 0.22 : 0.16; if (carpet) flyover(mid, dir, t0 + st * (pts.length - 1) / 2, 46, 55, true); else [-9, 0, 9].forEach((sd, j) => flyover(mid, dir, t0 - 0.9 + j * 0.12, 34 + j * 2, 110, false, sd)); pts.forEach((p, i) => dropBomb(p, t0 + i * st, !carpet, dir)); } }

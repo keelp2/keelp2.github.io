@@ -417,6 +417,7 @@ class Remote {
   }
   damage(d, head, impulse, attacker) {
     if (this.dead) return false;
+    potgHit(attacker && attacker.netId ? attacker._pid : 'me', 'r' + this.id, head); /* #291 */
     if (attacker && attacker.netId) { netSend({ t: 'hit', to: this.id, dmg: Math.round(d), head: !!head, w: attacker.W ? attacker.W.id : 'rifle', by: attacker.netId }); return false; }
     if (this.bsOn && this.backShield && this.backShield.visible && !game.nadeDmg && !game.ksKind) { const dx = camera.position.x - this.pos.x, dz = camera.position.z - this.pos.z, L = Math.hypot(dx, dz) || 1; /* #290 shot from behind: the slung shield takes it (their client blocks it too) */
       if ((-Math.sin(this.yaw) * dx - Math.cos(this.yaw) * dz) / L < -0.6) { try { sparks.burst(this.pos.x + dx / L * 0.35, this.pos.y + 1.2, this.pos.z + dz / L * 0.35, 7, 3.5, 1, 0.85, 0.5, 0.25, 0.5); sfx.play('clang', Object.assign({ vol: 0.5 }, spatial(this.pos))); } catch (e) {} return false; } }
