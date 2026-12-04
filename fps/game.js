@@ -1181,7 +1181,7 @@ const MATDEF = {
   planks: { t: 'planks', s: 2 }, crate: { t: 'wood', local: true }, bark: { t: 'bark', s: 2 }, logwall: { t: 'bark', s: 1.2 }, hutwall: { t: 'brick', c: 0xa88a68, s: 2 },
   tudor: { t: 'tudor', s: 3 }, tudor2: { t: 'tudor', c: 0xf2dcc0, s: 3 }, roof: { t: 'castle', c: 0x8f8476, s: 3 }, hay: { t: 'hay', s: 1.2 }, cloth: { t: 'stripes', s: 1.3 },
   rope: { c: 0x8a7350 }, thatch: { t: 'thatch', s: 2 }, tiles: { t: 'rooftiles', s: 2 }, slate: { t: 'rooftiles', c: 0x6a7a9a, s: 2 }, flag: { t: 'flagstone', s: 4 },
-  pad: { e: 0x6dff9a }, rune: { e: 0x6fd8ff }, skylight: { e: 0xdfe8f0 }, glass: { e: 0xffc870 }, lampglow: { e: 0xffd890 }, dark: { c: 0x1a1714 },
+  pad: { e: 0x6dff9a }, rune: { e: 0x6fd8ff }, skylight: { e: 0xdfe8f0 }, glass: { e: 0xffc870 }, windark: { c: 0x3a4654, r: 0.12, mt: 0.5, env: 1.4, grime: 0 }, lampglow: { e: 0xffd890 }, dark: { c: 0x1a1714 },
   leaf: { t: 'leaves', vc: true }, rock: { t: 'cliff', s: 2 }, mushcap: { t: 'mushcap' }, stem: { c: 0xe8dcc0 }, reed: { c: 0x8a9a5a }, metal: { c: 0x3a3a40, mt: 0.7, r: 0.45 },
   wood: { t: 'planks', s: 1 }, banner: { t: 'stripes' }, staves: { t: 'staves' }, mountain: { c: 0xffffff, fogless: true }, snow: { c: 0xf4f6fa, fogless: true },
   gold: { c: 0xc9a227, mt: 1, r: 0.35 },
@@ -1806,7 +1806,7 @@ function solid(L, x0, z0, x1, z1, h, m, o = {}) { // a building block that frame
   const F = (face, u0, u1, y0, y1, o0, o1, mat) => face === 's' ? L.box(u0, y0, z0 - o1, u1, y1, z0 - o0, mat, VF) : face === 'n' ? L.box(u0, y0, z1 + o0, u1, y1, z1 + o1, mat, VF)
     : face === 'w' ? L.box(x0 - o1, y0, u0, x0 - o0, y1, u1, mat, VF) : L.box(x1 + o0, y0, u0, x1 + o1, y1, u1, mat, VF);
   const stoneM = o.trim || 'sandstone', floors = Math.max(1, Math.floor((h - 0.6) / 3.4));
-  const win = (face, c, yb) => { const hw = 0.55, top = yb + 1.3, r = hs(c, yb), pane = r < 0.25 ? 'glass' : 'dark';
+  const win = (face, c, yb) => { const hw = 0.55, top = yb + 1.3, r = hs(c, yb), pane = r < 0.25 ? (L.night ? 'glass' : 'windark') : 'dark'; /* #211 lit panes only at night; by day dark glass catching the sky */
     F(face, c - hw, c + hw, yb, top, 0.0, 0.03, pane); /* the opening */
     F(face, c - hw - 0.1, c - hw, yb - 0.02, top + 0.02, 0, 0.07, stoneM); F(face, c + hw, c + hw + 0.1, yb - 0.02, top + 0.02, 0, 0.07, stoneM); /* surround */
     F(face, c - hw - 0.18, c + hw + 0.18, top, top + 0.16, 0, 0.1, stoneM); F(face, c - hw - 0.16, c + hw + 0.16, yb - 0.12, yb, 0, 0.16, stoneM); /* lintel + sill */
@@ -7791,7 +7791,7 @@ function loadMap(i) { game.ksMarks = []; game.deathMarks = [];
   SURV.support = []; SURV.tgt = null; game.ks = 0; game.uavT = 0; game.nukeWin = null; game.nukeEnd = false; NUKE.camK = 0; $('hud').classList.remove('nukemode'); game.firstBlood = false; game.lifeK = 0; game.nemesis = null; MEDALS.q.length = 0; NUKE.t = 0; NUKE.phase = null; for (const m of [NUKE.mush, NUKE.wave, NUKE.wave2]) if (m) scene.remove(m); NUKE.mush = NUKE.wave = NUKE.wave2 = null; { const no = document.getElementById('nukeov'); if (no) no.classList.remove('on'); } { const tb = document.getElementById('tablet'); if (tb) tb.classList.remove('on'); }
   if (world) { scene.remove(world.group); disposeGroup(world.group); }
   enemies = []; pickups = []; barrels = []; grenades.forEach(g => fx.remove(g.mesh)); grenades = [];
-  const def = MAPS[i], th = weatherTheme(def.theme), L = new LevelBuilder(); def.build(L);
+  const def = MAPS[i], th = weatherTheme(def.theme), L = new LevelBuilder(); L.night = !!th.night; def.build(L);
   world = { def, L, boxes: L.boxes, group: new THREE.Group(), th };
   skyMat.uniforms.top.value.setHex(th.skyTop); skyMat.uniforms.bottom.value.setHex(th.skyBottom);
   skyMat.uniforms.sunColor.value.setHex(th.sunColor); skyMat.uniforms.sunDir.value.set(...th.sunDir).normalize();

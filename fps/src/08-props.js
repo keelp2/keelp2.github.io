@@ -585,7 +585,7 @@ function solid(L, x0, z0, x1, z1, h, m, o = {}) { // a building block that frame
   const F = (face, u0, u1, y0, y1, o0, o1, mat) => face === 's' ? L.box(u0, y0, z0 - o1, u1, y1, z0 - o0, mat, VF) : face === 'n' ? L.box(u0, y0, z1 + o0, u1, y1, z1 + o1, mat, VF)
     : face === 'w' ? L.box(x0 - o1, y0, u0, x0 - o0, y1, u1, mat, VF) : L.box(x1 + o0, y0, u0, x1 + o1, y1, u1, mat, VF);
   const stoneM = o.trim || 'sandstone', floors = Math.max(1, Math.floor((h - 0.6) / 3.4));
-  const win = (face, c, yb) => { const hw = 0.55, top = yb + 1.3, r = hs(c, yb), pane = r < 0.25 ? 'glass' : 'dark';
+  const win = (face, c, yb) => { const hw = 0.55, top = yb + 1.3, r = hs(c, yb), pane = r < 0.25 ? (L.night ? 'glass' : 'windark') : 'dark'; /* #211 lit panes only at night; by day dark glass catching the sky */
     F(face, c - hw, c + hw, yb, top, 0.0, 0.03, pane); /* the opening */
     F(face, c - hw - 0.1, c - hw, yb - 0.02, top + 0.02, 0, 0.07, stoneM); F(face, c + hw, c + hw + 0.1, yb - 0.02, top + 0.02, 0, 0.07, stoneM); /* surround */
     F(face, c - hw - 0.18, c + hw + 0.18, top, top + 0.16, 0, 0.1, stoneM); F(face, c - hw - 0.16, c + hw + 0.16, yb - 0.12, yb, 0, 0.16, stoneM); /* lintel + sill */
