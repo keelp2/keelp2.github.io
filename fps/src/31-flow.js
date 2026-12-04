@@ -72,7 +72,7 @@ function renderLoadout(el, onChange) {
     b.onclick = () => { LO_SLOT = k; LO_CAT = 'ALL'; renderLoadout(el, onChange); if (isW(k)) previewSelect(lo[k]); }; b.onmouseenter = b.onfocus = () => { if (isW(k)) previewSelect(lo[k]); }; left.appendChild(b); }
   const right = mk('div', 'lochoices');
   if (LO_SLOT === 'operator') { const grid = mk('div', 'wcards');
-    for (const k in CLASSES) { const C = CLASSES[k], b = mk('button', 'wcard cls' + (settings.cls === k ? ' on' : '')); b.innerHTML = (THUMBS['cls_' + k] ? `<img class="thumb" src="${THUMBS['cls_' + k]}" alt="">` : '') + `<b>${C.name}</b><span>${C.desc}</span><em>${C.passive}</em><em class="ab">[E] ${C.ability}: ${C.abDesc}</em>`;
+    for (const k in CLASSES) { const C = CLASSES[k], b = mk('button', 'wcard cls' + (settings.cls === k ? ' on' : '')); b.innerHTML = (THUMBS['cls_' + k] ? `<img class="thumb" src="${THUMBS['cls_' + k]}" alt="">` : '') + `<b>${C.name}</b><span>${C.desc}</span><em>${C.passive}</em><em class="ab">[${kbKey("ability")}] ${C.ability}: ${C.abDesc}</em>`;
       b.onclick = () => { const L = customs()[settings.activeLO]; L.cls = k; applyCustom(settings.activeLO); renderLoadout(el, onChange); onChange && onChange(); refreshMenuChar(); }; grid.appendChild(b); }
     right.appendChild(grid);
   } else if (isW(LO_SLOT)) {

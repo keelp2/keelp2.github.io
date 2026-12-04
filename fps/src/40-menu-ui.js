@@ -51,7 +51,7 @@ function initUI() {
   renderLoadout($('loadout'));
   const cl = $('classes');
   const renderClasses = window.renderClassesUI = () => { cl.innerHTML = ''; for (const k in CLASSES) { const C = CLASSES[k]; const b = document.createElement('button'); b.className = 'wcard cls' + (settings.cls === k ? ' on' : '');
-    b.innerHTML = `<b>${C.name}</b><span>${C.desc}</span><em>${C.hp} HP · ${C.passive}</em><em class="ab">[E] ${C.ability}: ${C.abDesc} · ${C.cd}s</em>`;
+    b.innerHTML = `<b>${C.name}</b><span>${C.desc}</span><em>${C.hp} HP · ${C.passive}</em><em class="ab">[${kbKey("ability")}] ${C.ability}: ${C.abDesc} · ${C.cd}s</em>`;
     if (THUMBS['cls_' + k]) b.insertAdjacentHTML('afterbegin', `<img class="thumb tall" src="${THUMBS['cls_' + k]}" alt="">`);
     b.onclick = () => { const L = customs()[settings.activeLO]; L.cls = k; applyCustom(settings.activeLO); renderClasses(); sendInfo(); renderLoadout($('loadout')); PV.mode = 'char'; PV.weapon = null; buildPreview(); }; cl.appendChild(b); } };
   renderClasses();
