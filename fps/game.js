@@ -12528,7 +12528,7 @@ function mapLayout(i) { // top-down plan: buildings shaded by height, water, spa
 function mapInfo(i = settings.map) { const m = MAPS[i], el = $('mapinfo'); try { (mapInfo.pre || (mapInfo.pre = {}))[i] || (mapInfo.pre[i] = Object.assign(new Image(), { src: MAPHD(i) })); } catch (e) {} if (!el) return; const lay = mapLayout(i);
   el.innerHTML = `<div class="mitext"><b>${m.name}</b><span>${m.desc}</span><em>${m.tag}</em><small class="mileg"><i style="background:#3fa7ff"></i>Coalition spawn <i style="background:#ff5a5a"></i>Rep. Guard spawn <i style="background:#5dff9a"></i>Health <i style="background:#ffcf6b"></i>Ammo · lighter = taller</small></div>` + (lay ? `<img class="milay" src="${lay}" alt="">` : ''); }
 const TIPS = ['Crouch-walking and holding Alt are silent — sneak up for a knife backstab.', 'Listen: sprinting enemies are loud, and footsteps sound different on metal, wood and gravel.',
-  'Hold G (or RB) to cook a grenade, then release to throw. Do not hold it too long.', 'Aiming down sights stops your sprint — pre-aim corners before you round them.', 'Sprint and press X to dive prone behind cover.',
+  'Hold {lethal} (or RB) to cook a grenade, then release to throw. Do not hold it too long.', 'Aiming down sights stops your sprint — pre-aim corners before you round them.', 'Sprint and press {prone} to dive prone behind cover.',
   'Headshots deal roughly double damage. Recon operators get +20% on top.', 'The Breacher\'s heartbeat sensor shows enemies within 20 m on the radar.', 'Unsuppressed gunfire is heard by every enemy within 45 m.',
   'High ground wins fights: climb the container stairs in Freight Yard and the watchtowers on Firebase.', 'On a gaming PC, try Ultra graphics for ambient occlusion and the sharpest shadows.',
   'Reload behind cover: an empty magazine takes longer to reload than a partial one.', 'Spawns avoid enemy sight lines — push as a team to control where they appear.'];
@@ -12775,7 +12775,7 @@ function deploy(label, fn, mi) {
   const m = MAPS[mi], L = $('loading'), th = MAPIMG(mi);
   $('ldbg').style.backgroundImage = th ? `url(${MAPHD(mi)}), url(${th})` : 'radial-gradient(ellipse at 30% 40%,#3a4456,#0a0c10)'; $('ldmap').textContent = m.name; $('lddesc').textContent = m.desc; $('ldmode').textContent = label;
   $('ldloc').textContent = MAPLOC[m.name] || m.tag || ''; $('ldobj').textContent = ldObjective(label);
-  $('ldtip').textContent = pick(TIPS); const fill = $('ldfill'), pct = $('ldpct'); fill.style.transition = 'none'; fill.style.width = '0%'; pct.textContent = ''; L.classList.remove('fade'); L.classList.add('on');
+  $('ldtip').textContent = pick(TIPS).replace(/\{(\w+)\}/g, (m, k) => kbKey(k)); /* #280 tips name your bound keys */ const fill = $('ldfill'), pct = $('ldpct'); fill.style.transition = 'none'; fill.style.width = '0%'; pct.textContent = ''; L.classList.remove('fade'); L.classList.add('on');
   const stg = $('ldstage'), show = f => { fill.style.width = (f * 100).toFixed(1) + '%'; pct.textContent = Math.round(f * 100) + '%'; if (stg) stg.textContent = f < 0.3 ? 'Streaming weapon models' : f < 0.6 ? 'Loading operators & vehicles' : f < 0.85 ? 'Building the map' : f < 1 ? 'Compiling shaders' : 'Deploying'; };
   try { ldCard(); } catch (e) {} /* the deploy theme now starts with the deploy cinematic (updateIntro), not over the loading screen */
   const t0 = performance.now(), cap = /MULTIPLAYER/.test(label) ? 2500 : 8000; // never hold a match hostage to a slow download
