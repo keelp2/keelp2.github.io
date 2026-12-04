@@ -11631,7 +11631,7 @@ function pauseSettings(open) { // borrow the settings panels from the main menu 
   else { home.appendChild(sg); host.style.display = 'none'; $('pmain').style.display = 'block'; const q = $('quality').closest('label'); if (q) q.style.display = ''; }
 }
 function resumeGame() { pauseSettings(false); game.state = 'play'; showScreen(null); requestLock(); }
-function renderSlots() { $('slots').innerHTML = carry.map((wi, k) => `<div data-w="${wi}">${k + 1} ${WEAPONS[wi].short}</div>`).join(''); }
+function renderSlots() { $('slots').innerHTML = carry.map((wi, k) => carry.indexOf(wi) === k ? `<div data-w="${wi}">${k + 1} ${WEAPONS[wi].short}</div>` : '').join(''); } /* a gun held in two slots (Survival start, Gun Game, Sharpshooter…) is listed once */
 function rebuildViewmodels() { // apply attachments and rebuild the weapons the player carries
   WEAPONS.forEach(applyAttachments);
   for (const i of carry) { const old = vmModels[i]; if (old) vmRoot.remove(old.g); vmModels[i] = makeGun(WEAPONS[i]); }
