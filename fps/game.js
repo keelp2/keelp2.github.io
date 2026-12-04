@@ -5264,7 +5264,7 @@ function sdTick(dt) { const S = OBJ.sd; if (!S) return; if (S.endT > 0) { S.endT
     else if (e.team === att && S.bomb && !busy) { /* post-plant: attackers hold angles on the bomb instead of wandering off */ const B = S.bomb, onIt = e.roam && Math.hypot(e.roam.x - B.x, e.roam.z - B.z) <= 13;
       if (!onIt || (!(e.holdT > 0) && Math.random() < dt * 0.2)) objGo(e, objSpot(B.x, B.g.position.y - 0.7, B.z, 6, 12), rand(6, 12), true); } } }
 function sdHud() { const h = $('objhud'), S = OBJ.sd; if (!h || !S) return; const m = Math.max(0, Math.ceil(S.bomb ? S.bomb.t : S.roundT)), tm = Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
-  const pr = S.plantP > 0 ? `<em class="sdp">PLANTING <i style="width:${Math.round(S.plantP * 100)}%"></i></em>` : S.defuseP > 0 ? `<em class="sdp">DEFUSING <i style="width:${Math.round(S.defuseP * 100)}%"></i></em>` : sdNear() ? `<em class="sdp">HOLD F TO ${sdNear().plant ? 'PLANT' : 'DEFUSE'}</em>` : '';
+  const pr = S.plantP > 0 ? `<em class="sdp">PLANTING <i style="width:${Math.round(S.plantP * 100)}%"></i></em>` : S.defuseP > 0 ? `<em class="sdp">DEFUSING <i style="width:${Math.round(S.defuseP * 100)}%"></i></em>` : sdNear() ? `<em class="sdp">HOLD ${kbKey("use")} TO ${sdNear().plant ? 'PLANT' : 'DEFUSE'}</em>` : '';
   const myAtt = S.attack === sdMyT(), role = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px;background:${myAtt ? 'rgba(255,140,40,.25)' : 'rgba(90,160,255,.25)'};border-color:${myAtt ? '#ff9a3c' : '#6ab0ff'};color:${myAtt ? '#ffb060' : '#8cc4ff'}">${myAtt ? 'ATTACKING' : 'DEFENDING'}${myAtt && !S.mp && !S.bomb ? (S.carrier === 'me' ? ' · YOU HAVE THE BOMB' : S.drop ? ' · BOMB DROPPED' : '') : ''}</span>`;
   const html = role + `<span class="of sd" style="color:${S.attack === sdMyT() ? '#7ac4ff' : '#ff7a7a'}">R${S.round}</span>` + S.sites.map(st => `<span class="of" style="border-color:${S.bomb && S.bomb.site === st.name ? '#ff3030' : '#ffb030'};color:${S.bomb && S.bomb.site === st.name ? '#ff3030' : '#ffb030'}">${st.name}</span>`).join('') + `<span class="of sd${S.bomb ? ' con' : ''}" style="width:62px;border-radius:8px">${tm}</span>` + pr;
   if (h._h !== html) { h._h = html; h.innerHTML = html; } }
@@ -6225,7 +6225,7 @@ function prWpts(add) { if (!prOn()) return; const mine = PR.att === 0;
   for (const H of PR.hs) { if (H.done || H.by === 'me') continue; const p = H.g.position; add('pr' + H.name, p.x, p.y + 1.7, p.z, H.by ? (mine ? 'ESCORT' : 'STOP HOSTAGE') : (mine ? 'RESCUE ' : 'GUARD ') + H.name, H.by ? '#ffb030' : mine ? '#5dff9a' : '#7ac4ff', 0); }
   if (mine && PR.ext && PR.hs.some(H => H.by)) add('prx', PR.ext.x, PR.ext.y + 2.5, PR.ext.z, 'EXTRACT', '#5dff9a', PR_EXT_R);
   PR.marks.forEach((M, i) => { if (M.team === 0 && M.who !== 'me') add('prm' + i + M.name, M.g.position.x, M.g.position.y + 0.9, M.g.position.z, 'REVIVE ' + M.name, '#5dff9a', 0); });
-  const n = prNearH(); if (n) showHint('HOLD F · PICK UP HOSTAGE', '#5dff9a'); }
+  const n = prNearH(); if (n) showHint('HOLD ' + kbKey('use') + ' · PICK UP HOSTAGE', '#5dff9a'); }
 function prRadar(zone) { if (!prOn()) return; if (PR.ext) zone(PR.ext.x, PR.ext.z, PR_EXT_R, '#5dff9a', 'X', 0, '#fff'); for (const H of PR.hs) if (!H.done) zone(H.g.position.x, H.g.position.z, 1.2, H.by ? '#ffb030' : '#ffffff', 'H', 0, '#000'); }
 { const _bk = botKilled; botKilled = function (victim, killer, head) { if (prOn() && victim && victim.bot) { prDropH(victim); prDown(victim.pos, victim.team, victim.stat); } return _bk.apply(this, arguments); }; }
 { const _bpd = botPlayerDie; botPlayerDie = function () { if (prOn()) { prDropH('me'); prDown(player.pos, 0, 'me'); } return _bpd.apply(this, arguments); }; }
@@ -6345,7 +6345,7 @@ function cySteer(dt) { CY.steerT -= dt; if (CY.steerT > 0) return; CY.steerT = 0
     if (D && D.by) { const p = cyPos(D.by), ct = cyTeam(D.by); if (ct === T) objGo(e, objSpot(p.x, p.y, p.z, 2, 6), 1, true); else if (k % 3 !== 2 && Math.hypot(p.x - e.pos.x, p.z - e.pos.z) < 60) { e.roam = new V3(p.x, p.y, p.z); e.roamPost = false; e.holdT = 0; } else { const on = e.roam && Math.hypot(e.roam.x - mineS.x, e.roam.z - mineS.z) <= 11; if (!on) objGo(e, objSpot(mineS.x, mineS.y, mineS.z, 4, 10), rand(6, 12), true); } } } }
 function cyHud(h) { if (!cyOn()) return; const P = s => `<span class="of sd" style="width:auto;padding:0 9px;border-radius:8px;white-space:nowrap;${s}">`, D = CY.dev, B = CY.bomb, m = Math.max(0, Math.ceil(B ? B.t : CY.roundT)), tm = Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
   const st = B ? (B.team === 0 ? P('color:#5dff9a') + 'EMP PLANTED · DEFEND' : P('color:#ff4a3a') + 'EMP PLANTED · DEFUSE') : !D ? P('') : D.by === 'me' ? P('color:#40e8ff') + 'YOU HAVE THE EMP' : D.by ? (cyTeam(D.by) === 0 ? P('color:#7ac4ff') + 'ALLIES HAVE THE EMP' : P('color:#ff7a7a') + 'ENEMY HAS THE EMP') : P('color:#40e8ff') + 'EMP IS FREE';
-  const n = cyNear(), pr = CY.plantP > 0 ? `<em class="sdp">PLANTING <i style="width:${Math.round(CY.plantP * 100)}%"></i></em>` : CY.defP > 0 ? `<em class="sdp">DEFUSING <i style="width:${Math.round(CY.defP * 100)}%"></i></em>` : n ? `<em class="sdp">HOLD F TO ${n === 'plant' ? 'PLANT' : 'DEFUSE'}</em>` : '';
+  const n = cyNear(), pr = CY.plantP > 0 ? `<em class="sdp">PLANTING <i style="width:${Math.round(CY.plantP * 100)}%"></i></em>` : CY.defP > 0 ? `<em class="sdp">DEFUSING <i style="width:${Math.round(CY.defP * 100)}%"></i></em>` : n ? `<em class="sdp">HOLD ${kbKey("use")} TO ${n === 'plant' ? 'PLANT' : 'DEFUSE'}</em>` : '';
   const html = `${P('')}R${CY.round} · ${CY.wins[0]}–${CY.wins[1]}</span> ${st}</span> ${P('color:#7ac4ff')}${cyAlive(0)} UP</span>${P('color:#ff7a7a')}${cyAlive(1)} UP</span><span class="of sd${B ? ' con' : ''}" style="width:62px;border-radius:8px">${tm}</span>${pr}`; if (h._h !== html) { h._h = html; h.innerHTML = html; } }
 function cyWpts(add) { if (!cyOn()) return; const D = CY.dev, B = CY.bomb;
   if (B) add('cyb', B.x, B.y + 1.4, B.z, B.team === 0 ? 'PROTECT' : 'DEFUSE', B.team === 0 ? '#5dff9a' : '#ff4a3a', 0);
@@ -9455,7 +9455,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   hud.msgT -= dt; $('msg').style.opacity = clamp(hud.msgT * 2, 0, 1);
   hud.streakT -= dt; const st = $('streak'); st.style.opacity = clamp(hud.streakT * 2, 0, 1); st.style.transform = `scale(${1 + Math.max(0, hud.streakT - 1.3) * 1.5})`;
   if (hud.hintT > 0) hud.hintT -= dt;
-  else if (s.mag === 0 && s.res > 0 && !wst.reloading) { $('hint').textContent = 'PRESS R TO RELOAD'; $('hint').style.color = '#ffcf6b'; hud.hintT = 0.01; }
+  else if (s.mag === 0 && s.res > 0 && !wst.reloading) { $('hint').textContent = 'PRESS ' + kbKey('reload') + ' TO RELOAD'; $('hint').style.color = '#ffcf6b'; hud.hintT = 0.01; }
   else if (s.mag === 0 && s.res === 0) { $('hint').textContent = 'NO AMMO — SWITCH WEAPON'; $('hint').style.color = '#ff6b5a'; hud.hintT = 0.01; }
   $('hint').style.opacity = hud.hintT > 0 ? clamp(hud.hintT * 3, 0, 1) : 0;
   drawRadar();
@@ -9857,7 +9857,7 @@ function careDrop(at, foe, opt = {}) { crateModelLoad(); const y0 = TH(at.x, at.
     if (!dropped && h.position.distanceTo(new V3(at.x, h.position.y, at.z)) < 1.5) { dropped = true; crate = makeCrate(); chute = makeChute(crate.userData.h); crate.add(chute); sfx.play('slide', { vol: 0.5 });
       crate.position.set(at.x, h.position.y - 2, at.z); scene.add(crate); }
     if (crate && !crate._mk) { crate._mk = { x: at.x, z: at.z, col: foe ? '#ff6b5a' : '#ffcf6b', t: foe ? 'ENEMY CARE' : 'CARE' }; (game.ksMarks || (game.ksMarks = [])).push(crate._mk); }
-    if (crate && !landed) { vy = Math.max(-5.5, vy - 9.8 * dt); crate.position.y += vy * dt; if (crate.position.y <= y0) { crate.position.y = y0; landed = true; chuteFall = 0; sfx.play('land', { vol: 0.8 }); debris.burst(at.x, y0 + 0.1, at.z, 14, 3, 0.62, 0.55, 0.45, 0.6, 1.2, 0, 1, 0); showHint((foe ? 'ENEMY CARE PACKAGE LANDED · STEAL IT: ' : 'CARE PACKAGE LANDED · ') + (gp.on ? 'HOLD X' : 'HOLD F') + ' BESIDE IT TO OPEN', foe ? '#ff6b5a' : '#ffcf6b'); } }
+    if (crate && !landed) { vy = Math.max(-5.5, vy - 9.8 * dt); crate.position.y += vy * dt; if (crate.position.y <= y0) { crate.position.y = y0; landed = true; chuteFall = 0; sfx.play('land', { vol: 0.8 }); debris.burst(at.x, y0 + 0.1, at.z, 14, 3, 0.62, 0.55, 0.45, 0.6, 1.2, 0, 1, 0); showHint((foe ? 'ENEMY CARE PACKAGE LANDED · STEAL IT: ' : 'CARE PACKAGE LANDED · ') + (gp.on ? 'HOLD X' : 'HOLD ' + kbKey('use')) + ' BESIDE IT TO OPEN', foe ? '#ff6b5a' : '#ffcf6b'); } }
     if (chute && chuteFall >= 0) { chuteFall += dt; const k = Math.min(1, chuteFall / 1.6); chute.position.set(k * 1.6, -k * (crate.userData.h + 2.2), k * 0.6); chute.rotation.z = -k * 1.1; chute.scale.set(1 + k * 0.3, 1 - k * 0.8, 1 + k * 0.3); if (chuteFall > 4) { crate.remove(chute); chute = null; } } /* the canopy sags and drapes off to the side */
     if (openT >= 0) { openT += dt; const L = crate.userData.lid; if (L) { L.rotation.x = -Math.min(1, openT / 0.45) * 1.9; } if (openT > 1.4) { scene.remove(crate); return false; } return; }
     if (landed) { const near = player.alive && Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 2.2; if (near) { game.crateNear = hold / 1.2; game.crateNearT = game.time; game.crateVerb = crate.rigged === 'me' ? 'RIGGED' : foe && !crate.rigged && hasPerk('eng') ? 'BOOBY-TRAP' : crate.rigged && hasPerk('eng') ? 'DEFUSE + OPEN' : 'OPEN'; } if (near && crate.rigged !== 'me' && (keys.KeyF || (gp.held && gp.held[2]))) { hold += dt; if (hold >= 1.2) { if (foe && !crate.rigged && hasPerk('eng')) { crate.rigged = 'me'; hold = 0; crate._mk.t = 'ENEMY CARE · TRAPPED'; showHint('BOOBY TRAP SET · WAIT FOR THEM TO OPEN IT', '#5dff9a'); sfx.play('beep'); return; } /* #141 Engineer: rig the enemy's crate */
@@ -13436,6 +13436,54 @@ function applyColorBlind() {
 }
 { const el = $('cblind'); if (el) { el.value = settings.cblind || 'off'; el.addEventListener('change', () => { settings.cblind = el.value; saveSettings(); applyColorBlind(); }); } applyColorBlind(); }
 { const el = $('bright'), v = $('brightv'); if (el) { el.value = settings.bright || 1; const lab = () => { if (v) v.textContent = Math.round((+el.value) * 100) + '%'; }; lab(); el.addEventListener('input', () => { settings.bright = +el.value; lab(); applyColorBlind(); }); el.addEventListener('change', saveSettings); } }
+// ---- #255 KEY REBINDING (CoD: every keyboard action can be moved). The game reads physical key codes everywhere, so instead of touching
+//      each check, a capture-phase listener translates a rebound key into the code of the action's default key and re-dispatches it.
+//      Binding a key that another action uses swaps the two, so every action always has exactly one key. Esc, Enter and mouse stay fixed.
+const KB_ACTS = [['fwd', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
+  ['jump', 'Jump / mantle', 'Space'], ['crouch', 'Crouch / prone (hold)', 'KeyC'], ['prone', 'Prone (toggle)', 'KeyX'], ['sprint', 'Sprint', 'ShiftLeft'], ['reload', 'Reload', 'KeyR'],
+  ['melee', 'Melee', 'KeyV'], ['w1', 'Primary weapon', 'Digit1'], ['w2', 'Secondary weapon', 'Digit2'], ['w3', 'Knife', 'Digit3'],
+  ['lethal', 'Lethal grenade', 'KeyG'], ['tactical', 'Tactical grenade', 'KeyQ'], ['ability', 'Class ability', 'KeyE'], ['use', 'Interact / plant', 'KeyF'],
+  ['field', 'Field upgrade', 'KeyT'], ['streak', 'Killstreak', 'KeyZ'], ['stance', 'Tactical stance', 'KeyN'], ['score', 'Scoreboard', 'Tab'],
+  ['armory', 'Armory / loadout', 'KeyB'], ['spray', 'Spray', 'KeyY'], ['ping', 'Ping', '']];
+const KB_FIXED = new Set(['Escape', 'Enter', 'NumpadEnter', 'MetaLeft', 'MetaRight', 'ContextMenu', 'F5', 'F11', 'F12']);
+let KB_T = {};
+const kbCur = a => { const b = settings.binds || {}, d = KB_ACTS.find(x => x[0] === a); return d ? (a in b ? b[a] : d[2]) : ''; };
+function kbName(c) { if (!c) return 'MOUSE 3'; const m = { Space: 'SPACE', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT',
+    Tab: 'TAB', CapsLock: 'CAPS', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backspace: 'BKSP',
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Delete: 'DEL', Insert: 'INS', Home: 'HOME', End: 'END', PageUp: 'PGUP', PageDown: 'PGDN' };
+  return m[c] || c.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'NUM ').toUpperCase(); }
+const kbKey = a => kbName(kbCur(a));
+function kbBuild() { const T = {}, used = new Set();
+  for (const [a, , d] of KB_ACTS) { const c = kbCur(a); if (c) { used.add(c); T[c] = a === 'ping' ? '@ping' : d; } }
+  for (const [a, , d] of KB_ACTS) if (d && !used.has(d)) T[d] = null; /* a default key whose action moved away does nothing now */
+  for (const c in T) if (T[c] === c) delete T[c]; KB_T = T; }
+let kbListen = null;
+function kbTyping(e) { const t = e.target; return t && /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range'; }
+addEventListener('keydown', e => {
+  if (kbListen) { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; const a = kbListen; kbListen = null;
+    if (e.code !== 'Escape' && !KB_FIXED.has(e.code)) kbSet(a, e.code); kbRender(); return; }
+  kbRoute(e); }, true);
+addEventListener('keyup', e => { if (kbListen) { e.stopImmediatePropagation(); return; } kbRoute(e); }, true);
+function kbRoute(e) { if (e.__kb || kbTyping(e) || !(e.code in KB_T)) return; const t = KB_T[e.code]; e.stopImmediatePropagation(); if (game.state === 'play' || game.state === 'dying') e.preventDefault();
+  if (t === null) return; if (t === '@ping') { if (e.type === 'keydown' && !e.repeat) try { pingNow(); } catch (er) {} return; }
+  const ev = new KeyboardEvent(e.type, { code: t, key: e.key, repeat: e.repeat, bubbles: true, cancelable: true, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey });
+  ev.__kb = 1; (document.body || document).dispatchEvent(ev); }
+function kbSet(a, code) { const b = Object.assign({}, settings.binds || {}), old = kbCur(a), other = KB_ACTS.find(x => x[0] !== a && kbCur(x[0]) === code);
+  if (other) b[other[0]] = old; b[a] = code; for (const [k, , d] of KB_ACTS) if (b[k] === d) delete b[k];
+  settings.binds = b; saveSettings(); kbBuild(); for (const k in keys) keys[k] = false;
+  if (other) { const el = document.querySelector('.kbtn[data-a="' + other[0] + '"]'); if (el) { el.classList.add('swap'); setTimeout(() => el.classList.remove('swap'), 900); } } }
+const KB_LEG = { W: 'fwd', S: 'back', A: 'left', D: 'right', Space: 'jump', C: 'crouch', X: 'prone', Shift: 'sprint', R: 'reload', V: 'melee', 1: 'w1', 2: 'w2', 3: 'w3', G: 'lethal', Q: 'tactical', E: 'ability', F: 'use', T: 'field', Z: 'streak', N: 'stance', Tab: 'score', B: 'armory', Y: 'spray' };
+function kbLegend() { const t = [...document.querySelectorAll('.ktab')].find(t => /keyboard/i.test(t.textContent.slice(0, 40))); if (!t) return;
+  for (const k of t.querySelectorAll('kbd')) { if (!k.dataset.k) k.dataset.k = k.textContent; const a = KB_LEG[k.dataset.k]; if (a) { const c = kbCur(a), d = KB_ACTS.find(x => x[0] === a)[2]; k.textContent = c === d ? k.dataset.k : kbName(c); k.classList.toggle('kbmod', c !== d); } } }
+function kbRender() { try { kbLegend(); } catch (e) {} for (const b of document.querySelectorAll('.kbtn')) { const a = b.dataset.a; b.textContent = kbListen === a ? 'PRESS A KEY…' : kbKey(a); b.classList.toggle('wait', kbListen === a); b.classList.toggle('mod', a in (settings.binds || {})); } }
+(function kbUI() { kbBuild(); const g = document.querySelector('.sgroups .sgroup[data-st="2"]'); if (!g) return;
+  const box = document.createElement('div'); box.className = 'kbinds'; box.innerHTML = '<h4>KEYBOARD <button type="button" class="kbreset">RESET TO DEFAULT</button></h4>';
+  for (const [a, label] of KB_ACTS) { const r = document.createElement('div'); r.className = 'kbrow'; r.innerHTML = `<span>${label}</span><button type="button" class="kbtn" data-a="${a}"></button>`; box.appendChild(r); }
+  g.appendChild(box);
+  box.addEventListener('click', e => { const b = e.target.closest('.kbtn'); if (b) { e.preventDefault(); kbListen = kbListen === b.dataset.a ? null : b.dataset.a; kbRender(); return; }
+    if (e.target.closest('.kbreset')) { settings.binds = {}; saveSettings(); kbListen = null; kbBuild(); kbRender(); } });
+  box.addEventListener('mousedown', e => { if (kbListen && !e.target.closest('.kbtn')) { kbListen = null; kbRender(); } });
+  kbRender(); })();
 // ============================================================ BOOT
 makeTextures();
 sparks = new Particles(500, true, 0.12); debris = new Particles(300, false, 0.1);

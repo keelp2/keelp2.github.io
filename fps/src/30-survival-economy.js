@@ -229,7 +229,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
   hud.msgT -= dt; $('msg').style.opacity = clamp(hud.msgT * 2, 0, 1);
   hud.streakT -= dt; const st = $('streak'); st.style.opacity = clamp(hud.streakT * 2, 0, 1); st.style.transform = `scale(${1 + Math.max(0, hud.streakT - 1.3) * 1.5})`;
   if (hud.hintT > 0) hud.hintT -= dt;
-  else if (s.mag === 0 && s.res > 0 && !wst.reloading) { $('hint').textContent = 'PRESS R TO RELOAD'; $('hint').style.color = '#ffcf6b'; hud.hintT = 0.01; }
+  else if (s.mag === 0 && s.res > 0 && !wst.reloading) { $('hint').textContent = 'PRESS ' + kbKey('reload') + ' TO RELOAD'; $('hint').style.color = '#ffcf6b'; hud.hintT = 0.01; }
   else if (s.mag === 0 && s.res === 0) { $('hint').textContent = 'NO AMMO — SWITCH WEAPON'; $('hint').style.color = '#ff6b5a'; hud.hintT = 0.01; }
   $('hint').style.opacity = hud.hintT > 0 ? clamp(hud.hintT * 3, 0, 1) : 0;
   drawRadar();

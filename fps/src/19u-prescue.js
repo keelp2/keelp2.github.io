@@ -80,7 +80,7 @@ function prWpts(add) { if (!prOn()) return; const mine = PR.att === 0;
   for (const H of PR.hs) { if (H.done || H.by === 'me') continue; const p = H.g.position; add('pr' + H.name, p.x, p.y + 1.7, p.z, H.by ? (mine ? 'ESCORT' : 'STOP HOSTAGE') : (mine ? 'RESCUE ' : 'GUARD ') + H.name, H.by ? '#ffb030' : mine ? '#5dff9a' : '#7ac4ff', 0); }
   if (mine && PR.ext && PR.hs.some(H => H.by)) add('prx', PR.ext.x, PR.ext.y + 2.5, PR.ext.z, 'EXTRACT', '#5dff9a', PR_EXT_R);
   PR.marks.forEach((M, i) => { if (M.team === 0 && M.who !== 'me') add('prm' + i + M.name, M.g.position.x, M.g.position.y + 0.9, M.g.position.z, 'REVIVE ' + M.name, '#5dff9a', 0); });
-  const n = prNearH(); if (n) showHint('HOLD F · PICK UP HOSTAGE', '#5dff9a'); }
+  const n = prNearH(); if (n) showHint('HOLD ' + kbKey('use') + ' · PICK UP HOSTAGE', '#5dff9a'); }
 function prRadar(zone) { if (!prOn()) return; if (PR.ext) zone(PR.ext.x, PR.ext.z, PR_EXT_R, '#5dff9a', 'X', 0, '#fff'); for (const H of PR.hs) if (!H.done) zone(H.g.position.x, H.g.position.z, 1.2, H.by ? '#ffb030' : '#ffffff', 'H', 0, '#000'); }
 { const _bk = botKilled; botKilled = function (victim, killer, head) { if (prOn() && victim && victim.bot) { prDropH(victim); prDown(victim.pos, victim.team, victim.stat); } return _bk.apply(this, arguments); }; }
 { const _bpd = botPlayerDie; botPlayerDie = function () { if (prOn()) { prDropH('me'); prDown(player.pos, 0, 'me'); } return _bpd.apply(this, arguments); }; }
