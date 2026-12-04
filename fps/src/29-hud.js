@@ -37,6 +37,7 @@ function addDmgDir(a) { const d = dmgDirs[dmgI]; dmgI = (dmgI + 1) % dmgDirs.len
 const radarCtx = $('radar').getContext('2d');
 /* #178 CoD: unsuppressed fire puts a red dot where the shot came from (not where the shooter runs to) that fades over 2 s */
 function fireBlip(g, e, R, r, col, blip) { const a = e.fireAt || e.pos, age = game.time - e.lastFired; g.save(); g.globalAlpha = clamp(1.15 - age / 2, 0.15, 1); g.fillStyle = col; blip((a.x - player.pos.x) * R, (a.z - player.pos.z) * R, r); g.restore(); }
+function hudScale() { const s = clamp(innerHeight / 820, 1, 1.75) * (+settings.hudSize || 1); document.documentElement.style.setProperty('--hs', s.toFixed(3)); } /* #282 CoD-style HUD scale: grows with screen height, times the HUD size option */
 function drawRadar() {
   const RY = settings.mmNorth ? 0 : player.yaw, SQ = settings.mmShape === 'square', nrm = (x, y) => SQ ? Math.max(Math.abs(x), Math.abs(y)) : Math.hypot(x, y); /* #260 minimap shape + north-up */
   const g = radarCtx, S = 170, R = hasPerk('beye') ? 1.5 : 2.2, BE = hasPerk('beye') && game.uavT > 0; /* #145 Birds-Eye: wider minimap, UAV shows facing */ g.clearRect(0, 0, S, S);
