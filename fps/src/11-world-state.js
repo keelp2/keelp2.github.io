@@ -63,7 +63,7 @@ function rayCapsule(o, d, a, b, r, maxT) { /* ray vs capsule (segment a-b, radiu
   return best; }
 function raySphere(o, d, c, r, maxT) { const ox = o.x - c.x, oy = o.y - c.y, oz = o.z - c.z, bb = ox * d.x + oy * d.y + oz * d.z, cc = ox * ox + oy * oy + oz * oz - r * r, h = bb * bb - cc; if (h < 0) return -1; const t = -bb - Math.sqrt(h); return t >= 0 && t < maxT ? t : -1; }
 function boneRayHit(e, o, d, maxT) { const B = e.bones; if (!B || !B.Hips || !B.Head || !e.skinned || e.hbOff) return undefined;
-  const s = (e.s || 1) * (e.jugg ? 1.3 : 1), hp = bonePos(B.Hips, _hbA); /* the armour suit is bulkier: so is what you can hit */ if (!e.group || !e.group.visible) return null;
+  const s = (e.s || 1) * (e.jugg ? (e.juggS ? JUGG_S * 1.1 : 1.3) : 1), hp = bonePos(B.Hips, _hbA); /* the armour suit is bulkier: so is what you can hit */ if (!e.group || !e.group.visible) return null;
   /* broad phase: a sphere round the hips that holds any pose */
   { const ox = o.x - hp.x, oy = o.y - hp.y, oz = o.z - hp.z; if (ox * ox + oy * oy + oz * oz > 1.35 * 1.35 * s * s && raySphere(o, d, hp, 1.35 * s, maxT) < 0) return null; }
   let best = maxT, head = false, any = false;
