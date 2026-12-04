@@ -1985,8 +1985,19 @@ function buildCrossroads(L) {
   L.box(-100, -1, -84, 100, 0, 84, 'floor').noRender = true;
   // perimeter: tall burnt-out buildings close the city off
   L.box(-97, 0, -81, 97, 14, -80, 'brickW'); L.box(-97, 0, 80, 97, 14, 81, 'brickW'); L.box(-97, 0, -80, -96, 14, 80, 'brickW'); L.box(96, 0, -80, 97, 14, 80, 'brickW');
-  for (let x = -96; x < 96; x += 12) for (const s of [-1, 1]) { const h = 16 + Math.random() * 26; L.box(x, 0, s > 0 ? 81 : -95, x + 11, h, s > 0 ? 95 : -81, pick(['concrete', 'brickW', 'concrete']), { col: false }); }
-  for (let z = -80; z < 80; z += 12) for (const s of [-1, 1]) { const h = 16 + Math.random() * 26; L.box(s > 0 ? 97 : -111, 0, z, s > 0 ? 111 : -97, h, z + 11, pick(['concrete', 'brickW']), { col: false }); }
+  { /* #261 the skyline past the walls: apartment towers with windows, floor bands, parapets and roof clutter facing the town (were plain boxes) */
+    const SR = seeded(hashStr('crossroads-skyline')), VF = { col: false };
+    const tower = (x0, z0, x1, z1, face, h, m) => { L.box(x0, 0, z0, x1, h, z1, m, VF);
+      const FB = (u0, u1, y0, y1, o0, o1, mat) => face === 'n' ? L.box(u0, y0, z0 - o1, u1, y1, z0 - o0, mat, VF) : face === 's' ? L.box(u0, y0, z1 + o0, u1, y1, z1 + o1, mat, VF) : face === 'w' ? L.box(x0 - o1, y0, u0, x0 - o0, y1, u1, mat, VF) : L.box(x1 + o0, y0, u0, x1 + o1, y1, u1, mat, VF);
+      const a0 = face === 'n' || face === 's' ? x0 : z0, a1 = face === 'n' || face === 's' ? x1 : z1, fl = Math.floor((h - 1) / 3.2), cols = Math.max(2, Math.floor((a1 - a0 - 1) / 2.7)), st = (a1 - a0) / cols, dark = SR() < 0.5;
+      for (let f = 0; f < fl; f++) { const yb = 1.2 + f * 3.2; if (f) FB(a0, a1, yb - 0.55, yb - 0.4, 0, 0.12, 'concrete');
+        for (let c = 0; c < cols; c++) { const u = a0 + st * (c + 0.5), r = SR(); FB(u - 0.7, u + 0.7, yb, yb + 1.6, 0, 0.05, r < 0.18 ? 'dark' : (dark ? r < 0.6 : r < 0.35) ? 'windark' : 'winpane');
+          FB(u - 0.8, u + 0.8, yb - 0.12, yb, 0, 0.14, 'concrete'); if (f > 0 && r > 0.86) FB(u - 1.0, u + 1.0, yb - 0.4, yb - 0.3, 0, 1.0, 'concrete'); } } /* a few balconies */
+      L.box(x0, h, z0, x1, h + 0.9, z0 + 0.3, m, VF); L.box(x0, h, z1 - 0.3, x1, h + 0.9, z1, m, VF); L.box(x0, h, z0, x0 + 0.3, h + 0.9, z1, m, VF); L.box(x1 - 0.3, h, z0, x1, h + 0.9, z1, m, VF);
+      if (SR() < 0.6) L.B(lerp(x0 + 3, x1 - 3, SR()), lerp(z0 + 3, z1 - 3, SR()), 2.2, 2.2, 2.4, h, 'metal', VF); /* water tank / plant room */
+      if (SR() < 0.5) L.B(lerp(x0 + 2, x1 - 2, SR()), lerp(z0 + 2, z1 - 2, SR()), 0.12, 0.12, 5, h, 'metal', VF); }; /* aerial */
+    for (let x = -96; x < 96; x += 12) for (const s of [-1, 1]) tower(x, s > 0 ? 81 : -95, x + 11, s > 0 ? 95 : -81, s > 0 ? 'n' : 's', 16 + SR() * 26, ['concrete', 'brickW', 'plasterA'][Math.floor(SR() * 3)]);
+    for (let z = -80; z < 80; z += 12) for (const s of [-1, 1]) tower(s > 0 ? 97 : -111, z, s > 0 ? 111 : -97, z + 11, s > 0 ? 'w' : 'e', 16 + SR() * 26, ['concrete', 'brickW', 'plasterA'][Math.floor(SR() * 3)]); }
   // street grid: avenues at x = -52, 0, 52 and z = -44, 0, 44
   const XR = [[-92, -57], [-47, -7], [7, 47], [57, 92]], ZR = [[-76, -49], [-39, -7], [7, 39], [49, 76]];
   for (const [x0, x1] of XR) for (const [z0, z1] of ZR) { if (Math.abs((x0 + x1) / 2) < 30 && Math.abs((z0 + z1) / 2) < 25) {} cityBlock(L, x0, z0, x1, z1, R); }
