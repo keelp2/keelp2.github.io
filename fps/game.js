@@ -5844,7 +5844,7 @@ function jgTick(dt) { if (!jgOn()) { const el = $('jghud'); if (el && el.style.d
   if ((JG.huntT -= dt) <= 0) { JG.huntT = 1.2; const p = W ? (W.me ? (player.alive ? player.pos : null) : e && e.pos) : null; if (p) for (const o of enemies) if (!o.dead && o.bot && o !== e && !(o.state === 'engage' && o.visible && o.target) && Math.random() < 0.6) { o.investigate = p.clone(); o.repathT = 0; } }
   let el = $('jghud'); if (!el) { el = document.createElement('div'); el.id = 'jghud'; $('hud').appendChild(el); } el.style.display = '';
   setHTML(el, !W ? '<b>CHOOSING A JUGGERNAUT…</b>' : W.me ? `<b>YOU ARE THE JUGGERNAUT</b><span>${W.jk || 0} / ${BD.limit}</span>` : `<b>JUGGERNAUT · ${esc(String(W.name).toUpperCase())}</b><span>${W.jk || 0} / ${BD.limit}</span>`); }
-function jgScore() { const me = BD.stats[0]; let lead = null; for (const p of BD.stats) if (!lead || (p.jk || 0) > (lead.jk || 0)) lead = p; setText('leftl', 'LEADER'); setText('left', lead ? esc(lead.name.slice(0, 10)) + ' ' + (lead.jk || 0) : '–'); setText('scorel', 'JUGG KILLS'); setText('score', (me.jk || 0) + ' / ' + BD.limit); }
+function jgScore() { const me = BD.stats[0]; let lead = null; for (const p of BD.stats) if (!lead || (p.jk || 0) > (lead.jk || 0)) lead = p; setText('leftl', 'LEADER'); setText('left', lead && lead.jk > 0 ? esc(lead.name.slice(0, 10)) + ' ' + lead.jk : '–'); setText('scorel', 'JUGG KILLS'); setText('score', (me.jk || 0) + ' / ' + BD.limit); }
 const _jgPips = decoyPips; decoyPips = function (cb) { _jgPips(cb); if (!jgOn() || !JG.who || JG.who.me) return; const e = jgEnt(JG.who); if (e) cb(e.pos.x, e.pos.z); };
 // ---- PROP HUNT (CoD party mode): two rounds, sides swap. The hiding side turns into map props (crates, barrels, sandbags, tyres,
 //      boxes) and gets 20 s to hide among real ones while the hunters are blacked out; then the hunters have 2:00 to find and shoot every
@@ -6095,7 +6095,7 @@ function snsKill(kst, vst) { if (!snsOn() || !vst) return;
 function snsBotTick(e) { if (!snsOn() || e.dead || !e.bot) return; if (e.W && e.W.id !== 'xbow' && !e.W.melee) snsArm(e); }
 function snsTick() { if (!snsOn()) { const el = $('snshud'); if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
   let el = $('snshud'); if (!el) { el = document.createElement('div'); el.id = 'snshud'; $('hud').appendChild(el); } el.style.display = '';
-  const lead = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); setHTML(el, `<i>CROSSBOW · KNIFE · THROWING KNIVES</i><b>LEADER ${lead.me ? 'YOU' : lead.name} ${lead.kills}</b><i>KNIFE KILLS BANKRUPT</i>`); }
+  const lead = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); setHTML(el, `<i>CROSSBOW · KNIFE · THROWING KNIVES</i><b>${lead.kills > 0 ? `LEADER ${lead.me ? 'YOU' : lead.name} ${lead.kills}` : 'NO LEADER YET'}</b><i>KNIFE KILLS BANKRUPT</i>`); }
 // ---- PRISONER RESCUE (MW2023): rounds of attack/defend. Two hostages sit on the defenders' half; attackers carry them (hold F / walk up)
 //      to the extraction zone at their own spawn. One life per round, but a downed player leaves a REVIVE marker for 12 s: a teammate who
 //      stands on it for 1.5 s brings them back. Attackers win by extracting both hostages or wiping the defenders; defenders win by
@@ -9354,7 +9354,7 @@ function updateHUD(dt) { try { wptTick(); } catch (e) {} { const hc = (MP.active
     else if (bd && BD.mode === 'jugg') jgScore();
     else if (bd && BD.teams) { setText('leftl', 'COALITION · YOU'); setText('left', `<span style="color:#7ac4ff">${BD.teamKills[0]}</span> / ${BD.limit}`); setText('scorel', 'REP. GUARD'); setText('score', `<span style="color:#ff7a7a">${BD.teamKills[1]}</span> / ${BD.limit}`); }
     else { let lead = null; const gk = (bd ? BD.mode === 'gun' : mpGg()) ? p => (p.gg || 0) * 1000 + p.kills : p => p.kills; for (const p of bd ? BD.stats : Object.values(MP.players)) if (!lead || gk(p) > gk(lead)) lead = p;
-    setText('leftl', 'LEADER'); setText('left', lead ? esc(lead.name.slice(0, 10)) + ' ' + lead.kills : '–');
+    setText('leftl', 'LEADER'); setText('left', lead && gk(lead) > 0 ? esc(lead.name.slice(0, 10)) + ' ' + lead.kills : '–'); /* #228 nobody leads at 0 */
     const gg = bd ? BD.mode === 'gun' : mpGg(), myG = bd ? BD.stats[0].gg || 0 : (MP.players[MP.myId] || {}).gg || 0; const oi = bd && BD.mode === 'oitc'; setText('scorel', gg ? 'YOUR GUN' : oi ? 'LIVES' : 'YOUR KILLS'); setText('score', oi ? Math.max(0, BD.stats[0].lives || 0) + ' / 3' : gg ? (myG + 1) + ' / ' + ggLadder().length : (bd ? BD.stats[0].kills : game.kills) + ' / ' + (bd ? BD.limit : MP.limit)); }
     if (!player.alive && ((!MP.active && (BD.mode === 'sd' || BD.mode === 'gf') && game.mode === 'botdm') || (MP.active && MP.obj === 'sd'))) { if (!game.specOn) $('hint').textContent = 'OUT FOR THE ROUND'; else if (game.specE) $('hint').textContent = 'SPECTATING ' + String(game.specE.name || 'TEAMMATE').toUpperCase() + ' · CLICK: NEXT'; }
     else if (!player.alive && ((game.mode === 'botdm' && BD.mode === 'hq') || (MP.active && MP.obj === 'hq')) && hqHeld(hqMe()) && MP.respawnT <= 0) { $('hint').textContent = 'YOUR HQ STANDS · NO RESPAWN UNTIL IT FALLS'; $('hint').style.color = '#ffcf6b'; hud.hintT = 0.3; }

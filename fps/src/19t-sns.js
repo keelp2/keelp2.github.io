@@ -21,4 +21,4 @@ function snsKill(kst, vst) { if (!snsOn() || !vst) return;
 function snsBotTick(e) { if (!snsOn() || e.dead || !e.bot) return; if (e.W && e.W.id !== 'xbow' && !e.W.melee) snsArm(e); }
 function snsTick() { if (!snsOn()) { const el = $('snshud'); if (el && el.style.display !== 'none') el.style.display = 'none'; return; }
   let el = $('snshud'); if (!el) { el = document.createElement('div'); el.id = 'snshud'; $('hud').appendChild(el); } el.style.display = '';
-  const lead = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); setHTML(el, `<i>CROSSBOW · KNIFE · THROWING KNIVES</i><b>LEADER ${lead.me ? 'YOU' : lead.name} ${lead.kills}</b><i>KNIFE KILLS BANKRUPT</i>`); }
+  const lead = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); setHTML(el, `<i>CROSSBOW · KNIFE · THROWING KNIVES</i><b>${lead.kills > 0 ? `LEADER ${lead.me ? 'YOU' : lead.name} ${lead.kills}` : 'NO LEADER YET'}</b><i>KNIFE KILLS BANKRUPT</i>`); }
