@@ -9,7 +9,7 @@ function frameStep(now) {
   fpsAcc += rawDt; fpsN++; if (fpsAcc > 0.5) { setText('fps', Math.round(fpsN / fpsAcc) + ' FPS' + (dynScale < 0.99 ? ' · ' + Math.round(dynScale * 100) + '% res' : '')); fpsAcc = 0; fpsN = 0; }
   // dynamic resolution: keep the game smooth on weak CPUs / integrated graphics
   if (shadowsOn) { renderer.shadowMap.autoUpdate = !shadowLite; if (shadowLite && (++shadowN % 3 === 0)) renderer.shadowMap.needsUpdate = true; }
-  if (game.state === 'play' && rawDt < 0.5 && !dynLock) {
+  if (game.state === 'play' && rawDt < 0.5 && !dynLock && !(+settings.rres)) {
     dynAcc += rawDt; dynN++;
     if (dynAcc > 1.0) {
       const fps = dynN / dynAcc, prev = dynScale;

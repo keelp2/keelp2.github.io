@@ -84,7 +84,8 @@ function setupPost() {
 addEventListener('bp-post', () => setupPost());
 let menuRes = false, dynUp = 0;
 function resize() {
-  renderer.setPixelRatio(QUALITY[settings.quality].pr() * dynScale * (menuRes ? 0.6 : 1)); // the menu's backdrop sits behind dimmed panels: render it lighter
+  const rr = +settings.rres || 0; /* #257 fixed render resolution (percent of the display) instead of the automatic dynamic scale */
+  renderer.setPixelRatio((rr ? Math.min(window.devicePixelRatio || 1, 2) * rr / 100 : QUALITY[settings.quality].pr() * dynScale) * (menuRes ? 0.6 : 1)); // the menu's backdrop sits behind dimmed panels: render it lighter
   renderer.setSize(innerWidth, innerHeight);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); }
   camera.aspect = vmCam.aspect = innerWidth / innerHeight;
