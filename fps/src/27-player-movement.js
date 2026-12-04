@@ -32,7 +32,11 @@ function updatePlayer(dt) {
   const crouchKey = !!(keys.KeyC || (kbLocked && keys.ControlLeft));
   const speed = Math.hypot(P.vel.x, P.vel.z);
   const aimHeld = settings.adsToggle ? wst.adsOn : mouseR;
-  P.sprinting = !P.jugg && !!(keys.ShiftLeft || keys.ShiftRight) && fwd > 0 && !mouseL && !aimHeld && wst.ads < 0.3 && !crouchKey && !P.sliding;
+  const canRun = !P.jugg && fwd > 0 && !mouseL && !aimHeld && wst.ads < 0.3 && !crouchKey && !P.sliding, shDown = !!(keys.ShiftLeft || keys.ShiftRight);
+  { const sm = settings.sprintMode; /* #258 CoD sprint behaviour: hold, toggle (tap once, runs until you stop, aim, fire or crouch) or automatic */
+    if (sm === 'toggle') { if (shDown && !P.shWas) P.runLatch = true; /* a second tap is the tactical-sprint double tap, not a stop */ if (!canRun || fwd < 0.5) P.runLatch = false; P.sprinting = canRun && !!P.runLatch; }
+    else if (sm === 'auto') P.sprinting = canRun && fwd > 0.5 && !(keys.AltLeft);
+    else P.sprinting = canRun && shDown; P.shWas = shDown; }
   { const sh = !!(keys.ShiftLeft || keys.ShiftRight || (gp.on && gp.sprint)); P.tacCD = Math.max(0, (P.tacCD || 0) - dt); /* tactical sprint: double-tap sprint while running — faster, gun up, then a recharge */
     if (sh && !P._shPrev) { if (P.sprinting && game.time - (P._shT || -9) < 0.32 && P.tacCD <= 0 && !(P.tacT > 0)) { P.tacT = hasPerk('dtime') ? 6.0 : 3.0; sfx.play('switch', { vol: 0.4 }); } P._shT = game.time; } P._shPrev = sh;
     if (P.tacT > 0) { P.tacT -= dt; if (!P.sprinting || P.tacT <= 0) { P.tacT = 0; P.tacCD = hasPerk('dtime') ? 3.5 : 6; P.tacOut = 1; } } }
