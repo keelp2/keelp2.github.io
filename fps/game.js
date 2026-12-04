@@ -1091,6 +1091,17 @@ const TEXF = {
       g.restore(); }
     return c; },
   /* 4×4 atlas of street posters, torn bills and graffiti: faded colour, peeling corners, staples, layered over each other */
+  winAtlas: () => { /* #212 what you see through a window by day: a dim room, curtains, blinds, a sky glint on the glass */ const N = 512, C = N / 4, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(4127);
+    const cur = ['#7a2a24', '#c8b48a', '#2c4a6a', '#5a6a3a', '#d8d0c0', '#6a4a7a', '#a06a2a', '#3a3a3a'];
+    for (let i = 0; i < 16; i++) { const x = (i % 4) * C, y = Math.floor(i / 4) * C, k = i % 4; g.save(); g.beginPath(); g.rect(x, y, C, C); g.clip();
+      const rm = g.createLinearGradient(x, y, x, y + C); rm.addColorStop(0, '#1c1a18'); rm.addColorStop(0.6, '#2a2622'); rm.addColorStop(1, '#141210'); g.fillStyle = rm; g.fillRect(x, y, C, C); /* room depth */
+      if (R() < 0.5) { g.fillStyle = 'rgba(70,62,54,.7)'; g.fillRect(x + C * (0.15 + R() * 0.4), y + C * 0.45, C * 0.25, C * 0.55); } /* a cupboard or doorway inside */
+      if (k === 0 || k === 2) { const cc = cur[Math.floor(R() * cur.length)], w = C * (0.18 + R() * 0.22); for (const sd of [0, 1]) { const x0 = sd ? x + C - w : x; g.fillStyle = cc; g.fillRect(x0, y, w, C); g.fillStyle = 'rgba(0,0,0,.28)'; for (let f = 0; f < 5; f++) g.fillRect(x0 + (f + 0.5) * w / 5, y, 2, C); } } /* drawn curtains, folds */
+      else if (k === 1) { const n = 14, op = 0.35 + R() * 0.5; g.fillStyle = `rgba(200,192,176,${op})`; for (let f = 0; f < n * (0.4 + R() * 0.6); f++) g.fillRect(x, y + f * C / n, C, C / n * 0.62); } /* half-drawn blinds */
+      else { g.fillStyle = cur[Math.floor(R() * cur.length)]; g.globalAlpha = 0.85; g.fillRect(x, y, C, C * (0.2 + R() * 0.5)); g.globalAlpha = 1; } /* a roller blind part way down */
+      const gl = g.createLinearGradient(x, y, x + C, y + C); gl.addColorStop(0, 'rgba(170,196,220,.28)'); gl.addColorStop(0.35, 'rgba(170,196,220,.05)'); gl.addColorStop(0.55, 'rgba(220,235,250,.2)'); gl.addColorStop(0.62, 'rgba(170,196,220,.03)'); gl.addColorStop(1, 'rgba(120,140,160,.12)'); g.fillStyle = gl; g.fillRect(x, y, C, C); /* sky reflection on the glass */
+      g.restore(); }
+    return c; },
   posterAtlas: () => { const N = 1024, C = N / 4, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), R = seeded(8765);
     const pal = [['#e8dcc0', '#a02020', '#202020'], ['#d8c8a0', '#1a3a6a', '#c09020'], ['#f0e8d8', '#2a6a2a', '#1a1a1a'], ['#c8b890', '#6a1a1a', '#e0d0b0']];
     for (let i = 0; i < 16; i++) { const x = (i % 4) * C, y = Math.floor(i / 4) * C, P = pal[i % 4]; g.save(); g.beginPath(); g.rect(x, y, C, C); g.clip(); g.fillStyle = '#3a3630'; g.fillRect(x, y, C, C);
@@ -1181,7 +1192,7 @@ const MATDEF = {
   planks: { t: 'planks', s: 2 }, crate: { t: 'wood', local: true }, bark: { t: 'bark', s: 2 }, logwall: { t: 'bark', s: 1.2 }, hutwall: { t: 'brick', c: 0xa88a68, s: 2 },
   tudor: { t: 'tudor', s: 3 }, tudor2: { t: 'tudor', c: 0xf2dcc0, s: 3 }, roof: { t: 'castle', c: 0x8f8476, s: 3 }, hay: { t: 'hay', s: 1.2 }, cloth: { t: 'stripes', s: 1.3 },
   rope: { c: 0x8a7350 }, thatch: { t: 'thatch', s: 2 }, tiles: { t: 'rooftiles', s: 2 }, slate: { t: 'rooftiles', c: 0x6a7a9a, s: 2 }, flag: { t: 'flagstone', s: 4 },
-  pad: { e: 0x6dff9a }, rune: { e: 0x6fd8ff }, skylight: { e: 0xdfe8f0 }, glass: { e: 0xffc870 }, windark: { c: 0x3a4654, r: 0.12, mt: 0.5, env: 1.4, grime: 0 }, lampglow: { e: 0xffd890 }, dark: { c: 0x1a1714 },
+  pad: { e: 0x6dff9a }, rune: { e: 0x6fd8ff }, skylight: { e: 0xdfe8f0 }, glass: { e: 0xffc870 }, winpane: { t: 'winAtlas', local: 1, atlas: 4, r: 0.18, mt: 0.2, env: 1.2, nrm: 0, grime: 0, bump: 0 }, windark: { c: 0x3a4654, r: 0.12, mt: 0.5, env: 1.4, grime: 0 }, lampglow: { e: 0xffd890 }, dark: { c: 0x1a1714 },
   leaf: { t: 'leaves', vc: true }, rock: { t: 'cliff', s: 2 }, mushcap: { t: 'mushcap' }, stem: { c: 0xe8dcc0 }, reed: { c: 0x8a9a5a }, metal: { c: 0x3a3a40, mt: 0.7, r: 0.45 },
   wood: { t: 'planks', s: 1 }, banner: { t: 'stripes' }, staves: { t: 'staves' }, mountain: { c: 0xffffff, fogless: true }, snow: { c: 0xf4f6fa, fogless: true },
   gold: { c: 0xc9a227, mt: 1, r: 0.35 },
@@ -1806,7 +1817,7 @@ function solid(L, x0, z0, x1, z1, h, m, o = {}) { // a building block that frame
   const F = (face, u0, u1, y0, y1, o0, o1, mat) => face === 's' ? L.box(u0, y0, z0 - o1, u1, y1, z0 - o0, mat, VF) : face === 'n' ? L.box(u0, y0, z1 + o0, u1, y1, z1 + o1, mat, VF)
     : face === 'w' ? L.box(x0 - o1, y0, u0, x0 - o0, y1, u1, mat, VF) : L.box(x1 + o0, y0, u0, x1 + o1, y1, u1, mat, VF);
   const stoneM = o.trim || 'sandstone', floors = Math.max(1, Math.floor((h - 0.6) / 3.4));
-  const win = (face, c, yb) => { const hw = 0.55, top = yb + 1.3, r = hs(c, yb), pane = r < 0.25 ? (L.night ? 'glass' : 'windark') : 'dark'; /* #211 lit panes only at night; by day dark glass catching the sky */
+  const win = (face, c, yb) => { const hw = 0.55, top = yb + 1.3, r = hs(c, yb), pane = r < 0.25 ? (L.night ? 'glass' : 'windark') : L.night ? 'dark' : 'winpane'; /* #211 lit panes only at night; by day dark glass catching the sky */
     F(face, c - hw, c + hw, yb, top, 0.0, 0.03, pane); /* the opening */
     F(face, c - hw - 0.1, c - hw, yb - 0.02, top + 0.02, 0, 0.07, stoneM); F(face, c + hw, c + hw + 0.1, yb - 0.02, top + 0.02, 0, 0.07, stoneM); /* surround */
     F(face, c - hw - 0.18, c + hw + 0.18, top, top + 0.16, 0, 0.1, stoneM); F(face, c - hw - 0.16, c + hw + 0.16, yb - 0.12, yb, 0, 0.16, stoneM); /* lintel + sill */
