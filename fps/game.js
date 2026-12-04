@@ -13122,13 +13122,20 @@ function touchBuild() { if (TOUCH.el) return; const el = TOUCH.el = document.cre
   el.addEventListener('touchend', end, { passive: false }); el.addEventListener('touchcancel', end, { passive: false }); }
 function touchLook(dx, dy) { if (game.state !== 'play' || !player.alive) return; const zoom = lerp(1, adsZoomOf(WEAPONS[wst.cur]), wst.ads), s = 0.0048 * settings.sens / zoom * (1 - 0.65 * stunK());
   if (PRED.on) { predSteer(dx * 0.004, dy * 0.004 * (settings.invertY ? -1 : 1)); return; }
-  player.yaw -= dx * s; player.pitch = clamp(player.pitch - dy * s * (settings.invertY ? -1 : 1), -1.5, 1.5); mdx += dx * 0.5; mdy += dy * 0.5; }
+  const near = touchAA() ? aaTarget(0.9975) : null; const k = near ? 0.6 : 1; /* #231 slowdown over a target, like the controller */
+  player.yaw -= dx * s * k; player.pitch = clamp(player.pitch - dy * s * k * (settings.invertY ? -1 : 1), -1.5, 1.5); mdx += dx * 0.5; mdy += dy * 0.5; }
+const touchAA = () => settings.aimAssist !== false && settings.aimAssist !== 'off' && player.alive;
 function touchOn() { if (TOUCH.on) return; TOUCH.on = true; document.body.classList.add('touch'); touchBuild(); }
 addEventListener('touchstart', touchOn, { passive: true, capture: true });
-function touchTick() { if (!TOUCH.on) return; const show = game.state === 'play' && player.alive && !game.potg && !SURV.open && !SURV.tgt && !(game.intro && game.intro.t < 3.95);
+function touchTick(dt) { if (!TOUCH.on) return; const show = game.state === 'play' && player.alive && !game.potg && !SURV.open && !SURV.tgt && !(game.intro && game.intro.t < 3.95);
   if (show !== TOUCH.shown) { TOUCH.shown = show; TOUCH.el.classList.toggle('on', show); if (!show) { TOUCH.fire = 0; TOUCH.mx = TOUCH.my = 0; TOUCH.stick = TOUCH.look = null; } }
   if (game.state !== 'play') { if (TOUCH.ads) TOUCH.ads = false; return; }
   mouseL = TOUCH.fire > 0 || mL; mouseR = TOUCH.ads || mR;
+  /* #231 touch aim assist: a light pull when you toggle AIM on, and rotational tracking while you move or fire with a target near the crosshair */
+  if (touchAA() && settings.aimAssist !== 'precision') { if (TOUCH.ads && !TOUCH.wasAds) { const t = aaTarget(0.9965); if (t) { TOUCH.snapT = 0.12; TOUCH.sy = player.yaw + angDiff(player.yaw, yawTo(t)) * 0.6; TOUCH.sp = player.pitch + (pitchTo(t) - player.pitch) * 0.6; } }
+    if (TOUCH.snapT > 0) { TOUCH.snapT -= dt; const k = 1 - Math.exp(-28 * dt); player.yaw += angDiff(player.yaw, TOUCH.sy) * k; player.pitch += (TOUCH.sp - player.pitch) * k; }
+    else if (TOUCH.mx || TOUCH.my || TOUCH.fire > 0) { const near = aaTarget(0.997); if (near) { player.yaw += clamp(angDiff(player.yaw, yawTo(near)), -0.035, 0.035) * (TOUCH.ads ? 1.6 : 0.9) * dt * 5; player.pitch += clamp(pitchTo(near) - player.pitch, -0.02, 0.02) * dt * 3; } } }
+  TOUCH.wasAds = TOUCH.ads;
   const run = TOUCH.my < -0.9 && !TOUCH.ads && !(TOUCH.fire > 0); if (run !== TOUCH.run) { TOUCH.run = run; keys.ShiftLeft = run; } /* push the stick to the rim to sprint */
   const sb = TOUCH.el.querySelector('.streak'); if (sb) sb.style.display = supOn() && (SURV.support.length || SURV.tgt) ? '' : 'none'; }
 { const _pg = pollGamepad; pollGamepad = function (dt) { const r = _pg.apply(this, arguments); try { touchTick(dt); } catch (e) {} return r; }; }
