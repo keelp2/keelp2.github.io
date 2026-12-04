@@ -9212,8 +9212,8 @@ function placeArmories() {
   if (!SURV.markers.length) for (let i = 0; i < 3; i++) { const d = document.createElement('div'); d.className = 'armk'; $('hud').appendChild(d); SURV.markers.push(d); }
 }
 function nearStation() { if (!survOn() || !player.alive) return null; for (const st of SURV.stations) if (Math.hypot(st.x - player.pos.x, st.z - player.pos.z) < 2.3 && Math.abs(st.y - player.pos.y) < 1.6) return st; return null; }
-function openBuy(st) { SURV.open = st; SURV.sel = 0; sfx.play('switch'); renderBuy(); }
-function closeBuy() { SURV.open = null; const b = $('buymenu'); if (b) b.classList.remove('on'); }
+function openBuy(st) { SURV.open = st; SURV.sel = 0; sfx.play('switch'); renderBuy(); $('hud').classList.add('buying'); } /* #218 the menu shows the cash itself: hide the HUD cash/ammo it sits over */
+function closeBuy() { SURV.open = null; const b = $('buymenu'); if (b) b.classList.remove('on'); $('hud').classList.remove('buying'); }
 function renderBuy() {
   let b = $('buymenu'); if (!b) { b = document.createElement('div'); b.id = 'buymenu'; $('hud').appendChild(b); }
   const st = SURV.open; if (!st) return b.classList.remove('on'); const A = ARMORY[st.kind], items = A.items();
