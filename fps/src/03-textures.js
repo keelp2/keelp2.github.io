@@ -48,8 +48,11 @@ function makeTextures() {
       for (let k = 0; k < 12; k++) { g.strokeStyle = `rgba(60,30,10,${Math.random() * 0.25})`; g.beginPath(); const y = i * h + Math.random() * h; g.moveTo(0, y); g.bezierCurveTo(s / 3, y + rand(-4, 4), 2 * s / 3, y + rand(-4, 4), s, y); g.stroke(); }
       g.fillStyle = 'rgba(40,20,5,.6)'; g.fillRect(0, i * h, s, 2);
     }
-    g.strokeStyle = 'rgba(55,28,8,.85)'; g.lineWidth = 16; g.strokeRect(8, 8, s - 16, s - 16);
-    g.lineWidth = 12; g.beginPath(); g.moveTo(14, 14); g.lineTo(s - 14, s - 14); g.stroke();
+    /* #285 frame + brace as raised boards (lighter wood with dark seams and nail heads), not flat dark bands */
+    const board = (draw, w) => { g.lineCap = 'butt'; g.strokeStyle = 'rgba(30,14,4,.75)'; g.lineWidth = w + 3; draw(); g.strokeStyle = 'rgb(176,136,92)'; g.lineWidth = w; draw(); g.strokeStyle = 'rgba(255,230,190,.18)'; g.lineWidth = 2; draw(); };
+    board(() => { g.beginPath(); g.moveTo(20, 20); g.lineTo(s - 20, s - 20); g.stroke(); }, 13);
+    board(() => g.strokeRect(9, 9, s - 18, s - 18), 14);
+    g.fillStyle = 'rgba(40,30,25,.8)'; for (const [x, y] of [[9, 9], [s - 9, 9], [9, s - 9], [s - 9, s - 9], [s / 2, 9], [s / 2, s - 9], [9, s / 2], [s - 9, s / 2]]) { g.beginPath(); g.arc(x - 3, y, 1.6, 0, 7); g.arc(x + 3, y, 1.6, 0, 7); g.fill(); }
   });
   TEX.planks = tex(256, (g, s) => {
     const n = 6, h = s / n;
