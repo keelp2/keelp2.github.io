@@ -12241,7 +12241,7 @@ class Remote {
     this.tag = makeNameTag(this.name, color, cleanClan(info.clan)); this.group.add(this.tag);
     this.group.visible = false; world.group.add(this.group);
   }
-  push(d) { this.ds = !!d.ds; this.jugg = !!d.jg; this.acBits = num(d.ac, 0) | 0;
+  push(d) { this.ds = !!d.ds; this.jugg = !!d.jg; this.bsWant = !!d.bs; this.acBits = num(d.ac, 0) | 0;
     const p = arrV3(d.p); if (!p) return;
     const q = num(d.q, 0); if (q && q <= (this.lastQ || 0)) return; this.lastQ = q; // unordered channel + mesh/relay duplicates
     const now = performance.now();
@@ -12278,6 +12278,7 @@ class Remote {
     const sp = Math.hypot(this.pos.x - px, this.pos.z - pz) / Math.max(dt, 1e-3);
     this.spS = lerp(this.spS || 0, Math.min(sp, 10), Math.min(1, dt * 8)); if (alive) footTick(this, dt, this.spS, b.h < 1.45, Math.abs(this.pos.y - (this.lastY === undefined ? this.pos.y : this.lastY)) < 0.08 || this.spS > 0, true, this.spS < 4 && !(this.lastAd > 0.5)); /* remotes don't send Alt: slow and not aiming reads as a quiet walk */ this.lastY = this.pos.y;
     if (b.w && b.w !== this.weaponId && widx(b.w) >= 0) setCharWeapon(this, b.w);
+    if (!!this.bsWant !== !!this.bsOn) { this.bsOn = !!this.bsWant; try { charBackShield(this, this.bsOn); } catch (e) {} } /* #290 their stowed riot shield shows on their back */
     this.sliding = !!this.lastSl && alive; animChar(this, dt, Math.min(sp, 9), b.pitch || 0);
     if (this.skinned) { this.crouchK = clamp((1.82 * this.s - this.h) / (0.65 * this.s), 0, 1); this.inner.scale.y = this.s; } else this.inner.scale.y = this.s * clamp(this.h / (1.82 * this.s), 0.55, 1); flapWings(this, game.time);
     this.group.position.copy(this.pos); this.group.rotation.y = this.yaw + Math.PI; // remote yaw is camera yaw (faces -z)
@@ -12290,6 +12291,8 @@ class Remote {
   damage(d, head, impulse, attacker) {
     if (this.dead) return false;
     if (attacker && attacker.netId) { netSend({ t: 'hit', to: this.id, dmg: Math.round(d), head: !!head, w: attacker.W ? attacker.W.id : 'rifle', by: attacker.netId }); return false; }
+    if (this.bsOn && this.backShield && this.backShield.visible && !game.nadeDmg && !game.ksKind) { const dx = camera.position.x - this.pos.x, dz = camera.position.z - this.pos.z, L = Math.hypot(dx, dz) || 1; /* #290 shot from behind: the slung shield takes it (their client blocks it too) */
+      if ((-Math.sin(this.yaw) * dx - Math.cos(this.yaw) * dz) / L < -0.6) { try { sparks.burst(this.pos.x + dx / L * 0.35, this.pos.y + 1.2, this.pos.z + dz / L * 0.35, 7, 3.5, 1, 0.85, 0.5, 0.25, 0.5); sfx.play('clang', Object.assign({ vol: 0.5 }, spatial(this.pos))); } catch (e) {} return false; } }
     netSend({ t: 'hit', to: this.id, dmg: Math.round(d), head: !!head, w: game.ksKind ? game.ksKind : game.nadeDmg ? 'nade' : WEAPONS[wst.cur].id }); this.flashT = 0.12; charHit(this, camera.position, head, d); this.lastHitFrom = camera.position.clone();
     if (!this.vT || game.time - this.vT > 0.45) { this.vT = game.time; const sp = spatial(this.pos); sfx.voice('pain', { pos: sp.pos, vol: sp.vol * 1.6, pitch: 95 + (hashStr(String(this.id)) % 60) }); } return false;
   }
@@ -12387,7 +12390,7 @@ function updateMP(dt) {
   MP.sendT -= dt;
   if (MP.sendT <= 0) {
     MP.sendT = 1 / 30;
-    netSend({ t: 'st', ds: player.silentP ? 1 : 0, p: v3a(player.pos), yaw: Math.round(player.yaw * 1000) / 1000, pt: Math.round(player.pitch * 100) / 100, h: Math.round(player.h * 100) / 100, alive: player.alive, w: WEAPONS[wst.cur].id, dn: player.downed ? 1 : 0, ad: Math.round(wst.ads * 10) / 10, sl: player.sliding ? 1 : 0, jg: player.jugg ? 1 : 0, ac: myActBits(), at: attCode(settings.att[WEAPONS[wst.cur].id]) });
+    netSend({ t: 'st', ds: player.silentP ? 1 : 0, p: v3a(player.pos), yaw: Math.round(player.yaw * 1000) / 1000, pt: Math.round(player.pitch * 100) / 100, h: Math.round(player.h * 100) / 100, alive: player.alive, w: WEAPONS[wst.cur].id, dn: player.downed ? 1 : 0, ad: Math.round(wst.ads * 10) / 10, sl: player.sliding ? 1 : 0, jg: player.jugg ? 1 : 0, ac: myActBits(), at: attCode(settings.att[WEAPONS[wst.cur].id]), bs: !WEAPONS[wst.cur].shield && carry.some(i => WEAPONS[i] && WEAPONS[i].shield) ? 1 : 0 });
   }
   if (!player.alive) { MP.respawnT -= dt; game.deadT = (game.deadT || 0) + dt; if (MP.respawnT <= 0 && MP.mode !== 'surv' && MP.obj !== 'sd' && !(MP.obj === 'hq' && hqHeld(mpTeamOf(PLAYER_T)))) mpRespawn(); } /* S&D: one life per round */
   MP.matchT -= dt;
