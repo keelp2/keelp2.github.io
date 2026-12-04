@@ -1,5 +1,5 @@
 // ============================================================ FLOW
-function showScreen(id) { for (const s of ['menu', 'pause', 'over', 'armory', 'mp', 'mpover']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === null || id === 'pause'); if (id) setTimeout(syncSpins, 0); }
+function showScreen(id) { for (const s of ['menu', 'pause', 'over', 'armory', 'mp', 'mpover']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === null || id === 'pause'); $('hud').classList.toggle('paused', id === 'pause'); /* #189 banners and toasts don't show through the pause panel */ if (id) setTimeout(syncSpins, 0); }
 function survivalStart() { // MW3-style: pistol + knife, one frag, $500 — everything else is bought on the map
   SURV.cash = 500; SURV.eq = { lethal: 'frag', tactical: 'flash' }; closeBuy();
   const pi = widx('pistol'), kn = widx('knife') >= 0 ? widx('knife') : carry[2]; carry = [pi, pi, kn]; inv[pi] = { mag: WEAPONS[pi].mag, res: WEAPONS[pi].res }; rebuildViewmodels(); renderSlots();

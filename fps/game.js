@@ -11580,7 +11580,7 @@ function wrecPanel(right, sel) { if (sel.melee && sel.id !== 'knife') return; co
   right.appendChild(el); }
 { const st = document.createElement('style'); st.textContent = '.wrec{margin:6px 0 8px;padding:8px 10px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);border-radius:6px}.wrec .wrt{display:block;letter-spacing:.12em;opacity:.7;margin-bottom:6px}.wrg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.wrg div{text-align:center}.wrg b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.wrg small{font-size:9px;letter-spacing:.1em;opacity:.65}@media (max-width:700px){.wrg{grid-template-columns:repeat(3,1fr)}}'; document.head.appendChild(st); }
 // ============================================================ FLOW
-function showScreen(id) { for (const s of ['menu', 'pause', 'over', 'armory', 'mp', 'mpover']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === null || id === 'pause'); if (id) setTimeout(syncSpins, 0); }
+function showScreen(id) { for (const s of ['menu', 'pause', 'over', 'armory', 'mp', 'mpover']) $(s).classList.toggle('on', s === id); $('hud').classList.toggle('on', id === null || id === 'pause'); $('hud').classList.toggle('paused', id === 'pause'); /* #189 banners and toasts don't show through the pause panel */ if (id) setTimeout(syncSpins, 0); }
 function survivalStart() { // MW3-style: pistol + knife, one frag, $500 — everything else is bought on the map
   SURV.cash = 500; SURV.eq = { lethal: 'frag', tactical: 'flash' }; closeBuy();
   const pi = widx('pistol'), kn = widx('knife') >= 0 ? widx('knife') : carry[2]; carry = [pi, pi, kn]; inv[pi] = { mag: WEAPONS[pi].mag, res: WEAPONS[pi].res }; rebuildViewmodels(); renderSlots();
