@@ -85,6 +85,6 @@ function classKit(o, tid, f) { const B = o.bones; if (!B || !B.Head || !B.Spine2
    render as near-black silhouettes against bright streets. Give every soldier material a fill (emissive lift from its own colour/texture)
    so enemies keep the tone and contrast they have on High; gameplay must not depend on the graphics tier. */
 function charFill(o) { if (HQ || !o || !o.group) return; o.group.traverse(m => { if (!m.isMesh) return; for (const M of Array.isArray(m.material) ? m.material : [m.material]) {
-    if (!M || M.userData.fill || !M.emissive || !M.color || M.transparent) continue; M.userData.fill = true; const k = M.isMeshLambertMaterial ? 0.2 : 0.3;
-    if (M.map) { M.emissiveMap = M.map; M.emissive.setRGB(k, k, k); } else M.emissive.copy(M.color).multiplyScalar(k); M.needsUpdate = true; } }); }
+    if (!M || M.userData.fill || !M.emissive || !M.color || M.transparent || M.alphaTest > 0 || M.alphaMap) continue; /* cut-out ghillie/foliage cards glow white */ M.userData.fill = true; const k = M.isMeshLambertMaterial ? 0.2 : 0.3;
+    if (M.map) M.emissiveMap = M.map; M.emissive.copy(M.color).multiplyScalar(M.map ? k * 0.8 : k); /* the tint applies to the texture too (pale ghillie maps glowed white) */ M.needsUpdate = true; } }); }
 { const _mc = makeCharacter; makeCharacter = function () { const o = _mc.apply(this, arguments); try { charFill(o); } catch (e) {} return o; }; }
