@@ -4,7 +4,7 @@ let last = performance.now(), menuT = 0;
 const FRAME_ERR = new Set();
 function frame(now) { requestAnimationFrame(frame); try { frameStep(now); } catch (e) { const k = String(e && e.message); if (FRAME_ERR.size < 20 && !FRAME_ERR.has(k)) { FRAME_ERR.add(k); console.error('frame error', e); } last = now; try { renderer.setRenderTarget(null); renderer.render(scene, camera); } catch (e2) {} } }
 function frameStep(now) {
-  const rawDt = (now - last) / 1000; let dt = Math.min(rawDt, 0.05); last = now;
+  const rawDt = Math.max(0, (now - last) / 1000); let dt = Math.min(rawDt, 0.05); last = now; /* #299 never a negative step if the clock jumps back */
   if (game.outro) { updateOutro(dt); if (game.outro && game.outro.t < 1.8) dt *= 0.3; } // end-of-match slow motion
   fpsAcc += rawDt; fpsN++; if (fpsAcc > 0.5) { setText('fps', Math.round(fpsN / fpsAcc) + ' FPS' + (dynScale < 0.99 ? ' · ' + Math.round(dynScale * 100) + '% res' : '')); fpsAcc = 0; fpsN = 0; }
   // dynamic resolution: keep the game smooth on weak CPUs / integrated graphics

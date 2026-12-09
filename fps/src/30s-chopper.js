@@ -7,7 +7,7 @@ KS_ICON.chopper = '<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="2" y
 KS_FEED.chopper = 'CHOPPER GUNNER';
 const _chSup = supportStart; supportStart = function () { if (SURV.support[0] === 'chopper' && supOn() && player.alive && game.state === 'play') { if (SURV.open) closeBuy(); SURV.support.shift(); return gunshipStart(true); } return _chSup(); };
 function chopRound(p, d) { if (GS.over) return; GS.cd = 0.075; GS.heat = Math.min(1, GS.heat + 0.035); if (GS.heat >= 1) { GS.over = true; sfx.play('magout'); showHint('MINIGUN OVERHEATED', '#ff6b5a'); }
-  const q = p.clone().add(new V3(rand(-0.6, 0.6), 0, rand(-0.6, 0.6))); /* rotary-barrel dispersion */
+  const q = p.clone().add(new V3(rand(-0.3, 0.3), 0, rand(-0.3, 0.3))); /* rotary-barrel dispersion (#304 tightened: half a metre of spread threw most rounds off a target) */
   try { spawnTracer(GS.pos.clone().addScaledVector(d, 3), q, 0xffe0a0, 640, 0.05); } catch (e) {} sfx.gun('lmg', { vol: 0.55 }); camPunch.v += 0.18;
-  setTimeout(() => { if (game.state !== 'play') return; game.ksKind = 'CHOPPER GUNNER'; game.ownSupport = true; try { explosion(q, 1.7, 48, MP.active ? MP.myId : 'player'); } catch (e) {} finally { game.ksKind = null; game.ownSupport = false; } }, 60); }
+  setTimeout(() => { if (game.state !== 'play') return; game.ksKind = 'CHOPPER GUNNER'; game.ownSupport = true; try { explosion(q, 2.8, 80, MP.active ? MP.myId : 'player'); } catch (e) {} finally { game.ksKind = null; game.ownSupport = false; } }, 60); }
 function chopHeat(dt) { const firing = mouseL || (gp.on && (gp.fire || gp.aBtn)); if (!firing || GS.over) GS.heat = Math.max(0, GS.heat - dt * (GS.over ? 0.45 : 0.6)); if (GS.over && GS.heat <= 0) { GS.over = false; sfx.play('magin'); } }

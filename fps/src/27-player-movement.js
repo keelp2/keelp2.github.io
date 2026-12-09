@@ -58,10 +58,10 @@ function updatePlayer(dt) {
   if (P.sliding) { P.slideT -= dt; if (!crouchKey || P.slideT <= 0 || speed < 3.5) { P.sliding = false; P.slideCD = 0.5; } }
   P.slideCD -= dt;
   // crouch height
-  { /* prone: X toggles (CoD's prone button; on a pad, hold B); jump also gets you up, if there's room */ const gB = !!(gp.on && gp.held && gp.held[1]); P.gpBT = gB ? (P.gpBT || 0) + dt : 0; const gpPr = gB && P.gpBT > 0.5 && !P.gpBDone; if (gpPr) P.gpBDone = true; if (!gB) P.gpBDone = false;
+  { /* prone: X toggles (CoD's prone button; on a pad, hold B); jump also gets you up, if there's room */ const gB = !!(gp.on && gp.held && gp.held[1]); P.gpBT = gB ? (P.gpBT || 0) + dt : 0; const gpPr = gB && P.gpBT > 0.5 && !P.gpBDone; if (gpPr) { P.gpBDone = true; gp.crouch = false; } /* #303 prone from a B hold clears the crouch toggle, so the next B tap comes up to a crouch */ if (!gB) P.gpBDone = false;
     /* #194 CoD keyboard: holding crouch drops you prone; tapping crouch while prone brings you up to a crouch */
-    P.cHoldT = crouchKey && P.onGround && !P.sliding && !P.proneOn && !P.onLadder ? (P.cHoldT || 0) + dt : 0; const chPr = P.cHoldT > 0.42 && !P.cHoldDone; if (chPr) P.cHoldDone = true; if (!crouchKey) P.cHoldDone = false;
-    if (P.proneOn && crouchKey && !P.cPrev2 && !P.cHoldDone && !anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.1)) { P.proneOn = false; P.cHoldDone = true; } P.cPrev2 = crouchKey;
+    P.cHoldT = crouchKey && P.onGround && !P.sliding && !P.proneOn && !P.onLadder ? (P.cHoldT || 0) + dt : 0; const chPr = P.cHoldT > 0.42 && !P.cHoldDone && !gB && !(gp.on && gp.crouch) && !TOUCH.on; /* #303 keyboard hold-to-prone only: a pad/touch crouch is a toggle that leaves KeyC down, and a pad B hold has its own prone timer (both firing went prone, then straight back up) */ if (chPr) P.cHoldDone = true; if (!crouchKey) P.cHoldDone = false;
+    if (P.proneOn && crouchKey && !P.cPrev2 && !P.cHoldDone && !anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.1)) { P.proneOn = false; P.cHoldDone = true; if (gB) P.gpBDone = true; } P.cPrev2 = crouchKey;
     const px = !!keys.KeyX || gpPr || chPr;
     /* dolphin dive: prone while sprinting (or sliding) launches you forward and you land on your belly */
     if (px && !P.pxPrev && !P.proneOn && !P.diving && P.onGround && !P.onLadder && (P.sprinting || P.sliding) && speed > 5.5) { const f = Math.min(Math.max(speed * 1.15, 8), 10.5) / speed; P.vel.x *= f; P.vel.z *= f; P.vel.y = 3.4; P.onGround = false; P.diving = true; P.diveT = 0; P.sliding = false; P.sprinting = false; sfx.play('jump'); camPunch.v += 2; vm.kick = 0.35; }

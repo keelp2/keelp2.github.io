@@ -8814,10 +8814,10 @@ function updatePlayer(dt) {
   if (P.sliding) { P.slideT -= dt; if (!crouchKey || P.slideT <= 0 || speed < 3.5) { P.sliding = false; P.slideCD = 0.5; } }
   P.slideCD -= dt;
   // crouch height
-  { /* prone: X toggles (CoD's prone button; on a pad, hold B); jump also gets you up, if there's room */ const gB = !!(gp.on && gp.held && gp.held[1]); P.gpBT = gB ? (P.gpBT || 0) + dt : 0; const gpPr = gB && P.gpBT > 0.5 && !P.gpBDone; if (gpPr) P.gpBDone = true; if (!gB) P.gpBDone = false;
+  { /* prone: X toggles (CoD's prone button; on a pad, hold B); jump also gets you up, if there's room */ const gB = !!(gp.on && gp.held && gp.held[1]); P.gpBT = gB ? (P.gpBT || 0) + dt : 0; const gpPr = gB && P.gpBT > 0.5 && !P.gpBDone; if (gpPr) { P.gpBDone = true; gp.crouch = false; } /* #303 prone from a B hold clears the crouch toggle, so the next B tap comes up to a crouch */ if (!gB) P.gpBDone = false;
     /* #194 CoD keyboard: holding crouch drops you prone; tapping crouch while prone brings you up to a crouch */
-    P.cHoldT = crouchKey && P.onGround && !P.sliding && !P.proneOn && !P.onLadder ? (P.cHoldT || 0) + dt : 0; const chPr = P.cHoldT > 0.42 && !P.cHoldDone; if (chPr) P.cHoldDone = true; if (!crouchKey) P.cHoldDone = false;
-    if (P.proneOn && crouchKey && !P.cPrev2 && !P.cHoldDone && !anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.1)) { P.proneOn = false; P.cHoldDone = true; } P.cPrev2 = crouchKey;
+    P.cHoldT = crouchKey && P.onGround && !P.sliding && !P.proneOn && !P.onLadder ? (P.cHoldT || 0) + dt : 0; const chPr = P.cHoldT > 0.42 && !P.cHoldDone && !gB && !(gp.on && gp.crouch) && !TOUCH.on; /* #303 keyboard hold-to-prone only: a pad/touch crouch is a toggle that leaves KeyC down, and a pad B hold has its own prone timer (both firing went prone, then straight back up) */ if (chPr) P.cHoldDone = true; if (!crouchKey) P.cHoldDone = false;
+    if (P.proneOn && crouchKey && !P.cPrev2 && !P.cHoldDone && !anyOverlap(P.pos.x, P.pos.y, P.pos.z, P.r, 1.1)) { P.proneOn = false; P.cHoldDone = true; if (gB) P.gpBDone = true; } P.cPrev2 = crouchKey;
     const px = !!keys.KeyX || gpPr || chPr;
     /* dolphin dive: prone while sprinting (or sliding) launches you forward and you land on your belly */
     if (px && !P.pxPrev && !P.proneOn && !P.diving && P.onGround && !P.onLadder && (P.sprinting || P.sliding) && speed > 5.5) { const f = Math.min(Math.max(speed * 1.15, 8), 10.5) / speed; P.vel.x *= f; P.vel.z *= f; P.vel.y = 3.4; P.onGround = false; P.diving = true; P.diveT = 0; P.sliding = false; P.sprinting = false; sfx.play('jump'); camPunch.v += 2; vm.kick = 0.35; }
@@ -9186,7 +9186,7 @@ function drawRadar() {
   if (game.auavT > 0) { g.save(); g.translate(S / 2, S / 2); g.strokeStyle = `rgba(255,90,74,${0.35 + 0.25 * Math.sin(game.time * 4)})`; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, S / 2 - 2, 0, 7); g.stroke(); g.restore(); }
   if (game.uavT > 0) { const a = game.time * 3.2; g.save(); g.translate(S / 2, S / 2); const gr = g.createConicGradient ? g.createConicGradient(a, 0, 0) : null; if (gr) { gr.addColorStop(0, 'rgba(122,196,255,0.45)'); gr.addColorStop(0.12, 'rgba(122,196,255,0)'); gr.addColorStop(1, 'rgba(122,196,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, S / 2, 0, 7); g.fill(); } g.strokeStyle = 'rgba(122,196,255,0.6)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, S / 2 - 2, 0, 7); g.stroke(); g.restore(); }
   for (const p of (typeof PINGS !== 'undefined' ? PINGS : [])) { g.save(); g.translate(S / 2, S / 2); g.rotate(RY); g.translate((p.x - player.pos.x) * R, (p.z - player.pos.z) * R); g.rotate(-RY); g.fillStyle = p.e ? '#ff5a4a' : '#ffcf6b'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 0); g.lineTo(0, 6); g.lineTo(-5, 0); g.closePath(); g.fill(); g.stroke(); g.restore(); } /* pings */
-  if (player.pulseT > 0) { g.save(); g.translate(S / 2, S / 2); for (let k = 0; k < 2; k++) { const ph = ((7 - player.pulseT) / 1.4 + k * 0.5) % 1; g.strokeStyle = `rgba(255,207,107,${(0.75 * (1 - ph)).toFixed(2)})`; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, ph * S / 2, 0, 7); g.stroke(); } g.restore(); } /* UAV scan: sonar rings sweep out from you */
+  if (player.pulseT > 0) { g.save(); g.translate(S / 2, S / 2); for (let k = 0; k < 2; k++) { const ph = Math.max(0, ((7 - player.pulseT) / 1.4 + k * 0.5) % 1); g.strokeStyle = `rgba(255,207,107,${(0.75 * (1 - ph)).toFixed(2)})`; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, ph * S / 2, 0, 7); g.stroke(); } g.restore(); } /* UAV scan: sonar rings sweep out from you */
   g.save(); g.translate(S / 2, S / 2); g.rotate(RY - player.yaw); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 5); g.lineTo(0, 2); g.lineTo(-5, 5); g.closePath(); g.fill(); g.restore();
   g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(S / 2, S / 2, 12 * R, 0, 7); g.stroke();
 }
@@ -10170,10 +10170,11 @@ function gunshipEnd() { if (!GS.on) return; GS.on = false; gsSamClear(); PRED.on
 function gunshipFire() { const d = new V3(Math.sin(GS.yaw) * Math.cos(GS.pitch), Math.sin(GS.pitch), Math.cos(GS.yaw) * Math.cos(GS.pitch)), h = raycast(GS.pos, d, 400, false); let t = h.t;
   for (const list of [enemies, remoteList]) for (const e of list) { if (e.dead || isAlly(PLAYER_T, e)) continue; const w = new V3(e.pos.x - GS.pos.x, e.pos.y + 1 - GS.pos.y, e.pos.z - GS.pos.z), pr = w.dot(d); if (pr > 0 && pr < t && w.addScaledVector(d, -pr).length() < 0.7) t = pr; }
   const p = GS.pos.clone().addScaledVector(d, Math.min(t, 399)); if (GS.chop) return chopRound(p, d); GS.cd = 0.75; try { spawnTracer(GS.pos.clone().addScaledVector(d, 4), p, 0xffffff, 520, 0.09); } catch (e) {} sfx.gun('sniper', { vol: 0.7 });
-  setTimeout(() => { if (game.state !== 'play') return; game.ksKind = 'GUNSHIP'; game.ownSupport = true; try { explosion(p, 4.2, 165, MP.active ? MP.myId : 'player'); } finally { game.ksKind = null; game.ownSupport = false; } }, 110); camPunch.v += 1.2; }
+  setTimeout(() => { if (game.state !== 'play') return; game.ksKind = 'GUNSHIP'; game.ownSupport = true; try { explosion(p, 5.5, 230, MP.active ? MP.myId : 'player'); } finally { game.ksKind = null; game.ownSupport = false; } }, 110); camPunch.v += 1.2; }
 function gunshipTick(dt) { if (!player.alive || game.state !== 'play') return gunshipEnd(); GS.t += dt; GS.cd -= dt; GS.ang += dt * (GS.chop ? 0.2 : 0.11); if (GS.chop) chopHeat(dt);
   GS.pos.set(GS.cx + Math.cos(GS.ang) * GS.R, TH(GS.cx, GS.cz) + GS.H, GS.cz + Math.sin(GS.ang) * GS.R);
   if (!GS.aimSet) { GS.aimSet = true; GS.yaw = Math.atan2(GS.cx - GS.pos.x, GS.cz - GS.pos.z); GS.pitch = -Math.atan2(GS.H, GS.R); }
+  if (gp.on) gsAssist(dt); /* #304 controller aim assist, like CoD's killstreak cameras */
   if ((mouseL || (gp.on && (gp.fire || gp.aBtn))) && GS.cd <= 0) gunshipFire();
   if (GS.t > GS.life) { showHint(GS.chop ? 'CHOPPER GUNNER LEAVING' : 'GUNSHIP LEAVING THE AREA', '#ffcf6b'); return gunshipEnd(); }
   gsTakeFire(dt); if (!GS.on) return;
@@ -10189,6 +10190,12 @@ function gunshipTick(dt) { if (!player.alive || game.state !== 'play') return gu
   const bx = ov.querySelector('.pbox'); if (bx._h !== html) { bx._h = html; bx.innerHTML = html; } }
 const _gsTick = predTick; predTick = function (dt) { if (GS.on) return gunshipTick(dt); return _gsTick(dt); };
 const _gsSteer = predSteer; predSteer = function (dx, dy) { if (!GS.on) return _gsSteer(dx, dy); const k = 0.55; GS.yaw -= dx * k; GS.pitch = clamp(GS.pitch - dy * k, -1.5, -0.3); };
+/* #304 pad aim assist: the reticle is gently pulled onto the nearest enemy close to it (a 7° cone), harder while firing,
+   so a stick can track running soldiers from a circling aircraft */
+function gsAssist(dt) { const d = new V3(Math.sin(GS.yaw) * Math.cos(GS.pitch), Math.sin(GS.pitch), Math.cos(GS.yaw) * Math.cos(GS.pitch)); let best = null, ba = 0.12;
+  for (const list of [enemies, remoteList]) for (const e of list) { if (e.dead || isAlly(PLAYER_T, e)) continue; const w = new V3(e.pos.x - GS.pos.x, e.pos.y + 0.9 - GS.pos.y, e.pos.z - GS.pos.z), L = w.length(); if (L < 1) continue; const a = Math.acos(clamp(w.dot(d) / L, -1, 1)); if (a < ba) { ba = a; best = w.divideScalar(L); } }
+  if (!best) return; const ty = Math.atan2(best.x, best.z), tp = Math.asin(clamp(best.y, -1, 1)); let dy = ty - GS.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  const k = Math.min(1, dt * ((gp.fire || gp.aBtn) ? 6 : 3)); GS.yaw += dy * k; GS.pitch = clamp(GS.pitch + (tp - GS.pitch) * k, -1.5, -0.3); }
 function gunshipReset() { gunshipEnd(); }
 /* ---- the other side fights back: every few seconds an enemy bot that can see the gunship sends a missile up at it. The first
    one is soaked by an automatic flare; three hits and the gunship is shot down. Offline only (online, players have launchers). */
@@ -10652,9 +10659,9 @@ KS_ICON.chopper = '<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="2" y
 KS_FEED.chopper = 'CHOPPER GUNNER';
 const _chSup = supportStart; supportStart = function () { if (SURV.support[0] === 'chopper' && supOn() && player.alive && game.state === 'play') { if (SURV.open) closeBuy(); SURV.support.shift(); return gunshipStart(true); } return _chSup(); };
 function chopRound(p, d) { if (GS.over) return; GS.cd = 0.075; GS.heat = Math.min(1, GS.heat + 0.035); if (GS.heat >= 1) { GS.over = true; sfx.play('magout'); showHint('MINIGUN OVERHEATED', '#ff6b5a'); }
-  const q = p.clone().add(new V3(rand(-0.6, 0.6), 0, rand(-0.6, 0.6))); /* rotary-barrel dispersion */
+  const q = p.clone().add(new V3(rand(-0.3, 0.3), 0, rand(-0.3, 0.3))); /* rotary-barrel dispersion (#304 tightened: half a metre of spread threw most rounds off a target) */
   try { spawnTracer(GS.pos.clone().addScaledVector(d, 3), q, 0xffe0a0, 640, 0.05); } catch (e) {} sfx.gun('lmg', { vol: 0.55 }); camPunch.v += 0.18;
-  setTimeout(() => { if (game.state !== 'play') return; game.ksKind = 'CHOPPER GUNNER'; game.ownSupport = true; try { explosion(q, 1.7, 48, MP.active ? MP.myId : 'player'); } catch (e) {} finally { game.ksKind = null; game.ownSupport = false; } }, 60); }
+  setTimeout(() => { if (game.state !== 'play') return; game.ksKind = 'CHOPPER GUNNER'; game.ownSupport = true; try { explosion(q, 2.8, 80, MP.active ? MP.myId : 'player'); } catch (e) {} finally { game.ksKind = null; game.ownSupport = false; } }, 60); }
 function chopHeat(dt) { const firing = mouseL || (gp.on && (gp.fire || gp.aBtn)); if (!firing || GS.over) GS.heat = Math.max(0, GS.heat - dt * (GS.over ? 0.45 : 0.6)); if (GS.over && GS.heat <= 0) { GS.over = false; sfx.play('magin'); } }
 // ---- THERMITE (MW2019 lethal): a sticky incendiary. It clings to whatever it hits (people included) and burns white-hot for 3.5 s:
 //      a fountain of sparks, molten drips, a harsh hiss and a flickering glare; everything within ~1.5 m burns.
@@ -13407,7 +13414,7 @@ let last = performance.now(), menuT = 0;
 const FRAME_ERR = new Set();
 function frame(now) { requestAnimationFrame(frame); try { frameStep(now); } catch (e) { const k = String(e && e.message); if (FRAME_ERR.size < 20 && !FRAME_ERR.has(k)) { FRAME_ERR.add(k); console.error('frame error', e); } last = now; try { renderer.setRenderTarget(null); renderer.render(scene, camera); } catch (e2) {} } }
 function frameStep(now) {
-  const rawDt = (now - last) / 1000; let dt = Math.min(rawDt, 0.05); last = now;
+  const rawDt = Math.max(0, (now - last) / 1000); let dt = Math.min(rawDt, 0.05); last = now; /* #299 never a negative step if the clock jumps back */
   if (game.outro) { updateOutro(dt); if (game.outro && game.outro.t < 1.8) dt *= 0.3; } // end-of-match slow motion
   fpsAcc += rawDt; fpsN++; if (fpsAcc > 0.5) { setText('fps', Math.round(fpsN / fpsAcc) + ' FPS' + (dynScale < 0.99 ? ' · ' + Math.round(dynScale * 100) + '% res' : '')); fpsAcc = 0; fpsN = 0; }
   // dynamic resolution: keep the game smooth on weak CPUs / integrated graphics

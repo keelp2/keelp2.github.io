@@ -17,10 +17,11 @@ function gunshipEnd() { if (!GS.on) return; GS.on = false; gsSamClear(); PRED.on
 function gunshipFire() { const d = new V3(Math.sin(GS.yaw) * Math.cos(GS.pitch), Math.sin(GS.pitch), Math.cos(GS.yaw) * Math.cos(GS.pitch)), h = raycast(GS.pos, d, 400, false); let t = h.t;
   for (const list of [enemies, remoteList]) for (const e of list) { if (e.dead || isAlly(PLAYER_T, e)) continue; const w = new V3(e.pos.x - GS.pos.x, e.pos.y + 1 - GS.pos.y, e.pos.z - GS.pos.z), pr = w.dot(d); if (pr > 0 && pr < t && w.addScaledVector(d, -pr).length() < 0.7) t = pr; }
   const p = GS.pos.clone().addScaledVector(d, Math.min(t, 399)); if (GS.chop) return chopRound(p, d); GS.cd = 0.75; try { spawnTracer(GS.pos.clone().addScaledVector(d, 4), p, 0xffffff, 520, 0.09); } catch (e) {} sfx.gun('sniper', { vol: 0.7 });
-  setTimeout(() => { if (game.state !== 'play') return; game.ksKind = 'GUNSHIP'; game.ownSupport = true; try { explosion(p, 4.2, 165, MP.active ? MP.myId : 'player'); } finally { game.ksKind = null; game.ownSupport = false; } }, 110); camPunch.v += 1.2; }
+  setTimeout(() => { if (game.state !== 'play') return; game.ksKind = 'GUNSHIP'; game.ownSupport = true; try { explosion(p, 5.5, 230, MP.active ? MP.myId : 'player'); } finally { game.ksKind = null; game.ownSupport = false; } }, 110); camPunch.v += 1.2; }
 function gunshipTick(dt) { if (!player.alive || game.state !== 'play') return gunshipEnd(); GS.t += dt; GS.cd -= dt; GS.ang += dt * (GS.chop ? 0.2 : 0.11); if (GS.chop) chopHeat(dt);
   GS.pos.set(GS.cx + Math.cos(GS.ang) * GS.R, TH(GS.cx, GS.cz) + GS.H, GS.cz + Math.sin(GS.ang) * GS.R);
   if (!GS.aimSet) { GS.aimSet = true; GS.yaw = Math.atan2(GS.cx - GS.pos.x, GS.cz - GS.pos.z); GS.pitch = -Math.atan2(GS.H, GS.R); }
+  if (gp.on) gsAssist(dt); /* #304 controller aim assist, like CoD's killstreak cameras */
   if ((mouseL || (gp.on && (gp.fire || gp.aBtn))) && GS.cd <= 0) gunshipFire();
   if (GS.t > GS.life) { showHint(GS.chop ? 'CHOPPER GUNNER LEAVING' : 'GUNSHIP LEAVING THE AREA', '#ffcf6b'); return gunshipEnd(); }
   gsTakeFire(dt); if (!GS.on) return;
@@ -36,6 +37,12 @@ function gunshipTick(dt) { if (!player.alive || game.state !== 'play') return gu
   const bx = ov.querySelector('.pbox'); if (bx._h !== html) { bx._h = html; bx.innerHTML = html; } }
 const _gsTick = predTick; predTick = function (dt) { if (GS.on) return gunshipTick(dt); return _gsTick(dt); };
 const _gsSteer = predSteer; predSteer = function (dx, dy) { if (!GS.on) return _gsSteer(dx, dy); const k = 0.55; GS.yaw -= dx * k; GS.pitch = clamp(GS.pitch - dy * k, -1.5, -0.3); };
+/* #304 pad aim assist: the reticle is gently pulled onto the nearest enemy close to it (a 7° cone), harder while firing,
+   so a stick can track running soldiers from a circling aircraft */
+function gsAssist(dt) { const d = new V3(Math.sin(GS.yaw) * Math.cos(GS.pitch), Math.sin(GS.pitch), Math.cos(GS.yaw) * Math.cos(GS.pitch)); let best = null, ba = 0.12;
+  for (const list of [enemies, remoteList]) for (const e of list) { if (e.dead || isAlly(PLAYER_T, e)) continue; const w = new V3(e.pos.x - GS.pos.x, e.pos.y + 0.9 - GS.pos.y, e.pos.z - GS.pos.z), L = w.length(); if (L < 1) continue; const a = Math.acos(clamp(w.dot(d) / L, -1, 1)); if (a < ba) { ba = a; best = w.divideScalar(L); } }
+  if (!best) return; const ty = Math.atan2(best.x, best.z), tp = Math.asin(clamp(best.y, -1, 1)); let dy = ty - GS.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  const k = Math.min(1, dt * ((gp.fire || gp.aBtn) ? 6 : 3)); GS.yaw += dy * k; GS.pitch = clamp(GS.pitch + (tp - GS.pitch) * k, -1.5, -0.3); }
 function gunshipReset() { gunshipEnd(); }
 /* ---- the other side fights back: every few seconds an enemy bot that can see the gunship sends a missile up at it. The first
    one is soaked by an automatic flare; three hits and the gunship is shot down. Offline only (online, players have launchers). */
