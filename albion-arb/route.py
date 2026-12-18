@@ -183,9 +183,33 @@ def find_route(zones: dict[str, Zone], start: str, end: str, risk: str = "safe",
 def parse_weights(xml_text: str) -> dict[str, float]:
     """{item_id: weight in kg} from items.xml. Enchanted ids share the base weight."""
     out: dict[str, float] = {}
-    for m in re.finditer(r'<\w+\s+uniquename="([^"]+)"[^>]*?\sweight="([0-9.]+)"', xml_text):
+    for m in re.finditer(r'<\w+\s[^>]*?\buniquename="([^"]+)"[^>]*?\sweight="([0-9.]+)"', xml_text):
         out[m.group(1)] = float(m.group(2))
     return out
+
+
+def parse_travel_factors(xml_text: str) -> dict[str, float]:
+    """{item_id: fast-travel factor} for items whose factor isn't 1 (resources, journals,
+    luxury goods ...). Enchanted resources are their own entries, e.g. T5_ORE_LEVEL1."""
+    out: dict[str, float] = {}
+    for m in re.finditer(r'<\w+\s[^>]*?\buniquename="([^"]+)"[^>]*?\sfasttravelfactor="([0-9.]+)"', xml_text):
+        out[m.group(1)] = float(m.group(2))
+    return out
+
+
+def load_travel_factors(cache_dir: str, fetch) -> dict[str, float]:
+    return parse_travel_factors(_cached(ITEMS_XML_URL, os.path.join(cache_dir, "items.xml"), fetch))
+
+
+def travel_factor_of(factors: dict[str, float], item_id: str) -> float:
+    """The Travel Planner's factor for a market item id (1 unless the game data says otherwise).
+    Market ids write enchanted resources as T5_ORE_LEVEL1@1; plain ids as T5_ORE."""
+    base, _, ench = item_id.partition("@")
+    journal = re.sub(r"_(FULL|EMPTY)$", "", base)   # T4_JOURNAL_WOOD_FULL -> T4_JOURNAL_WOOD
+    for key in (base, f"{base}_LEVEL{ench}" if ench and "_LEVEL" not in base else None, journal):
+        if key and key in factors:
+            return factors[key]
+    return 1.0
 
 
 def weight_of(weights: dict[str, float], item_id: str) -> float | None:

@@ -180,8 +180,8 @@ footer{font-size:14px;color:var(--soft)}
        A name ending in .1 to .4 is an enchanted item.</p>
     <p><b>Fast travel.</b> The Travel Planner in each royal city moves you and your cargo to another royal city (or Brecilien)
        for about 150 silver per kg carried, twice that between cities that aren't neighbours. When the fee is worth the time saved
-       and the road it skips, the trip uses it: the fee comes off the profit and there is no cargo risk. The fee for resources,
-       journals and luxury goods isn't known, so those trips always ride. Check the fee in the planner before you pay: discounts change it.</p>
+       and the road it skips, the trip uses it: the fee comes off the profit and there is no cargo risk. Resources, journals and luxury goods cost more to move: each item's factor comes from
+       the game's own item data (for example 4x for T5 ore, 8x for T6, more when enchanted). Check the fee in the planner before you pay: discounts change it.</p>
     <p><b>Possible bait</b> marks a buy order for one or two units far above the item's usual price, a classic trap for haulers.</p>
     <p>Prices are crowdsourced by players, so check them in the market window before you buy.</p>
   </div>
@@ -194,7 +194,7 @@ footer{font-size:14px;color:var(--soft)}
     <p class="mapnote" id="assume"></p>
   </div>
 </div></section>
-<footer class="band"><div class="wrap">Data: Albion Online Data Project (crowdsourced prices), ao-bin-dumps (map and item data). Risk numbers are model estimates, not facts.</div></footer>
+<footer class="band"><div class="wrap">Data: Albion Online Data Project (crowdsourced prices), ao-bin-dumps (map and item data). Risk numbers are model estimates, not facts. Prices are only as fresh as players make them: run the <a href="https://github.com/ao-data/albiondata-client/releases">Albion Data Client</a> while you play and every market you open is updated for this page within minutes.</div></footer>
 
 <script id="data" type="application/json">__DATA__</script>
 <script>
@@ -324,7 +324,7 @@ function tpDist(a, b) {
 function tpFee(r, units) {
   const d = tpDist(r.buy_city, r.sell_city);
   // ceil(unit_weight x quantity x travel_factor x 150 x server_multiplier) x route_distance
-  const factor = UNKNOWN_FACTOR.test(r.item_id) ? null : 1;
+  const factor = r.travel_factor ?? (UNKNOWN_FACTOR.test(r.item_id) ? null : 1);   // from the game data, set by the scan
   if (d == null || factor == null || !r.unit_weight || r.unit_weight <= 0 || units <= 0) return null;
   return Math.ceil(r.unit_weight * units * factor * 150 * (M.teleport_scale ?? 1)) * d;
 }

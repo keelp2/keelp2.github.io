@@ -114,5 +114,22 @@ class ScannerIntegration(unittest.TestCase):
         self.assertEqual(arb.apply_routes([caer], route.Planner(zones, "safe", 10)), [])
 
 
+
+class TravelFactors(unittest.TestCase):
+    XML = ('<simpleitem uniquename="T5_ORE" tier="5" weight="0.76" fasttravelfactor="4">'
+           '<simpleitem uniquename="T5_ORE_LEVEL1" weight="0.76" fasttravelfactor="8">'
+           '<journalitem salvageable="false" uniquename="T4_JOURNAL_WOOD" weight="0.34" fasttravelfactor="154">'
+           '<equipmentitem uniquename="T5_HEAD_LEATHER_SET2" weight="2.5">')
+
+    def test_factors_by_market_id(self):
+        f = route.parse_travel_factors(self.XML)
+        self.assertEqual(route.travel_factor_of(f, "T5_ORE"), 4)
+        self.assertEqual(route.travel_factor_of(f, "T5_ORE_LEVEL1@1"), 8)
+        self.assertEqual(route.travel_factor_of(f, "T4_JOURNAL_WOOD_FULL"), 154)
+        self.assertEqual(route.travel_factor_of(f, "T5_HEAD_LEATHER_SET2@1"), 1)
+
+    def test_weights_when_name_is_not_the_first_attribute(self):
+        self.assertEqual(route.parse_weights(self.XML)["T4_JOURNAL_WOOD"], 0.34)
+
 if __name__ == "__main__":
     unittest.main()

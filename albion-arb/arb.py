@@ -465,6 +465,7 @@ class Opportunity:
     p_fill: float | None = None        # chance your buy order fills within the horizon (bid kinds)
     travel: str | None = None          # "ride" or "teleport" (the Travel Planner), whichever ranks higher
     tp_fee: float | None = None        # Travel Planner fee for the trip as sized, if known
+    travel_factor: float | None = None # the Travel Planner's per-item factor (game data; 1 for most gear)
     order_price: int | None = None     # your buy order's price (bid kinds); buy_price includes its 2.5% fee
 
 
@@ -826,7 +827,7 @@ def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: floa
                exit_h=rk.exit_hours(model, o.kind, units, o.daily_volume))
     # Fast travel instead: pay the Travel Planner, skip the road (no cargo risk, a few minutes).
     # The exit chances barely change (they were computed with the ride time, slightly conservative).
-    fee = rk.teleport_fee(model, o.item_id, o.unit_weight, units, o.buy_city, o.sell_city)
+    fee = rk.teleport_fee(model, o.item_id, o.unit_weight, units, o.buy_city, o.sell_city, o.travel_factor)
     if fee is not None:
         tmin = model.teleport_minutes
         tev, tce = rk.score(model, W, kind=o.kind, units=units, cost=cost + fee, profit=profit - fee,
@@ -1018,8 +1019,10 @@ def main(argv: list[str] | None = None) -> int:
         opps = apply_routes(opps, planner)
         if a.carry or a.depth:
             weights = routing.load_weights(a.cache, http_get)
+            factors = routing.load_travel_factors(a.cache, http_get)
             for o in opps:
                 o.unit_weight = routing.weight_of(weights, o.item_id)
+                o.travel_factor = routing.travel_factor_of(factors, o.item_id)
 
     import risk as rk
     model = rk.RiskModel(quote_life_h=a.quote_life)

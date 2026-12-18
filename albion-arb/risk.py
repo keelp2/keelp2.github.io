@@ -200,8 +200,8 @@ def score(model: RiskModel, bankroll: float, *, kind: str, units: int, cost: flo
 # Royal cities sit in a ring: each neighbours two others (distance 1); the rest are distance 2.
 ROYAL_RING = ["Thetford", "Fort Sterling", "Lymhurst", "Bridgewatch", "Martlock"]
 TELEPORT_CITIES = set(ROYAL_RING) | {"Brecilien"}
-# Resources, journals and luxury goods use a higher, tier-dependent travel factor that we
-# can't confirm, so their fee is unknown and fast travel isn't offered for them.
+# Resources, journals and luxury goods use a higher, tier-dependent travel factor. The scan reads
+# it from the game data (items.xml fasttravelfactor); without that, their fee is unknown.
 _UNKNOWN_FACTOR = re.compile(r"_(ORE|WOOD|HIDE|FIBER|ROCK|METALBAR|PLANKS|LEATHER|CLOTH|STONEBLOCK)"
                              r"(_LEVEL\d)?(@\d)?$|JOURNAL|TREASURE|ARTEFACT|_RELIC|_SOUL|_RUNE|_SHARD")
 
@@ -216,16 +216,17 @@ def teleport_distance(src: str, dst: str) -> int | None:
 
 
 def teleport_fee(model: RiskModel, item_id: str, unit_weight: float | None, units: int,
-                 src: str, dst: str) -> float | None:
+                 src: str, dst: str, factor: float | None = None) -> float | None:
     """Travel Planner fee for one stack of `units` from src to dst, or None if unknown:
     ceil(unit_weight x quantity x travel_factor x 150 x server_multiplier) x route_distance."""
     dist = teleport_distance(src, dst)
-    factor = travel_factor(item_id)
+    factor = factor if factor is not None else travel_factor(item_id)
     if dist is None or factor is None or not unit_weight or unit_weight <= 0 or units <= 0:
         return None
     return math.ceil(unit_weight * units * factor * 150 * model.teleport_scale) * dist
 
 
 def travel_factor(item_id: str) -> float | None:
-    """1 for equipment and most items; None (unknown) for resources, journals and luxury goods."""
+    """Fallback when the game data's factor wasn't loaded: 1 for equipment and most items,
+    None (unknown) for resources, journals and luxury goods."""
     return None if _UNKNOWN_FACTOR.search(item_id) else 1.0
