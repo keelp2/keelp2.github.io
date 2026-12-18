@@ -24,6 +24,11 @@ h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}
 header{background:var(--band);color:var(--bandink)}
 header p{margin:10px 0 0;max-width:68ch;opacity:.92}
 .kick{font-size:14px;opacity:.85;margin:0 0 10px}
+.tabs{display:flex;gap:6px;margin:-8px 0 18px}
+.tabs a{color:var(--bandink);text-decoration:none;padding:10px 16px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center;
+  font-weight:600;background:rgba(255,255,255,.08)}
+.tabs a[aria-current]{background:rgba(255,255,255,.2)}
+.tabs a:hover{background:rgba(255,255,255,.16)}
 .silver{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:18px}
 .silver label{font-weight:600}
 .silver input{flex:0 1 200px;background:var(--bg);color:var(--ink);border-color:transparent}
@@ -74,7 +79,8 @@ footer{font-size:14px;color:var(--soft)}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <p class="kick">Albion Online, Americas markets · prices as of __STAMP__ · <a href="market.html" style="color:inherit">open the market view</a></p>
+  <nav class="tabs"><a href="./" aria-current="page">Trade routes</a><a href="market.html">Market</a></nav>
+  <p class="kick">Albion Online, Americas markets · prices as of __STAMP__</p>
   <h1 id="headline">Trade routes</h1>
   <p id="lede"></p>
   <form class="silver" id="silver-form">
