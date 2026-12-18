@@ -150,7 +150,7 @@ footer{font-size:14px;color:var(--soft)}
     <thead><tr>
       <th data-k="name">Item</th><th data-k="buy_city">Route</th><th data-k="depth_units">Units</th>
       <th data-k="cost">Cost</th><th data-k="profit_t">If it works</th><th data-k="p_ok">Deal there</th>
-      <th data-k="die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ev_min">Per minute</th><th data-k="mins">Minutes</th><th data-k="trend">Trend</th>
+      <th data-k="die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ev_min">Per minute</th><th data-k="mins">Minutes</th><th data-k="exit_h">Time to sell</th><th data-k="move">Price swing</th><th data-k="trend">Trend</th>
     </tr></thead>
     <tbody></tbody>
   </table></div>
@@ -162,6 +162,10 @@ footer{font-size:14px;color:var(--soft)}
     <p><b>If it works</b> is the profit after market tax when everything goes to plan.
        <b>Expected</b> weighs that by the chance the deal is still there when you arrive,
        the chance of losing your cargo on the road, and what you could sell for elsewhere if the deal is gone.</p>
+    <p><b>Getting out.</b> Instant trades sell into buy orders that are there now, only as many units as those orders take.
+       A listing waits for buyers: <b>Time to sell</b> is the expected wait for all its units at the share of that market's
+       daily sales a listing usually catches, and <b>Price swing</b> is how far the price typically moves over the ride plus that wait.
+       Every profit is after the 8% sales tax (4% with Premium), and listings also pay the 2.5% setup fee.</p>
     <p><b>Listings get cheaper as you list more.</b> Selling many units moves the price, so each extra unit
        is counted a little lower (the square-root impact rule, scaled by how much the price usually swings
        and how much trades each day), and the trip stops where the next unit would lose money.</p>
@@ -234,6 +238,20 @@ function size(r, budget) {
   r.ev = (1 - die) * (r.p_ok * r.profit_t + (1 - r.p_ok) * (fb - r.cost)) - die * r.cost;
   const mins = r.mins ?? (M.mists_minutes ?? 15);
   r.ev_min = r.ev / Math.max(mins, 1);
+  // Getting out: an instant trade is done when you arrive; a listing sells as buyers come, at the
+  // share of daily volume a listing usually catches, so the expected wait for all units is u / rate.
+  const perH = (M.fill_share ?? 0.5) * (r.daily_volume || 0) / 24;
+  r.exit_h = r.kind === 'instant' ? 0 : perH > 0 ? u / perH : null;
+  // How far the price usually moves while your silver is tied up (ride + time to sell), one standard deviation.
+  const days = ((r.mins ?? 15) / 60 + Math.min(r.exit_h ?? 48, 96)) / 24;
+  r.move = r.volatility ? r.volatility * Math.sqrt(Math.max(days, 1 / 24)) : null;
+}
+const hrs = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
+function exitText(r) {
+  const vol = r.daily_volume ? `${r.daily_volume < 10 ? r.daily_volume.toFixed(1) : num(r.daily_volume)} sell a day there` : 'no recent sales reported there';
+  const move = r.move ? `; the price usually moves about ±${Math.round(r.move * 100)}% in that time` : '';
+  if (r.kind === 'instant') return `Sold the moment you arrive, into buy orders for ${num(r.units)}${move}.`;
+  return r.exit_h == null ? `Exit unknown: ${vol}.` : `Selling all ${num(r.units)} takes about ${hrs(r.exit_h)} (${vol})${move}.`;
 }
 function makePlan(n = 5) {
   const out = [], seen = new Set();
@@ -257,8 +275,8 @@ function drawTop(budget) {
   const minSum = plan.reduce((s, r) => s + (r.mins || 0), 0);
   document.getElementById('lede').textContent = best
     ? `About ${num(best.ev)} silver expected on the first trip, after the chance the deal is gone or the road goes wrong. `
-      + `Below are the ${plan.length} best trips to do one after another; each fits your ${num(budget)} silver, `
-      + `since you sell before the next. Together about ${num(evSum)} expected silver.`
+      + `Below are the ${plan.length} best trips; each fits your ${num(budget)} silver on its own. `
+      + `Instant trades pay you back on arrival; a listing's silver comes back only as it sells (see each trip's selling time). Together about ${num(evSum)} expected silver.`
     : `Nothing affordable on ${num(budget)} silver makes money once risk is counted. Check back after the next scan.`;
   const figs = [
     [num(evSum), 'expected silver, all trips'],
@@ -275,7 +293,8 @@ function drawTop(budget) {
         <div class="how">Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},
           ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${r.kind === 'order' && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
           <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
-          ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}.</div>
+          ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}.
+          ${exitText(r)}</div>
         <div class="bar"><i style="width:${Math.max(4, 100 * r.ev / maxEv)}%"></i></div></div>
       <div class="ev">${num(r.ev)}<small>of ${num(r.profit_t)} · ${pct(r.p_ok)} odds</small></div>
     </div>`).join('') : '<p>Nothing to do: no affordable trade has a positive expected profit.</p>';
@@ -347,6 +366,8 @@ function drawTable() {
       <td class="${r.ev >= 0 ? 'pos' : 'neg'}">${num(r.ev)}</td>
       <td class="${r.ev_min >= 0 ? 'pos' : 'neg'}">${num(r.ev_min)}</td>
       <td>${r.mins == null ? 'mists' : Math.round(r.mins)}</td>
+      <td>${r.kind === 'instant' ? 'on arrival' : r.exit_h == null ? '?' : '~' + hrs(r.exit_h)}<span class="sub">${r.daily_volume ? num(r.daily_volume) + '/day' : 'no sales data'}</span></td>
+      <td>${r.move ? '±' + Math.round(r.move * 100) + '%' : ''}</td>
       <td class="${(r.trend || 0) > 0.001 ? 'pos' : (r.trend || 0) < -0.001 ? 'neg' : ''}">${r.trend == null ? '' : (r.trend > 0 ? '+' : '') + (r.trend * 100).toFixed(1) + '%/d'}</td>
     </tr>`).join('');
 }
@@ -681,7 +702,8 @@ addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r
   Item: label(r), Route: where(r), Kind: r.kind, Units: r.units, Cost: num(r.cost),
   'If it works': num(r.profit_t), 'Deal there': pct(r.p_ok), 'Lose cargo': pct(r.die),
   Expected: num(r.ev), 'Per minute': num(r.ev_min), Minutes: r.mins == null ? 'mists' : Math.round(r.mins),
-  Road: r.route_worst || '', 'Trend per day': r.trend == null ? '' : (r.trend * 100).toFixed(1) + '%',
+  Road: r.route_worst || '', 'Time to sell (h)': r.exit_h == null ? '' : Math.round(r.exit_h), 'Price swing': r.move ? Math.round(r.move * 100) + '%' : '',
+  'Trend per day': r.trend == null ? '' : (r.trend * 100).toFixed(1) + '%',
   'Possible bait': r.bait ? 'yes' : ''}))));
 
 // ---- notes
