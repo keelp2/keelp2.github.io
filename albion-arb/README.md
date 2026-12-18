@@ -179,6 +179,26 @@ data site blocked, scores every row, and `tools/page_check.py` compares that wit
     node tools/page_check.js /tmp/p/index.html 164000 /tmp/p/js.json
     python3 tools/page_check.py /tmp/p/index.html 164000 /tmp/p/js.json
 
+## Trade journal (P&L)
+
+`journal.html` keeps your own record of trades, in your browser only (localStorage; export and import a
+JSON file to back it up or move it). Each planned trip on the trade page has a "Log this trip" link that
+opens the journal with the trip filled in and the scanner's numbers attached. Then record what happened:
+sales (into a buy order, or your listing sold), lost cargo, extra costs.
+
+- Costs: units x price, plus the 2.5% setup fee for a buy order, plus any fast-travel fee and extra costs.
+  Sales: price x units after the sales tax (8%, 4% with Premium), minus the 2.5% setup fee for a listing.
+- Realized profit is from sales and lost cargo (at average cost). Goods still held are valued at the
+  best buy order in the sell city (else the buy city) after tax, live from the data site; with none
+  known they count at cost.
+- Silver in / out tracks your own and investors' silver like a fund: money put in buys units at the
+  account's book value per unit at that moment, so each person shares only the profit made after their
+  silver came in. "Check my silver" compares your real silver with what the journal says.
+- "Is the scanner right?" sums what the scanner expected on finished logged trades (scaled to the units
+  you actually traded) against what you made: the data for tuning its assumptions.
+
+The maths is in `journal-calc.js`; `node test_journal.js` checks it.
+
 ## Deep markets
 
 `arb.market_depth` measures how steadily a market trades over the last 4 weeks of reported history:

@@ -92,7 +92,7 @@ footer{font-size:14px;color:var(--soft)}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <nav class="tabs"><a href="./" aria-current="page">Trade routes</a><a href="market.html">Market</a><a href="market.html#most-traded">Most traded</a></nav>
+  <nav class="tabs"><a href="./" aria-current="page">Trade routes</a><a href="market.html">Market</a><a href="market.html#most-traded">Most traded</a><a href="journal.html">Journal</a></nav>
   <p class="kick">Albion Online, Americas markets · scanned __STAMP__ · <span id="live">order books not checked live yet</span>
     <button type="button" id="recheck" class="mini">Check prices now</button></p>
   <h1 id="headline">Trade routes</h1>
@@ -301,6 +301,7 @@ function size(r, budget) {
   r.ev_min = r.ce / Math.max(mins, 1);
   // Fast travel (risk.teleport_fee): pay the Travel Planner, skip the road. Used when it ranks higher.
   r.travel = 'ride'; r.tp_fee = tpFee(r, u);
+  if (r.tp_fee != null && r.cost + r.tp_fee > budget) r.tp_fee = null;   // the fee has to fit in your silver too
   if (r.tp_fee != null && tpBox.checked) {
     const tmin = M.teleport_minutes ?? 3;
     const [tev, tce] = score(budget, r.cost + r.tp_fee, r.profit_t - r.tp_fee, r.p_ok, r.p_ask, 0, fb - r.tp_fee, tmin, lockH, swingH, r.volatility, miss);
@@ -385,6 +386,17 @@ function makePlan(budget, n = 5) {
   return out;
 }
 
+// "Log this trip": open the journal with the trip filled in, and the scanner's numbers kept for comparison.
+function logLink(r) {
+  const p = {item_id: r.item_id, name: r.name, q: r.quality, buy_city: r.buy_city, sell_city: r.sell_city, units: r.units,
+    buy_order: isBid(r.kind), price: isBid(r.kind) ? r.order_price : Math.round(r.cost / Math.max(r.units, 1)),
+    travel_fee: r.travel === 'teleport' ? Math.round(r.tp_fee || 0) : 0,
+    kind: r.kind, ce: Math.round(r.ce), ev: Math.round(r.ev), profit_t: Math.round(r.profit_t), cost: Math.round(r.cost),
+    sell_price: r.high || r.sell_price, exit_h: toBids(r.kind) ? 0 : r.exit_h, odds: +(r.p_ask * r.p_ok).toFixed(3),
+    travel: r.travel, mins: r.mins, scanned: D.meta.generated_iso};
+  return 'journal.html#log=' + encodeURIComponent(JSON.stringify(p));
+}
+
 // ---- headline, figures and trips
 function drawTop(budget) {
   const best = plan[0];
@@ -420,7 +432,7 @@ function drawTop(budget) {
           ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}${r.tp_fee != null ? ` (fast travel would cost ${num(r.tp_fee)})` : ''}.`}
           ${exitText(r)}</div>
         <div class="bar"><i style="width:${Math.max(4, 100 * r.ce / maxEv)}%"></i></div></div>
-      <div class="ev">${num(r.ce)}<small>after risk · ${num(r.profit_t)} if it works · ${pct(r.p_ask * r.p_ok)} odds</small></div>
+      <div class="ev">${num(r.ce)}<small>after risk · ${num(r.profit_t)} if it works · ${pct(r.p_ask * r.p_ok)} odds</small><a class="mkl" style="display:block;margin-top:4px" href="${logLink(r)}">Log this trip</a></div>
     </div>`).join('') : '<p>Nothing to do: no affordable trade is worth its risk' + (deepBox.checked ? ' between deep markets. Untick "Deep markets only" to see thinner ones (riskier: your listing may sit unsold).' : '.') + '</p>';
 }
 
