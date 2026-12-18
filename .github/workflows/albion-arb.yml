@@ -1,44 +1,37 @@
 name: albion trade page
+# One long job keeps the Albion pages fresh (see albion-arb/loop.sh): a market
+# scan every 30 minutes and the history archive once a day, for 5.5 hours,
+# then it starts the next job itself. GitHub's scheduler is unreliable here,
+# so the schedule below only restarts the loop if it ever stops; a run that
+# arrives while the loop is going waits, and is replaced by the loop's own
+# next run.
 on:
   schedule:
-    - cron: '11,41 * * * *'   # twice an hour: GitHub often starts scheduled runs late or skips some
+    - cron: '11 */2 * * *'
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write            # to start the next loop
 concurrency:
   group: albion-arb
   cancel-in-progress: false
 jobs:
-  scan:
+  loop:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install numpy
-      # One scan is about 100 requests; it exits non-zero if the API answers with
-      # almost nothing, so a broken run fails (and GitHub emails you) instead of
-      # publishing an empty page. arb.py keeps under 80/min and 250/5 min
-      # and waits out any 429. The page re-plans in the browser for any budget
-      # up to --budget, starting from --plan-budget.
-      - name: Scan markets and build the page
-        working-directory: albion-arb
-        run: >
-          python arb.py --tiers 4-7 --risk red --no-premium
-          --budget 2000000 --plan-budget 164000
-          --min-profit 300 --max-age 4 --depth 60 --top 10
-          --report index.html
-      - name: Commit the page
+      - name: Scan every 30 minutes, archive history daily
         run: |
           git config user.name "albion-arb"
           git config user.email "actions@users.noreply.github.com"
-          git add albion-arb/index.html albion-arb/items.json albion-arb/status.json albion-arb/rankings.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Albion trade page: $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3 4; do
-            git pull --rebase -X theirs && git push && exit 0
-            sleep $((i * 10))
-          done
-          exit 1
+          bash albion-arb/loop.sh
+      - name: Start the next loop
+        if: success()
+        run: gh workflow run albion-arb.yml --ref main

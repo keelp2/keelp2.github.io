@@ -115,7 +115,7 @@ def merge(store: str, fetched: dict[str, list], first_day: str) -> list[str]:
     return written
 
 
-def summarize(store: str, path: str) -> dict:
+def summarize(store: str, path: str, full: bool = False) -> dict:
     """archive.json: every day held, with rows, units and markets, for the health panel."""
     days = {}
     for name in sorted(os.listdir(store)):
@@ -123,7 +123,15 @@ def summarize(store: str, path: str) -> dict:
             for d, rows in read_month(os.path.join(store, name)).items():
                 days[d] = {"rows": len(rows), "units": sum(int(r[3]) for r in rows),
                            "markets": len({r[1] for r in rows})}
-    out = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    prev_full = None
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                prev_full = json.load(f).get("full_updated")
+        except (OSError, ValueError):
+            pass
+    out = {"updated": stamp, "full_updated": stamp if full else prev_full,
            "first": min(days) if days else None, "last": max(days) if days else None,
            "day_count": len(days), "days": days}
     with open(path, "w", encoding="utf-8") as f:
@@ -151,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     first = (datetime.now(timezone.utc) - timedelta(days=a.days - 1)).strftime("%Y-%m-%d")
     written = merge(a.store, by_day, first)
-    info = summarize(a.store, a.summary)
+    info = summarize(a.store, a.summary, full=a.days >= 180)
     print(f"Updated {len(written)} month files ({stats['points']} points, {stats['broken']} broken dropped). "
           f"Archive covers {info['first']} to {info['last']} ({info['day_count']} days).", file=sys.stderr)
     return 0

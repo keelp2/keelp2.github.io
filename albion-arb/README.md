@@ -94,8 +94,12 @@ The page has a "Your silver" box. It re-plans in the browser from the order-book
 saved, so it is exact for any amount up to the scan's `--budget`; `--plan-budget` sets where it starts.
 
 A copy is live at https://keelp2.github.io/albion-arb/. The workflow
-`.github/workflows/albion-arb.yml` re-scans every hour and commits `albion-arb/index.html`;
-change its flags there, or start it by hand from the Actions tab ("Run workflow").
+`.github/workflows/albion-arb.yml` runs `loop.sh`: a full scan every 30 minutes and the history
+archive once a day, for 5.5 hours per job, after which the job starts the next one (GitHub's own
+scheduler starts runs hours late here, so it is only a fallback). Change the scan's flags in
+`loop.sh`, or start it by hand from the Actions tab ("Run workflow"). Between scans the page
+re-checks every listed trade's order books from your browser every 5 minutes, in one or two
+grouped requests.
 
 ## Market view
 
@@ -132,9 +136,9 @@ page shows it under "Data health", and both pages warn when the scan is more tha
 
 ## History archive
 
-`archive.py` saves daily history for every item, market and quality as monthly gzip CSVs. The
-workflow `.github/workflows/albion-history.yml` keeps them as assets of the `albion-history`
-release (download them there), re-fetches the last 14 days daily (uploads arrive late) and
+`archive.py` saves daily history for every item, market and quality as monthly gzip CSVs, kept as
+assets of the `albion-history` release (download them there). `loop.sh` re-fetches the last 21
+days daily (history arrives when players open an item's history in game, often days late) and
 everything the data site holds (about 6 months) on Sundays. `archive.json` summarizes what is held.
 
 ## Caveats
