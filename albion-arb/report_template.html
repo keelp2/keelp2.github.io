@@ -203,7 +203,8 @@ footer{font-size:14px;color:var(--soft)}
 {
 const D = JSON.parse(document.getElementById('data').textContent);
 const M = D.meta.model || {};
-const GEN = Date.parse(D.meta.generated_iso || '') || Date.now();
+// Price ages in the data were measured at ages_at (the scan's start), not when the page was written.
+const GEN = Date.parse(D.meta.ages_at || D.meta.generated_iso || '') || Date.now();
 // Absolute times each price was seen, so ages stay right however long the page is open.
 const rows = D.rows.map((r, i) => ({...r, i, buy_t: GEN - (r.buy_age_h || 0) * 36e5, sell_t: GEN - (r.sell_age_h || 0) * 36e5}));
 const ago = t => { const m = (Date.now() - t) / 6e4; return m < 1 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : m < 48 * 60 ? (m / 60).toFixed(m < 600 ? 1 : 0) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
@@ -211,7 +212,7 @@ const ago = t => { const m = (Date.now() - t) / 6e4; return m < 1 ? 'just now' :
 const seenT = r => Math.min(r.buy_t, r.sell_t);
 const ageTag = r => { const h = (Date.now() - seenT(r)) / 36e5;
   return `<span class="age ${h <= 1 ? 'ok' : 'old'}" title="Buy price seen ${ago(r.buy_t)} in ${esc(r.buy_city)}; sell price seen ${ago(r.sell_t)} in ${esc(r.sell_city)}">${h <= 1 ? 'seen ' + ago(seenT(r)) : 'check in game · ' + ago(seenT(r))}</span>`; };
-const depthTxt = d => d ? `sold on ${Math.round(d.days * 100)}% of days, typical day ${num(d.units)} units / ${num(d.silver)} silver` : 'no history';
+const depthTxt = d => d ? `sold on ${Math.round(d.days * 100)}% of days, typical day ${num(d.units)} units / ${num(d.silver)} silver${d.to ? ', sales data to ' + d.to : ''}` : 'no history';
 const deepTag = r => r.deep === true ? '' : `<span class="thin" title="Not a deep market. ${esc(r.buy_city)}: ${depthTxt(r.buy_depth)}. ${esc(r.sell_city)}: ${depthTxt(r.sell_depth)}.">${r.deep === false ? 'thin market' : 'depth unknown'}</span>`;
 const deepBox = document.getElementById('deep');
 try { deepBox.checked = localStorage.getItem('albion-deep') !== 'off'; } catch {}
@@ -278,21 +279,22 @@ function size(r, budget) {
     wait = Math.min(r.fill_h ?? H, H);
     miss = r.cost - r.cost / (1 + (D.meta.fees?.setup ?? 0.025));
   } else {
-    r.p_ask = Math.exp(-(r.buy_age_h || 0) / (M.ask_life_h ?? 12));
+    r.p_ask = Math.exp(-Math.max(0, (Date.now() - r.buy_t) / 36e5) / (M.ask_life_h ?? 12));   // the listing's age now
   }
   // Getting out: a buy order you sell into can be gone when you arrive (likelier the longer you waited);
   // a listing sells as buyers come, at the share of daily volume a listing usually catches.
   const perH = (M.fill_share ?? 0.25) * (r.daily_volume || 0) / 24;
   if (toBids(r.kind)) {
     r.bait = !!r.usual_price && r.sell_price > (M.bait_ratio || 1.6) * r.usual_price && u <= 2;
-    r.p_ok = pAlive((r.sell_age_h || 0) + wait, mins, r.daily_volume) * (r.bait ? (M.bait_penalty ?? 0.5) : 1);
+    r.p_ok = pAlive(Math.max(0, (Date.now() - r.sell_t) / 36e5) + wait, mins, r.daily_volume) * (r.bait ? (M.bait_penalty ?? 0.5) : 1);
     r.exit_h = 0;
   } else {
     r.bait = false;
     r.p_ok = expectedShare(perH * H, u);
     r.exit_h = perH > 0 ? u / perH : null;
   }
-  const fb = u * (r.fallback_net || (M.salvage ?? 0.5) * r.buy_price);
+  // If the deal falls through: dump into the fallback buy order; an unsold listing's setup fee is gone too.
+  const fb = u * (r.fallback_net || (M.salvage ?? 0.5) * r.buy_price) - (toBids(r.kind) ? 0 : u * r.sell_price * (D.meta.fees?.setup ?? 0.025));
   const lockH = (isBid(r.kind) ? wait : 0) + (toBids(r.kind) ? 0 : (r.exit_h ?? H));
   const swingH = toBids(r.kind) ? 0 : Math.min(r.exit_h ?? H, H);
   [r.ev, r.ce] = score(budget, r.cost, r.profit_t, r.p_ok, r.p_ask, die, fb, mins, lockH, swingH, r.volatility, miss);
@@ -723,6 +725,7 @@ setInterval(() => { if (document.visibilityState === 'visible') { drawTop(curren
 setInterval(() => { if (document.visibilityState === 'visible') recheckBooks();
  }, 5 * 60e3);
 apply(current = start);
+window.ALBION = {rows, size};   // for checking the page against the scanner (test_page.js)
 recheckBooks();
 // ---- ranking history: rankings.json holds each scan's top trades for the last 3 days
 (async () => {

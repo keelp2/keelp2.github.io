@@ -287,6 +287,12 @@ def fetch_history(host: str, pairs: list[tuple[str, str, int]], pause: float,
     return out
 
 
+def complete_days(points: list[dict], now: datetime) -> list[dict]:
+    """Drop today's point (UTC): the day isn't over, so its sales count is partial."""
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return [p for p in points if parse_date(p["timestamp"]) < today]
+
+
 def history_anchor(points: list[dict], now: datetime) -> datetime:
     """End of the latest reported day, or `now` if that is later than now."""
     if not points:
@@ -308,6 +314,7 @@ def summarize_history(points: list[dict], now: datetime, days: int = 7) -> tuple
     often missing rather than zero. The window therefore ends at the latest
     day we have (history_anchor), not at `now`.
     """
+    points = complete_days(points, now)
     now = history_anchor(points, now)
     recent = [p for p in points if 0 <= day_index(now, p["timestamp"]) < days]
     volume = sum(p["item_count"] for p in recent) / days
@@ -322,6 +329,7 @@ def market_depth(points: list[dict], now: datetime, days: int = 28) -> dict:
     count as zero). The window ends at the latest reported day (history_anchor),
     because history reaches the data site days late.
     """
+    points = complete_days(points, now)
     end = history_anchor(points, now)
     units, silver = [0.0] * days, [0.0] * days
     for p in points:
@@ -331,16 +339,20 @@ def market_depth(points: list[dict], now: datetime, days: int = 28) -> dict:
             silver[k] += p["item_count"] * (p.get("avg_price") or 0)
     med = lambda xs: sorted(xs)[len(xs) // 2]
     return {"days": round(sum(1 for u in units if u > 0) / days, 2),
-            "units": med(units), "silver": round(med(silver))}
+            "units": med(units), "silver": round(med(silver)),
+            "to": (end - timedelta(days=1)).strftime("%Y-%m-%d") if points else None,
+            "age_d": round((now - end).total_seconds() / 86400, 1) if points else None}
 
 
 # A market is deep when it traded on at least DEEP_DAYS of the last 4 weeks and a
-# typical (median) day moved at least DEEP_UNITS units and DEEP_SILVER silver.
-DEEP_DAYS, DEEP_UNITS, DEEP_SILVER = 0.8, 10, 250_000
+# typical (median) day moved at least DEEP_UNITS units and DEEP_SILVER silver, and
+# its sales history reaches within DEEP_FRESH_D days of now (else we can't tell).
+DEEP_DAYS, DEEP_UNITS, DEEP_SILVER, DEEP_FRESH_D = 0.8, 10, 250_000, 4.0
 
 
 def is_deep(d: dict | None) -> bool:
-    return bool(d) and d["days"] >= DEEP_DAYS and d["units"] >= DEEP_UNITS and d["silver"] >= DEEP_SILVER
+    return (bool(d) and d["days"] >= DEEP_DAYS and d["units"] >= DEEP_UNITS and d["silver"] >= DEEP_SILVER
+            and d.get("age_d") is not None and d["age_d"] <= DEEP_FRESH_D)
 
 
 def typical_volume(points: list[dict], now: datetime, days: int = 28, week: int = 7) -> float:
@@ -348,6 +360,7 @@ def typical_volume(points: list[dict], now: datetime, days: int = 28, week: int 
     last `days` days' average with spikes capped at 3x a usual trading day's units
     (no-sale days count as zero). One dump day can't make a thin market look busy.
     Both windows end at the latest reported day (history_anchor)."""
+    points = complete_days(points, now)
     if not points:
         return 0.0
     end = history_anchor(points, now)
@@ -625,6 +638,7 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
         src = qc.clean_book(src, now, stats, city=o.buy_city, quote=q.get((o.item_id, o.buy_city, o.quality)))
         dst = qc.clean_book(dst, now, stats, city=o.sell_city, quote=q.get((o.item_id, o.sell_city, o.quality)))
         asks = fresh_levels(src.get("sell", []), max_age_h, now)
+        dst_ask = fresh_levels(dst.get("sell", []), max_age_h, now)
         if o.kind in ("bid", "bidlist"):
             live_bids = fresh_levels(src.get("buy", []), max_age_h, now)
             if not live_bids:
@@ -644,10 +658,11 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
             bids = fresh_levels(dst.get("buy", []), max_age_h, now)
             net = 1 - fees.sales_tax
         else:
-            # Listing: start no higher than recent sales support (listing_start),
-            # each extra unit a little lower (listing_ladder), up to what you can expect
-            # to sell in two days.
-            start = round(listing_start(o.sell_price, o.recent_price, o.volatility))
+            # Listing: just under the cheapest fresh listing there (the live book, else the
+            # price feed), no higher than recent sales support (listing_start), each extra
+            # unit a little lower (listing_ladder), up to what you can expect to sell in two days.
+            top = dst_ask[0]["price"] - 1 if dst_ask else o.sell_price
+            start = round(listing_start(top, o.recent_price, o.volatility))
             bids = listing_ladder(start, o.daily_volume, o.volatility or DEFAULT_VOLATILITY,
                                   impact=impact, trend=o.trend,
                                   fill_share=model.fill_share if model else 0.25)
@@ -655,6 +670,20 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
         o.fills = []
         o.depth_units, o.depth_cost, o.depth_profit = walk_book(
             asks, bids, net, budget=budget, max_units=carry_cap(o.unit_weight, carry), fills=o.fills)
+        # Show and score the prices the book walk actually used, with their ages
+        # (the price feed's best quote can differ from the cleaned live book).
+        if o.fills:
+            if o.kind not in ("bid", "bidlist"):
+                o.buy_price = round(asks[0]["price"]) if asks else o.buy_price
+                o.buy_age_h = round(max(0.0, age_hours(asks[0]["updated_at"], now)), 1)
+            o.profit = o.fills[0][2]
+            o.roi = round(o.fills[0][2] / o.fills[0][1], 4)
+            if o.kind in ("instant", "bid"):
+                o.sell_price = bids[0]["price"]
+                o.sell_age_h = round(max(0.0, age_hours(bids[0]["updated_at"], now)), 1)
+            elif dst_ask:
+                o.sell_price = dst_ask[0]["price"] - 1
+                o.sell_age_h = round(max(0.0, age_hours(dst_ask[0]["updated_at"], now)), 1)
 
 
 def apply_routes(opps: list["Opportunity"], planner, keep_unrouted: bool = True) -> list["Opportunity"]:
@@ -847,6 +876,9 @@ def fallback_bid(cities: dict[str, dict], src: str, dst: str, kind: str, now: da
     return best
 
 
+LISTING_FEE = 0.025   # setup fee on a sell order, lost if it doesn't sell (Fees.setup_fee)
+
+
 def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: float,
                 profit: float) -> dict:
     """Every risk number for `o` sized at `units` (shared by the scan and the rankings;
@@ -881,6 +913,8 @@ def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: floa
     lock_h, swing_h = rk.timing(model, o.kind, units, o.daily_volume, rate)
     p_die = o.p_die or 0.0
     fallback = units * (o.fallback_net or model.salvage * o.buy_price)
+    if o.kind in ("order", "bidlist"):
+        fallback -= units * o.sell_price * LISTING_FEE   # an unsold listing's setup fee is gone
     W = bankroll or max(cost, 1.0)
     ev, ce = rk.score(model, W, kind=o.kind, units=units, cost=cost,
                       profit=profit, p_ok=p_ok, p_ask=p_ask, p_die=p_die, fallback=fallback,
@@ -1065,8 +1099,10 @@ def main(argv: list[str] | None = None) -> int:
     fees = Fees.for_account(premium=not a.no_premium)
     if a.budget:
         a.max_cost = min(a.max_cost or a.budget, a.budget)
+    # Every price age in this scan is measured at now0 (meta "ages_at"), so the page can keep them right.
     opps = find_opportunities(rows, names, fees, max_age_h=a.max_age, min_profit=a.min_profit,
-                              min_roi=a.min_roi, max_cost=a.max_cost, allow_risky=a.risk != "safe")
+                              min_roi=a.min_roi, max_cost=a.max_cost, allow_risky=a.risk != "safe",
+                              now=now0)
     if a.kind != "both":
         opps = [o for o in opps if o.kind == a.kind]
 
@@ -1134,7 +1170,7 @@ def main(argv: list[str] | None = None) -> int:
                + pick([o for o in pool if o.kind in _rk.BID_KINDS])[:a.depth - nt])
         books = fetch_orderbooks(host, top, a.pause)
         apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry, impact=a.impact, stats=qc_stats,
-                    model=model, quotes={(r["item_id"], r["city"], r["quality"]): r for r in rows})
+                    model=model, quotes={(r["item_id"], r["city"], r["quality"]): r for r in rows}, now=now0)
         opps = [o for o in top if o.depth_profit]
         if planner:
             opps = apply_routes(opps, planner)  # refresh per-minute with real trip sizes
@@ -1165,6 +1201,7 @@ def main(argv: list[str] | None = None) -> int:
                 for x in (argv if argv is not None else sys.argv[1:]))
             report.write(a.report, opps, planner.zones, {
                 "rows": len(rows), "freshness": fresh, "qc": dict(qc_stats),
+                "ages_at": now0.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "budget": a.plan_budget or a.budget, "max_budget": a.budget,
                 "command": cmd, "risk": a.risk, "model": asdict(model),
                 "fees": {"tax": fees.sales_tax, "setup": fees.setup_fee}, "max_age": a.max_age,
