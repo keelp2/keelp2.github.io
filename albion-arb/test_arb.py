@@ -304,3 +304,80 @@ class DepthReprices(unittest.TestCase):
         self.assertEqual((o.buy_price, o.buy_age_h, o.sell_price, o.sell_age_h), (1010, 0.5, 1250, 1.0))
         self.assertEqual(o.depth_units, 5)
         self.assertAlmostEqual(o.profit, 1250 * 0.92 - 1010)
+
+
+class SameMarket(unittest.TestCase):
+    """Buy order, then list in the same market (market making)."""
+
+    def rows(self):
+        # Martlock: buy orders at 1,000, listings at 1,400 (wide spread); other cities for a sane listing price.
+        return [row("Martlock", sell_min=1_400, sell_date=FRESH, buy_max=1_000, buy_date=FRESH),
+                row("Thetford", sell_min=1_380, sell_date=FRESH, buy_max=950, buy_date=FRESH),
+                row("Lymhurst", sell_min=1_420, sell_date=FRESH)]
+
+    def test_only_buy_order_then_list_is_offered_in_one_market(self):
+        same = [o for o in find(self.rows()) if o.buy_city == o.sell_city]
+        self.assertEqual({(o.kind, o.buy_city) for o in same}, {("bidlist", "Martlock"), ("bidlist", "Thetford")})
+        o = next(o for o in same if o.buy_city == "Martlock")
+        self.assertEqual((o.order_price, o.sell_price), (1_001, 1_399))
+        self.assertAlmostEqual(o.profit, round(1_399 * (1 - 0.04 - 0.025) - round(1_001 * 1.025), 1), places=0)
+
+    def test_narrow_spread_is_not_offered(self):
+        rows = [row("Martlock", sell_min=1_090, sell_date=FRESH, buy_max=1_000, buy_date=FRESH),   # 1,089 x 0.935 < 1,026
+                row("Thetford", sell_min=1_085, sell_date=FRESH), row("Lymhurst", sell_min=1_120, sell_date=FRESH)]
+        self.assertFalse([o for o in find(rows) if o.buy_city == o.sell_city == "Martlock"])
+
+    def test_same_market_takes_handling_time_and_no_road_risk(self):
+        import risk
+        m = risk.RiskModel()
+        o = next(o for o in find(self.rows()) if o.buy_city == o.sell_city == "Martlock")
+        o.route_min, o.daily_volume, o.buy_volume, o.buy_recent, o.volatility = 0.0, 500, 500, 1_300, 0.05
+        r = arb.score_trade(o, m, 100_000, 10, 10 * o.buy_price, 10 * o.profit)
+        self.assertEqual(r["mins"], m.local_minutes)
+        self.assertIsNone(r["tp_fee"])
+
+
+class SequentialBuyThenList(unittest.TestCase):
+    """A listing can only start once the buy order has filled."""
+
+    def test_listing_window_shrinks_by_the_fill_wait(self):
+        import risk
+        m = risk.RiskModel()
+        full = risk.p_listing_sells(m, 50, 40)
+        later = risk.p_listing_sells(m, 50, 40, hours=m.horizon_h - 30)
+        self.assertLess(later, full)
+        self.assertEqual(risk.p_listing_sells(m, 50, 40, hours=-5), 0.0)
+
+    def test_price_exposure_includes_the_fill_wait(self):
+        import risk
+        m = risk.RiskModel()
+        _, swing_order = risk.timing(m, "order", 10, 100)
+        _, swing_bidlist = risk.timing(m, "bidlist", 10, 100, fill_rate=1.0)   # ~10 h to fill
+        self.assertAlmostEqual(swing_bidlist - swing_order, 10.0)
+
+
+class MakerPick(unittest.TestCase):
+    """Which buy-order trades get a full check: by what they could make, not paper profit."""
+
+    def test_liquid_market_beats_a_lowball_order_on_a_dead_item(self):
+        import gzip, os, tempfile, risk
+        d = tempfile.mkdtemp()
+        with gzip.open(os.path.join(d, "history-2026-12.csv.gz"), "wt") as f:
+            f.write("date,item_id,city,quality,item_count,avg_price\n")
+            for day in range(1, 8):
+                f.write(f"2026-12-0{day},T6_STONEBLOCK,Fort Sterling,1,19000,1450\n")
+                f.write(f"2026-12-0{day},T8_ROBE,Lymhurst,1,1,600000\n")
+        stone = arb.Opportunity("bidlist", "T6_STONEBLOCK", "Stone", 1, "Fort Sterling", 1037, "Fort Sterling",
+                                1563, 362, 0.35, 1, 1, False)
+        stone.order_price = 1012
+        robe = arb.Opportunity("bidlist", "T8_ROBE", "Robe", 1, "Lymhurst", 10, "Lymhurst",
+                               799_992, 700_000, 70_000, 1, 1, False)
+        robe.order_price = 10
+        key = arb.maker_key([stone, robe], risk.RiskModel(), 164_000, store=d)
+        self.assertGreater(key(stone), key(robe))
+        self.assertLess(key(robe), 1.0)   # a 10-silver order on a 600k item all but never fills
+
+    def test_without_an_archive_falls_back_to_profit(self):
+        import risk, tempfile
+        o = arb.Opportunity("bid", "X", "X", 1, "A", 100, "B", 150, 30, 0.3, 1, 1, False)
+        self.assertEqual(arb.maker_key([o], risk.RiskModel(), None, store=tempfile.mkdtemp())(o), 30)

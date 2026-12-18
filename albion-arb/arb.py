@@ -636,7 +636,8 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
         import qc
         q = quotes or {}
         src = qc.clean_book(src, now, stats, city=o.buy_city, quote=q.get((o.item_id, o.buy_city, o.quality)))
-        dst = qc.clean_book(dst, now, stats, city=o.sell_city, quote=q.get((o.item_id, o.sell_city, o.quality)))
+        dst = src if o.sell_city == o.buy_city else qc.clean_book(
+            dst, now, stats, city=o.sell_city, quote=q.get((o.item_id, o.sell_city, o.quality)))
         asks = fresh_levels(src.get("sell", []), max_age_h, now)
         dst_ask = fresh_levels(dst.get("sell", []), max_age_h, now)
         if o.kind in ("bid", "bidlist"):
@@ -686,6 +687,37 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
                 o.sell_age_h = round(max(0.0, age_hours(dst_ask[0]["updated_at"], now)), 1)
 
 
+ARCHIVE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+
+
+def maker_key(makers: list["Opportunity"], model, bankroll: float | None, store: str = ARCHIVE_DIR):
+    """Ranking key to pick which buy-order trades get a full check, before their history is fetched.
+
+    Profit per unit alone picks junk: a 10-silver buy order on an item that sells for
+    500k, in a market that trades once a week. With the saved sales archive, rank by
+    what the trade could make in the horizon: profit per unit x the units your order
+    can collect (risk.bid_rate: its share of the buy market's sales, less the further
+    it sits below the going price), and for a listing the units you can sell there.
+    Without an archive, fall back to profit scaled by return.
+    """
+    import archive
+    import risk as rk
+    vols = archive.volumes(store)
+    if not vols:
+        return lambda o: o.profit * min(1.0, o.roi / 0.1)
+
+    def key(o: "Opportunity") -> float:
+        v_buy, p_buy = vols.get((o.item_id, o.buy_city, o.quality), (0.0, 0.0))
+        units = rk.bid_rate(model, v_buy, o.order_price, p_buy or None) * model.horizon_h
+        if o.kind == "bidlist":
+            v_sell = vols.get((o.item_id, o.sell_city, o.quality), (0.0, 0.0))[0]
+            units = min(units, model.fill_share * v_sell * model.horizon_h / 24)
+        if bankroll and o.buy_price > 0:
+            units = min(units, bankroll / o.buy_price)
+        return o.profit * units
+    return key
+
+
 def apply_routes(opps: list["Opportunity"], planner, keep_unrouted: bool = True) -> list["Opportunity"]:
     """Attach travel time and danger. Drops trades whose route breaks the risk limit.
 
@@ -701,7 +733,7 @@ def apply_routes(opps: list["Opportunity"], planner, keep_unrouted: bool = True)
                 out.append(o)
             continue
         o.route_min = round(r.minutes, 1)
-        o.route_zones = len(r.zones) - 2
+        o.route_zones = max(0, len(r.zones) - 2)
         o.route_worst = r.worst
         o.route_ids = [z.id for z in r.zones]
         o.min_by_level = {lvl: round(r.minutes_in(lvl), 2) for lvl in ("yellow", "red", "black")
@@ -819,6 +851,9 @@ def _bid_trades(item_id, q, src, a, cities, names, fees, now, max_age_h, min_pro
                 max_cost, allow_risky, typical, best_bid, max_list_ratio) -> list["Opportunity"]:
     """Trades that start with your own buy order in `src`, one silver above the best one.
 
+    `dst` may be `src` itself for a listing exit: buy order, then list in the same
+    market once it fills (market making, no travel).
+
     Your cost per unit is that price plus the 2.5% setup fee. Only when `src` has a
     fresh buy order to price from, and your price stays below its cheapest sell
     order (otherwise just buy the sell order).
@@ -837,13 +872,13 @@ def _bid_trades(item_id, q, src, a, cities, names, fees, now, max_age_h, min_pro
     if max_cost and cost > max_cost:
         return out
     for dst, b in cities.items():
-        if dst == src:
-            continue
         risky = src in RISKY or dst in RISKY
         if risky and not allow_risky:
             continue
         for how, sell, net, sell_age in _exit_legs(b, dst, fees, now, max_age_h, typical, best_bid,
                                                    max_list_ratio):
+            if dst == src and how != "list":
+                continue  # same market: only "buy order, then list" can make money (market making)
             profit = net - cost
             if profit >= min_profit and profit / cost >= min_roi:
                 kind = "bid" if how == "sell" else "bidlist"
@@ -892,6 +927,8 @@ def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: floa
     """
     import risk as rk
     mins = o.route_min if o.route_min is not None else model.mists_minutes
+    if o.buy_city == o.sell_city:
+        mins = max(mins, model.local_minutes)   # no ride, but placing, collecting and listing take time
     out = {"bait": False, "p_ok_base": None, "fill_h": None, "p_fill": None}
     rate = 0.0
     if o.kind in rk.BID_KINDS:
@@ -909,7 +946,8 @@ def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: floa
         out["bait"] = rk.looks_like_bait(model, o.sell_price, o.usual_price, units)
         p_ok = base * (model.bait_penalty if out["bait"] else 1.0)
     else:
-        p_ok = rk.p_listing_sells(model, units, o.daily_volume)
+        # You can only list once you hold the goods: a buy order's fill time eats into the window.
+        p_ok = rk.p_listing_sells(model, units, o.daily_volume, hours=model.horizon_h - wait)
     lock_h, swing_h = rk.timing(model, o.kind, units, o.daily_volume, rate)
     p_die = o.p_die or 0.0
     fallback = units * (o.fallback_net or model.salvage * o.buy_price)
@@ -1145,7 +1183,8 @@ def main(argv: list[str] | None = None) -> int:
         # Look at the trading history of a wider pool, then check the order books of
         # the best `depth` trades, those between steadily-traded (deep) markets first.
         pool = (sorted(takers, key=pre, reverse=True)[:2 * (a.depth - a.depth // 2)]
-                + sorted(makers, key=lambda o: o.profit * min(1.0, o.roi / 0.1), reverse=True)[:2 * (a.depth // 2)])
+                + sorted(makers, key=maker_key(makers, model, a.plan_budget or a.budget),
+                         reverse=True)[:2 * (a.depth // 2)])
         # Trading activity and usual prices in both cities feed the risk score.
         hist = fetch_history(host, [(o.item_id, c, o.quality) for o in pool
                                     for c in (o.sell_city, o.buy_city)], a.pause)  # the API's default: the last ~30 days

@@ -254,7 +254,8 @@ const num = v => v == null ? '' : Math.round(v).toLocaleString('en-US');
 const pct = v => v == null ? '' : Math.round(v * 100) + '%';
 const lvlColor = {blue:'var(--blue)', yellow:'var(--yellow)', red:'var(--red)', black:'var(--black)', mists:'var(--black)'};
 const label = r => (r.name || r.item_id) + (/@(\d)$/.test(r.item_id) ? ' .' + r.item_id.slice(-1) : '') + (r.quality > 1 ? ' (q' + r.quality + ')' : '');
-const where = r => r.buy_city + ' → ' + r.sell_city;
+const local = r => r.buy_city === r.sell_city;   // buy order, then list in the same market
+const where = r => local(r) ? r.buy_city + ' (same market)' : r.buy_city + ' → ' + r.sell_city;
 const mk = r => `market.html#item=${encodeURIComponent(r.item_id)}&q=${r.quality}&city=${encodeURIComponent(r.sell_city)}`;
 let selected = null;
 let plan = [];
@@ -275,7 +276,7 @@ function expectedShare(mean, units) {
 }
 let carryKg = null;
 let tf = 1;   // your real ride time / the estimate, from the "I rode" box
-const minsOf = r => r.route_min == null ? null : r.route_min * tf;
+const minsOf = r => local(r) ? (M.local_minutes ?? 3) : r.route_min == null ? null : r.route_min * tf;
 function size(r, budget) {
   let units = 0, cost = 0, profit = 0;
   const w = r.unit_weight || 0;
@@ -322,13 +323,13 @@ function size(r, budget) {
     r.exit_h = 0;
   } else {
     r.bait = false;
-    r.p_ok = expectedShare(perH * H, u);
+    r.p_ok = expectedShare(perH * Math.max(0, H - wait), u);   // you list only once your buy order has filled
     r.exit_h = perH > 0 ? u / perH : null;
   }
   // If the deal falls through: dump into the fallback buy order; an unsold listing's setup fee is gone too.
   const fb = u * (r.fallback_net || (M.salvage ?? 0.5) * r.buy_price) - (toBids(r.kind) ? 0 : u * r.sell_price * (D.meta.fees?.setup ?? 0.025));
   const lockH = (isBid(r.kind) ? wait : 0) + (toBids(r.kind) ? 0 : (r.exit_h ?? H));
-  const swingH = toBids(r.kind) ? 0 : Math.min(r.exit_h ?? H, H);
+  const swingH = toBids(r.kind) ? 0 : (isBid(r.kind) ? wait : 0) + Math.min(r.exit_h ?? H, H);   // the listing price is set only once you hold the goods
   [r.ev, r.ce] = score(budget, r.cost, r.profit_t, r.p_ok, r.p_ask, die, fb, mins, lockH, swingH, r.volatility, miss);
   r.ev_min = r.ce / Math.max(mins, 1);
   // Fast travel (risk.teleport_fee): pay the Travel Planner, skip the road. Used when it ranks higher.
@@ -342,7 +343,7 @@ function size(r, budget) {
     }
   }
   // How far the price usually moves while your silver is tied up (ride + time to sell), one standard deviation.
-  const days = (mins / 60 + Math.min(r.exit_h ?? 48, 96)) / 24;
+  const days = (mins / 60 + (isBid(r.kind) && !toBids(r.kind) ? wait : 0) + Math.min(r.exit_h ?? 48, 96)) / 24;
   r.move = r.volatility ? r.volatility * Math.sqrt(Math.max(days, 1 / 24)) : null;
 }
 // Same as risk.score in the scanner: [expected silver, risk-adjusted silver].
@@ -395,8 +396,9 @@ const toBids = k => k === 'instant' || k === 'bid';
 const hrs = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
 function exitText(r) {
   const vol = r.daily_volume ? `about ${r.daily_volume < 10 ? r.daily_volume.toFixed(1) : num(r.daily_volume)} sell a day there, and a listing catches about ${pct(M.fill_share ?? 0.25)} of them` : 'no recent sales reported there';
-  const share = toBids(r.kind) || !r.daily_volume ? '' : r.p_ok >= 0.995 ? ' They should all sell within 2 days.'
-    : ` You should sell about ${pct(r.p_ok)} of them within 2 days; the rest you'd sell at a loss.`;
+  const by = isBid(r.kind) ? '2 days of placing the order (you list only once it fills)' : '2 days';
+  const share = toBids(r.kind) || !r.daily_volume ? '' : r.p_ok >= 0.995 ? ` They should all sell within ${by}.`
+    : ` You should sell about ${pct(r.p_ok)} of them within ${by}; the rest you'd sell at a loss.`;
   const move = r.move ? `; the price usually moves about ±${Math.round(r.move * 100)}% in that time` : '';
   const fill = isBid(r.kind) ? (r.fill_h == null ? 'Your buy order may never fill (no recent sales reported in ' + r.buy_city + '). '
     : `Your buy order should fill in about ${hrs(r.fill_h)} (${pct(r.p_ask)} chance within 2 days; ${num(r.buy_volume || 0)} sell a day in ${r.buy_city}). `) : '';
@@ -433,7 +435,7 @@ function logLink(r) {
 function drawTop(budget) {
   const best = plan[0];
   document.getElementById('headline').textContent = best
-    ? `Carry ${label(best)} from ${best.buy_city} to ${best.sell_city}`
+    ? (local(best) ? `Make a market in ${label(best)} in ${best.buy_city}` : `Carry ${label(best)} from ${best.buy_city} to ${best.sell_city}`)
     : 'No trade beats its risk right now';
   const used = Math.max(0, ...plan.map(r => r.cost));
   const evSum = plan.reduce((s, r) => s + r.ce, 0);
@@ -457,8 +459,9 @@ function drawTop(budget) {
       <div><div class="what">${esc(label(r))} <a class="mkl" href="${mk(r)}">market</a>${r.bait ? '<span class="tag">possible bait</span>' : ''}${ageTag(r)}${deepTag(r)}</div>
         <div class="how">${isBid(r.kind) ? `Place a buy order for ${r.units} in ${esc(r.buy_city)} at ${num(r.order_price)} (1 above the best one; ${num(r.buy_price)} with the 2.5% fee), collect them, then`
             : `Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},`}
-          ${toBids(r.kind) ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${!toBids(r.kind) && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
-          ${r.travel === 'teleport'
+          ${toBids(r.kind) ? 'sell to the buy order' : 'list'} ${local(r) ? 'them right there' : 'in ' + esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${!toBids(r.kind) && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
+          ${local(r) ? `<b>No travel</b>: buy and sell in the same market. Check back to collect and list as your order fills, and re-price if someone outbids or undercuts you (a new order or listing pays its 2.5% fee again).`
+            : r.travel === 'teleport'
             ? `<b>Fast travel</b> with the Travel Planner: about ${num(r.tp_fee)} silver for ${num(r.kg || 0)} kg (already taken off the profit), instead of a ${Math.round(minsOf(r) ?? 0)}-min ${esc(r.route_worst || '')} ride.`
             : `<span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
           ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}${r.tp_fee != null ? ` (fast travel would cost ${num(r.tp_fee)})` : ''}.`}
@@ -615,7 +618,7 @@ tpBox.addEventListener('change', () => { try { localStorage.setItem('albion-tele
 document.getElementById('silver-form').addEventListener('submit', e => e.preventDefault());
 // ---- your own ride time: one measured trip rescales every estimate
 const tfRoute = document.getElementById('tf-route'), tfMin = document.getElementById('tf-min'), tfNote = document.getElementById('tf-note');
-const routes = [...new Map(rows.filter(r => r.route_min != null).sort((a, b) => a.route_min - b.route_min)
+const routes = [...new Map(rows.filter(r => r.route_min != null && !local(r)).sort((a, b) => a.route_min - b.route_min)
   .map(r => [r.buy_city + '|' + r.sell_city, r])).values()];
 tfRoute.innerHTML = routes.map((r, k) => `<option value="${k}">${esc(r.buy_city)} → ${esc(r.sell_city)} (est. ${Math.round(r.route_min)} min)</option>`).join('');
 function showTf() {
@@ -792,7 +795,7 @@ recheckBooks();
   if (!R || !R.scans || !R.scans.length) return;
   const T = s => Date.parse(s.t), scans = R.scans, last = scans[scans.length - 1], nowT = T(last);
   const nameOf = k => { const n = R.names[k]; return n ? n[0] + (/@(\d)$/.test(k.split('|')[1]) ? ' .' + k.split('|')[1].slice(-1) : '') + (n[4] > 1 ? ` (q${n[4]})` : '') : k.split('|')[1]; };
-  const routeOf = k => { const n = R.names[k] || k.split('|').slice(1); const p = k.split('|'); return `${p[3]} → ${p[4]}`; };
+  const routeOf = k => { const n = R.names[k] || k.split('|').slice(1); const p = k.split('|'); return p[3] === p[4] ? `${p[3]} (same market)` : `${p[3]} → ${p[4]}`; };
   const rankIn = (scan, k) => { const i = scan.top.findIndex(e => e[0] === k); return i < 0 ? null : {rank: i + 1, ev: scan.top[i][1]}; };
   const near = hrs => { let best = null; for (const s of scans) if (T(s) <= nowT - hrs * 36e5 + 45 * 6e4) best = s; return best; };
   const s6 = near(6), s24 = near(24);

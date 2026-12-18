@@ -139,6 +139,35 @@ def summarize(store: str, path: str, full: bool = False) -> dict:
     return out
 
 
+def _window(store: str, days: int) -> tuple[dict[str, list], list[str]]:
+    """The saved days and the latest `days` of them that each hold at least half the
+    median day's rows (players upload sales late, so the newest days are thin)."""
+    by_day: dict[str, list] = {}
+    if not os.path.isdir(store):
+        return by_day, []
+    for name in sorted(os.listdir(store))[-2:]:          # the last two months cover any 7-day window
+        if name.startswith("history-") and name.endswith(".csv.gz"):
+            by_day.update(read_month(os.path.join(store, name)))
+    sizes = sorted(len(v) for v in by_day.values())
+    if not sizes:
+        return by_day, []
+    floor = sizes[len(sizes) // 2] / 2
+    return by_day, sorted(d for d, v in by_day.items() if len(v) >= floor)[-days:]
+
+
+def volumes(store: str, days: int = 7) -> dict[tuple[str, str, int], tuple[float, float]]:
+    """(item, city, quality) -> (units sold a day, average sale price) over the archive's
+    latest full `days` days. Empty when there is no archive."""
+    by_day, window = _window(store, days)
+    acc: dict = defaultdict(lambda: [0, 0.0])
+    for d in window:
+        for item, city, q, n, price in by_day[d]:
+            a = acc[(item, city, int(q))]
+            a[0] += int(n)
+            a[1] += int(n) * float(price)
+    return {k: (n / len(window), v / n if n else 0.0) for k, (n, v) in acc.items()}
+
+
 def activity(store: str, path: str, days: int = 7, top: int = 400) -> dict:
     """active.json: the most traded items, by silver changing hands per day.
 
@@ -147,15 +176,9 @@ def activity(store: str, path: str, days: int = 7, top: int = 400) -> dict:
     For every item and quality: units and silver per day in each market, and the
     average sale price, over that window.
     """
-    by_day: dict[str, list] = {}
-    for name in sorted(os.listdir(store))[-2:]:          # the last two months cover any 7-day window
-        if name.startswith("history-") and name.endswith(".csv.gz"):
-            by_day.update(read_month(os.path.join(store, name)))
-    sizes = sorted(len(v) for v in by_day.values())
-    if not sizes:
+    by_day, window = _window(store, days)
+    if not window:
         return {}
-    floor = sizes[len(sizes) // 2] / 2
-    window = sorted(d for d, v in by_day.items() if len(v) >= floor)[-days:]
     acc: dict = defaultdict(lambda: defaultdict(lambda: [0, 0.0]))
     for d in window:
         for item, city, q, n, price in by_day[d]:

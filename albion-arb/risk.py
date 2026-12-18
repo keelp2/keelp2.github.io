@@ -60,6 +60,9 @@ class RiskModel:
     # teleport_scale is the server multiplier (1 until we know the Americas value). About
     # teleport_minutes at the planner and loading, and no road to die on.
     teleport_minutes: float = 3.0
+    # A same-market trade (buy order, then list there): no ride, but placing the order,
+    # coming back to collect and listing take about as long as a fast-travel trip.
+    local_minutes: float = 3.0
     teleport_scale: float = 1.0
     bid_near: float = 0.05
     bid_decay: float = 0.05
@@ -102,11 +105,14 @@ def expected_share(mean: float, units: int) -> float:
     return min(max(total / units, 0.0), 1.0)
 
 
-def p_listing_sells(model: RiskModel, units: int, daily_volume: float | None) -> float:
-    """Expected share of your listed units that sell within the horizon: sales come as a
-    Poisson process at your share (fill_share) of the market's daily volume."""
+def p_listing_sells(model: RiskModel, units: int, daily_volume: float | None,
+                    hours: float | None = None) -> float:
+    """Expected share of your listed units that sell within `hours` (default the horizon):
+    sales come as a Poisson process at your share (fill_share) of the market's daily volume.
+    After a buy order, pass the horizon less the fill wait: you list only once it fills."""
     rate_per_h = model.fill_share * (daily_volume or 0.0) / 24
-    return expected_share(rate_per_h * model.horizon_h, units)
+    hours = model.horizon_h if hours is None else max(hours, 0.0)
+    return expected_share(rate_per_h * hours, units)
 
 
 def p_lose_cargo(model: RiskModel, minutes_by_level: dict[str, float]) -> float:
@@ -175,7 +181,9 @@ def timing(model: RiskModel, kind: str, units: int, sell_volume: float | None,
         f = fill_hours(model, units, fill_rate)
         fill_h = model.horizon_h if f is None else min(f, model.horizon_h)
     lock = fill_h + (exit_h if kind in ("order", "bidlist") else 0.0)
-    swing = min(exit_h, model.horizon_h) if kind in ("order", "bidlist") else 0.0
+    # A listing's price is exposed from now until it sells: for a buy order first, that
+    # includes the wait for the order to fill (the listing price is set only then).
+    swing = fill_h + min(exit_h, model.horizon_h) if kind in ("order", "bidlist") else 0.0
     return lock, swing
 
 
