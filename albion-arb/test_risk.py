@@ -69,7 +69,8 @@ class Scoring(unittest.TestCase):
         arb.apply_risk([o], risk.RiskModel())
         self.assertGreater(o.ev, 1000)
         self.assertLess(o.ev, 1680)
-        self.assertAlmostEqual(o.ev_min, round(o.ev / 10, 1), places=0)
+        self.assertAlmostEqual(o.ev_min, round(o.ce / 10, 1), places=0)
+        self.assertLessEqual(o.ce, o.ev)
 
     def test_red_route_and_bait_cut_the_score(self):
         safe = self.opp(route_min=10, min_by_level={"yellow": 10}, fallback_net=900)
@@ -106,6 +107,37 @@ class Scoring(unittest.TestCase):
                                       max_cost=None, now=arb.parse_date("2026-12-18T12:00:00"))
         for o in opps:
             self.assertLessEqual(o.fallback_net, o.profit + o.buy_price + 1e-6)
+
+
+class Score(unittest.TestCase):
+    M = risk.RiskModel()
+
+    def s(self, W=100_000, **kw):
+        args = dict(kind="instant", units=1, cost=10_000, profit=2_000, p_ok=1.0, p_ask=1.0, p_die=0.0,
+                    fallback=9_000, minutes=10, exit_h=0.0, volatility=0.1)
+        args.update(kw)
+        return risk.score(self.M, W, **args)
+
+    def test_sure_small_trade_is_worth_its_profit_less_hurdle(self):
+        ev, ce = self.s()
+        self.assertAlmostEqual(ev, ce, delta=1)
+        self.assertAlmostEqual(ev, 2000 - 10_000 * 0.02 * 10 / 60 / 24, delta=0.01)
+
+    def test_gone_asks_mean_no_trade(self):
+        self.assertEqual(self.s(p_ask=0.0), (0.0, 0.0))
+
+    def test_log_utility_ranks_ruin_below_safe_even_at_higher_ev(self):
+        # Bet almost all your silver at 30% death for a big profit, vs a sure small one.
+        risky = self.s(W=100_000, cost=95_000, profit=60_000, p_die=0.3)
+        safe = self.s(W=100_000)
+        self.assertGreater(risky[0], safe[0])      # higher plain expectation
+        self.assertLess(risky[1], safe[1])         # but worth less to you
+
+    def test_listing_price_swing_and_lockup_cost_more_than_instant(self):
+        inst = self.s()
+        lst = self.s(kind="order", exit_h=24.0, volatility=0.2)
+        self.assertLess(lst[1], inst[1])
+        self.assertLess(lst[0], inst[0])
 
 
 if __name__ == "__main__":

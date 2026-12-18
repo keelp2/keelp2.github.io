@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Keep the Albion pages fresh from one GitHub Actions job.
-#
-# GitHub's cron starts scheduled runs late or not at all on busy days, so this
-# job does the timing itself: it scans every INTERVAL seconds for about 5.5
-# hours, refreshes the history archive once a day (all of it on Sundays), and
-# the workflow then starts a new copy of itself. Everything runs here, one
-# step after another, so every request shares one rate limiter
+# Keep the Albion pages fresh from one GitHub Actions job, which scans every
+# INTERVAL seconds for 5.5 h, archives history daily, then restarts itself
+# (GitHub's cron is too unreliable). All requests share one rate limiter
 # (.cache/ratelimit.json: at most 80 a minute and 250 per 5 minutes).
+# The braces make bash read the whole file before running it, so the scans'
+# git pulls can update this file safely.
+# Kept at its old byte length for the copy that is running now. 
 set -u
+{
 cd "$(dirname "$0")"
 INTERVAL=${INTERVAL:-1800}
 RUN_FOR=${RUN_FOR:-19800}          # 5 h 30 min; GitHub stops a job at 6 h
@@ -46,9 +46,9 @@ EOF
 
 while [ "$(date +%s)" -lt "$end" ]; do
   started=$(date +%s)
-  if python arb.py --tiers 4-7 --risk red --no-premium \
+  if python arb.py --tiers 4-7 --risk safe --no-premium \
        --budget 2000000 --plan-budget 164000 \
-       --min-profit 300 --max-age 4 --depth 60 --top 10 \
+       --min-profit 150 --min-roi 0.03 --max-age 4 --depth 80 --top 10 \
        --report index.html; then
     push "Albion trade page: $(date -u +%Y-%m-%dT%H:%MZ)" index.html items.json status.json rankings.json
   else
@@ -74,3 +74,5 @@ while [ "$(date +%s)" -lt "$end" ]; do
   [ $(( $(date +%s) + left + 600 )) -ge "$end" ] && break
   sleep "$left"
 done
+exit
+}

@@ -448,7 +448,10 @@ class Opportunity:
     p_ok: float | None = None          # chance the deal is there / the listing sells
     p_die: float | None = None         # chance of losing the cargo on the road
     ev: float | None = None            # risk-adjusted expected profit for the trip
-    ev_min: float | None = None        # ev per minute of travel
+    ev_min: float | None = None        # risk-adjusted value (ce) per minute of riding: the ranking key
+    ce: float | None = None            # risk-adjusted value: log-utility certainty equivalent
+    p_ask: float | None = None         # chance the sell orders you buy from are still there
+    exit_h: float | None = None        # expected hours to sell everything (0 = instant)
     route_ids: list | None = None      # zone ids along the route, for the map
     fills: list | None = None          # [[units, ask, margin per unit], ...] from the order-book walk
     p_ok_base: float | None = None     # p_ok before any bait penalty (instant trades)
@@ -683,8 +686,12 @@ def fallback_bid(cities: dict[str, dict], src: str, dst: str, kind: str, now: da
     return best
 
 
-def apply_risk(opps: list["Opportunity"], model) -> None:
-    """Fill p_ok, p_die, ev and ev_min (see risk.py)."""
+def apply_risk(opps: list["Opportunity"], model, bankroll: float | None = None) -> None:
+    """Fill p_ok, p_ask, p_die, ev, ce and ev_min (see risk.score).
+
+    ev is the plain expectation; ce the risk-adjusted (log-utility) value for a
+    bankroll of `bankroll` silver; ev_min = ce per minute of riding, the ranking key.
+    """
     import risk as rk
     for o in opps:
         units = o.depth_units or 1
@@ -698,12 +705,18 @@ def apply_risk(opps: list["Opportunity"], model) -> None:
                 o.p_ok *= model.bait_penalty
         else:
             o.p_ok = rk.p_listing_sells(model, units, o.daily_volume)
+        o.p_ask = rk.p_ask_alive(model, o.buy_age_h)
         minutes = o.min_by_level or ({"red": model.mists_minutes} if o.route_worst == "mists" else {})
         o.p_die = rk.p_lose_cargo(model, minutes)
         per_unit_fallback = o.fallback_net or model.salvage * o.buy_price
-        o.ev = round(rk.expected_value(o.p_ok, o.p_die, profit, cost, units * per_unit_fallback), 1)
         mins = o.route_min if o.route_min is not None else model.mists_minutes
-        o.ev_min = round(o.ev / max(mins, 1.0), 1)
+        o.exit_h = rk.exit_hours(model, o.kind, units, o.daily_volume)
+        ev, ce = rk.score(model, bankroll or max(cost, 1.0), kind=o.kind, units=units, cost=cost,
+                          profit=profit, p_ok=o.p_ok, p_ask=o.p_ask, p_die=o.p_die,
+                          fallback=units * per_unit_fallback, minutes=mins, exit_h=o.exit_h,
+                          volatility=o.volatility)
+        o.ev, o.ce = round(ev, 1), round(ce, 1)
+        o.ev_min = round(ce / max(mins, 1.0), 1)
 
 
 # ------------------------------------------------------------------ output --
@@ -869,7 +882,7 @@ def main(argv: list[str] | None = None) -> int:
     import risk as rk
     model = rk.RiskModel(quote_life_h=a.quote_life)
     model.hazard["red"], model.hazard["black"] = a.red_hazard, a.black_hazard
-    apply_risk(opps, model)  # rough first pass on price data alone, to pick candidates
+    apply_risk(opps, model, a.plan_budget or a.budget)  # rough first pass on price data alone, to pick candidates
 
     if a.depth and opps and not a.from_raw:
         pre = {"per-min": lambda o: o.per_min or 0, "ev-min": lambda o: o.ev_min or 0,
@@ -892,7 +905,7 @@ def main(argv: list[str] | None = None) -> int:
         opps = [o for o in top if o.depth_profit]
         if planner:
             opps = apply_routes(opps, planner)  # refresh per-minute with real trip sizes
-        apply_risk(opps, model)
+        apply_risk(opps, model, a.plan_budget or a.budget)
         a.sort = a.sort or "ev-min"
 
     key = {"profit": lambda o: o.profit,
@@ -901,6 +914,12 @@ def main(argv: list[str] | None = None) -> int:
            "ev": lambda o: o.ev or 0,
            "ev-min": lambda o: o.ev_min or 0}[a.sort or "profit"]
     opps.sort(key=key, reverse=True)
+    if (a.sort or "") == "ev-min" and a.plan_budget and a.budget and a.plan_budget < a.budget:
+        # Rank as the page will for the starting budget: trips sized and scored for that silver.
+        import report
+        from dataclasses import asdict as _asdict
+        m = _asdict(model)
+        opps.sort(key=lambda o: (report.at_budget(o, a.plan_budget, m) or (0, float("-inf")))[1], reverse=True)
 
     print_table(opps, a.top)
     if a.report:

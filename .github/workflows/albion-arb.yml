@@ -33,5 +33,5 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           bash albion-arb/loop.sh
       - name: Start the next loop
-        if: success()
+        if: ${{ !cancelled() }}
         run: gh workflow run albion-arb.yml --ref main

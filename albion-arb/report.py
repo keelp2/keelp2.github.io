@@ -100,20 +100,24 @@ def map_data(zones: dict[str, routing.Zone], pos: dict[str, tuple[float, float]]
 
 
 def plan(opps: list, budget: float | None, size: int = 5) -> list:
-    """Best trips by expected silver per minute, each one affordable on its own.
+    """Best trips by risk-adjusted silver per minute.
 
-    Trips run one after another and you sell before the next, so each only has
-    to fit the budget, not all of them together. One trip per item, and only
-    those with a positive expected profit and a known road.
+    Trips run one after another. An instant trade pays back on arrival, so its
+    silver is free for the next trip; a listing keeps its silver tied up until it
+    sells, so later trips must fit in what is left. One trip per item, and only
+    those worth doing after risk, on a known road.
     """
     chosen, seen = [], set()
+    free = budget
     for o in sorted(opps, key=lambda o: o.ev_min or 0, reverse=True):
         cost = o.depth_cost or o.buy_price
         key = (o.item_id, o.quality)
-        if (o.ev or 0) <= 0 or key in seen or o.route_min is None:
+        if (o.ce if o.ce is not None else o.ev or 0) <= 0 or key in seen or o.route_min is None:
             continue
-        if budget and cost > budget:
+        if free and cost > free:
             continue
+        if free and o.kind != "instant":
+            free -= cost
         chosen.append(o)
         seen.add(key)
         if len(chosen) == size:
@@ -140,8 +144,9 @@ def trade_key(o) -> str:
 
 
 def at_budget(o, budget: float, model: dict) -> tuple[float, float] | None:
-    """(expected silver, per minute) for one trade sized to `budget`, the same way
-    the page's size() does it. None if not even one unit fits."""
+    """(risk-adjusted silver, per minute) for one trade sized to `budget`, the same
+    way the page's size() does it, with `budget` as the bankroll. None if not even
+    one unit fits."""
     units = cost = profit = 0
     if o.fills:
         for n, ask, margin, *_ in o.fills:
@@ -155,24 +160,27 @@ def at_budget(o, budget: float, model: dict) -> tuple[float, float] | None:
         units, cost, profit = 1, o.buy_price, o.profit
     if units == 0:
         return None
+    import risk as rk
+    m = rk.RiskModel(**{k: v for k, v in model.items() if k in rk.RiskModel.__dataclass_fields__})
     if o.kind == "instant":
-        bait = bool(o.usual_price) and o.sell_price > model.get("bait_ratio", 1.6) * o.usual_price and units <= 2
-        p_ok = (o.p_ok_base if o.p_ok_base is not None else (o.p_ok or 0)) * (model.get("bait_penalty", 0.5) if bait else 1)
+        bait = bool(o.usual_price) and o.sell_price > m.bait_ratio * o.usual_price and units <= 2
+        p_ok = (o.p_ok_base if o.p_ok_base is not None else (o.p_ok or 0)) * (m.bait_penalty if bait else 1)
     else:
-        rate = model.get("fill_share", 0.5) * (o.daily_volume or 0) / 24
-        p_ok = 1 - math.exp(-rate * model.get("horizon_h", 48) / units)
-    fb = units * (o.fallback_net or model.get("salvage", 0.5) * o.buy_price)
-    die = o.p_die or 0
-    ev = (1 - die) * (p_ok * profit + (1 - p_ok) * (fb - cost)) - die * cost
-    mins = o.route_min if o.route_min is not None else model.get("mists_minutes", 15)
-    return round(ev), round(ev / max(mins, 1.0), 1)
+        p_ok = rk.p_listing_sells(m, units, o.daily_volume)
+    p_ask = o.p_ask if o.p_ask is not None else rk.p_ask_alive(m, o.buy_age_h)
+    fb = units * (o.fallback_net or m.salvage * o.buy_price)
+    mins = o.route_min if o.route_min is not None else m.mists_minutes
+    _, ce = rk.score(m, budget, kind=o.kind, units=units, cost=cost, profit=profit, p_ok=p_ok,
+                     p_ask=p_ask, p_die=o.p_die or 0, fallback=fb, minutes=mins,
+                     exit_h=rk.exit_hours(m, o.kind, units, o.daily_volume), volatility=o.volatility)
+    return round(ce), round(ce / max(mins, 1.0), 1)
 
 
 def record_ranking(path: str, opps: list, budget: float, model: dict, when: str,
                    keep_hours: float = 72, top: int = 40) -> dict:
     """Append this scan's top trades (at the page's starting budget) to a rolling file.
 
-    rankings.json: {"budget": B, "scans": [{"t": iso, "top": [[key, ev, ev_min], ...]}, ...],
+    rankings.json: {"budget": B, "scans": [{"t": iso, "top": [[key, value, value per minute], ...]}, ...],
     "names": {key: [item name, kind, buy city, sell city, quality]}}, newest scan last,
     trimmed to `keep_hours`. The page uses it to show how each trade's rank moved.
     """

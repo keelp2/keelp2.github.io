@@ -133,7 +133,7 @@ footer{font-size:14px;color:var(--soft)}
   <p class="since" id="since" hidden></p>
   <p class="mapnote" id="moves-note"></p>
   <div class="scroll"><table class="stack mv" id="moves">
-    <thead><tr><th>Trade</th><th>Route</th><th>Now</th><th>6 h ago</th><th>24 h ago</th><th>Expected now</th><th>Last 3 days</th></tr></thead>
+    <thead><tr><th>Trade</th><th>Route</th><th>Now</th><th>6 h ago</th><th>24 h ago</th><th>Worth now</th><th>Last 3 days</th></tr></thead>
     <tbody></tbody>
   </table></div>
   <div id="dropped"></div>
@@ -150,7 +150,7 @@ footer{font-size:14px;color:var(--soft)}
     <thead><tr>
       <th data-k="name">Item</th><th data-k="buy_city">Route</th><th data-k="depth_units">Units</th>
       <th data-k="cost">Cost</th><th data-k="profit_t">If it works</th><th data-k="p_ok">Deal there</th>
-      <th data-k="die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ev_min">Per minute</th><th data-k="mins">Minutes</th><th data-k="exit_h">Time to sell</th><th data-k="move">Price swing</th><th data-k="trend">Trend</th>
+      <th data-k="die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ce" title="What the trip is worth to you after every risk, given how much silver you have">Worth after risk</th><th data-k="ev_min">Worth per minute</th><th data-k="mins">Minutes</th><th data-k="exit_h">Time to sell</th><th data-k="move">Price swing</th><th data-k="trend">Trend</th>
     </tr></thead>
     <tbody></tbody>
   </table></div>
@@ -160,8 +160,12 @@ footer{font-size:14px;color:var(--soft)}
   <div>
     <h2>How to read it</h2>
     <p><b>If it works</b> is the profit after market tax when everything goes to plan.
-       <b>Expected</b> weighs that by the chance the deal is still there when you arrive,
-       the chance of losing your cargo on the road, and what you could sell for elsewhere if the deal is gone.</p>
+       <b>Expected</b> weighs that by the chance the items you came to buy are still listed, the chance the buy order
+       or buyers are still there when you arrive, the chance of losing your cargo on the road, what you could sell for
+       elsewhere if the deal is gone, and a 2%-a-day charge on silver tied up while you ride and wait to sell.</p>
+    <p><b>Worth after risk</b> is what the trip is worth to you for sure, given your silver (the Kelly rule: log utility).
+       It counts the price moving while a listing sells, and it heavily discounts trips where one bad outcome would
+       take a big part of your silver. Trades are ranked by this per minute of riding.</p>
     <p><b>Getting out.</b> Instant trades sell into buy orders that are there now, only as many units as those orders take.
        A listing waits for buyers: <b>Time to sell</b> is the expected wait for all its units at the share of that market's
        daily sales a listing usually catches, and <b>Price swing</b> is how far the price typically moves over the ride plus that wait.
@@ -174,7 +178,7 @@ footer{font-size:14px;color:var(--soft)}
   </div>
   <div>
     <h2>Refresh it</h2>
-    <p>The page is a snapshot of the prices at the top. The copy on keelp2.github.io re-scans every hour
+    <p>The page is a snapshot of the prices at the top. The copy on keelp2.github.io re-scans every 30 minutes
        and reloads itself; to run the scan yourself:</p>
     <pre id="cmd"></pre>
     <button id="copy" type="button">Copy command</button>
@@ -235,16 +239,37 @@ function size(r, budget) {
   // Danger grows with time on the road: p_die = 1 - exp(-hazard x minutes), so scaling minutes by tf gives 1 - (1 - p)^tf.
   const die = r.route_min == null ? (r.p_die || 0) : 1 - Math.pow(1 - (r.p_die || 0), tf);
   r.die = die; r.mins = minsOf(r);
-  r.ev = (1 - die) * (r.p_ok * r.profit_t + (1 - r.p_ok) * (fb - r.cost)) - die * r.cost;
   const mins = r.mins ?? (M.mists_minutes ?? 15);
-  r.ev_min = r.ev / Math.max(mins, 1);
   // Getting out: an instant trade is done when you arrive; a listing sells as buyers come, at the
   // share of daily volume a listing usually catches, so the expected wait for all units is u / rate.
   const perH = (M.fill_share ?? 0.5) * (r.daily_volume || 0) / 24;
   r.exit_h = r.kind === 'instant' ? 0 : perH > 0 ? u / perH : null;
+  r.p_ask = r.p_ask ?? Math.exp(-(r.buy_age_h || 0) / (M.ask_life_h ?? 12));
+  [r.ev, r.ce] = score(budget, r.kind, r.cost, r.profit_t, r.p_ok, r.p_ask, die, fb, mins, r.exit_h, r.volatility);
+  r.ev_min = r.ce / Math.max(mins, 1);
   // How far the price usually moves while your silver is tied up (ride + time to sell), one standard deviation.
-  const days = ((r.mins ?? 15) / 60 + Math.min(r.exit_h ?? 48, 96)) / 24;
+  const days = (mins / 60 + Math.min(r.exit_h ?? 48, 96)) / 24;
   r.move = r.volatility ? r.volatility * Math.sqrt(Math.max(days, 1 / 24)) : null;
+}
+// Same as risk.score in the scanner: [expected silver, risk-adjusted silver].
+// Outcomes: the sell orders you came to buy are gone (0), cargo lost (-cost), the deal works (profit;
+// a listing's price can drift +-volatility*sqrt(days to sell)), the deal is gone (fallback - cost),
+// less a hurdle charge on silver tied up. Risk-adjusted = certainty equivalent under log utility of
+// your silver (Kelly): close to the expectation for small bets, far lower when a bad outcome
+// would take a big share of your silver.
+function score(W, kind, cost, profit, pOk, pAsk, die, fb, mins, exitH, vol) {
+  W = Math.max(W, cost, 1);
+  const horizon = M.horizon_h ?? 48;
+  const lockDays = (mins / 60 + (kind === 'instant' ? 0 : (exitH ?? horizon))) / 24;
+  const charge = pAsk * cost * (M.hurdle_day ?? 0.02) * lockDays;
+  const swing = kind === 'instant' ? 0 : (vol || 0.1) * Math.sqrt(Math.max(Math.min(exitH ?? horizon, horizon) / 24, 1 / 24)) * (cost + profit);
+  const live = 1 - die;
+  const out = [[1 - pAsk, 0], [pAsk * die, -cost], [pAsk * live * (1 - pOk), fb - cost]];
+  if (swing) out.push([pAsk * live * pOk / 2, profit + swing], [pAsk * live * pOk / 2, profit - swing]);
+  else out.push([pAsk * live * pOk, profit]);
+  let ev = -charge, g = 0;
+  for (const [p, x] of out) { ev += p * x; if (p > 0) g += p * Math.log(Math.max(1 + x / W, 1e-9)); }
+  return [ev, W * (Math.exp(g) - 1) - charge];
 }
 const hrs = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
 function exitText(r) {
@@ -253,11 +278,14 @@ function exitText(r) {
   if (r.kind === 'instant') return `Sold the moment you arrive, into buy orders for ${num(r.units)}${move}.`;
   return r.exit_h == null ? `Exit unknown: ${vol}.` : `Selling all ${num(r.units)} takes about ${hrs(r.exit_h)} (${vol})${move}.`;
 }
-function makePlan(n = 5) {
+function makePlan(budget, n = 5) {
+  // A listing keeps its silver tied up until it sells, so later trips must fit in what is left.
   const out = [], seen = new Set();
+  let free = budget;
   for (const r of [...rows].sort((a, b) => b.ev_min - a.ev_min)) {
     const key = r.item_id + '|' + r.quality;
-    if (!r.fits || r.ev <= 0 || seen.has(key) || r.route_min == null) continue;
+    if (!r.fits || r.ce <= 0 || seen.has(key) || r.route_min == null || r.cost > free) continue;
+    if (r.kind !== 'instant') free -= r.cost;
     out.push(r); seen.add(key);
     if (out.length === n) break;
   }
@@ -271,21 +299,21 @@ function drawTop(budget) {
     ? `Carry ${label(best)} from ${best.buy_city} to ${best.sell_city}`
     : 'No trade beats its risk right now';
   const used = Math.max(0, ...plan.map(r => r.cost));
-  const evSum = plan.reduce((s, r) => s + r.ev, 0);
+  const evSum = plan.reduce((s, r) => s + r.ce, 0);
   const minSum = plan.reduce((s, r) => s + (r.mins || 0), 0);
   document.getElementById('lede').textContent = best
-    ? `About ${num(best.ev)} silver expected on the first trip, after the chance the deal is gone or the road goes wrong. `
-      + `Below are the ${plan.length} best trips; each fits your ${num(budget)} silver on its own. `
-      + `Instant trades pay you back on arrival; a listing's silver comes back only as it sells (see each trip's selling time). Together about ${num(evSum)} expected silver.`
+    ? `The first trip is worth about ${num(best.ce)} silver to you after every risk: the deal being gone, the road, the price moving while you sell, and how much of your silver is at stake. `
+      + `Below are the ${plan.length} best trips, in order. `
+      + `Instant trades pay you back on arrival; a listing keeps its silver tied up until it sells, so later trips fit in what is left. Together worth about ${num(evSum)} silver.`
     : `Nothing affordable on ${num(budget)} silver makes money once risk is counted. Check back after the next scan.`;
   const figs = [
-    [num(evSum), 'expected silver, all trips'],
+    [num(evSum), 'silver after risk, all trips'],
     [num(used), 'biggest trip, of ' + num(budget)],
     [Math.round(minSum) + ' min', 'riding, all trips one way'],
     [rows.filter(r => r.fits).length, 'trades you can afford'],
   ];
   document.getElementById('figs').innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
-  const maxEv = Math.max(1, ...plan.map(r => r.ev));
+  const maxEv = Math.max(1, ...plan.map(r => r.ce));
   document.getElementById('plan').innerHTML = plan.length ? plan.map((r, k) => `
     <div class="trip" tabindex="0" data-i="${r.i}">
       <div class="n">${k + 1}</div>
@@ -295,9 +323,9 @@ function drawTop(budget) {
           <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
           ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}.
           ${exitText(r)}</div>
-        <div class="bar"><i style="width:${Math.max(4, 100 * r.ev / maxEv)}%"></i></div></div>
-      <div class="ev">${num(r.ev)}<small>of ${num(r.profit_t)} · ${pct(r.p_ok)} odds</small></div>
-    </div>`).join('') : '<p>Nothing to do: no affordable trade has a positive expected profit.</p>';
+        <div class="bar"><i style="width:${Math.max(4, 100 * r.ce / maxEv)}%"></i></div></div>
+      <div class="ev">${num(r.ce)}<small>after risk · ${num(r.profit_t)} if it works · ${pct(r.p_ok)} odds</small></div>
+    </div>`).join('') : '<p>Nothing to do: no affordable trade is worth its risk.</p>';
 }
 
 // ---- map
@@ -364,6 +392,7 @@ function drawTable() {
       <td>${r.units}${r.kg ? `<span class="sub">${num(r.kg)} kg</span>` : ''}</td><td>${num(r.cost)}${r.fits ? '' : `<span class="sub">${r.why}</span>`}</td><td>${num(r.profit_t)}</td>
       <td>${pct(r.p_ok)}</td><td>${pct(r.die)}</td>
       <td class="${r.ev >= 0 ? 'pos' : 'neg'}">${num(r.ev)}</td>
+      <td class="${r.ce >= 0 ? 'pos' : 'neg'}">${num(r.ce)}</td>
       <td class="${r.ev_min >= 0 ? 'pos' : 'neg'}">${num(r.ev_min)}</td>
       <td>${r.mins == null ? 'mists' : Math.round(r.mins)}</td>
       <td>${r.kind === 'instant' ? 'on arrival' : r.exit_h == null ? '?' : '~' + hrs(r.exit_h)}<span class="sub">${r.daily_volume ? num(r.daily_volume) + '/day' : 'no sales data'}</span></td>
@@ -397,7 +426,7 @@ function parseSilver(t) {
 }
 function apply(budget) {
   rows.forEach(r => size(r, budget));
-  plan = makePlan();
+  plan = makePlan(budget);
   if (selected != null && !rows[selected]) selected = null;
   drawTop(budget); drawMap(); drawTable();
   note.textContent = maxBudget && budget > maxBudget
@@ -564,70 +593,6 @@ async function recheckBooks() {
 recheck.addEventListener('click', recheckBooks);
 // Re-check every 5 minutes while the page is open and visible: 1-2 requests each time.
 setInterval(() => { if (document.visibilityState === 'visible') recheckBooks();
-// ---- ranking history: rankings.json holds each scan's top trades for the last 3 days
-(async () => {
-  let R = null;
-  try { const res = await fetch('rankings.json', {cache: 'no-store'}); if (res.ok) R = await res.json(); } catch {}
-  if (!R || !R.scans || !R.scans.length) return;
-  const T = s => Date.parse(s.t), scans = R.scans, last = scans[scans.length - 1], nowT = T(last);
-  const nameOf = k => { const n = R.names[k]; return n ? n[0] + (n[4] > 1 ? ` (q${n[4]})` : '') : k.split('|')[1]; };
-  const routeOf = k => { const n = R.names[k] || k.split('|').slice(1); const p = k.split('|'); return `${p[3]} → ${p[4]}`; };
-  const rankIn = (scan, k) => { const i = scan.top.findIndex(e => e[0] === k); return i < 0 ? null : {rank: i + 1, ev: scan.top[i][1]}; };
-  const near = hrs => { let best = null; for (const s of scans) if (T(s) <= nowT - hrs * 36e5 + 45 * 6e4) best = s; return best; };
-  const s6 = near(6), s24 = near(24);
-  const cell = (s, k) => { if (!s) return '<span class="dim">–</span>'; const r = rankIn(s, k); return r ? '#' + r.rank : '<span class="dim">not top 40</span>'; };
-  const move = (k, s) => { const a = s && rankIn(s, k), b = rankIn(last, k); if (!a || !b || a.rank === b.rank) return ''; return a.rank > b.rank ? ` <span class="up">▲${a.rank - b.rank}</span>` : ` <span class="down">▼${b.rank - a.rank}</span>`; };
-  function spark(k) {
-    const pts = scans.map(s => { const r = rankIn(s, k); return r ? [T(s), r.ev] : [T(s), null]; });
-    const vals = pts.filter(p => p[1] != null).map(p => p[1]);
-    if (vals.length < 2) return '';
-    const W = 130, H = 30, t0 = nowT - 72 * 36e5, lo = Math.min(0, ...vals), hi = Math.max(...vals) || 1;
-    const x = t => 2 + (t - t0) / (nowT - t0) * (W - 4), y = v => H - 3 - (v - lo) / (hi - lo || 1) * (H - 6);
-    let d = '', pen = false;
-    for (const [t, v] of pts) { if (v == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + x(t).toFixed(1) + ',' + y(v).toFixed(1); pen = true; }
-    const lp = pts.filter(p => p[1] != null).pop();
-    return `<svg width="${W}" height="${H}" role="img" aria-label="Expected silver over the last 3 days"><title>Expected silver over the last 3 days, ${num(Math.min(...vals))} to ${num(Math.max(...vals))}</title>
-      <path d="${d}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/><circle cx="${x(lp[0])}" cy="${y(lp[1])}" r="3" fill="var(--gold)"/></svg>`;
-  }
-  const top10 = last.top.slice(0, 10);
-  document.querySelector('#moves tbody').innerHTML = top10.map(([k, ev]) => `<tr>
-    <td>${esc(nameOf(k))}<span class="sub">${k.startsWith('instant') ? 'sell to buy order' : 'list and wait'}</span></td>
-    <td>${esc(routeOf(k))}</td><td><b>#${rankIn(last, k).rank}</b>${move(k, s24 || s6)}</td>
-    <td>${cell(s6, k)}</td><td>${cell(s24, k)}</td><td>${num(ev)}</td><td>${spark(k)}</td></tr>`).join('');
-  const hrs = Math.round((nowT - T(scans[0])) / 36e5);
-  document.getElementById('moves-note').textContent = `Ranked by expected silver per minute of riding, at ${num(R.budget)} silver, as of each scan. `
-    + `${scans.length} scans over the last ${hrs} h. ▲▼ is the change in rank since 24 hours ago (or the oldest scan we have).`;
-  // trades that were top 5 in the last 24 h but are not in the top 10 now
-  const recent = scans.filter(s => T(s) >= nowT - 24 * 36e5), peak = {};
-  for (const s of recent) s.top.slice(0, 5).forEach(([k, ev], i) => { if (!peak[k] || i + 1 < peak[k].rank) peak[k] = {rank: i + 1, ev, t: T(s)}; });
-  const fell = Object.entries(peak).filter(([k]) => !top10.some(e => e[0] === k));
-  document.getElementById('dropped').innerHTML = fell.length ? `<h3 style="font-size:16px;margin:0 0 6px">Fell out of the top 10 in the last 24 hours</h3><ul>${fell.map(([k, p]) => {
-    const r = rankIn(last, k);
-    return `<li><b>${esc(nameOf(k))}</b>, ${esc(routeOf(k))}: was #${p.rank} (about ${num(p.ev)} expected) ${Math.round((nowT - p.t) / 36e5)} h ago,
-      now ${r ? `#${r.rank} (about ${num(r.ev)})` : 'not worth doing at all'}.</li>`; }).join('')}</ul>` : '';
-  document.getElementById('moves-sec').hidden = false;
-
-  // since your last visit: compare with the top 5 this browser saw last time
-  let prev = null; try { prev = JSON.parse(localStorage.getItem('albion-visit') || 'null'); } catch {}
-  const mine = {t: nowT, top: last.top.slice(0, 5).map(([k, ev]) => [k, ev])};
-  if (prev && prev.t < nowT - 30 * 6e4) {
-    const was = prev.top[0], is = last.top[0], ago = Math.round((Date.now() - prev.t) / 36e5);
-    const parts = [];
-    if (was && is && was[0] !== is[0]) {
-      const r = rankIn(last, was[0]);
-      parts.push(`${nameOf(was[0])} (${routeOf(was[0])}) was #1 at about ${num(was[1])} expected; now ${r ? `#${r.rank} at about ${num(r.ev)}` : 'it is not worth doing'}.`
-        + ` The new #1 is ${nameOf(is[0])} (${routeOf(is[0])}), about ${num(is[1])} expected.`);
-    } else if (was && is) {
-      parts.push(`${nameOf(is[0])} is still #1: about ${num(was[1])} expected then, ${num(is[1])} now.`);
-    }
-    const fresh = last.top.slice(0, 5).filter(([k]) => !prev.top.some(e => e[0] === k)).map(([k]) => nameOf(k));
-    if (fresh.length) parts.push(`New in the top 5: ${fresh.join(', ')}.`);
-    const el = document.getElementById('since');
-    el.textContent = `Since your last visit ${ago < 1 ? 'less than an hour' : ago + ' hour' + (ago > 1 ? 's' : '')} ago: ` + parts.join(' ');
-    el.hidden = false;
-    store('albion-visit', JSON.stringify(mine));
-  } else if (!prev) store('albion-visit', JSON.stringify(mine));
-})();
  }, 5 * 60e3);
 apply(current = start);
 recheckBooks();
@@ -653,7 +618,7 @@ recheckBooks();
     let d = '', pen = false;
     for (const [t, v] of pts) { if (v == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + x(t).toFixed(1) + ',' + y(v).toFixed(1); pen = true; }
     const lp = pts.filter(p => p[1] != null).pop();
-    return `<svg width="${W}" height="${H}" role="img" aria-label="Expected silver over the last 3 days"><title>Expected silver over the last 3 days, ${num(Math.min(...vals))} to ${num(Math.max(...vals))}</title>
+    return `<svg width="${W}" height="${H}" role="img" aria-label="Worth after risk over the last 3 days"><title>Worth after risk over the last 3 days, ${num(Math.min(...vals))} to ${num(Math.max(...vals))}</title>
       <path d="${d}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/><circle cx="${x(lp[0])}" cy="${y(lp[1])}" r="3" fill="var(--gold)"/></svg>`;
   }
   const top10 = last.top.slice(0, 10);
@@ -662,7 +627,7 @@ recheckBooks();
     <td>${esc(routeOf(k))}</td><td><b>#${rankIn(last, k).rank}</b>${move(k, s24 || s6)}</td>
     <td>${cell(s6, k)}</td><td>${cell(s24, k)}</td><td>${num(ev)}</td><td>${spark(k)}</td></tr>`).join('');
   const hrs = Math.round((nowT - T(scans[0])) / 36e5);
-  document.getElementById('moves-note').textContent = `Ranked by expected silver per minute of riding, at ${num(R.budget)} silver, as of each scan. `
+  document.getElementById('moves-note').textContent = `Ranked by silver per minute of riding after every risk, at ${num(R.budget)} silver, as of each scan. `
     + `${scans.length} scans over the last ${hrs} h. ▲▼ is the change in rank since 24 hours ago (or the oldest scan we have).`;
   // trades that were top 5 in the last 24 h but are not in the top 10 now
   const recent = scans.filter(s => T(s) >= nowT - 24 * 36e5), peak = {};
@@ -670,7 +635,7 @@ recheckBooks();
   const fell = Object.entries(peak).filter(([k]) => !top10.some(e => e[0] === k));
   document.getElementById('dropped').innerHTML = fell.length ? `<h3 style="font-size:16px;margin:0 0 6px">Fell out of the top 10 in the last 24 hours</h3><ul>${fell.map(([k, p]) => {
     const r = rankIn(last, k);
-    return `<li><b>${esc(nameOf(k))}</b>, ${esc(routeOf(k))}: was #${p.rank} (about ${num(p.ev)} expected) ${Math.round((nowT - p.t) / 36e5)} h ago,
+    return `<li><b>${esc(nameOf(k))}</b>, ${esc(routeOf(k))}: was #${p.rank} (worth about ${num(p.ev)}) ${Math.round((nowT - p.t) / 36e5)} h ago,
       now ${r ? `#${r.rank} (about ${num(r.ev)})` : 'not worth doing at all'}.</li>`; }).join('')}</ul>` : '';
   document.getElementById('moves-sec').hidden = false;
 
@@ -682,10 +647,10 @@ recheckBooks();
     const parts = [];
     if (was && is && was[0] !== is[0]) {
       const r = rankIn(last, was[0]);
-      parts.push(`${nameOf(was[0])} (${routeOf(was[0])}) was #1 at about ${num(was[1])} expected; now ${r ? `#${r.rank} at about ${num(r.ev)}` : 'it is not worth doing'}.`
-        + ` The new #1 is ${nameOf(is[0])} (${routeOf(is[0])}), about ${num(is[1])} expected.`);
+      parts.push(`${nameOf(was[0])} (${routeOf(was[0])}) was #1 worth about ${num(was[1])}; now ${r ? `#${r.rank} at about ${num(r.ev)}` : 'it is not worth doing'}.`
+        + ` The new #1 is ${nameOf(is[0])} (${routeOf(is[0])}), worth about ${num(is[1])}.`);
     } else if (was && is) {
-      parts.push(`${nameOf(is[0])} is still #1: about ${num(was[1])} expected then, ${num(is[1])} now.`);
+      parts.push(`${nameOf(is[0])} is still #1: worth about ${num(was[1])} then, ${num(is[1])} now.`);
     }
     const fresh = last.top.slice(0, 5).filter(([k]) => !prev.top.some(e => e[0] === k)).map(([k]) => nameOf(k));
     if (fresh.length) parts.push(`New in the top 5: ${fresh.join(', ')}.`);
@@ -701,7 +666,7 @@ if (/github\.io$/.test(location.hostname)) setTimeout(() => location.reload(), 3
 addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r => ({
   Item: label(r), Route: where(r), Kind: r.kind, Units: r.units, Cost: num(r.cost),
   'If it works': num(r.profit_t), 'Deal there': pct(r.p_ok), 'Lose cargo': pct(r.die),
-  Expected: num(r.ev), 'Per minute': num(r.ev_min), Minutes: r.mins == null ? 'mists' : Math.round(r.mins),
+  Expected: num(r.ev), 'Worth after risk': num(r.ce), 'Worth per minute': num(r.ev_min), Minutes: r.mins == null ? 'mists' : Math.round(r.mins),
   Road: r.route_worst || '', 'Time to sell (h)': r.exit_h == null ? '' : Math.round(r.exit_h), 'Price swing': r.move ? Math.round(r.move * 100) + '%' : '',
   'Trend per day': r.trend == null ? '' : (r.trend * 100).toFixed(1) + '%',
   'Possible bait': r.bait ? 'yes' : ''}))));

@@ -40,6 +40,12 @@ class RiskModel:
     salvage: float = 0.5            # fallback value as a share of cost if no other buyer
     bait_ratio: float = 1.6         # bid this far above the usual price looks like bait
     bait_penalty: float = 0.5       # multiply p_ok by this when it does
+    # The sell orders you plan to buy from can be gone too (someone bought them).
+    ask_life_h: float = 12.0
+    # Silver tied up in a trip or an unsold listing can't be used for the next
+    # trade. Charge it at this return per day (your bankroll has been growing much
+    # faster than this, so it is a conservative hurdle).
+    hurdle_day: float = 0.02
 
 
 def p_quote_alive(model: RiskModel, age_h: float, travel_min: float, daily_volume: float | None) -> float:
@@ -78,3 +84,56 @@ def looks_like_bait(model: RiskModel, bid: float, usual_price: float | None, uni
 def expected_value(p_ok: float, p_die: float, profit: float, cost: float, fallback: float) -> float:
     survive = p_ok * profit + (1 - p_ok) * (fallback - cost)
     return (1 - p_die) * survive - p_die * cost
+
+
+def p_ask_alive(model: RiskModel, age_h: float) -> float:
+    """Chance the sell orders you plan to buy from are still listed."""
+    return math.exp(-max(age_h or 0.0, 0.0) / model.ask_life_h)
+
+
+def exit_hours(model: RiskModel, kind: str, units: int, daily_volume: float | None) -> float | None:
+    """Expected hours to sell every unit: 0 for an instant trade, units / fill rate for a listing."""
+    if kind == "instant":
+        return 0.0
+    rate = model.fill_share * (daily_volume or 0.0) / 24
+    return units / rate if rate > 0 else None
+
+
+def score(model: RiskModel, bankroll: float, *, kind: str, units: int, cost: float, profit: float,
+          p_ok: float, p_ask: float, p_die: float, fallback: float, minutes: float,
+          exit_h: float | None, volatility: float | None) -> tuple[float, float]:
+    """(expected silver, risk-adjusted silver) for one trip.
+
+    Outcomes:
+      the sell orders you came to buy are gone  -> 0 (you just don't trade)
+      cargo lost on the road                     -> -cost
+      deal there (instant) / listing sells       -> profit, and for a listing the price can
+                                                    drift by +-volatility*sqrt(days to sell)
+      deal gone / listing doesn't sell           -> fallback - cost
+    minus the hurdle charge on the silver tied up while riding and selling.
+
+    The risk-adjusted value is the certainty equivalent under log utility of your
+    bankroll (the Kelly criterion): the sure amount you should value the trip at.
+    It is close to the expectation for small bets and much lower when one bad
+    outcome would wipe out a large share of your silver, so it never ranks a
+    likely-but-ruinous trip above a safe one.
+    """
+    W = max(bankroll, cost, 1.0)
+    days_locked = (max(minutes, 0.0) / 60 + (exit_h if exit_h is not None else model.horizon_h)
+                   * (kind != "instant")) / 24
+    charge = p_ask * cost * model.hurdle_day * days_locked
+    swing = 0.0
+    if kind != "instant":
+        days = min(exit_h if exit_h is not None else model.horizon_h, model.horizon_h) / 24
+        swing = (volatility or 0.1) * math.sqrt(max(days, 1 / 24)) * (cost + profit)
+    live = (1 - p_die)
+    outcomes = [(1 - p_ask, 0.0), (p_ask * p_die, -cost),
+                (p_ask * live * (1 - p_ok), fallback - cost)]
+    if swing:
+        outcomes += [(p_ask * live * p_ok / 2, profit + swing), (p_ask * live * p_ok / 2, profit - swing)]
+    else:
+        outcomes.append((p_ask * live * p_ok, profit))
+    ev = sum(p * x for p, x in outcomes) - charge
+    log_growth = sum(p * math.log(max(1 + x / W, 1e-9)) for p, x in outcomes if p > 0)
+    ce = W * (math.exp(log_growth) - 1) - charge
+    return ev, ce

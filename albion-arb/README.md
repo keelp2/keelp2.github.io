@@ -39,7 +39,7 @@ The first run downloads the game's world map and item list from the community
 [ao-bin-dumps](https://github.com/ao-data/ao-bin-dumps) repo (about 24 MB, cached in `.cache/`).
 
 - `--risk safe` keeps routes on blue/yellow zones (and skips Caerleon, the Black Market and Brecilien).
-- `--risk red` (default) allows red zones, which you need to reach Caerleon and the Black Market.
+- `--risk red` (default for the CLI; the live page uses `safe`) allows red zones, which you need to reach Caerleon and the Black Market.
   Between royal cities it still takes the safe road unless the red one is at least 25% faster.
 - `--risk any` also allows black zones.
 - Brecilien has no fixed road (only random mists portals), so it shows as `mists` with no time.
@@ -73,7 +73,20 @@ moment the zone finished loading to the moment you touched the exit. Your speed 
 
 ## Risk score
 
-With `--depth` the default sort is `ev-min`: expected silver per minute of riding after risk.
+With `--depth` the default sort is `ev-min`: risk-adjusted silver per minute of riding
+(`risk.score`; the page's `score()` is the same code in JavaScript).
+
+Each trip has these outcomes: the sell orders you came to buy are gone (nothing happens; `ask_life_h`),
+the cargo is lost (`-cost`), the deal works (profit, and a listing's price can drift by
+`volatility x sqrt(days to sell)` either way), or the deal is gone (sell into the fallback buy order).
+Silver tied up while riding and while a listing sells is charged a hurdle of `hurdle_day` (2%/day).
+
+- `ev` is the plain expectation of those outcomes.
+- `ce`, shown as "worth after risk", is the certainty equivalent under log utility of your silver
+  (the Kelly criterion). It is close to `ev` for small trips and far lower when one bad outcome would
+  take a large share of your silver. That way a trip that is likely to work but could ruin you is never
+  ranked above a safe one. The ranking uses `ce` per minute.
+- The page's plan treats a listing's silver as tied up until it sells, so later trips must fit in what is left.
 
 - `ok%` is the chance the trade still works when you arrive. For instant trades it combines the chance
   the same buy order is still there (`--quote-life`, hours) with how liquid the item is. For listings it
