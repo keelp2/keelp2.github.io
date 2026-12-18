@@ -143,13 +143,13 @@ footer{font-size:14px;color:var(--soft)}
   <h2 id="all-title">Every scored trade</h2>
   <div class="controls">
     <select id="f-risk" aria-label="Route danger"><option value="all">Any route</option><option value="safe">Safe roads only</option></select>
-    <select id="f-kind" aria-label="Trade kind"><option value="all">Instant and listing</option><option value="instant">Instant (sell to a buy order)</option><option value="order">Listing (wait to sell)</option></select>
+    <select id="f-kind" aria-label="Trade kind"><option value="all">Instant and listing</option><option value="instant">Buy listings, sell to buy order</option><option value="order">Buy listings, list and wait</option><option value="bid">Your buy order, sell to buy order</option><option value="bidlist">Your buy order, list and wait</option></select>
     <input id="f-q" type="search" placeholder="Search item or city" aria-label="Search">
   </div>
   <div class="scroll"><table class="stack" id="list">
     <thead><tr>
       <th data-k="name">Item</th><th data-k="buy_city">Route</th><th data-k="depth_units">Units</th>
-      <th data-k="cost">Cost</th><th data-k="profit_t">If it works</th><th data-k="p_ok">Deal there</th>
+      <th data-k="cost">Cost</th><th data-k="profit_t">If it works</th><th data-k="p_ok" title="Chance you get in (the listings are still there / your buy order fills) and get out (the buy order is still there / your listing sells)">Deal works</th>
       <th data-k="die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ce" title="What the trip is worth to you after every risk, given how much silver you have">Worth after risk</th><th data-k="ev_min">Worth per minute</th><th data-k="mins">Minutes</th><th data-k="exit_h">Time to sell</th><th data-k="move">Price swing</th><th data-k="trend">Trend</th>
     </tr></thead>
     <tbody></tbody>
@@ -173,6 +173,10 @@ footer{font-size:14px;color:var(--soft)}
     <p><b>Listings get cheaper as you list more.</b> Selling many units moves the price, so each extra unit
        is counted a little lower (the square-root impact rule, scaled by how much the price usually swings
        and how much trades each day), and the trip stops where the next unit would lose money.</p>
+    <p><b>Four ways to trade.</b> Get in by buying listings now, or by placing your own buy order one silver above the best one
+       (cheaper, but you wait for sellers, pay a 2.5% order fee, and it may not fill). Get out by selling into buy orders on arrival,
+       or by listing and waiting. Buy orders only fill near the going price: one far below what the item recently sold for is counted as unlikely to fill.
+       A name ending in .1 to .4 is an enchanted item.</p>
     <p><b>Possible bait</b> marks a buy order for one or two units far above the item's usual price, a classic trap for haulers.</p>
     <p>Prices are crowdsourced by players, so check them in the market window before you buy.</p>
   </div>
@@ -197,7 +201,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const num = v => v == null ? '' : Math.round(v).toLocaleString('en-US');
 const pct = v => v == null ? '' : Math.round(v * 100) + '%';
 const lvlColor = {blue:'var(--blue)', yellow:'var(--yellow)', red:'var(--red)', black:'var(--black)', mists:'var(--black)'};
-const label = r => (r.name || r.item_id) + (r.quality > 1 ? ' (q' + r.quality + ')' : '');
+const label = r => (r.name || r.item_id) + (/@(\d)$/.test(r.item_id) ? ' .' + r.item_id.slice(-1) : '') + (r.quality > 1 ? ' (q' + r.quality + ')' : '');
 const where = r => r.buy_city + ' → ' + r.sell_city;
 const mk = r => `market.html#item=${encodeURIComponent(r.item_id)}&q=${r.quality}&city=${encodeURIComponent(r.sell_city)}`;
 let selected = null;
@@ -226,56 +230,83 @@ function size(r, budget) {
   r.kg = w ? Math.max(units, 1) * w : null;
   r.why = r.fits ? '' : r.dead ? 'gone: no profit in the live book' : r.buy_price > budget ? 'over budget' : 'too heavy';
   if (!r.fits) { r.units = 1; r.cost = r.buy_price; r.profit_t = r.profit; }
-  const u = r.units;
-  if (r.kind === 'instant') {
-    r.bait = !!r.usual_price && r.sell_price > (M.bait_ratio || 1.6) * r.usual_price && u <= 2;
-    const base = r.p_ok_base ?? r.p_ok;
-    r.p_ok = base * (r.bait ? (M.bait_penalty ?? 0.5) : 1);
-  } else {
-    const rate = (M.fill_share ?? 0.5) * (r.daily_volume || 0) / 24;
-    r.p_ok = 1 - Math.exp(-rate * (M.horizon_h ?? 48) / u);
-  }
-  const fb = u * (r.fallback_net || (M.salvage ?? 0.5) * r.buy_price);
+  const u = r.units, H = M.horizon_h ?? 48;
   // Danger grows with time on the road: p_die = 1 - exp(-hazard x minutes), so scaling minutes by tf gives 1 - (1 - p)^tf.
   const die = r.route_min == null ? (r.p_die || 0) : 1 - Math.pow(1 - (r.p_die || 0), tf);
   r.die = die; r.mins = minsOf(r);
   const mins = r.mins ?? (M.mists_minutes ?? 15);
-  // Getting out: an instant trade is done when you arrive; a listing sells as buyers come, at the
-  // share of daily volume a listing usually catches, so the expected wait for all units is u / rate.
+  // Getting in (same as arb.py score_trade): the sell orders you buy can be gone; your own buy order
+  // fills only as sellers come (its share of the buy city's daily sales), and a miss costs its setup fee.
+  let wait = 0, miss = 0;
+  r.fill_h = null;
+  if (isBid(r.kind)) {
+    const rate = bidRate(r, r.order_price);
+    r.fill_h = rate > 0 ? u / rate : null;
+    r.p_ask = 1 - Math.exp(-rate * H / u);
+    wait = Math.min(r.fill_h ?? H, H);
+    miss = r.cost - r.cost / (1 + (D.meta.fees?.setup ?? 0.025));
+  } else {
+    r.p_ask = Math.exp(-(r.buy_age_h || 0) / (M.ask_life_h ?? 12));
+  }
+  // Getting out: a buy order you sell into can be gone when you arrive (likelier the longer you waited);
+  // a listing sells as buyers come, at the share of daily volume a listing usually catches.
   const perH = (M.fill_share ?? 0.5) * (r.daily_volume || 0) / 24;
-  r.exit_h = r.kind === 'instant' ? 0 : perH > 0 ? u / perH : null;
-  r.p_ask = r.p_ask ?? Math.exp(-(r.buy_age_h || 0) / (M.ask_life_h ?? 12));
-  [r.ev, r.ce] = score(budget, r.kind, r.cost, r.profit_t, r.p_ok, r.p_ask, die, fb, mins, r.exit_h, r.volatility);
+  if (toBids(r.kind)) {
+    r.bait = !!r.usual_price && r.sell_price > (M.bait_ratio || 1.6) * r.usual_price && u <= 2;
+    r.p_ok = pAlive((r.sell_age_h || 0) + wait, mins, r.daily_volume) * (r.bait ? (M.bait_penalty ?? 0.5) : 1);
+    r.exit_h = 0;
+  } else {
+    r.bait = false;
+    r.p_ok = 1 - Math.exp(-perH * H / u);
+    r.exit_h = perH > 0 ? u / perH : null;
+  }
+  const fb = u * (r.fallback_net || (M.salvage ?? 0.5) * r.buy_price);
+  const lockH = (isBid(r.kind) ? wait : 0) + (toBids(r.kind) ? 0 : (r.exit_h ?? H));
+  const swingH = toBids(r.kind) ? 0 : Math.min(r.exit_h ?? H, H);
+  [r.ev, r.ce] = score(budget, r.cost, r.profit_t, r.p_ok, r.p_ask, die, fb, mins, lockH, swingH, r.volatility, miss);
   r.ev_min = r.ce / Math.max(mins, 1);
   // How far the price usually moves while your silver is tied up (ride + time to sell), one standard deviation.
   const days = (mins / 60 + Math.min(r.exit_h ?? 48, 96)) / 24;
   r.move = r.volatility ? r.volatility * Math.sqrt(Math.max(days, 1 / 24)) : null;
 }
 // Same as risk.score in the scanner: [expected silver, risk-adjusted silver].
-// Outcomes: the sell orders you came to buy are gone (0), cargo lost (-cost), the deal works (profit;
-// a listing's price can drift +-volatility*sqrt(days to sell)), the deal is gone (fallback - cost),
-// less a hurdle charge on silver tied up. Risk-adjusted = certainty equivalent under log utility of
-// your silver (Kelly): close to the expectation for small bets, far lower when a bad outcome
-// would take a big share of your silver.
-function score(W, kind, cost, profit, pOk, pAsk, die, fb, mins, exitH, vol) {
+// Outcomes: the entry doesn't happen (-miss: a cancelled buy order's fee), cargo lost (-cost), the exit
+// works (profit; a listing's price can drift +-volatility*sqrt(days to sell)), the exit is gone
+// (fallback - cost), less a hurdle charge on silver tied up for the ride plus lockH hours.
+// Risk-adjusted = certainty equivalent under log utility of your silver (Kelly): close to the
+// expectation for small bets, far lower when a bad outcome would take a big share of your silver.
+function score(W, cost, profit, pOk, pAsk, die, fb, mins, lockH, swingH, vol, miss) {
   W = Math.max(W, cost, 1);
-  const horizon = M.horizon_h ?? 48;
-  const lockDays = (mins / 60 + (kind === 'instant' ? 0 : (exitH ?? horizon))) / 24;
-  const charge = pAsk * cost * (M.hurdle_day ?? 0.02) * lockDays;
-  const swing = kind === 'instant' ? 0 : (vol || 0.1) * Math.sqrt(Math.max(Math.min(exitH ?? horizon, horizon) / 24, 1 / 24)) * (cost + profit);
+  const charge = pAsk * cost * (M.hurdle_day ?? 0.02) * (mins / 60 + lockH) / 24;
+  const swing = swingH > 0 ? (vol || 0.1) * Math.sqrt(Math.max(swingH / 24, 1 / 24)) * (cost + profit) : 0;
   const live = 1 - die;
-  const out = [[1 - pAsk, 0], [pAsk * die, -cost], [pAsk * live * (1 - pOk), fb - cost]];
+  const out = [[1 - pAsk, -(miss || 0)], [pAsk * die, -cost], [pAsk * live * (1 - pOk), fb - cost]];
   if (swing) out.push([pAsk * live * pOk / 2, profit + swing], [pAsk * live * pOk / 2, profit - swing]);
   else out.push([pAsk * live * pOk, profit]);
   let ev = -charge, g = 0;
   for (const [p, x] of out) { ev += p * x; if (p > 0) g += p * Math.log(Math.max(1 + x / W, 1e-9)); }
   return [ev, W * (Math.exp(g) - 1) - charge];
 }
+const KIND = {instant: 'buy listings, sell to buy order', order: 'buy listings, list and wait',
+  bid: 'your buy order, sell to buy order', bidlist: 'your buy order, list and wait'};
+// risk.bid_rate: units an hour your buy order collects. Sellers dump into buy orders near the going
+// price, so the share shrinks once your price is more than bid_near below the city's recent sales.
+function bidRate(r, price) {
+  if (!price || !r.buy_recent) return 0;
+  const below = 1 - price / r.buy_recent, near = M.bid_near ?? 0.05;
+  const reach = below <= near ? 1 : Math.exp(-(below - near) / (M.bid_decay ?? 0.05));
+  return (M.bid_fill_share ?? 0.25) * (r.buy_volume || 0) / 24 * reach;
+}
+const isBid = k => k === 'bid' || k === 'bidlist';
+const toBids = k => k === 'instant' || k === 'bid';
 const hrs = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
 function exitText(r) {
   const vol = r.daily_volume ? `${r.daily_volume < 10 ? r.daily_volume.toFixed(1) : num(r.daily_volume)} sell a day there` : 'no recent sales reported there';
   const move = r.move ? `; the price usually moves about ±${Math.round(r.move * 100)}% in that time` : '';
-  if (r.kind === 'instant') return `Sold the moment you arrive, into buy orders for ${num(r.units)}${move}.`;
+  const fill = isBid(r.kind) ? (r.fill_h == null ? 'Your buy order may never fill (no recent sales reported in ' + r.buy_city + '). '
+    : `Your buy order should fill in about ${hrs(r.fill_h)} (${pct(r.p_ask)} chance within 2 days; ${num(r.buy_volume || 0)} sell a day in ${r.buy_city}). `) : '';
+  if (toBids(r.kind)) return fill + `Then sold the moment you arrive, into buy orders for ${num(r.units)}${move}.`;
+  if (fill) return fill + (r.exit_h == null ? `Exit unknown: ${vol}.` : `Then selling all ${num(r.units)} takes about ${hrs(r.exit_h)} (${vol})${move}.`);
   return r.exit_h == null ? `Exit unknown: ${vol}.` : `Selling all ${num(r.units)} takes about ${hrs(r.exit_h)} (${vol})${move}.`;
 }
 function makePlan(budget, n = 5) {
@@ -318,13 +349,14 @@ function drawTop(budget) {
     <div class="trip" tabindex="0" data-i="${r.i}">
       <div class="n">${k + 1}</div>
       <div><div class="what">${esc(label(r))} <a class="mkl" href="${mk(r)}">market</a>${r.bait ? '<span class="tag">possible bait</span>' : ''}</div>
-        <div class="how">Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},
-          ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${r.kind === 'order' && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
+        <div class="how">${isBid(r.kind) ? `Place a buy order for ${r.units} in ${esc(r.buy_city)} at ${num(r.order_price)} (1 above the best one; ${num(r.buy_price)} with the 2.5% fee), collect them, then`
+            : `Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},`}
+          ${toBids(r.kind) ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${!toBids(r.kind) && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
           <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
           ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}.
           ${exitText(r)}</div>
         <div class="bar"><i style="width:${Math.max(4, 100 * r.ce / maxEv)}%"></i></div></div>
-      <div class="ev">${num(r.ce)}<small>after risk · ${num(r.profit_t)} if it works · ${pct(r.p_ok)} odds</small></div>
+      <div class="ev">${num(r.ce)}<small>after risk · ${num(r.profit_t)} if it works · ${pct(r.p_ask * r.p_ok)} odds</small></div>
     </div>`).join('') : '<p>Nothing to do: no affordable trade is worth its risk.</p>';
 }
 
@@ -387,15 +419,15 @@ function visible() {
 function drawTable() {
   document.querySelector('#list tbody').innerHTML = visible().map(r => `
     <tr tabindex="0" data-i="${r.i}" class="${r.i === selected ? 'on' : ''}${r.fits ? '' : ' poor'}">
-      <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}<span class="sub">${r.kind === 'instant' ? 'sell to buy order' : 'list and wait'} · <a href="${mk(r)}">market</a></span></td>
+      <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}<span class="sub">${KIND[r.kind]} · <a href="${mk(r)}">market</a></span></td>
       <td>${esc(where(r))}<span class="sub"><span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')}</span></td>
       <td>${r.units}${r.kg ? `<span class="sub">${num(r.kg)} kg</span>` : ''}</td><td>${num(r.cost)}${r.fits ? '' : `<span class="sub">${r.why}</span>`}</td><td>${num(r.profit_t)}</td>
-      <td>${pct(r.p_ok)}</td><td>${pct(r.die)}</td>
+      <td>${pct(r.p_ask * r.p_ok)}</td><td>${pct(r.die)}</td>
       <td class="${r.ev >= 0 ? 'pos' : 'neg'}">${num(r.ev)}</td>
       <td class="${r.ce >= 0 ? 'pos' : 'neg'}">${num(r.ce)}</td>
       <td class="${r.ev_min >= 0 ? 'pos' : 'neg'}">${num(r.ev_min)}</td>
       <td>${r.mins == null ? 'mists' : Math.round(r.mins)}</td>
-      <td>${r.kind === 'instant' ? 'on arrival' : r.exit_h == null ? '?' : '~' + hrs(r.exit_h)}<span class="sub">${r.daily_volume ? num(r.daily_volume) + '/day' : 'no sales data'}</span></td>
+      <td>${isBid(r.kind) ? (r.fill_h == null ? 'fill ?' : 'fill ~' + hrs(r.fill_h)) + ', ' : ''}${toBids(r.kind) ? 'on arrival' : r.exit_h == null ? '?' : '~' + hrs(r.exit_h)}<span class="sub">${r.daily_volume ? num(r.daily_volume) + '/day' : 'no sales data'}</span></td>
       <td>${r.move ? '±' + Math.round(r.move * 100) + '%' : ''}</td>
       <td class="${(r.trend || 0) > 0.001 ? 'pos' : (r.trend || 0) < -0.001 ? 'neg' : ''}">${r.trend == null ? '' : (r.trend > 0 ? '+' : '') + (r.trend * 100).toFixed(1) + '%/d'}</td>
     </tr>`).join('');
@@ -563,9 +595,19 @@ async function recheckBooks() {
   for (const r of rows) {
     const src = books[`${r.item_id}|${r.buy_city}|${r.quality}`], dst = books[`${r.item_id}|${r.sell_city}|${r.quality}`];
     if (!src || !dst) continue;
-    const asks = fresh(src.sell);
+    let asks = fresh(src.sell);
+    if (isBid(r.kind)) {
+      // Your buy order: one silver above the best fresh one, and only while the spread is open.
+      const best = fresh(src.buy)[0];
+      const cap = best ? Math.floor(bidRate(r, best.price + 1) * (M.horizon_h ?? 48)) : 0;
+      if (!best || (asks[0] && best.price + 1 >= asks[0].price) || cap < 1) { asks = []; }
+      else {
+        r.order_price = best.price + 1; r.buy_age_h = (now - best.t) / 36e5;
+        asks = [{price: r.order_price * (1 + setup), amount: cap, t: best.t}];
+      }
+    }
     let bids, net, sellAt;
-    if (r.kind === 'instant') {
+    if (toBids(r.kind)) {
       bids = fresh(dst.buy); net = 1 - tax; sellAt = bids[0]?.price;
     } else {
       const top = fresh(dst.sell)[0]?.price ?? r.sell_price + 1;
@@ -575,13 +617,10 @@ async function recheckBooks() {
     const fills = walk(asks, bids, net);
     const before = JSON.stringify(r.fills);
     r.fills = fills; r.dead = !fills.length;
-    if (asks[0]) { r.buy_price = asks[0].price; r.buy_age_h = (now - asks[0].t) / 36e5; }
+    if (asks[0]) { r.buy_price = Math.round(asks[0].price); if (!isBid(r.kind)) r.buy_age_h = (now - asks[0].t) / 36e5; }
     if (sellAt) r.sell_price = sellAt;
     if (fills.length) r.profit = fills[0][2];
-    if (r.kind === 'instant' && bids[0]) {
-      r.sell_age_h = (now - bids[0].t) / 36e5;
-      r.p_ok_base = pAlive(r.sell_age_h, (r.route_min ?? M.mists_minutes ?? 15) * tf, r.daily_volume);
-    }
+    if (toBids(r.kind) && bids[0]) r.sell_age_h = (now - bids[0].t) / 36e5;
     if (JSON.stringify(fills) !== before) changed++;
     if (r.dead) gone++;
   }
@@ -602,7 +641,7 @@ recheckBooks();
   try { const res = await fetch('rankings.json', {cache: 'no-store'}); if (res.ok) R = await res.json(); } catch {}
   if (!R || !R.scans || !R.scans.length) return;
   const T = s => Date.parse(s.t), scans = R.scans, last = scans[scans.length - 1], nowT = T(last);
-  const nameOf = k => { const n = R.names[k]; return n ? n[0] + (n[4] > 1 ? ` (q${n[4]})` : '') : k.split('|')[1]; };
+  const nameOf = k => { const n = R.names[k]; return n ? n[0] + (/@(\d)$/.test(k.split('|')[1]) ? ' .' + k.split('|')[1].slice(-1) : '') + (n[4] > 1 ? ` (q${n[4]})` : '') : k.split('|')[1]; };
   const routeOf = k => { const n = R.names[k] || k.split('|').slice(1); const p = k.split('|'); return `${p[3]} → ${p[4]}`; };
   const rankIn = (scan, k) => { const i = scan.top.findIndex(e => e[0] === k); return i < 0 ? null : {rank: i + 1, ev: scan.top[i][1]}; };
   const near = hrs => { let best = null; for (const s of scans) if (T(s) <= nowT - hrs * 36e5 + 45 * 6e4) best = s; return best; };
@@ -623,7 +662,7 @@ recheckBooks();
   }
   const top10 = last.top.slice(0, 10);
   document.querySelector('#moves tbody').innerHTML = top10.map(([k, ev]) => `<tr>
-    <td>${esc(nameOf(k))}<span class="sub">${k.startsWith('instant') ? 'sell to buy order' : 'list and wait'}</span></td>
+    <td>${esc(nameOf(k))}<span class="sub">${KIND[k.split('|')[0]] || ''}</span></td>
     <td>${esc(routeOf(k))}</td><td><b>#${rankIn(last, k).rank}</b>${move(k, s24 || s6)}</td>
     <td>${cell(s6, k)}</td><td>${cell(s24, k)}</td><td>${num(ev)}</td><td>${spark(k)}</td></tr>`).join('');
   const hrs = Math.round((nowT - T(scans[0])) / 36e5);
@@ -664,8 +703,8 @@ recheckBooks();
 if (/github\.io$/.test(location.hostname)) setTimeout(() => location.reload(), 30 * 60 * 1000);
 
 addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r => ({
-  Item: label(r), Route: where(r), Kind: r.kind, Units: r.units, Cost: num(r.cost),
-  'If it works': num(r.profit_t), 'Deal there': pct(r.p_ok), 'Lose cargo': pct(r.die),
+  Item: label(r), Route: where(r), Units: r.units, Cost: num(r.cost),
+  'If it works': num(r.profit_t), 'Deal works': pct(r.p_ask * r.p_ok), Kind: KIND[r.kind], 'Lose cargo': pct(r.die),
   Expected: num(r.ev), 'Worth after risk': num(r.ce), 'Worth per minute': num(r.ev_min), Minutes: r.mins == null ? 'mists' : Math.round(r.mins),
   Road: r.route_worst || '', 'Time to sell (h)': r.exit_h == null ? '' : Math.round(r.exit_h), 'Price swing': r.move ? Math.round(r.move * 100) + '%' : '',
   'Trend per day': r.trend == null ? '' : (r.trend * 100).toFixed(1) + '%',

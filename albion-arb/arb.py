@@ -415,7 +415,11 @@ def age_hours(s: str, now: datetime) -> float | None:
 
 @dataclass
 class Opportunity:
-    kind: str          # "instant" = sell into a buy order, "order" = list a sell order
+    kind: str          # how you get in and out:
+                       #   "instant" = buy sell orders, sell into buy orders
+                       #   "order"   = buy sell orders, list a sell order
+                       #   "bid"     = place a buy order, sell into buy orders
+                       #   "bidlist" = place a buy order, list a sell order
     item_id: str
     name: str
     quality: int
@@ -455,6 +459,11 @@ class Opportunity:
     route_ids: list | None = None      # zone ids along the route, for the map
     fills: list | None = None          # [[units, ask, margin per unit], ...] from the order-book walk
     p_ok_base: float | None = None     # p_ok before any bait penalty (instant trades)
+    buy_volume: float | None = None    # units sold a day in the buy city (feeds buy-order fill time)
+    buy_recent: float | None = None    # recent average sale price in the buy city (how near your buy order is)
+    fill_h: float | None = None        # expected hours for your buy order to fill (bid kinds)
+    p_fill: float | None = None        # chance your buy order fills within the horizon (bid kinds)
+    order_price: int | None = None     # your buy order's price (bid kinds); buy_price includes its 2.5% fee
 
 
 def walk_book(asks: list[dict], bids: list[dict], net_factor: float, *,
@@ -535,7 +544,14 @@ def carry_cap(weight: float | None, carry: float | None) -> int | None:
 
 def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: float, *,
                 budget: float | None = None, carry: float | None = None,
-                impact: float = 1.0, now: datetime | None = None, stats=None) -> None:
+                impact: float = 1.0, now: datetime | None = None, stats=None,
+                model=None) -> None:
+    """Size each trade from the live order books (both cities) and record its fills.
+
+    Bid kinds: your buy order sits one silver above the best fresh buy order in the
+    buy city (re-priced from the live book) and can collect at most what it is
+    expected to fill over the horizon (risk.bid_rate).
+    """
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
     for o in opps:
         src = books.get((o.item_id, o.buy_city, o.quality))
@@ -545,7 +561,22 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
         import qc
         src, dst = qc.clean_book(src, now, stats, city=o.buy_city), qc.clean_book(dst, now, stats, city=o.sell_city)
         asks = fresh_levels(src.get("sell", []), max_age_h, now)
-        if o.kind == "instant":
+        if o.kind in ("bid", "bidlist"):
+            live_bids = fresh_levels(src.get("buy", []), max_age_h, now)
+            if not live_bids:
+                continue
+            price = max(l["price"] for l in live_bids) + 1
+            if asks and price >= min(l["price"] for l in asks):
+                continue  # the spread is closed: just buy the sell order instead
+            import risk as rk
+            m = model or rk.RiskModel()
+            cap = int(rk.bid_rate(m, o.buy_volume, price, o.buy_recent) * m.horizon_h)
+            if cap < 1:
+                continue
+            o.order_price = price
+            o.buy_price = round(price * (1 + fees.setup_fee))
+            asks = [{"price": price * (1 + fees.setup_fee), "amount": cap}]
+        if o.kind in ("instant", "bid"):
             bids = fresh_levels(dst.get("buy", []), max_age_h, now)
             net = 1 - fees.sales_tax
         else:
@@ -623,6 +654,8 @@ def find_opportunities(rows: list[dict], names: dict[str, str], fees: Fees, *,
         for src, a in cities.items():
             if src == BLACK_MARKET:
                 continue  # you cannot buy from the Black Market
+            opps.extend(_bid_trades(item_id, q, src, a, cities, names, fees, now, max_age_h, min_profit,
+                                    min_roi, max_cost, allow_risky, typical, best_bid, max_list_ratio))
             ask = a.get("sell_price_min") or 0
             ask_age = age_hours(a.get("sell_price_min_date", EMPTY_DATE), now)
             if ask <= 0 or ask_age is None or ask_age > max_age_h:
@@ -667,6 +700,68 @@ def find_opportunities(rows: list[dict], names: dict[str, str], fees: Fees, *,
     return opps
 
 
+def _exit_legs(b: dict, dst: str, fees: Fees, now: datetime, max_age_h: float, typical, best_bid,
+               max_list_ratio: float) -> list[tuple[str, float, float, float]]:
+    """Ways to sell in `dst`: ("sell", bid, net, age) into its best buy order, and
+    ("list", price, net, age) just under its cheapest sell order when that price is sane."""
+    legs = []
+    bid = b.get("buy_price_max") or 0
+    bid_age = age_hours(b.get("buy_price_max_date", EMPTY_DATE), now)
+    if bid > 0 and bid_age is not None and bid_age <= max_age_h:
+        legs.append(("sell", bid, bid * (1 - fees.sales_tax), bid_age))
+    if dst != BLACK_MARKET:
+        dst_ask = b.get("sell_price_min") or 0
+        dst_age = age_hours(b.get("sell_price_min_date", EMPTY_DATE), now)
+        sane = (best_bid > 0 and dst_ask <= 2 * best_bid
+                and (typical is None or dst_ask <= max_list_ratio * typical))
+        if dst_ask > 1 and sane and dst_age is not None and dst_age <= max_age_h:
+            price = dst_ask - 1
+            legs.append(("list", price, price * (1 - fees.sales_tax - fees.setup_fee), dst_age))
+    return legs
+
+
+def _bid_trades(item_id, q, src, a, cities, names, fees, now, max_age_h, min_profit, min_roi,
+                max_cost, allow_risky, typical, best_bid, max_list_ratio) -> list["Opportunity"]:
+    """Trades that start with your own buy order in `src`, one silver above the best one.
+
+    Your cost per unit is that price plus the 2.5% setup fee. Only when `src` has a
+    fresh buy order to price from, and your price stays below its cheapest sell
+    order (otherwise just buy the sell order).
+    """
+    out = []
+    bid = a.get("buy_price_max") or 0
+    bid_age = age_hours(a.get("buy_price_max_date", EMPTY_DATE), now)
+    if bid <= 0 or bid_age is None or bid_age > max_age_h:
+        return out
+    price = bid + 1
+    ask = a.get("sell_price_min") or 0
+    ask_age = age_hours(a.get("sell_price_min_date", EMPTY_DATE), now)
+    if ask > 0 and ask_age is not None and ask_age <= max_age_h and price >= ask:
+        return out
+    cost = price * (1 + fees.setup_fee)
+    if max_cost and cost > max_cost:
+        return out
+    for dst, b in cities.items():
+        if dst == src:
+            continue
+        risky = src in RISKY or dst in RISKY
+        if risky and not allow_risky:
+            continue
+        for how, sell, net, sell_age in _exit_legs(b, dst, fees, now, max_age_h, typical, best_bid,
+                                                   max_list_ratio):
+            profit = net - cost
+            if profit >= min_profit and profit / cost >= min_roi:
+                kind = "bid" if how == "sell" else "bidlist"
+                o = Opportunity(kind, item_id, names.get(item_id, ""), q, src, round(cost), dst,
+                                int(sell), round(profit, 1), round(profit / cost, 4),
+                                round(bid_age, 1), round(sell_age, 1), risky)
+                o.order_price = price
+                o.fallback_net = min(net, fallback_bid(cities, src, dst, "instant" if kind == "bid" else "order",
+                                                       now, max_age_h) * (1 - fees.sales_tax))
+                out.append(o)
+    return out
+
+
 def fallback_bid(cities: dict[str, dict], src: str, dst: str, kind: str, now: datetime,
                  max_age_h: float) -> float:
     """Best fresh buy order you could realistically dump into if the plan falls through.
@@ -686,8 +781,51 @@ def fallback_bid(cities: dict[str, dict], src: str, dst: str, kind: str, now: da
     return best
 
 
+def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: float,
+                profit: float) -> dict:
+    """Every risk number for `o` sized at `units` (shared by the scan and the rankings;
+    the page's size() and score() mirror it).
+
+    Entry: sell orders you buy (instant/order) can be gone (p_ask from their age);
+    your buy order (bid kinds) may not fill within the horizon (p_ask = p_fill, and
+    a miss costs its setup fee). Exit: a buy order you sell into can be gone by the
+    time you arrive (more likely the longer you wait for your own order to fill);
+    a listing may not sell within the horizon.
+    """
+    import risk as rk
+    mins = o.route_min if o.route_min is not None else model.mists_minutes
+    out = {"bait": False, "p_ok_base": None, "fill_h": None, "p_fill": None}
+    rate = 0.0
+    if o.kind in rk.BID_KINDS:
+        rate = rk.bid_rate(model, o.buy_volume, o.order_price, o.buy_recent)
+        out["fill_h"] = rk.fill_hours(model, units, rate)
+        out["p_fill"] = p_ask = rk.p_bid_fills(model, units, rate)
+        wait = min(out["fill_h"] if out["fill_h"] is not None else model.horizon_h, model.horizon_h)
+        miss = cost - cost / 1.025   # the setup fee, gone if you cancel
+    else:
+        wait, miss = 0.0, 0.0
+        p_ask = rk.p_ask_alive(model, o.buy_age_h)
+    if o.kind in ("instant", "bid"):
+        base = rk.p_quote_alive(model, o.sell_age_h + wait, mins, o.daily_volume)
+        out["p_ok_base"] = base
+        out["bait"] = rk.looks_like_bait(model, o.sell_price, o.usual_price, units)
+        p_ok = base * (model.bait_penalty if out["bait"] else 1.0)
+    else:
+        p_ok = rk.p_listing_sells(model, units, o.daily_volume)
+    lock_h, swing_h = rk.timing(model, o.kind, units, o.daily_volume, rate)
+    p_die = o.p_die or 0.0
+    fallback = units * (o.fallback_net or model.salvage * o.buy_price)
+    ev, ce = rk.score(model, bankroll or max(cost, 1.0), kind=o.kind, units=units, cost=cost,
+                      profit=profit, p_ok=p_ok, p_ask=p_ask, p_die=p_die, fallback=fallback,
+                      minutes=mins, lock_h=lock_h, swing_h=swing_h, volatility=o.volatility,
+                      miss_loss=miss)
+    out.update(p_ok=p_ok, p_ask=p_ask, ev=ev, ce=ce, mins=mins,
+               exit_h=rk.exit_hours(model, o.kind, units, o.daily_volume))
+    return out
+
+
 def apply_risk(opps: list["Opportunity"], model, bankroll: float | None = None) -> None:
-    """Fill p_ok, p_ask, p_die, ev, ce and ev_min (see risk.score).
+    """Fill p_ok, p_ask, p_die, ev, ce and ev_min (see score_trade and risk.score).
 
     ev is the plain expectation; ce the risk-adjusted (log-utility) value for a
     bankroll of `bankroll` silver; ev_min = ce per minute of riding, the ranking key.
@@ -697,26 +835,13 @@ def apply_risk(opps: list["Opportunity"], model, bankroll: float | None = None) 
         units = o.depth_units or 1
         cost = o.depth_cost if o.depth_units else o.buy_price
         profit = o.depth_profit if o.depth_units else o.profit
-        if o.kind == "instant":
-            travel = o.route_min if o.route_min is not None else model.mists_minutes
-            o.p_ok = o.p_ok_base = rk.p_quote_alive(model, o.sell_age_h, travel, o.daily_volume)
-            o.bait = rk.looks_like_bait(model, o.sell_price, o.usual_price, o.depth_units)
-            if o.bait:
-                o.p_ok *= model.bait_penalty
-        else:
-            o.p_ok = rk.p_listing_sells(model, units, o.daily_volume)
-        o.p_ask = rk.p_ask_alive(model, o.buy_age_h)
         minutes = o.min_by_level or ({"red": model.mists_minutes} if o.route_worst == "mists" else {})
         o.p_die = rk.p_lose_cargo(model, minutes)
-        per_unit_fallback = o.fallback_net or model.salvage * o.buy_price
-        mins = o.route_min if o.route_min is not None else model.mists_minutes
-        o.exit_h = rk.exit_hours(model, o.kind, units, o.daily_volume)
-        ev, ce = rk.score(model, bankroll or max(cost, 1.0), kind=o.kind, units=units, cost=cost,
-                          profit=profit, p_ok=o.p_ok, p_ask=o.p_ask, p_die=o.p_die,
-                          fallback=units * per_unit_fallback, minutes=mins, exit_h=o.exit_h,
-                          volatility=o.volatility)
-        o.ev, o.ce = round(ev, 1), round(ce, 1)
-        o.ev_min = round(ce / max(mins, 1.0), 1)
+        r = score_trade(o, model, bankroll, units, cost, profit)
+        o.p_ok, o.p_ask, o.p_ok_base, o.bait = r["p_ok"], r["p_ask"], r["p_ok_base"], r["bait"]
+        o.fill_h, o.p_fill, o.exit_h = r["fill_h"], r["p_fill"], r["exit_h"]
+        o.ev, o.ce = round(r["ev"], 1), round(r["ce"], 1)
+        o.ev_min = round(r["ce"] / max(r["mins"], 1.0), 1)
 
 
 # ------------------------------------------------------------------ output --
@@ -795,7 +920,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--black-hazard", type=float, default=0.03,
                    help="chance per minute of losing cargo in black zones (default 0.03)")
     p.add_argument("--no-route", action="store_true", help="skip route planning (no map download)")
-    p.add_argument("--kind", choices=["instant", "order", "both"], default="both")
+    p.add_argument("--kind", choices=["instant", "order", "bid", "bidlist", "both"], default="both",
+                   help="instant/order buy from sell orders; bid/bidlist start with your own buy order "
+                        "(default both = all four)")
     p.add_argument("--max-age", type=float, default=6, help="max hours since each price was seen (default 6)")
     p.add_argument("--min-profit", type=float, default=2000, help="min silver profit per unit (default 2000)")
     p.add_argument("--min-roi", type=float, default=0.05, help="min profit / cost (default 0.05)")
@@ -887,7 +1014,13 @@ def main(argv: list[str] | None = None) -> int:
     if a.depth and opps and not a.from_raw:
         pre = {"per-min": lambda o: o.per_min or 0, "ev-min": lambda o: o.ev_min or 0,
                "ev": lambda o: o.ev or 0}.get(a.sort or "ev-min", lambda o: o.profit)
-        top = sorted(opps, key=pre, reverse=True)[:a.depth]
+        # Without volume data a first pass can't rank buy-order trades (they all look
+        # unfillable), so half the slots go to the best of them by profit per unit.
+        import risk as _rk
+        takers = [o for o in opps if o.kind not in _rk.BID_KINDS]
+        makers = [o for o in opps if o.kind in _rk.BID_KINDS]
+        top = (sorted(takers, key=pre, reverse=True)[:a.depth - a.depth // 2]
+               + sorted(makers, key=lambda o: o.profit * min(1.0, o.roi / 0.1), reverse=True)[:a.depth // 2])
         # Trading activity and usual prices in both cities feed the risk score.
         hist = fetch_history(host, [(o.item_id, c, o.quality) for o in top
                                     for c in (o.sell_city, o.buy_city)], a.pause)
@@ -900,8 +1033,12 @@ def main(argv: list[str] | None = None) -> int:
             o.volatility = price_volatility(pts, anchor) if pts else DEFAULT_VOLATILITY
             o.trend = price_trend(pts, anchor) if pts else None
             o.recent_price = recent_price(pts, anchor) if pts else None
+            bpts = qc.clean_history(hist.get((o.item_id, o.buy_city, o.quality)) or [], now, qc_stats)
+            o.buy_volume = summarize_history(bpts, now)[0] if bpts else 0.0
+            o.buy_recent = recent_price(bpts, history_anchor(bpts, now)) if bpts else None
         books = fetch_orderbooks(host, top, a.pause)
-        apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry, impact=a.impact, stats=qc_stats)
+        apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry, impact=a.impact, stats=qc_stats,
+                    model=model)
         opps = [o for o in top if o.depth_profit]
         if planner:
             opps = apply_routes(opps, planner)  # refresh per-minute with real trip sizes

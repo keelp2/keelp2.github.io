@@ -114,7 +114,7 @@ class Score(unittest.TestCase):
 
     def s(self, W=100_000, **kw):
         args = dict(kind="instant", units=1, cost=10_000, profit=2_000, p_ok=1.0, p_ask=1.0, p_die=0.0,
-                    fallback=9_000, minutes=10, exit_h=0.0, volatility=0.1)
+                    fallback=9_000, minutes=10, lock_h=0.0, swing_h=0.0, volatility=0.1)
         args.update(kw)
         return risk.score(self.M, W, **args)
 
@@ -135,9 +135,73 @@ class Score(unittest.TestCase):
 
     def test_listing_price_swing_and_lockup_cost_more_than_instant(self):
         inst = self.s()
-        lst = self.s(kind="order", exit_h=24.0, volatility=0.2)
+        lst = self.s(kind="order", lock_h=24.0, swing_h=24.0, volatility=0.2)
         self.assertLess(lst[1], inst[1])
         self.assertLess(lst[0], inst[0])
+
+
+class BuyOrders(unittest.TestCase):
+    rows = [
+        # Martlock: best buy order 1,000, cheapest sell 1,300. Bridgewatch buys at 1,200.
+        {"item_id": "T5_LEATHER", "city": "Martlock", "quality": 1, "sell_price_min": 1300,
+         "sell_price_min_date": "2026-12-18T11:00:00", "buy_price_max": 1000, "buy_price_max_date": "2026-12-18T11:00:00"},
+        {"item_id": "T5_LEATHER", "city": "Bridgewatch", "quality": 1, "sell_price_min": 1400,
+         "sell_price_min_date": "2026-12-18T11:00:00", "buy_price_max": 1200, "buy_price_max_date": "2026-12-18T11:00:00"},
+    ]
+    now = arb.datetime(2026, 12, 18, 12, 0)
+
+    def find(self):
+        fees = arb.Fees.for_account(premium=False)
+        return arb.find_opportunities(self.rows, {"T5_LEATHER": "Leather"}, fees, max_age_h=4, min_profit=1,
+                                      min_roi=0.01, max_cost=None, now=self.now, allow_risky=False)
+
+    def test_buy_order_trade_found_where_taking_the_ask_loses(self):
+        opps = self.find()
+        kinds = {(o.kind, o.buy_city, o.sell_city) for o in opps}
+        self.assertIn(("bid", "Martlock", "Bridgewatch"), kinds)
+        self.assertNotIn(("instant", "Martlock", "Bridgewatch"), kinds)   # 1,300 ask vs 1,104 net
+        o = next(o for o in opps if o.kind == "bid")
+        self.assertEqual(o.order_price, 1001)
+        self.assertAlmostEqual(o.profit, 1200 * 0.92 - 1001 * 1.025, places=0)
+
+    def test_no_volume_means_no_fill_and_no_value(self):
+        o = next(o for o in self.find() if o.kind == "bid")
+        o.route_min, o.min_by_level = 10, {"yellow": 10}
+        o.buy_volume, o.daily_volume = 0, 100
+        arb.apply_risk([o], risk.RiskModel(), 100_000)
+        self.assertEqual(o.p_fill, 0)
+        self.assertLessEqual(o.ce, 0)
+
+    def test_slow_fill_ranks_below_fast_fill(self):
+        fast, slow = [next(o for o in self.find() if o.kind == "bid") for _ in range(2)]
+        for o, v in ((fast, 500), (slow, 5)):
+            o.route_min, o.min_by_level, o.buy_volume, o.daily_volume = 10, {"yellow": 10}, v, 200
+            o.buy_recent = 1050
+            o.depth_units, o.depth_cost, o.depth_profit = 10, 10 * o.buy_price, 10 * o.profit
+        arb.apply_risk([fast, slow], risk.RiskModel(), 100_000)
+        self.assertGreater(fast.ev_min, slow.ev_min)
+        self.assertLess(fast.fill_h, slow.fill_h)
+
+    def test_depth_reprices_from_live_book_and_caps_by_fill_volume(self):
+        o = next(o for o in self.find() if o.kind == "bid")
+        o.buy_volume, o.buy_recent = 40, 1050   # 0.25 x 40 x 2 days = 20 units at most
+        t = "2026-12-18T11:30:00"
+        books = {("T5_LEATHER", "Martlock", 1): {"sell": [{"price": 1300, "amount": 5, "updated_at": t}],
+                                                  "buy": [{"price": 1010, "amount": 50, "updated_at": t}]},
+                 ("T5_LEATHER", "Bridgewatch", 1): {"sell": [], "buy": [{"price": 1200, "amount": 100, "updated_at": t}]}}
+        arb.apply_depth([o], books, arb.Fees.for_account(premium=False), 4, now=self.now)
+        self.assertEqual(o.order_price, 1011)
+        self.assertEqual(o.depth_units, 20)
+
+
+class BidReach(unittest.TestCase):
+    M = risk.RiskModel()
+
+    def test_near_market_gets_full_share_lowball_gets_none(self):
+        self.assertEqual(risk.bid_reach(self.M, 990, 1000), 1.0)
+        self.assertLess(risk.bid_reach(self.M, 800, 1000), 0.05)
+        self.assertLess(risk.bid_reach(self.M, 3246, 33000), 1e-6)
+        self.assertEqual(risk.bid_reach(self.M, 1000, None), 0.0)
 
 
 if __name__ == "__main__":

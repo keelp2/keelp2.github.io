@@ -46,6 +46,14 @@ class RiskModel:
     # trade. Charge it at this return per day (your bankroll has been growing much
     # faster than this, so it is a conservative hurdle).
     hurdle_day: float = 0.02
+    # Buy orders: share of an item's daily sales that go into buy orders and reach
+    # yours (you outbid the best one by a silver, but others re-outbid you).
+    bid_fill_share: float = 0.25
+    # Sellers only dump into buy orders near the going price. Your order gets the full
+    # share while it is within bid_near of the city's recent sale price; beyond that the
+    # share shrinks by e for every further bid_decay below it.
+    bid_near: float = 0.05
+    bid_decay: float = 0.05
 
 
 def p_quote_alive(model: RiskModel, age_h: float, travel_min: float, daily_volume: float | None) -> float:
@@ -91,26 +99,71 @@ def p_ask_alive(model: RiskModel, age_h: float) -> float:
     return math.exp(-max(age_h or 0.0, 0.0) / model.ask_life_h)
 
 
+BID_KINDS = ("bid", "bidlist")   # place a buy order, then sell to a buy order / list
+
+
 def exit_hours(model: RiskModel, kind: str, units: int, daily_volume: float | None) -> float | None:
-    """Expected hours to sell every unit: 0 for an instant trade, units / fill rate for a listing."""
-    if kind == "instant":
+    """Expected hours to sell every unit: 0 when you sell into buy orders, units / fill rate for a listing."""
+    if kind in ("instant", "bid"):
         return 0.0
     rate = model.fill_share * (daily_volume or 0.0) / 24
     return units / rate if rate > 0 else None
 
 
+def bid_reach(model: RiskModel, price: float | None, recent: float | None) -> float:
+    """Share multiplier for a buy order at `price` where the item recently sold at `recent`.
+    No recent price means no evidence anyone sells near your price: 0."""
+    if not price or not recent:
+        return 0.0
+    below = 1 - price / recent
+    return 1.0 if below <= model.bid_near else math.exp(-(below - model.bid_near) / model.bid_decay)
+
+
+def bid_rate(model: RiskModel, buy_volume: float | None, price: float | None = None,
+             recent: float | None = None) -> float:
+    """Units an hour your buy order collects."""
+    return model.bid_fill_share * (buy_volume or 0.0) / 24 * bid_reach(model, price, recent)
+
+
+def fill_hours(model: RiskModel, units: int, rate: float) -> float | None:
+    """Expected hours for your buy order to collect `units` at `rate` units an hour."""
+    return units / rate if rate > 0 else None
+
+
+def p_bid_fills(model: RiskModel, units: int, rate: float) -> float:
+    """Chance your buy order fills within the horizon (Poisson, as for listings)."""
+    if units <= 0:
+        return 0.0
+    return 1.0 - math.exp(-rate * model.horizon_h / units)
+
+
+def timing(model: RiskModel, kind: str, units: int, sell_volume: float | None,
+           fill_rate: float = 0.0) -> tuple[float, float]:
+    """(hours of silver tied up beyond the ride, hours of exposure to the sale price moving)."""
+    exit_h = exit_hours(model, kind, units, sell_volume)
+    exit_h = model.horizon_h if exit_h is None else exit_h
+    fill_h = 0.0
+    if kind in BID_KINDS:
+        f = fill_hours(model, units, fill_rate)
+        fill_h = model.horizon_h if f is None else min(f, model.horizon_h)
+    lock = fill_h + (exit_h if kind in ("order", "bidlist") else 0.0)
+    swing = min(exit_h, model.horizon_h) if kind in ("order", "bidlist") else 0.0
+    return lock, swing
+
+
 def score(model: RiskModel, bankroll: float, *, kind: str, units: int, cost: float, profit: float,
           p_ok: float, p_ask: float, p_die: float, fallback: float, minutes: float,
-          exit_h: float | None, volatility: float | None) -> tuple[float, float]:
+          lock_h: float, swing_h: float, volatility: float | None, miss_loss: float = 0.0) -> tuple[float, float]:
     """(expected silver, risk-adjusted silver) for one trip.
 
     Outcomes:
-      the sell orders you came to buy are gone  -> 0 (you just don't trade)
-      cargo lost on the road                     -> -cost
-      deal there (instant) / listing sells       -> profit, and for a listing the price can
-                                                    drift by +-volatility*sqrt(days to sell)
-      deal gone / listing doesn't sell           -> fallback - cost
-    minus the hurdle charge on the silver tied up while riding and selling.
+      the entry doesn't happen: the sell orders you came to buy are gone, or your
+        buy order doesn't fill (p_ask)                -> -miss_loss (a buy order's setup fee)
+      cargo lost on the road                          -> -cost
+      the exit works                                  -> profit, and a listing's price can
+                                                         drift by +-volatility*sqrt(days to sell)
+      the exit is gone / doesn't sell                 -> fallback - cost
+    minus the hurdle charge on the silver tied up for the ride plus `lock_h` hours.
 
     The risk-adjusted value is the certainty equivalent under log utility of your
     bankroll (the Kelly criterion): the sure amount you should value the trip at.
@@ -119,15 +172,13 @@ def score(model: RiskModel, bankroll: float, *, kind: str, units: int, cost: flo
     likely-but-ruinous trip above a safe one.
     """
     W = max(bankroll, cost, 1.0)
-    days_locked = (max(minutes, 0.0) / 60 + (exit_h if exit_h is not None else model.horizon_h)
-                   * (kind != "instant")) / 24
+    days_locked = (max(minutes, 0.0) / 60 + lock_h) / 24
     charge = p_ask * cost * model.hurdle_day * days_locked
     swing = 0.0
-    if kind != "instant":
-        days = min(exit_h if exit_h is not None else model.horizon_h, model.horizon_h) / 24
-        swing = (volatility or 0.1) * math.sqrt(max(days, 1 / 24)) * (cost + profit)
+    if swing_h > 0:
+        swing = (volatility or 0.1) * math.sqrt(max(swing_h / 24, 1 / 24)) * (cost + profit)
     live = (1 - p_die)
-    outcomes = [(1 - p_ask, 0.0), (p_ask * p_die, -cost),
+    outcomes = [(1 - p_ask, -miss_loss), (p_ask * p_die, -cost),
                 (p_ask * live * (1 - p_ok), fallback - cost)]
     if swing:
         outcomes += [(p_ask * live * p_ok / 2, profit + swing), (p_ask * live * p_ok / 2, profit - swing)]

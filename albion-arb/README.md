@@ -33,6 +33,14 @@ python3 -m unittest test_arb.py test_route.py    # offline tests
 
 Sales tax is 4% with Premium, 8% without (`--no-premium`). These rates are assumptions, so check them in game.
 
+## Buy-order trades
+
+Besides buying listings, the scanner considers placing your own buy order one silver above the best one
+(`bid`: then sell into buy orders; `bidlist`: then list). The fill rate is `bid_fill_share` (25%) of the
+buy city's daily sales, shrinking once your price is more than `bid_near` (5%) below that city's recent
+sale price, by a factor e per further `bid_decay` (5%). A buy order that doesn't fill within the 48 h
+horizon costs its 2.5% setup fee. See REVIEW.md for the full review of the ranking.
+
 ## Routes
 
 The first run downloads the game's world map and item list from the community

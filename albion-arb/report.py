@@ -161,19 +161,10 @@ def at_budget(o, budget: float, model: dict) -> tuple[float, float] | None:
     if units == 0:
         return None
     import risk as rk
+    import arb
     m = rk.RiskModel(**{k: v for k, v in model.items() if k in rk.RiskModel.__dataclass_fields__})
-    if o.kind == "instant":
-        bait = bool(o.usual_price) and o.sell_price > m.bait_ratio * o.usual_price and units <= 2
-        p_ok = (o.p_ok_base if o.p_ok_base is not None else (o.p_ok or 0)) * (m.bait_penalty if bait else 1)
-    else:
-        p_ok = rk.p_listing_sells(m, units, o.daily_volume)
-    p_ask = o.p_ask if o.p_ask is not None else rk.p_ask_alive(m, o.buy_age_h)
-    fb = units * (o.fallback_net or m.salvage * o.buy_price)
-    mins = o.route_min if o.route_min is not None else m.mists_minutes
-    _, ce = rk.score(m, budget, kind=o.kind, units=units, cost=cost, profit=profit, p_ok=p_ok,
-                     p_ask=p_ask, p_die=o.p_die or 0, fallback=fb, minutes=mins,
-                     exit_h=rk.exit_hours(m, o.kind, units, o.daily_volume), volatility=o.volatility)
-    return round(ce), round(ce / max(mins, 1.0), 1)
+    r = arb.score_trade(o, m, budget, units, cost, profit)
+    return round(r["ce"]), round(r["ce"] / max(r["mins"], 1.0), 1)
 
 
 def record_ranking(path: str, opps: list, budget: float, model: dict, when: str,
