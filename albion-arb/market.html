@@ -569,7 +569,7 @@ function walkPair(a, b, mode, tax, budget) {
     if (net <= ask.price || cost + ask.price > budget) break;
     let k = Math.min(ask.left, Math.floor((budget - cost) / ask.price));
     if (mode === 'instant') k = Math.min(k, bids[j].left);
-    else k = Math.min(k, Math.max(1, Math.ceil((b.perDay || 0) * 0.5 * 2)) - units);   // listing: about 2 days of your share of sales
+    else k = Math.min(k, Math.max(1, Math.ceil((b.perDay || 0) * 0.25 * 2)) - units);   // listing: about 2 days of your share (a quarter) of sales
     if (k <= 0) break;
     units += k; cost += k * ask.price; profit += k * (net - ask.price); lastSell = sellAt;
     oldest = Math.min(oldest, ask.t, mode === 'instant' ? bids[j].t : Infinity);

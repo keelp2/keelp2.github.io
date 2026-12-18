@@ -237,3 +237,17 @@ class Teleport(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExpectedShare(unittest.TestCase):
+    def test_matches_poisson(self):
+        import risk
+        self.assertAlmostEqual(risk.expected_share(0.5, 1), 1 - math.exp(-0.5), places=6)
+        self.assertAlmostEqual(risk.expected_share(20, 20), 0.911, places=2)
+        self.assertEqual(risk.expected_share(0, 5), 0.0)
+        # both branches agree near the switch
+        self.assertAlmostEqual(risk.expected_share(399.9, 400), risk.expected_share(400.1, 400), places=2)
+
+    def test_more_units_sell_a_smaller_share(self):
+        import risk
+        self.assertGreater(risk.expected_share(10, 5), risk.expected_share(10, 20))

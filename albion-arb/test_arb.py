@@ -168,14 +168,15 @@ class TestFills(unittest.TestCase):
 
 
 class TestListingSlippage(unittest.TestCase):
-    def test_ladder_falls_with_size_and_stops_at_two_days(self):
-        lv = arb.listing_ladder(1000, 50, 0.1)
+    def test_ladder_falls_with_size_and_stops_at_your_two_days(self):
+        lv = arb.listing_ladder(1000, 200, 0.1)
         prices = [l["price"] for l in lv]
         self.assertEqual(prices, sorted(prices, reverse=True))
         self.assertLess(prices[-1], 1000)
+        # stops at your share (0.25) of two days' volume: 100 units
         self.assertEqual(sum(l["amount"] for l in lv), 100)
-        # last unit (q = 2V) is about 1 - 0.1 * sqrt(2) below
-        self.assertAlmostEqual(prices[-1] / 1000, 1 - 0.1 * (2 ** 0.5), delta=0.01)
+        # last unit (q = V/2) is about 0.1 * sqrt(0.5) below
+        self.assertAlmostEqual(prices[-1] / 1000, 1 - 0.1 * (0.5 ** 0.5), delta=0.01)
 
     def test_no_volume_means_one_unit(self):
         self.assertEqual(arb.listing_ladder(1000, 0, 0.1), [{"price": 1000, "amount": 1}])
@@ -185,8 +186,8 @@ class TestListingSlippage(unittest.TestCase):
 
     def test_slippage_shrinks_the_listing_trip(self):
         asks = [{"price": 700, "amount": 1000}]
-        flat = arb.walk_book(asks, arb.listing_ladder(1000, 100, 0.2, impact=0), 0.895)
-        slip = arb.walk_book(asks, arb.listing_ladder(1000, 100, 0.2), 0.895)
+        flat = arb.walk_book(asks, arb.listing_ladder(1000, 100, 0.2, impact=0, fill_share=1), 0.895)
+        slip = arb.walk_book(asks, arb.listing_ladder(1000, 100, 0.2, fill_share=1), 0.895)
         self.assertLess(slip[0], flat[0])
         self.assertLess(slip[2], flat[2])
 
@@ -250,3 +251,23 @@ class MarketDepth(unittest.TestCase):
         self.assertEqual(d["units"], 0)
         self.assertFalse(arb.is_deep(d))
         self.assertFalse(arb.is_deep(None))
+
+
+class TypicalVolume(unittest.TestCase):
+    def pts(self, counts):
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 18)
+        return now, [{"timestamp": (now - timedelta(days=k + 1)).isoformat(), "item_count": c, "avg_price": 100}
+                     for k, c in enumerate(counts) if c]
+
+    def test_one_dump_day_is_capped(self):
+        now, pts = self.pts([10] * 6 + [500] + [10] * 21)   # 500 in the last week
+        v = arb.typical_volume(pts, now)
+        self.assertLess(v, 15)       # the plain 7-day mean would be ~80
+
+    def test_steady_market_unchanged(self):
+        now, pts = self.pts([40] * 28)
+        self.assertAlmostEqual(arb.typical_volume(pts, now), 40)
+
+    def test_no_history(self):
+        self.assertEqual(arb.typical_volume([], arb.datetime(2026, 12, 18)), 0.0)

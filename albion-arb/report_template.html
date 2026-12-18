@@ -227,6 +227,19 @@ let selected = null;
 let plan = [];
 
 // ---- sizing each trade for a budget (mirrors arb.py walk_book and risk.py)
+// risk.expected_share: share of `units` that sell (or fill) when Poisson(mean) trades come your way.
+function expectedShare(mean, units) {
+  if (units <= 0 || mean <= 0) return 0;
+  if (mean > 400) {
+    const sd = Math.sqrt(mean), z = (units - mean) / sd, phi = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+    const t = 1 / (1 + 0.2316419 * Math.abs(z)), tailZ = phi * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    const upper = z >= 0 ? tailZ : 1 - tailZ;   // P(Z > z)
+    return Math.min(Math.max((mean - (sd * phi + (mean - units) * upper)) / units, 0), 1);
+  }
+  let pmf = Math.exp(-mean), cdf = 0, total = 0;
+  for (let k = 0; k < units; k++) { cdf += pmf; total += 1 - cdf; pmf *= mean / (k + 1); if (cdf > 1 - 1e-12) break; }
+  return Math.min(Math.max(total / units, 0), 1);
+}
 let carryKg = null;
 let tf = 1;   // your real ride time / the estimate, from the "I rode" box
 const minsOf = r => r.route_min == null ? null : r.route_min * tf;
@@ -261,7 +274,7 @@ function size(r, budget) {
   if (isBid(r.kind)) {
     const rate = bidRate(r, r.order_price);
     r.fill_h = rate > 0 ? u / rate : null;
-    r.p_ask = 1 - Math.exp(-rate * H / u);
+    r.p_ask = expectedShare(rate * H, u);
     wait = Math.min(r.fill_h ?? H, H);
     miss = r.cost - r.cost / (1 + (D.meta.fees?.setup ?? 0.025));
   } else {
@@ -269,14 +282,14 @@ function size(r, budget) {
   }
   // Getting out: a buy order you sell into can be gone when you arrive (likelier the longer you waited);
   // a listing sells as buyers come, at the share of daily volume a listing usually catches.
-  const perH = (M.fill_share ?? 0.5) * (r.daily_volume || 0) / 24;
+  const perH = (M.fill_share ?? 0.25) * (r.daily_volume || 0) / 24;
   if (toBids(r.kind)) {
     r.bait = !!r.usual_price && r.sell_price > (M.bait_ratio || 1.6) * r.usual_price && u <= 2;
     r.p_ok = pAlive((r.sell_age_h || 0) + wait, mins, r.daily_volume) * (r.bait ? (M.bait_penalty ?? 0.5) : 1);
     r.exit_h = 0;
   } else {
     r.bait = false;
-    r.p_ok = 1 - Math.exp(-perH * H / u);
+    r.p_ok = expectedShare(perH * H, u);
     r.exit_h = perH > 0 ? u / perH : null;
   }
   const fb = u * (r.fallback_net || (M.salvage ?? 0.5) * r.buy_price);
@@ -346,13 +359,15 @@ const isBid = k => k === 'bid' || k === 'bidlist';
 const toBids = k => k === 'instant' || k === 'bid';
 const hrs = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
 function exitText(r) {
-  const vol = r.daily_volume ? `${r.daily_volume < 10 ? r.daily_volume.toFixed(1) : num(r.daily_volume)} sell a day there` : 'no recent sales reported there';
+  const vol = r.daily_volume ? `about ${r.daily_volume < 10 ? r.daily_volume.toFixed(1) : num(r.daily_volume)} sell a day there, and a listing catches about ${pct(M.fill_share ?? 0.25)} of them` : 'no recent sales reported there';
+  const share = toBids(r.kind) || !r.daily_volume ? '' : r.p_ok >= 0.995 ? ' They should all sell within 2 days.'
+    : ` You should sell about ${pct(r.p_ok)} of them within 2 days; the rest you'd sell at a loss.`;
   const move = r.move ? `; the price usually moves about ±${Math.round(r.move * 100)}% in that time` : '';
   const fill = isBid(r.kind) ? (r.fill_h == null ? 'Your buy order may never fill (no recent sales reported in ' + r.buy_city + '). '
     : `Your buy order should fill in about ${hrs(r.fill_h)} (${pct(r.p_ask)} chance within 2 days; ${num(r.buy_volume || 0)} sell a day in ${r.buy_city}). `) : '';
   if (toBids(r.kind)) return fill + `Then sold the moment you arrive, into buy orders for ${num(r.units)}${move}.`;
-  if (fill) return fill + (r.exit_h == null ? `Exit unknown: ${vol}.` : `Then selling all ${num(r.units)} takes about ${hrs(r.exit_h)} (${vol})${move}.`);
-  return r.exit_h == null ? `Exit unknown: ${vol}.` : `Selling all ${num(r.units)} takes about ${hrs(r.exit_h)} (${vol})${move}.`;
+  if (fill) return fill + (r.exit_h == null ? `Exit unknown: ${vol}.` : `Then selling all ${num(r.units)} takes about ${hrs(r.exit_h)} (${vol})${move}.${share}`);
+  return r.exit_h == null ? `Exit unknown: ${vol}.` : `Selling all ${num(r.units)} takes about ${hrs(r.exit_h)} (${vol})${move}.${share}`;
 }
 function makePlan(budget, n = 5) {
   // A listing keeps its silver tied up until it sells, so later trips must fit in what is left.
@@ -619,9 +634,9 @@ function walk(asks, bids, net) {             // arb.py walk_book, recording fill
   return fills;
 }
 function ladder(price, v, vol, trend) {      // arb.py listing_ladder
-  const total = Math.floor((v || 0) * 2);
+  const share = M.fill_share ?? 0.25, total = Math.floor(share * (v || 0) * 2);   // what you can expect to sell in 2 days
   if (total <= 1) return [{price, amount: 1}];
-  const chunk = Math.max(1, Math.ceil(total / 12)), out = [], imp = D.meta.impact ?? 1, share = M.fill_share ?? 0.5;
+  const chunk = Math.max(1, Math.ceil(total / 12)), out = [], imp = D.meta.impact ?? 1;
   for (let done = 0; done < total;) {
     const n = Math.min(chunk, total - done), mid = done + n / 2;
     let lv = price * (1 - imp * vol * Math.sqrt(mid / v));

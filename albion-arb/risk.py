@@ -31,7 +31,9 @@ class RiskModel:
     liquid_ref: float = 200.0       # units/day at which the level is 50% likely to be held
     level_life_h: float = 12.0      # how long a price level typically holds
     # Order trades: share of daily volume your listing captures, and how long you'll wait.
-    fill_share: float = 0.5
+    # The game's sales count includes sales into buy orders, which a listing never gets,
+    # and other sellers undercut you, so a quarter (like bid_fill_share). Uncalibrated.
+    fill_share: float = 0.25
     horizon_h: float = 48.0
     # Chance per minute of losing your cargo, by zone colour. Guesses: red/black
     # depend heavily on time of day, your gear and how much you carry.
@@ -78,12 +80,33 @@ def p_quote_alive(model: RiskModel, age_h: float, travel_min: float, daily_volum
     return same_order + (1 - same_order) * same_level
 
 
-def p_listing_sells(model: RiskModel, units: int, daily_volume: float | None) -> float:
-    """Chance your listed units sell within the horizon, treating sales as a Poisson process."""
-    rate_per_h = model.fill_share * (daily_volume or 0.0) / 24
-    if units <= 0:
+def expected_share(mean: float, units: int) -> float:
+    """E[min(N, units)] / units for N ~ Poisson(mean): the share of `units` that
+    sell (or fill) when `mean` units' worth of trades come your way. Unsold units
+    fall back to salvage, so this is the right weight for the profit."""
+    if units <= 0 or mean <= 0:
         return 0.0
-    return 1.0 - math.exp(-rate_per_h * model.horizon_h / units)
+    if mean > 400:   # normal approximation (the exact sum underflows)
+        sd = math.sqrt(mean)
+        z = (units - mean) / sd
+        phi = math.exp(-z * z / 2) / math.sqrt(2 * math.pi)
+        tail = sd * phi + (mean - units) * (1 - 0.5 * math.erfc(-z / math.sqrt(2)))
+        return min(max((mean - tail) / units, 0.0), 1.0)
+    pmf, cdf, total = math.exp(-mean), 0.0, 0.0
+    for k in range(units):
+        cdf += pmf
+        total += 1 - cdf          # P(N > k)
+        pmf *= mean / (k + 1)
+        if cdf > 1 - 1e-12:
+            break
+    return min(max(total / units, 0.0), 1.0)
+
+
+def p_listing_sells(model: RiskModel, units: int, daily_volume: float | None) -> float:
+    """Expected share of your listed units that sell within the horizon: sales come as a
+    Poisson process at your share (fill_share) of the market's daily volume."""
+    rate_per_h = model.fill_share * (daily_volume or 0.0) / 24
+    return expected_share(rate_per_h * model.horizon_h, units)
 
 
 def p_lose_cargo(model: RiskModel, minutes_by_level: dict[str, float]) -> float:
@@ -138,10 +161,8 @@ def fill_hours(model: RiskModel, units: int, rate: float) -> float | None:
 
 
 def p_bid_fills(model: RiskModel, units: int, rate: float) -> float:
-    """Chance your buy order fills within the horizon (Poisson, as for listings)."""
-    if units <= 0:
-        return 0.0
-    return 1.0 - math.exp(-rate * model.horizon_h / units)
+    """Expected share of your buy order that fills within the horizon (as for listings)."""
+    return expected_share(rate * model.horizon_h, units)
 
 
 def timing(model: RiskModel, kind: str, units: int, sell_volume: float | None,

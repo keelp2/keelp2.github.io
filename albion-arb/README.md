@@ -98,7 +98,14 @@ Silver tied up while riding and while a listing sells is charged a hurdle of `hu
 
 - `ok%` is the chance the trade still works when you arrive. For instant trades it combines the chance
   the same buy order is still there (`--quote-life`, hours) with how liquid the item is. For listings it
-  is the chance your order fills within 48 hours, from the 7-day volume.
+  is the share of your units expected to sell within 48 hours (`risk.expected_share`: E[min(N, units)] /
+  units with N Poisson), at `fill_share` (25%) of the market's units sold a day: the game's count
+  includes sales into buy orders, which a listing never gets, and other sellers undercut you. Unsold
+  units go to the fallback. A buy order's fill is modelled the same way. Listings are sized to at most
+  what you can expect to sell in two days.
+- Units sold a day (`arb.typical_volume`) is the lower of the last week's average and the 4-week
+  average with spikes capped at 3x a usual trading day, so one dump day can't make a thin market look
+  busy. Both windows end at the latest reported day, since history reaches the data site late.
 - `die%` is the chance of losing the cargo on the road, from minutes spent in red and black zones
   (`--red-hazard`, `--black-hazard`, per minute). Brecilien trips through the mists count as red.
 - `ev` is the expected profit of the whole trip, counting a fallback sale (the best real buy order in the

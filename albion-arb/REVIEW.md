@@ -56,7 +56,7 @@ Now all four are scanned and scored the same way:
 
 These are the places the ranking can still be wrong, roughly in order of impact.
 
-- **Uncalibrated parameters.** `fill_share` 0.5, `bid_fill_share` 0.25, the 5%
+- **Uncalibrated parameters.** `fill_share` 0.25 (was 0.5), `bid_fill_share` 0.25, the 5%
   near-market band, quote lives and zone hazards are reasoned guesses, not fits.
   They decide fill times, so they decide the ranking between maker and taker trades.
   *Next:* the scan runs every 30 minutes, so it can log order books and measure how

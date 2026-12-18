@@ -294,6 +294,12 @@ def history_anchor(points: list[dict], now: datetime) -> datetime:
     return min(now, max(parse_date(p["timestamp"]) for p in points) + timedelta(days=1))
 
 
+def day_index(end: datetime, timestamp: str) -> int:
+    """Days back from `end` (the end of the latest reported day, history_anchor):
+    the latest day is 0."""
+    return math.ceil((end - parse_date(timestamp)).total_seconds() / 86400) - 1
+
+
 def summarize_history(points: list[dict], now: datetime, days: int = 7) -> tuple[float, float | None]:
     """(average units sold per day over the last `days` days, median daily average price).
 
@@ -303,7 +309,7 @@ def summarize_history(points: list[dict], now: datetime, days: int = 7) -> tuple
     day we have (history_anchor), not at `now`.
     """
     now = history_anchor(points, now)
-    recent = [p for p in points if (now - parse_date(p["timestamp"])).days < days]
+    recent = [p for p in points if 0 <= day_index(now, p["timestamp"]) < days]
     volume = sum(p["item_count"] for p in recent) / days
     prices = sorted(p["avg_price"] for p in points if p.get("avg_price"))
     usual = prices[len(prices) // 2] if prices else None
@@ -319,7 +325,7 @@ def market_depth(points: list[dict], now: datetime, days: int = 28) -> dict:
     end = history_anchor(points, now)
     units, silver = [0.0] * days, [0.0] * days
     for p in points:
-        k = (end - parse_date(p["timestamp"])).days
+        k = day_index(end, p["timestamp"])
         if 0 <= k < days and p.get("item_count"):
             units[k] += p["item_count"]
             silver[k] += p["item_count"] * (p.get("avg_price") or 0)
@@ -335,6 +341,27 @@ DEEP_DAYS, DEEP_UNITS, DEEP_SILVER = 0.8, 10, 250_000
 
 def is_deep(d: dict | None) -> bool:
     return bool(d) and d["days"] >= DEEP_DAYS and d["units"] >= DEEP_UNITS and d["silver"] >= DEEP_SILVER
+
+
+def typical_volume(points: list[dict], now: datetime, days: int = 28, week: int = 7) -> float:
+    """Units a day you can count on: the lower of the last week's average and the
+    last `days` days' average with spikes capped at 3x a usual trading day's units
+    (no-sale days count as zero). One dump day can't make a thin market look busy.
+    Both windows end at the latest reported day (history_anchor)."""
+    if not points:
+        return 0.0
+    end = history_anchor(points, now)
+    daily = [0.0] * days
+    for p in points:
+        k = day_index(end, p["timestamp"])
+        if 0 <= k < days and p.get("item_count"):
+            daily[k] += p["item_count"]
+    traded = sorted(u for u in daily if u > 0)
+    if not traded:
+        return 0.0
+    cap = 3 * traded[len(traded) // 2]
+    robust = sum(min(u, cap) for u in daily) / days
+    return min(sum(daily[:week]) / week, robust)
 
 
 DEFAULT_VOLATILITY = 0.10
@@ -393,18 +420,19 @@ def price_trend(points: list[dict], now: datetime, days: int = 8) -> float | Non
 
 def listing_ladder(price: float, daily_volume: float | None, volatility: float, *,
                    impact: float = 1.0, horizon_days: float = 2.0, steps: int = 12,
-                   trend: float | None = None, fill_share: float = 0.5) -> list[dict]:
+                   trend: float | None = None, fill_share: float = 0.25) -> list[dict]:
     """Price levels for listing more and more units, by the square-root impact law.
 
     Selling q units into a market that trades V a day moves the price you can get
     for the last unit down by about impact * volatility * sqrt(q / V). The ladder
-    stops at what the market buys in `horizon_days`; with no volume known you get
+    stops at what you can expect to sell in `horizon_days` (your `fill_share` of
+    the market's daily volume V); with no volume known you get
     one unit at the list price. With a `trend` (daily price change), each chunk
     also drifts by the trend over the days it takes to sell at `fill_share` of
     the daily volume.
     """
     v = daily_volume or 0.0
-    total = int(v * horizon_days)
+    total = int(fill_share * v * horizon_days)
     if total <= 1:
         return [{"price": price, "amount": 1}]
     chunk = max(1, -(-total // steps))
@@ -617,10 +645,12 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
             net = 1 - fees.sales_tax
         else:
             # Listing: start no higher than recent sales support (listing_start),
-            # each extra unit a little lower (listing_ladder), up to two days of volume.
+            # each extra unit a little lower (listing_ladder), up to what you can expect
+            # to sell in two days.
             start = round(listing_start(o.sell_price, o.recent_price, o.volatility))
             bids = listing_ladder(start, o.daily_volume, o.volatility or DEFAULT_VOLATILITY,
-                              impact=impact, trend=o.trend)
+                                  impact=impact, trend=o.trend,
+                                  fill_share=model.fill_share if model else 0.25)
             net = 1 - fees.sales_tax - fees.setup_fee
         o.fills = []
         o.depth_units, o.depth_cost, o.depth_profit = walk_book(
@@ -1083,14 +1113,15 @@ def main(argv: list[str] | None = None) -> int:
         now = datetime.now(timezone.utc).replace(tzinfo=None)
         for o in pool:
             pts = qc.clean_history(hist.get((o.item_id, o.sell_city, o.quality)) or [], now, qc_stats)
-            o.daily_volume, o.usual_price = summarize_history(pts, now) if pts else (0.0, None)
+            o.usual_price = summarize_history(pts, now)[1] if pts else None
+            o.daily_volume = typical_volume(pts, now)
             anchor = history_anchor(pts, now)
             o.history_age_d = round((now - anchor).total_seconds() / 86400, 1) if pts else None
             o.volatility = price_volatility(pts, anchor) if pts else DEFAULT_VOLATILITY
             o.trend = price_trend(pts, anchor) if pts else None
             o.recent_price = recent_price(pts, anchor) if pts else None
             bpts = qc.clean_history(hist.get((o.item_id, o.buy_city, o.quality)) or [], now, qc_stats)
-            o.buy_volume = summarize_history(bpts, now)[0] if bpts else 0.0
+            o.buy_volume = typical_volume(bpts, now)
             o.buy_recent = recent_price(bpts, history_anchor(bpts, now)) if bpts else None
             o.sell_depth = market_depth(pts, now) if o.sell_city != BLACK_MARKET else None
             o.buy_depth = market_depth(bpts, now)
