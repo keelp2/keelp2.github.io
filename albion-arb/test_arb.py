@@ -152,5 +152,18 @@ class Http(unittest.TestCase):
         self.assertEqual(arb._decode(b"[3]", ""), "[3]")
 
 
+
+
+class TestFills(unittest.TestCase):
+    def test_fills_replay_to_the_same_totals(self):
+        fills = []
+        asks = [{"price": 100, "amount": 3}, {"price": 120, "amount": 5}]
+        bids = [{"price": 200, "amount": 4}, {"price": 150, "amount": 10}]
+        units, cost, profit = arb.walk_book(asks, bids, 0.9, fills=fills)
+        self.assertEqual(sum(f[0] for f in fills), units)
+        self.assertAlmostEqual(sum(f[0] * f[1] for f in fills), cost)
+        self.assertAlmostEqual(sum(f[0] * f[2] for f in fills), profit, places=0)
+
+
 if __name__ == "__main__":
     unittest.main()

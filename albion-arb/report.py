@@ -121,8 +121,8 @@ def plan(opps: list, budget: float | None, size: int = 5) -> list:
 
 def build(opps: list, zones: dict[str, routing.Zone], meta: dict, cache_dir: str) -> str:
     pos = layout(zones, os.path.join(cache_dir, "layout.json"))
-    rows = [asdict(o) for o in opps[:80]]
-    trips = [opps.index(o) for o in plan(opps[:80], meta.get("budget"))]
+    rows = [asdict(o) for o in opps[:150]]
+    trips = [opps.index(o) for o in plan(opps[:150], meta.get("budget"))]
     data = {"rows": rows, "plan": trips, "map": map_data(zones, pos), "meta": meta}
     blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "report_template.html"),

@@ -336,16 +336,21 @@ class Opportunity:
     ev: float | None = None            # risk-adjusted expected profit for the trip
     ev_min: float | None = None        # ev per minute of travel
     route_ids: list | None = None      # zone ids along the route, for the map
+    fills: list | None = None          # [[units, ask, margin per unit], ...] from the order-book walk
+    p_ok_base: float | None = None     # p_ok before any bait penalty (instant trades)
 
 
 def walk_book(asks: list[dict], bids: list[dict], net_factor: float, *,
-              max_units: int | None = None, budget: float | None = None) -> tuple[int, float, float]:
+              max_units: int | None = None, budget: float | None = None,
+              fills: list | None = None) -> tuple[int, float, float]:
     """Match source sell orders (cheapest first) against destination prices.
 
     `bids` are destination buy-order levels (richest first) for instant trades;
     for listing trades pass a single synthetic level with your list price and the
     amount you expect to sell. Each unit is taken only while
-    bid * net_factor > ask. Returns (units, cost, profit).
+    bid * net_factor > ask. Returns (units, cost, profit). If `fills` is given,
+    each matched chunk is appended to it as [units, ask, margin per unit], so a
+    smaller budget can be replayed later without the book.
     """
     asks = [dict(l) for l in sorted(asks, key=lambda l: l["price"])]
     bids = [dict(l) for l in sorted(bids, key=lambda l: -l["price"])]
@@ -363,6 +368,8 @@ def walk_book(asks: list[dict], bids: list[dict], net_factor: float, *,
             n = min(n, int((budget - cost) // ask["price"]))
         if n <= 0:
             break
+        if fills is not None:
+            fills.append([n, ask["price"], round(margin, 1)])
         units += n
         cost += n * ask["price"]
         profit += n * margin
@@ -427,8 +434,9 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
             cap = int(o.daily_volume) if o.daily_volume else 1
             bids = [{"price": o.sell_price, "amount": max(cap, 1)}]
             net = 1 - fees.sales_tax - fees.setup_fee
+        o.fills = []
         o.depth_units, o.depth_cost, o.depth_profit = walk_book(
-            asks, bids, net, budget=budget, max_units=carry_cap(o.unit_weight, carry))
+            asks, bids, net, budget=budget, max_units=carry_cap(o.unit_weight, carry), fills=o.fills)
 
 
 def apply_routes(opps: list["Opportunity"], planner, keep_unrouted: bool = True) -> list["Opportunity"]:
@@ -566,7 +574,7 @@ def apply_risk(opps: list["Opportunity"], model) -> None:
         profit = o.depth_profit if o.depth_units else o.profit
         if o.kind == "instant":
             travel = o.route_min if o.route_min is not None else model.mists_minutes
-            o.p_ok = rk.p_quote_alive(model, o.sell_age_h, travel, o.daily_volume)
+            o.p_ok = o.p_ok_base = rk.p_quote_alive(model, o.sell_age_h, travel, o.daily_volume)
             o.bait = rk.looks_like_bait(model, o.sell_price, o.usual_price, o.depth_units)
             if o.bait:
                 o.p_ok *= model.bait_penalty
@@ -666,6 +674,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--depth", type=int, default=0, metavar="N",
                    help="check the live order book for the top N results and rank by total profit")
     p.add_argument("--budget", type=float, help="silver you can spend (caps cost and depth sizing)")
+    p.add_argument("--plan-budget", type=float, metavar="SILVER",
+                   help="the page's starting budget, when --budget is set higher so the page "
+                        "can re-plan for any amount up to it (default: --budget)")
     p.add_argument("--top", type=int, default=40, help="rows to print (default 40)")
     p.add_argument("--csv", help="also write every match to this CSV file")
     p.add_argument("--report", metavar="HTML", help="also write a page of the best trades, with a map")
@@ -762,7 +773,8 @@ def main(argv: list[str] | None = None) -> int:
                 x if x.replace("-", "").replace(".", "").replace("_", "").isalnum() else repr(x)
                 for x in (argv if argv is not None else sys.argv[1:]))
             report.write(a.report, opps, planner.zones, {
-                "budget": a.budget, "command": cmd, "risk": a.risk,
+                "budget": a.plan_budget or a.budget, "max_budget": a.budget,
+                "command": cmd, "risk": a.risk, "model": asdict(model),
                 "assumptions": (f"Assumes {'no Premium (8%' if a.no_premium else 'Premium (4%'} sales tax), "
                                 f"travel speed {planner.speed:.1f} map units/s, buy orders last about "
                                 f"{a.quote_life:g} h untouched, and a {a.red_hazard:.0%}/min chance of "

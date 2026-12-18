@@ -88,7 +88,14 @@ With `--depth` the default sort is `ev-min`: expected silver per minute of ridin
 ## The page
 
 `--report report/index.html` writes a page with a map of the routes, the best trips that each fit
-your `--budget` (done one after another), and every scored trade in a table you can filter.
+your budget (done one after another), and every scored trade in a table you can filter.
+
+The page has a "Your silver" box. It re-plans in the browser from the order-book levels the scan
+saved, so it is exact for any amount up to the scan's `--budget`; `--plan-budget` sets where it starts.
+
+A copy is live at https://keelp2.github.io/albion-arb/. The workflow
+`.github/workflows/albion-arb.yml` re-scans every hour and commits `albion-arb/index.html`;
+change its flags there, or start it by hand from the Actions tab ("Run workflow").
 
 ## Caveats
 

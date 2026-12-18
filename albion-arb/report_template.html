@@ -24,6 +24,10 @@ h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}
 header{background:var(--band);color:var(--bandink)}
 header p{margin:10px 0 0;max-width:68ch;opacity:.92}
 .kick{font-size:14px;opacity:.85;margin:0 0 10px}
+.silver{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:18px}
+.silver label{font-weight:600}
+.silver input{flex:0 1 200px;background:var(--bg);color:var(--ink);border-color:transparent}
+.silver small{font-size:13px;opacity:.85}
 .hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
 @media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
 #map{width:100%;height:auto;display:block;background:var(--panel);border-radius:14px}
@@ -53,6 +57,7 @@ th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
 th{font-weight:600;color:var(--soft);cursor:pointer;user-select:none}
 tbody tr{cursor:pointer}tbody tr:hover,tbody tr.on{background:var(--panel)}
 td .sub{display:block;font-size:13px;color:var(--soft)}
+tbody tr.poor{opacity:.55}
 .pos{color:var(--good)}.neg{color:var(--bad)}
 .tag{font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--bad);color:#fff;margin-left:6px}
 .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px}
@@ -71,6 +76,11 @@ footer{font-size:14px;color:var(--soft)}
   <p class="kick">Albion Online, Americas markets · prices as of __STAMP__</p>
   <h1 id="headline">Trade routes</h1>
   <p id="lede"></p>
+  <form class="silver" id="silver-form">
+    <label for="silver">Your silver</label>
+    <input id="silver" inputmode="decimal" autocomplete="off" placeholder="e.g. 113k">
+    <small id="silver-note">Trips re-plan as you type. You can write 150k or 1.2m.</small>
+  </form>
 </div></header>
 
 <section class="band"><div class="wrap hero">
@@ -116,7 +126,8 @@ footer{font-size:14px;color:var(--soft)}
   </div>
   <div>
     <h2>Refresh it</h2>
-    <p>The page is a snapshot. Run the scan again for fresh prices:</p>
+    <p>The page is a snapshot of the prices at the top. The copy on keelp2.github.io re-scans every hour
+       and reloads itself; to run the scan yourself:</p>
     <pre id="cmd"></pre>
     <button id="copy" type="button">Copy command</button>
     <p class="mapnote" id="assume"></p>
@@ -128,10 +139,8 @@ footer{font-size:14px;color:var(--soft)}
 <script>
 {
 const D = JSON.parse(document.getElementById('data').textContent);
-const rows = D.rows.map((r, i) => ({...r, i,
-  cost: r.depth_units ? r.depth_cost : r.buy_price,
-  units: r.depth_units || 1,
-  profit_t: r.depth_units ? r.depth_profit : r.profit}));
+const M = D.meta.model || {};
+const rows = D.rows.map((r, i) => ({...r, i}));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => v == null ? '' : Math.round(v).toLocaleString('en-US');
 const pct = v => v == null ? '' : Math.round(v * 100) + '%';
@@ -139,43 +148,83 @@ const lvlColor = {blue:'var(--blue)', yellow:'var(--yellow)', red:'var(--red)', 
 const label = r => (r.name || r.item_id) + (r.quality > 1 ? ' (q' + r.quality + ')' : '');
 const where = r => r.buy_city + ' → ' + r.sell_city;
 let selected = null;
+let plan = [];
 
-// ---- headline and figures
-const plan = D.plan.map(i => rows[i]);
-const best = plan[0];
-const budget = D.meta.budget;
-document.getElementById('headline').textContent = best
-  ? `Carry ${label(best)} from ${best.buy_city} to ${best.sell_city}`
-  : 'No trade beats its risk right now';
-const used = Math.max(0, ...plan.map(r => r.cost));
-const evSum = plan.reduce((s, r) => s + r.ev, 0);
-const minSum = plan.reduce((s, r) => s + (r.route_min || 0), 0);
-document.getElementById('lede').textContent = best
-  ? `About ${num(best.ev)} silver expected on the first trip, after the chance the deal is gone or the road goes wrong. `
-    + `Below are the ${plan.length} best trips to do one after another; each fits your ${num(budget)} silver, `
-    + `since you sell before the next. Together about ${num(evSum)} expected silver.`
-  : 'Every trade in this snapshot loses money once risk is counted. Run the scan again later.';
-const figs = [
-  [num(evSum), 'expected silver, all trips'],
-  [num(used), 'biggest trip, of ' + num(budget)],
-  [Math.round(minSum) + ' min', 'riding, all trips one way'],
-  [rows.length, 'trades scored'],
-];
-document.getElementById('figs').innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+// ---- sizing each trade for a budget (mirrors arb.py walk_book and risk.py)
+function size(r, budget) {
+  let units = 0, cost = 0, profit = 0;
+  if (r.fills && r.fills.length) {
+    for (const [n, ask, margin] of r.fills) {
+      const k = Math.min(n, Math.floor((budget - cost) / ask));
+      if (k <= 0) break;
+      units += k; cost += k * ask; profit += k * margin;
+      if (k < n) break;
+    }
+  } else if (r.buy_price <= budget) {
+    units = 1; cost = r.buy_price; profit = r.profit;
+  }
+  r.units = units; r.cost = cost; r.profit_t = profit; r.fits = units > 0;
+  if (!r.fits) { r.units = 1; r.cost = r.buy_price; r.profit_t = r.profit; }
+  const u = r.units;
+  if (r.kind === 'instant') {
+    r.bait = !!r.usual_price && r.sell_price > (M.bait_ratio || 1.6) * r.usual_price && u <= 2;
+    const base = r.p_ok_base ?? r.p_ok;
+    r.p_ok = base * (r.bait ? (M.bait_penalty ?? 0.5) : 1);
+  } else {
+    const rate = (M.fill_share ?? 0.5) * (r.daily_volume || 0) / 24;
+    r.p_ok = 1 - Math.exp(-rate * (M.horizon_h ?? 48) / u);
+  }
+  const fb = u * (r.fallback_net || (M.salvage ?? 0.5) * r.buy_price);
+  const die = r.p_die || 0;
+  r.ev = (1 - die) * (r.p_ok * r.profit_t + (1 - r.p_ok) * (fb - r.cost)) - die * r.cost;
+  const mins = r.route_min ?? (M.mists_minutes ?? 15);
+  r.ev_min = r.ev / Math.max(mins, 1);
+}
+function makePlan(n = 5) {
+  const out = [], seen = new Set();
+  for (const r of [...rows].sort((a, b) => b.ev_min - a.ev_min)) {
+    const key = r.item_id + '|' + r.quality;
+    if (!r.fits || r.ev <= 0 || seen.has(key) || r.route_min == null) continue;
+    out.push(r); seen.add(key);
+    if (out.length === n) break;
+  }
+  return out;
+}
 
-// ---- plan
-const maxEv = Math.max(1, ...plan.map(r => r.ev));
-document.getElementById('plan').innerHTML = plan.length ? plan.map((r, k) => `
-  <div class="trip" tabindex="0" data-i="${r.i}">
-    <div class="n">${k + 1}</div>
-    <div><div class="what">${esc(label(r))}${r.bait ? '<span class="tag">possible bait</span>' : ''}</div>
-      <div class="how">Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)},
-        ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.sell_price)}.
-        <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
-        ${r.route_min == null ? 'mists' : Math.round(r.route_min) + ' min'}.</div>
-      <div class="bar"><i style="width:${Math.max(4, 100 * r.ev / maxEv)}%"></i></div></div>
-    <div class="ev">${num(r.ev)}<small>of ${num(r.profit_t)} · ${pct(r.p_ok)} odds</small></div>
-  </div>`).join('') : '<p>Nothing to do: no trade has a positive expected profit.</p>';
+// ---- headline, figures and trips
+function drawTop(budget) {
+  const best = plan[0];
+  document.getElementById('headline').textContent = best
+    ? `Carry ${label(best)} from ${best.buy_city} to ${best.sell_city}`
+    : 'No trade beats its risk right now';
+  const used = Math.max(0, ...plan.map(r => r.cost));
+  const evSum = plan.reduce((s, r) => s + r.ev, 0);
+  const minSum = plan.reduce((s, r) => s + (r.route_min || 0), 0);
+  document.getElementById('lede').textContent = best
+    ? `About ${num(best.ev)} silver expected on the first trip, after the chance the deal is gone or the road goes wrong. `
+      + `Below are the ${plan.length} best trips to do one after another; each fits your ${num(budget)} silver, `
+      + `since you sell before the next. Together about ${num(evSum)} expected silver.`
+    : `Nothing affordable on ${num(budget)} silver makes money once risk is counted. Check back after the next scan.`;
+  const figs = [
+    [num(evSum), 'expected silver, all trips'],
+    [num(used), 'biggest trip, of ' + num(budget)],
+    [Math.round(minSum) + ' min', 'riding, all trips one way'],
+    [rows.filter(r => r.fits).length, 'trades you can afford'],
+  ];
+  document.getElementById('figs').innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  const maxEv = Math.max(1, ...plan.map(r => r.ev));
+  document.getElementById('plan').innerHTML = plan.length ? plan.map((r, k) => `
+    <div class="trip" tabindex="0" data-i="${r.i}">
+      <div class="n">${k + 1}</div>
+      <div><div class="what">${esc(label(r))}${r.bait ? '<span class="tag">possible bait</span>' : ''}</div>
+        <div class="how">Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},
+          ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.sell_price)}.
+          <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
+          ${r.route_min == null ? 'mists' : Math.round(r.route_min) + ' min'}.</div>
+        <div class="bar"><i style="width:${Math.max(4, 100 * r.ev / maxEv)}%"></i></div></div>
+      <div class="ev">${num(r.ev)}<small>of ${num(r.profit_t)} · ${pct(r.p_ok)} odds</small></div>
+    </div>`).join('') : '<p>Nothing to do: no affordable trade has a positive expected profit.</p>';
+}
 
 // ---- map
 const svg = document.getElementById('map');
@@ -216,7 +265,7 @@ function drawMap() {
   }
   svg.innerHTML = out;
 }
-const ro = new ResizeObserver(drawMap); ro.observe(svg);
+new ResizeObserver(() => drawMap()).observe(svg);
 
 // ---- table
 let sortKey = 'ev_min', sortDir = -1;
@@ -235,10 +284,10 @@ function visible() {
 }
 function drawTable() {
   document.querySelector('#list tbody').innerHTML = visible().map(r => `
-    <tr tabindex="0" data-i="${r.i}" class="${r.i === selected ? 'on' : ''}">
+    <tr tabindex="0" data-i="${r.i}" class="${r.i === selected ? 'on' : ''}${r.fits ? '' : ' poor'}">
       <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}<span class="sub">${r.kind === 'instant' ? 'sell to buy order' : 'list and wait'}</span></td>
       <td>${esc(where(r))}<span class="sub"><span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')}</span></td>
-      <td>${r.units}</td><td>${num(r.cost)}</td><td>${num(r.profit_t)}</td>
+      <td>${r.units}</td><td>${num(r.cost)}${r.fits ? '' : '<span class="sub">over budget</span>'}</td><td>${num(r.profit_t)}</td>
       <td>${pct(r.p_ok)}</td><td>${pct(r.p_die)}</td>
       <td class="${r.ev >= 0 ? 'pos' : 'neg'}">${num(r.ev)}</td>
       <td class="${r.ev_min >= 0 ? 'pos' : 'neg'}">${num(r.ev_min)}</td>
@@ -260,7 +309,37 @@ document.querySelectorAll('th[data-k]').forEach(th => th.addEventListener('click
   const k = th.dataset.k; sortDir = k === sortKey ? -sortDir : -1; sortKey = k; drawTable();
 }));
 [fRisk, fKind, fQ].forEach(el => el.addEventListener('input', drawTable));
-drawTable();
+
+// ---- budget box
+const silver = document.getElementById('silver'), note = document.getElementById('silver-note');
+const maxBudget = D.meta.max_budget || D.meta.budget;
+function parseSilver(t) {
+  const m = String(t).trim().toLowerCase().replace(/[,\s_]/g, '').match(/^(\d*\.?\d+)([km]?)$/);
+  if (!m) return null;
+  return Math.round(parseFloat(m[1]) * ({k: 1e3, m: 1e6}[m[2]] || 1));
+}
+function apply(budget) {
+  rows.forEach(r => size(r, budget));
+  plan = makePlan();
+  if (selected != null && !rows[selected]) selected = null;
+  drawTop(budget); drawMap(); drawTable();
+  note.textContent = maxBudget && budget > maxBudget
+    ? `The scan sized trades up to ${num(maxBudget)} silver, so bigger budgets show the same trips.`
+    : 'Trips re-plan as you type. You can write 150k or 1.2m.';
+}
+let saved = null;
+try { saved = parseSilver(localStorage.getItem('albion-silver') || ''); } catch {}
+const start = saved || D.meta.budget || 100000;
+silver.value = num(start);
+silver.addEventListener('input', () => {
+  const b = parseSilver(silver.value);
+  if (!b) return;
+  try { localStorage.setItem('albion-silver', String(b)); } catch {}
+  apply(b);
+});
+document.getElementById('silver-form').addEventListener('submit', e => e.preventDefault());
+apply(start);
+if (/github\.io$/.test(location.hostname)) setTimeout(() => location.reload(), 30 * 60 * 1000);
 
 addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r => ({
   Item: label(r), Route: where(r), Kind: r.kind, Units: r.units, Cost: num(r.cost),

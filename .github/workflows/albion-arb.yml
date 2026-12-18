@@ -1,0 +1,42 @@
+name: albion trade page
+on:
+  schedule:
+    - cron: '41 * * * *'   # every hour
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: albion-arb
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy
+      # One scan is about 100 requests; arb.py keeps under 80/min and 250/5 min
+      # and waits out any 429. The page re-plans in the browser for any budget
+      # up to --budget, starting from --plan-budget.
+      - name: Scan markets and build the page
+        working-directory: albion-arb
+        run: >
+          python arb.py --tiers 4-7 --risk red --no-premium
+          --budget 2000000 --plan-budget 113000
+          --min-profit 300 --max-age 4 --depth 60 --top 10
+          --report index.html
+      - name: Commit the page
+        run: |
+          git config user.name "albion-arb"
+          git config user.email "actions@users.noreply.github.com"
+          git add albion-arb/index.html
+          git diff --cached --quiet && exit 0
+          git commit -m "Albion trade page: $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3 4; do
+            git pull --rebase -X theirs && git push && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
