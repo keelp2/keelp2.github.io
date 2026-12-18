@@ -25,7 +25,7 @@ jobs:
         working-directory: albion-arb
         run: >
           python arb.py --tiers 4-7 --risk red --no-premium
-          --budget 2000000 --plan-budget 113000
+          --budget 2000000 --plan-budget 164000
           --min-profit 300 --max-age 4 --depth 60 --top 10
           --report index.html
       - name: Commit the page
