@@ -98,6 +98,12 @@ button{cursor:pointer}
 .dom tr.mid td{text-align:center;color:var(--soft);font-size:13px;padding:6px;border-block:2px solid var(--line)}
 .dom td.t{color:var(--soft);font-size:12px;text-align:right}
 #allbooks .lane{cursor:pointer}
+.nowm td,.nowm th{text-align:center}
+.nowm td.ok{background:color-mix(in srgb,var(--good) 16%,transparent)}
+.nowm td.ok b{color:var(--good)}
+.nowm td small{display:block;color:var(--soft);font-size:12px}
+.nowm tbody tr{cursor:default}
+.nowm th.rowh{text-align:left}
 #allbooks .lane:hover rect.bg{fill:var(--panel)}
 .book caption{caption-side:top;text-align:left;font-size:13px;color:var(--soft);padding-bottom:6px}
 .sidehead td{font-size:12px;font-weight:600;color:var(--soft);text-align:left!important;padding-top:8px}
@@ -158,6 +164,15 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
       best buy order: units people will buy, stacked as the price falls. <b style="color:var(--bad)">Red</b> grows right from the cheapest sell order: units for sale,
       stacked as the price rises. Taller means deeper. The dashed lines mark the best buy order and cheapest sell anywhere; if green sits right of red
       somewhere, one city buys for more than another sells (before tax and travel). Faded rows were last seen over 6 h ago. Click a row for its full book.</p>
+  </section>
+
+  <section class="card" style="margin-bottom:16px" id="now-card">
+    <div class="row"><h2 style="margin:0 auto 0 0">What you can do right now</h2>
+      <label style="font-size:14px"><input type="checkbox" id="now-safe" checked style="min-height:auto;margin-right:6px">Safe cities only</label>
+      <label style="font-size:14px">Your silver <input id="now-silver" inputmode="decimal" style="width:120px;margin-left:6px" placeholder="164k"></label>
+      <div class="seg" role="group" aria-label="How you sell"><button data-m="instant" aria-pressed="true">Sell to buy orders</button><button data-m="list" aria-pressed="false">List for sale</button></div></div>
+    <div class="scroll"><table class="mk nowm" id="nowm"></table></div>
+    <p class="note" id="now-note"></p>
   </section>
 
   <div class="grid">
@@ -507,8 +522,70 @@ $('active').addEventListener('click', e => { const tr = e.target.closest('tr[dat
 $('active').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-item]'); if (tr && e.key === 'Enter') go({item: tr.dataset.item, q: +tr.dataset.q}); });
 itemsReady.then(() => drawActive());
 
+// ---- what the books allow right now, for every buy city x sell city, with your silver
+let NOWMODE = 'instant';
+const parseSilver = t => { const m = String(t).trim().toLowerCase().replace(/[,\s_]/g, '').match(/^(\d*\.?\d+)([km]?)$/); return m ? Math.round(parseFloat(m[1]) * ({k: 1e3, m: 1e6}[m[2]] || 1)) : null; };
+try { $('now-silver').value = localStorage.getItem('albion-silver') || ''; } catch {}
+const silverNow = () => parseSilver($('now-silver').value) || 164000;
+// Buy up the sell orders in `a` from the cheapest, and sell each unit at `exitPrice(k)`; stop when the next unit
+// would lose money or the silver runs out. Returns units, cost, profit and the oldest order used.
+function walkPair(a, b, mode, tax, budget) {
+  const fee = 0.025, asks = a.sell.map(l => ({...l, left: l.amount})), bids = b.buy.map(l => ({...l, left: l.amount}));
+  let units = 0, cost = 0, profit = 0, oldest = Infinity, i = 0, j = 0, lastSell = null;
+  const listAt = b.ask ? Math.round(Math.min(b.ask - 1, b.avg7 ? b.avg7 * (1 + (b.swing ?? 0.1)) : Infinity)) : null;
+  while (i < asks.length && units < 10000) {
+    const ask = asks[i];
+    let net, sellAt;
+    if (mode === 'instant') { const bid = bids[j]; if (!bid) break; sellAt = bid.price; net = bid.price * (1 - tax); }
+    else { if (!listAt) break; sellAt = listAt; net = listAt * (1 - tax - fee); }
+    if (net <= ask.price || cost + ask.price > budget) break;
+    let k = Math.min(ask.left, Math.floor((budget - cost) / ask.price));
+    if (mode === 'instant') k = Math.min(k, bids[j].left);
+    else k = Math.min(k, Math.max(1, Math.ceil((b.perDay || 0) * 0.5 * 2)) - units);   // listing: about 2 days of your share of sales
+    if (k <= 0) break;
+    units += k; cost += k * ask.price; profit += k * (net - ask.price); lastSell = sellAt;
+    oldest = Math.min(oldest, ask.t, mode === 'instant' ? bids[j].t : Infinity);
+    ask.left -= k; if (!ask.left) i++;
+    if (mode === 'instant') { bids[j].left -= k; if (!bids[j].left) j++; }
+  }
+  return {units, cost, profit, oldest, lastSell};
+}
+function drawNow() {
+  if (!M) return;
+  const tax = $('premium').checked ? 0.04 : 0.08, budget = silverNow();
+  const ok = r => !$('now-safe').checked || SAFE.has(r.city);
+  const buyRows = M.rows.filter(r => ok(r) && r.city !== 'Black Market');
+  const sellRows = M.rows.filter(r => ok(r) && (NOWMODE === 'instant' || r.city !== 'Black Market'));
+  if (!buyRows.length || !sellRows.length) { $('nowm').innerHTML = '<tbody><tr><td class="empty">Not enough orders in the books for this item.</td></tr></tbody>'; $('now-note').textContent = ''; return; }
+  let best = null;
+  const cell = (a, b) => {
+    if (a === b) return '<td class="dim">–</td>';
+    if (!a.sell.length) return '<td class="dim">nothing to buy</td>';
+    if (NOWMODE === 'instant' && !b.buy.length) return '<td class="dim">no buy orders</td>';
+    if (NOWMODE !== 'instant' && !b.ask) return '<td class="dim">no listings to price from</td>';
+    const w = walkPair(a, b, NOWMODE, tax, budget);
+    if (!w.units) return '<td class="dim">no profit</td>';
+    if (!best || w.profit > best.w.profit) best = {a, b, w};
+    return `<td class="ok" title="Buy ${num(w.units)} in ${esc(a.city)} for ${num(w.cost)}, ${NOWMODE === 'instant' ? 'sell to buy orders' : 'list'} in ${esc(b.city)}: +${num(w.profit)} after tax. Oldest order used seen ${ago(w.oldest)} ago.">
+      <b>+${short(w.profit)}</b><small>${num(w.units)} units · ${short(w.cost)} in</small><small>${isFinite(w.oldest) ? ago(w.oldest) + ' old' : ''}</small></td>`;
+  };
+  const head = `<thead><tr><th class="rowh">Buy in ↓ · sell in →</th>${sellRows.map(b => `<th><span class="dot" style="background:${color[b.city]};margin-right:4px"></span>${esc(b.city)}<small style="display:block;color:var(--soft);font-weight:400">${b.buy.length ? `${num(b.buy.reduce((s, l) => s + l.amount, 0))} wanted from ${short(b.bid)}` : 'no buy orders'}</small></th>`).join('')}</tr></thead>`;
+  const body = buyRows.map(a => `<tr><th class="rowh"><span class="dot" style="background:${color[a.city]};margin-right:6px"></span>${esc(a.city)}<small style="display:block;color:var(--soft);font-weight:400">${a.sell.length ? `${num(a.sell.reduce((s, l) => s + l.amount, 0))} for sale from ${short(a.ask)}` : 'nothing for sale'}</small></th>${sellRows.map(b => cell(a, b)).join('')}</tr>`).join('');
+  $('nowm').innerHTML = head + '<tbody>' + body + '</tbody>';
+  $('now-note').textContent = (best ? `Best now: buy ${num(best.w.units)} in ${best.a.city} for ${num(best.w.cost)}, ${NOWMODE === 'instant' ? 'sell them to the buy orders' : 'list them'} in ${best.b.city}: about +${num(best.w.profit)} after tax. ` : 'Nothing makes money between these markets right now. ')
+    + (NOWMODE === 'instant'
+      ? `Walks the real books: the cheapest sell orders in the buy city against the highest buy orders in the sell city, unit by unit, stopping when the next unit loses money or your ${num(budget)} silver runs out. Instant both ways, ${tax * 100}% tax. `
+      : `Lists just under the cheapest sell there (capped near this week's sale prices), up to about 2 days of your share of sales, after ${tax * 100}% tax and the 2.5% listing fee. Not instant: you wait for buyers. `)
+    + ($('now-safe').checked ? 'Only the 5 royal cities, which you can reach on safe roads. ' : 'Caerleon, the Black Market and Brecilien need red zones or the mists: not safe for you. ')
+    + `"Old" is how long ago the oldest order used was seen.`;
+}
+$('now-card').querySelector('.seg').addEventListener('click', e => { const bt = e.target.closest('[data-m]'); if (!bt) return; NOWMODE = bt.dataset.m;
+  $('now-card').querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x === bt)); drawNow(); });
+$('now-safe').addEventListener('change', drawNow);
+$('now-silver').addEventListener('input', () => { const v = parseSilver($('now-silver').value); if (v) try { localStorage.setItem('albion-silver', String(v)); } catch {} drawNow(); });
+
 // ---- drawing
-function draw() { drawStrip(); drawLegend(); drawAllBooks(); drawPrice(); drawVolume(); drawBook(); drawMarkets(); drawArb(); }
+function draw() { drawStrip(); drawLegend(); drawAllBooks(); drawNow(); drawPrice(); drawVolume(); drawBook(); drawMarkets(); drawArb(); }
 function drawStrip() {
   const r = M.by[S.city];
   const spread = r.bid && r.ask ? r.ask - r.bid : null;
@@ -805,7 +882,7 @@ function drawArb() {
       <span class="pos">+${num(o.p)}</span> <span class="dim">(${pctS(o.p / o.a.ask, 0)}) · prices seen ${ago(Math.min(o.a.seen || Date.now(), o.b.seen || Date.now()))} ago</span></li>`).join('')
     : '<li class="dim">No city pair makes money on this item after tax right now.</li>';
 }
-$('premium').addEventListener('change', drawArb);
+$('premium').addEventListener('change', () => { drawArb(); drawNow(); });
 
 // ---- data health: the hourly scan's report (status.json) and the history archive's summary (archive.json)
 async function health() {
