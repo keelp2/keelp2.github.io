@@ -165,5 +165,36 @@ class TestFills(unittest.TestCase):
         self.assertAlmostEqual(sum(f[0] * f[2] for f in fills), profit, places=0)
 
 
+
+
+class TestListingSlippage(unittest.TestCase):
+    def test_ladder_falls_with_size_and_stops_at_two_days(self):
+        lv = arb.listing_ladder(1000, 50, 0.1)
+        prices = [l["price"] for l in lv]
+        self.assertEqual(prices, sorted(prices, reverse=True))
+        self.assertLess(prices[-1], 1000)
+        self.assertEqual(sum(l["amount"] for l in lv), 100)
+        # last unit (q = 2V) is about 1 - 0.1 * sqrt(2) below
+        self.assertAlmostEqual(prices[-1] / 1000, 1 - 0.1 * (2 ** 0.5), delta=0.01)
+
+    def test_no_volume_means_one_unit(self):
+        self.assertEqual(arb.listing_ladder(1000, 0, 0.1), [{"price": 1000, "amount": 1}])
+
+    def test_no_impact_keeps_list_price(self):
+        self.assertTrue(all(l["price"] == 1000 for l in arb.listing_ladder(1000, 30, 0.2, impact=0)))
+
+    def test_slippage_shrinks_the_listing_trip(self):
+        asks = [{"price": 700, "amount": 1000}]
+        flat = arb.walk_book(asks, arb.listing_ladder(1000, 100, 0.2, impact=0), 0.895)
+        slip = arb.walk_book(asks, arb.listing_ladder(1000, 100, 0.2), 0.895)
+        self.assertLess(slip[0], flat[0])
+        self.assertLess(slip[2], flat[2])
+
+    def test_volatility(self):
+        now = arb.datetime(2026, 12, 18)
+        flat = [{"timestamp": f"2026-12-{d:02d}T00:00:00", "avg_price": 100} for d in range(1, 15)]
+        self.assertEqual(arb.price_volatility(flat, now), 0.02)
+        self.assertEqual(arb.price_volatility(flat[:2], now), arb.DEFAULT_VOLATILITY)
+
 if __name__ == "__main__":
     unittest.main()

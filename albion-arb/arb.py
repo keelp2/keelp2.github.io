@@ -13,6 +13,7 @@ import argparse
 import csv
 import gzip
 import json
+import math
 import os
 import re
 import sys
@@ -284,6 +285,51 @@ def summarize_history(points: list[dict], now: datetime, days: int = 7) -> tuple
     return volume, usual
 
 
+DEFAULT_VOLATILITY = 0.10
+
+
+def price_volatility(points: list[dict], now: datetime, days: int = 30) -> float:
+    """Standard deviation of day-to-day log changes in the average price.
+
+    Albion's daily averages are noisy and thin, so the result is clamped to
+    2%..30%, with DEFAULT_VOLATILITY when there are fewer than four days.
+    """
+    daily = sorted((parse_date(p["timestamp"]), p["avg_price"]) for p in points
+                   if p.get("avg_price") and (now - parse_date(p["timestamp"])).days < days)
+    rets = [math.log(b / a) for (_, a), (_, b) in zip(daily, daily[1:]) if a > 0 and b > 0]
+    if len(rets) < 3:
+        return DEFAULT_VOLATILITY
+    mean = sum(rets) / len(rets)
+    sd = math.sqrt(sum((r - mean) ** 2 for r in rets) / (len(rets) - 1))
+    return min(max(sd, 0.02), 0.30)
+
+
+def listing_ladder(price: float, daily_volume: float | None, volatility: float, *,
+                   impact: float = 1.0, horizon_days: float = 2.0, steps: int = 12) -> list[dict]:
+    """Price levels for listing more and more units, by the square-root impact law.
+
+    Selling q units into a market that trades V a day moves the price you can get
+    for the last unit down by about impact * volatility * sqrt(q / V). The ladder
+    stops at what the market buys in `horizon_days`; with no volume known you get
+    one unit at the list price.
+    """
+    v = daily_volume or 0.0
+    total = int(v * horizon_days)
+    if total <= 1:
+        return [{"price": price, "amount": 1}]
+    chunk = max(1, -(-total // steps))
+    levels, done = [], 0
+    while done < total:
+        n = min(chunk, total - done)
+        mid = done + n / 2
+        level = price * (1 - impact * volatility * math.sqrt(mid / v))
+        if level <= 0:
+            break
+        levels.append({"price": round(level), "amount": n})
+        done += n
+    return levels
+
+
 def fetch_daily_volume(host: str, pairs: list[tuple[str, str, int]], days: int,
                        pause: float) -> dict[tuple[str, str, int], float]:
     """Average items traded per day over the last `days` days, per (item, city, quality)."""
@@ -329,6 +375,7 @@ class Opportunity:
     per_min: float | None = None       # profit per minute of travel for one trip
     fallback_net: float | None = None  # per unit, if the deal is gone: best other buy order, after tax
     usual_price: float | None = None   # median daily price in the sell city (30-day history)
+    volatility: float | None = None    # daily log-price volatility in the sell city
     min_by_level: dict | None = None   # minutes on the road per zone colour
     bait: bool = False                 # bid far above the usual price, for 1-2 units
     p_ok: float | None = None          # chance the deal is there / the listing sells
@@ -369,7 +416,7 @@ def walk_book(asks: list[dict], bids: list[dict], net_factor: float, *,
         if n <= 0:
             break
         if fills is not None:
-            fills.append([n, ask["price"], round(margin, 1)])
+            fills.append([n, ask["price"], round(margin, 1), bid["price"]])
         units += n
         cost += n * ask["price"]
         profit += n * margin
@@ -418,7 +465,7 @@ def carry_cap(weight: float | None, carry: float | None) -> int | None:
 
 def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: float, *,
                 budget: float | None = None, carry: float | None = None,
-                now: datetime | None = None) -> None:
+                impact: float = 1.0, now: datetime | None = None) -> None:
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
     for o in opps:
         src = books.get((o.item_id, o.buy_city, o.quality))
@@ -430,9 +477,10 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
             bids = fresh_levels(dst.get("buy", []), max_age_h, now)
             net = 1 - fees.sales_tax
         else:
-            # Listing: assume you can sell up to a day's volume at your list price.
-            cap = int(o.daily_volume) if o.daily_volume else 1
-            bids = [{"price": o.sell_price, "amount": max(cap, 1)}]
+            # Listing: each extra unit sells a little lower (see listing_ladder),
+            # up to what the market buys in two days.
+            bids = listing_ladder(o.sell_price, o.daily_volume, o.volatility or DEFAULT_VOLATILITY,
+                              impact=impact)
             net = 1 - fees.sales_tax - fees.setup_fee
         o.fills = []
         o.depth_units, o.depth_cost, o.depth_profit = walk_book(
@@ -674,6 +722,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--depth", type=int, default=0, metavar="N",
                    help="check the live order book for the top N results and rank by total profit")
     p.add_argument("--budget", type=float, help="silver you can spend (caps cost and depth sizing)")
+    p.add_argument("--impact", type=float, default=1.0,
+                   help="listing slippage: price drop for the last unit is IMPACT x volatility x "
+                        "sqrt(units / daily volume) (default 1.0; 0 = no slippage)")
     p.add_argument("--plan-budget", type=float, metavar="SILVER",
                    help="the page's starting budget, when --budget is set higher so the page "
                         "can re-plan for any amount up to it (default: --budget)")
@@ -748,8 +799,9 @@ def main(argv: list[str] | None = None) -> int:
         for o in top:
             pts = hist.get((o.item_id, o.sell_city, o.quality))
             o.daily_volume, o.usual_price = summarize_history(pts, now) if pts else (0.0, None)
+            o.volatility = price_volatility(pts, now) if pts else DEFAULT_VOLATILITY
         books = fetch_orderbooks(host, top, a.pause)
-        apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry)
+        apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry, impact=a.impact)
         opps = [o for o in top if o.depth_profit]
         if planner:
             opps = apply_routes(opps, planner)  # refresh per-minute with real trip sizes
@@ -778,7 +830,9 @@ def main(argv: list[str] | None = None) -> int:
                 "assumptions": (f"Assumes {'no Premium (8%' if a.no_premium else 'Premium (4%'} sales tax), "
                                 f"travel speed {planner.speed:.1f} map units/s, buy orders last about "
                                 f"{a.quote_life:g} h untouched, and a {a.red_hazard:.0%}/min chance of "
-                                f"losing cargo in red zones ({a.black_hazard:.0%} in black)."),
+                                f"losing cargo in red zones ({a.black_hazard:.0%} in black). "
+                                f"Listings sell lower the more you list: the last unit by about "
+                                f"{a.impact:g} x daily volatility x sqrt(units / daily volume)."),
             }, a.cache)
             print(f"Wrote {a.report}", file=sys.stderr)
     if a.csv:

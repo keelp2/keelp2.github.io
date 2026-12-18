@@ -121,6 +121,9 @@ footer{font-size:14px;color:var(--soft)}
     <p><b>If it works</b> is the profit after market tax when everything goes to plan.
        <b>Expected</b> weighs that by the chance the deal is still there when you arrive,
        the chance of losing your cargo on the road, and what you could sell for elsewhere if the deal is gone.</p>
+    <p><b>Listings get cheaper as you list more.</b> Selling many units moves the price, so each extra unit
+       is counted a little lower (the square-root impact rule, scaled by how much the price usually swings
+       and how much trades each day), and the trip stops where the next unit would lose money.</p>
     <p><b>Possible bait</b> marks a buy order for one or two units far above the item's usual price, a classic trap for haulers.</p>
     <p>Prices are crowdsourced by players, so check them in the market window before you buy.</p>
   </div>
@@ -153,11 +156,12 @@ let plan = [];
 // ---- sizing each trade for a budget (mirrors arb.py walk_book and risk.py)
 function size(r, budget) {
   let units = 0, cost = 0, profit = 0;
+  r.low = null;
   if (r.fills && r.fills.length) {
-    for (const [n, ask, margin] of r.fills) {
+    for (const [n, ask, margin, bid] of r.fills) {
       const k = Math.min(n, Math.floor((budget - cost) / ask));
       if (k <= 0) break;
-      units += k; cost += k * ask; profit += k * margin;
+      units += k; cost += k * ask; profit += k * margin; if (bid) r.low = bid;
       if (k < n) break;
     }
   } else if (r.buy_price <= budget) {
@@ -218,7 +222,7 @@ function drawTop(budget) {
       <div class="n">${k + 1}</div>
       <div><div class="what">${esc(label(r))}${r.bait ? '<span class="tag">possible bait</span>' : ''}</div>
         <div class="how">Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},
-          ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.sell_price)}.
+          ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.sell_price)}${r.low && r.low < r.sell_price ? ' down to ' + num(r.low) : ''}.
           <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
           ${r.route_min == null ? 'mists' : Math.round(r.route_min) + ' min'}.</div>
         <div class="bar"><i style="width:${Math.max(4, 100 * r.ev / maxEv)}%"></i></div></div>
