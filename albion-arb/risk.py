@@ -53,8 +53,9 @@ class RiskModel:
     # Sellers only dump into buy orders near the going price. Your order gets the full
     # share while it is within bid_near of the city's recent sale price; beyond that the
     # share shrinks by e for every further bid_decay below it.
-    # Fast travel (the cities' Travel Planner): 150 silver x kg x distance (1 between
-    # neighbouring royal cities, 2 otherwise), times teleport_scale for discounts. About
+    # Fast travel (the cities' Travel Planner), per item stack:
+    #   ceil(unit_weight x quantity x travel_factor x 150 x server_multiplier) x route_distance
+    # teleport_scale is the server multiplier (1 until we know the Americas value). About
     # teleport_minutes at the planner and loading, and no road to die on.
     teleport_minutes: float = 3.0
     teleport_scale: float = 1.0
@@ -216,8 +217,15 @@ def teleport_distance(src: str, dst: str) -> int | None:
 
 def teleport_fee(model: RiskModel, item_id: str, unit_weight: float | None, units: int,
                  src: str, dst: str) -> float | None:
-    """Travel Planner fee for carrying `units` of one item from src to dst, or None if unknown."""
+    """Travel Planner fee for one stack of `units` from src to dst, or None if unknown:
+    ceil(unit_weight x quantity x travel_factor x 150 x server_multiplier) x route_distance."""
     dist = teleport_distance(src, dst)
-    if dist is None or not unit_weight or unit_weight <= 0 or units <= 0 or _UNKNOWN_FACTOR.search(item_id):
+    factor = travel_factor(item_id)
+    if dist is None or factor is None or not unit_weight or unit_weight <= 0 or units <= 0:
         return None
-    return math.ceil(150 * unit_weight * units * model.teleport_scale) * dist
+    return math.ceil(unit_weight * units * factor * 150 * model.teleport_scale) * dist
+
+
+def travel_factor(item_id: str) -> float | None:
+    """1 for equipment and most items; None (unknown) for resources, journals and luxury goods."""
+    return None if _UNKNOWN_FACTOR.search(item_id) else 1.0

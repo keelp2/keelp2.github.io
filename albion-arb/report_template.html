@@ -323,8 +323,10 @@ function tpDist(a, b) {
 }
 function tpFee(r, units) {
   const d = tpDist(r.buy_city, r.sell_city);
-  if (d == null || !r.unit_weight || r.unit_weight <= 0 || units <= 0 || UNKNOWN_FACTOR.test(r.item_id)) return null;
-  return Math.ceil(150 * r.unit_weight * units * (M.teleport_scale ?? 1)) * d;
+  // ceil(unit_weight x quantity x travel_factor x 150 x server_multiplier) x route_distance
+  const factor = UNKNOWN_FACTOR.test(r.item_id) ? null : 1;
+  if (d == null || factor == null || !r.unit_weight || r.unit_weight <= 0 || units <= 0) return null;
+  return Math.ceil(r.unit_weight * units * factor * 150 * (M.teleport_scale ?? 1)) * d;
 }
 const isBid = k => k === 'bid' || k === 'bidlist';
 const toBids = k => k === 'instant' || k === 'bid';
