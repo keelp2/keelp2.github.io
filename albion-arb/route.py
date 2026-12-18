@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import heapq
+import json
 import math
 import os
 import re
@@ -48,6 +49,8 @@ SKIP = ("TUNNEL", "DUNGEON", "HELL", "ISLAND", "ARENA", "DEBUG", "HALL", "EXPEDI
 # Rough movement speeds in map units per second (a typical zone is ~600 units
 # exit to exit). Calibrate with --speed after timing a crossing in game.
 SPEEDS = {"foot": 4.5, "mount": 6.5}
+SPEED_FILE = "speed.json"  # next to this script (committed), written by `route.py --calibrate`
+HERE = os.path.dirname(os.path.abspath(__file__))
 ZONE_CHANGE_S = 8.0  # loading screen / portal transition
 
 
@@ -202,6 +205,47 @@ def load_weights(cache_dir: str, fetch) -> dict[str, float]:
     return parse_weights(_cached(ITEMS_XML_URL, os.path.join(cache_dir, "items.xml"), fetch))
 
 
+# -------------------------------------------------------------- calibration --
+def find_zone(zones: dict[str, Zone], name: str) -> Zone | None:
+    key = name.lower().replace(" ", "")
+    for z in zones.values():
+        if z.name.lower().replace(" ", "") == key:
+            return z
+    return None
+
+
+def crossing_distance(zones: dict[str, Zone], zone: str, came_from: str, going_to: str) -> float:
+    """Map distance inside `zone` between the exit to `came_from` and the exit to `going_to`."""
+    z = find_zone(zones, zone)
+    if z is None:
+        raise ValueError(f"unknown zone: {zone}")
+
+    def exit_to(name: str) -> tuple[float, float]:
+        n = find_zone(zones, name)
+        for target, pos, _ in z.exits:
+            if n is not None and target == n.id:
+                return pos
+        options = ", ".join(sorted({zones[t].name for t, _, _ in z.exits}))
+        raise ValueError(f"{z.name} has no exit to {name}. Its exits lead to: {options}")
+
+    return math.dist(exit_to(came_from), exit_to(going_to))
+
+
+def save_speed(cache_dir: str, speed: float) -> None:
+    os.makedirs(cache_dir, exist_ok=True)
+    with open(os.path.join(cache_dir, SPEED_FILE), "w", encoding="utf-8") as f:
+        json.dump({"mount": round(speed, 3)}, f)
+
+
+def default_speed(cache_dir: str) -> float:
+    """Your calibrated speed if you saved one, otherwise the rough built-in guess."""
+    try:
+        with open(os.path.join(cache_dir, SPEED_FILE), encoding="utf-8") as f:
+            return float(json.load(f)["mount"])
+    except (OSError, ValueError, KeyError):
+        return SPEEDS["mount"]
+
+
 class Planner:
     """Caches routes so a scan can look up hundreds of city pairs cheaply."""
 
@@ -231,14 +275,33 @@ def main(argv: list[str] | None = None) -> int:
     from arb import http_get  # same polite HTTP client
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("start", help="e.g. Thetford")
-    p.add_argument("end", help="e.g. Lymhurst")
+    p.add_argument("start", nargs="?", help="e.g. Thetford")
+    p.add_argument("end", nargs="?", help="e.g. Lymhurst")
     p.add_argument("--risk", choices=RISK_MODES, default="safe",
                    help="safe = blue/yellow only (default), red = allow red, any = allow black")
-    p.add_argument("--speed", type=float, default=SPEEDS["mount"],
-                   help=f"map units per second (default {SPEEDS['mount']}, about a basic mount)")
+    p.add_argument("--speed", type=float,
+                   help="map units per second (default: your calibrated speed, else 6.5)")
+    p.add_argument("--calibrate", nargs=4, metavar=("ZONE", "FROM", "TO", "SECONDS"),
+                   help="time one zone crossing and save your speed, e.g. "
+                        "--calibrate 'Willowsigh Marsh' Thetford 'Sleetwater Basin' 75")
     p.add_argument("--cache", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache"))
     a = p.parse_args(argv)
+    if a.calibrate:
+        zone, came_from, going_to, seconds = a.calibrate
+        zones = load_world(a.cache, http_get)
+        try:
+            dist = crossing_distance(zones, zone, came_from, going_to)
+        except ValueError as e:
+            print(e)
+            return 1
+        speed = dist / float(seconds)
+        save_speed(HERE, speed)
+        print(f"{zone}: {dist:.0f} map units in {float(seconds):.0f}s = {speed:.2f} units/s. "
+              f"Saved as your default speed (was a guess of {SPEEDS['mount']}).")
+        return 0
+    if not a.start or not a.end:
+        p.error("give a start and end city, or use --calibrate")
+    a.speed = a.speed or default_speed(HERE)
     names = {n.lower().replace(" ", ""): n for n in CITY_CLUSTERS}
     start = names.get(a.start.lower().replace(" ", ""), a.start)
     end = names.get(a.end.lower().replace(" ", ""), a.end)

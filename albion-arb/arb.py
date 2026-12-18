@@ -490,8 +490,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="most dangerous zones a route may cross: safe = blue/yellow, "
                         "red (default, needed for Caerleon/Black Market), any = black too")
     p.add_argument("--carry", type=float, metavar="KG", help="weight you can carry (caps units per trip)")
-    p.add_argument("--speed", type=float, default=6.5,
-                   help="travel speed in map units/s for time estimates (default 6.5, a basic mount)")
+    p.add_argument("--speed", type=float,
+                   help="travel speed in map units/s (default: your calibrated speed from "
+                        "`route.py --calibrate`, else a rough 6.5)")
     p.add_argument("--sort", choices=["profit", "total", "per-min"], default=None,
                    help="ranking: per-unit profit (default), total trip profit, or profit per minute")
     p.add_argument("--no-route", action="store_true", help="skip route planning (no map download)")
@@ -551,7 +552,8 @@ def main(argv: list[str] | None = None) -> int:
     planner = None
     if not a.no_route:
         import route as routing
-        planner = routing.Planner(routing.load_world(a.cache, http_get), a.risk, a.speed)
+        speed = a.speed or routing.default_speed(routing.HERE)
+        planner = routing.Planner(routing.load_world(a.cache, http_get), a.risk, speed)
         opps = apply_routes(opps, planner)
         if a.carry or a.depth:
             weights = routing.load_weights(a.cache, http_get)

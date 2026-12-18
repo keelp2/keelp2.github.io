@@ -43,8 +43,20 @@ The first run downloads the game's world map and item list from the community
   Between royal cities it still takes the safe road unless the red one is at least 25% faster.
 - `--risk any` also allows black zones.
 - Brecilien has no fixed road (only random mists portals), so it shows as `mists` with no time.
-- Times are rough: exit-to-exit distance in each zone divided by `--speed`, plus a few seconds per
-  zone change. Time one zone crossing in game and adjust `--speed` (default 6.5, about a basic mount).
+- Times come from exit-to-exit distance in each zone divided by your speed, plus a few seconds per
+  zone change. Until you calibrate, the speed is a rough guess (6.5 map units/s).
+
+### Calibrating your speed
+
+Time yourself crossing one zone on the mount you trade with, then:
+
+```bash
+python3 route.py --calibrate "Willowsigh Marsh" Thetford "Sleetwater Basin" 64
+```
+
+That is: the zone, the zone you entered from, the zone you left to, and the seconds from the
+moment the zone finished loading to the moment you touched the exit. Your speed is saved in
+`speed.json` and used by both `route.py` and `arb.py` (override any time with `--speed`).
 - `--carry KG` limits each trip to what you can carry, using item weights from the game files.
 
 ## Reading the results

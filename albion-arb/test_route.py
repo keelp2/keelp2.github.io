@@ -75,6 +75,19 @@ class Routing(unittest.TestCase):
         self.assertEqual(route.Planner(slow, "red", 10).route("Thetford", "Lymhurst").worst, "yellow")
 
 
+class Calibration(unittest.TestCase):
+    def test_crossing_distance_and_saved_speed(self):
+        import tempfile
+        zones = route.parse_world(WORLD)
+        self.assertEqual(route.crossing_distance(zones, "Yellow Two", "Yellow One", "Lymhurst"), 300)
+        with self.assertRaises(ValueError):
+            route.crossing_distance(zones, "Yellow Two", "Thetford", "Lymhurst")
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(route.default_speed(d), route.SPEEDS["mount"])
+            route.save_speed(d, 300 / 40)
+            self.assertEqual(route.default_speed(d), 7.5)
+
+
 class Weights(unittest.TestCase):
     def test_parse_weights_and_enchant_fallback(self):
         xml = ('<items><equipmentitem uniquename="T4_BAG" tier="4" weight="3.4" />'
