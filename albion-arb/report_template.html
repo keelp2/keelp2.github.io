@@ -59,7 +59,7 @@ table.mv tbody tr{cursor:default}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .trip .n{color:var(--gold)}}
 .trip .what{font-weight:600}.trip .how{font-size:14px;color:var(--soft)}
 .trip .ev{font-weight:600;text-align:right;white-space:nowrap}
-.trip .ev small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+.trip .ev small{display:block;font-weight:400;font-size:13px;color:var(--soft);white-space:normal;max-width:14em;margin-left:auto}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--gold)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:baseline}
@@ -85,7 +85,37 @@ pre{background:var(--panel);padding:12px 14px;border-radius:10px;overflow-x:auto
 button{font:inherit;min-height:44px;padding:8px 16px;border-radius:10px;border:0;background:var(--band);color:var(--bandink);cursor:pointer}
 .alt{background:var(--panel)}
 footer{font-size:14px;color:var(--soft)}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+@media(max-width:600px){
+  table{font-size:14px}.stack thead{display:none}
+  .stack tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:14px 4px;border-bottom:1px solid var(--line)}
+  .stack td{display:block;border:0;padding:0;text-align:start;white-space:normal;min-width:0}
+  .stack td::before{content:attr(data-l);display:block;font-size:12px;line-height:1.3;color:var(--soft)}
+  .stack td:nth-child(-n+2){grid-column:1/-1}
+  .stack td:first-child{font-weight:600;font-size:15px}.stack td:first-child::before{content:none}
+  .stack td:first-child .sub{font-weight:400}
+  .stack td:empty{display:none}
+  .stack td svg{max-width:100%;height:auto}
+  .trip{grid-template-columns:auto minmax(0,1fr)}
+  .trip .ev{grid-column:2;grid-row:1;text-align:left;white-space:normal}
+  .trip .ev{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}.trip .ev small{display:inline;max-width:none;margin:0}
+  .trip .ev .mkl{margin-left:auto!important}
+  .trip>div:nth-child(2){grid-column:2;grid-row:2}
+  .trip .n{grid-row:1/3}
+  .mobonly{display:block}
+}
+.mobonly{display:none}
+.more{margin:12px 0 0;width:100%;color:var(--ink);border:1px solid var(--line);font-weight:600}
+details.fold>summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;gap:10px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2{margin:0}
+details.fold>summary::after{content:'▾';color:var(--soft);font-size:18px;transition:transform .15s}
+details.fold:not([open])>summary::after{transform:rotate(-90deg)}
+@media(pointer:coarse){
+  .mkl,td .sub a{display:inline-block;padding:10px 6px;margin:-8px -2px}
+  .trip .ev .mkl{display:inline-block!important;padding:10px 0}
+  .silver label:has(input[type=checkbox]){min-height:44px;display:inline-flex;align-items:center}
+  input[type=checkbox]{width:22px;height:22px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -131,8 +161,8 @@ footer{font-size:14px;color:var(--soft)}
   </div>
 </div></section>
 
-<section class="band" style="padding-top:0" id="moves-sec" hidden><div class="wrap">
-  <h2>How the top trades moved</h2>
+<section class="band" style="padding-top:0" id="moves-sec" hidden><div class="wrap"><details class="fold" open>
+  <summary><h2>How the top trades moved</h2></summary>
   <p class="since" id="since" hidden></p>
   <p class="mapnote" id="moves-note"></p>
   <div class="scroll"><table class="stack mv" id="moves">
@@ -140,7 +170,7 @@ footer{font-size:14px;color:var(--soft)}
     <tbody></tbody>
   </table></div>
   <div id="dropped"></div>
-</div></section>
+</details></div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2 id="all-title">Every scored trade</h2>
@@ -148,6 +178,7 @@ footer{font-size:14px;color:var(--soft)}
     <select id="f-risk" aria-label="Route danger"><option value="all">Any route</option><option value="safe">Safe roads only</option></select>
     <select id="f-kind" aria-label="Trade kind"><option value="all">Instant and listing</option><option value="instant">Buy listings, sell to buy order</option><option value="order">Buy listings, list and wait</option><option value="bid">Your buy order, sell to buy order</option><option value="bidlist">Your buy order, list and wait</option></select>
     <input id="f-q" type="search" placeholder="Search item or city" aria-label="Search">
+    <select id="f-sort" class="mobonly" aria-label="Sort by"></select>
   </div>
   <div class="scroll"><table class="stack" id="list">
     <thead><tr>
@@ -157,11 +188,12 @@ footer{font-size:14px;color:var(--soft)}
     </tr></thead>
     <tbody></tbody>
   </table></div>
+  <button id="more" class="more alt" type="button" hidden></button>
 </div></section>
 
 <section class="band" style="background:var(--panel)"><div class="wrap notes">
-  <div>
-    <h2>How to read it</h2>
+  <details class="fold" open>
+    <summary><h2>How to read it</h2></summary>
     <p><b>If it works</b> is the profit after market tax when everything goes to plan.
        <b>Expected</b> weighs that by the chance the items you came to buy are still listed, the chance the buy order
        or buyers are still there when you arrive, the chance of losing your cargo on the road, what you could sell for
@@ -186,15 +218,15 @@ footer{font-size:14px;color:var(--soft)}
        the game's own item data (for example 4x for T5 ore, 8x for T6, more when enchanted). Check the fee in the planner before you pay: discounts change it.</p>
     <p><b>Possible bait</b> marks a buy order for one or two units far above the item's usual price, a classic trap for haulers.</p>
     <p>Prices are crowdsourced by players, so check them in the market window before you buy.</p>
-  </div>
-  <div>
-    <h2>Refresh it</h2>
+  </details>
+  <details class="fold" open>
+    <summary><h2>Refresh it</h2></summary>
     <p>The page is a snapshot of the prices at the top. The copy on keelp2.github.io re-scans every 30 minutes
        and reloads itself; to run the scan yourself:</p>
     <pre id="cmd"></pre>
     <button id="copy" type="button">Copy command</button>
     <p class="mapnote" id="assume"></p>
-  </div>
+  </details>
 </div></section>
 <footer class="band"><div class="wrap">Data: Albion Online Data Project (crowdsourced prices), ao-bin-dumps (map and item data). Risk numbers are model estimates, not facts. Prices are only as fresh as players make them: run the <a href="https://github.com/ao-data/albiondata-client/releases">Albion Data Client</a> while you play and every market you open is updated for this page within minutes.</div></footer>
 
@@ -492,8 +524,22 @@ function visible() {
       return sortDir * ((x ?? -Infinity) - (y ?? -Infinity));
     });
 }
+const phone = matchMedia('(max-width:600px)');
+let showAll = false;
+const moreBtn = document.getElementById('more'), fSort = document.getElementById('f-sort');
+fSort.innerHTML = [...document.querySelectorAll('#list th[data-k]')].flatMap(th => [
+  `<option value="${th.dataset.k}|-1">Sort: ${th.textContent}, high first</option>`,
+  `<option value="${th.dataset.k}|1">Sort: ${th.textContent}, low first</option>`]).join('');
+fSort.addEventListener('input', () => { [sortKey, sortDir] = [fSort.value.split('|')[0], +fSort.value.split('|')[1]]; drawTable(); });
+moreBtn.addEventListener('click', () => { showAll = true; drawTable(); });
+if (phone.matches) document.querySelectorAll('details.fold').forEach(d => { d.open = false; });
+phone.addEventListener('change', drawTable);
 function drawTable() {
-  document.querySelector('#list tbody').innerHTML = visible().map(r => `
+  fSort.value = sortKey + '|' + sortDir;
+  const all = visible(), cap = phone.matches && !showAll ? 10 : Infinity, list = all.slice(0, cap);
+  moreBtn.hidden = list.length >= all.length;
+  moreBtn.textContent = `Show all ${all.length} trades`;
+  document.querySelector('#list tbody').innerHTML = list.map(r => `
     <tr tabindex="0" data-i="${r.i}" class="${r.i === selected ? 'on' : ''}${r.fits ? '' : ' poor'}">
       <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}${deepTag(r)}<span class="sub">${KIND[r.kind]} · <a href="${mk(r)}">market</a></span>${ageTag(r)}</td>
       <td>${esc(where(r))}<span class="sub"><span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')}</span></td>

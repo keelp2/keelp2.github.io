@@ -72,6 +72,11 @@ footer{color:var(--soft);font-size:13px;padding-block:10px 30px}
   .stack td{flex-wrap:wrap}
   .stack td:not(:first-child) small{flex-basis:100%;text-align:right}
 }
+@media(pointer:coarse){
+  input[type=checkbox]{width:22px;height:22px}
+  label:has(>input[type=checkbox]){min-height:44px}
+  button.mini{min-height:44px;min-width:44px}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -465,7 +470,7 @@ function drawCurve(A) {
   const pts = A.curve.map(c => [c.t, c.realized]);
   if (pts.length) pts.push([Math.max(Date.now(), pts[pts.length - 1][0]), pts[pts.length - 1][1]]);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
-  if (pts.length < 2) { svg.innerHTML = `<text x="${L}" y="${H / 2}" fill="var(--soft)" font-size="14">The line starts with your first sale.</text>`; $('curve-note').textContent = ''; return; }
+  if (pts.length < 2) { svg.setAttribute('viewBox', `0 0 ${W} 48`); svg.setAttribute('height', 48); svg.innerHTML = `<text x="0" y="28" fill="var(--soft)" font-size="14">The line starts with your first sale.</text>`; $('curve-note').textContent = ''; return; }
   const t0 = pts[0][0], t1 = pts[pts.length - 1][0], vs = pts.map(p => p[1]);
   let lo = Math.min(0, ...vs), hi = Math.max(0, ...vs); if (hi - lo < 1) hi = lo + 1;
   // Round ticks: a 1/2/5 step that gives about four lines.
