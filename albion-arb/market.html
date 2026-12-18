@@ -135,7 +135,7 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
 <body>
 <header><div class="wrap">
   <h1>Albion market</h1>
-  <nav><a href="./">Trade routes</a><a href="market.html" aria-current="page">Market</a></nav>
+  <nav><a href="./">Trade routes</a><a href="market.html" aria-current="page">Market</a><a href="#most-traded" id="nav-mt">Most traded</a></nav>
   <div class="pick">
     <div class="search">
       <input id="q" type="search" placeholder="Search any item, e.g. knight boots 5.1" autocomplete="off"
@@ -206,11 +206,12 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
     <p class="note"><b>Sell vs avg</b> compares today's cheapest sell order with what the item actually sold for over the last week: above zero, it's listed dear. <b>Last day</b> is the latest day's average sale price against the day before. <b>7 d trend</b> is the average daily change fitted through the week's sales. <b>Sold, latest 6 h</b> is the newest 6-hour block of sales and how long ago it ended (players upload sales late). <b>Depth now</b> is units for sale within 5% of the cheapest sell / units wanted within 5% of the best buy order, from the live book. <b>Orders seen, 6 h</b> counts orders posted or seen in the last 6 hours: a live sign of how busy the market is. <b>Swing / day</b> is how much the daily price usually moves (30 days). Sales history is uploaded by players and can lag by a few days: <b>Sales to</b> shows its latest day. Click a market to see its order book.</p>
   </section>
 
-  <section class="card" style="margin-top:16px" id="active-card">
-    <div class="row"><h2 style="margin:0 auto 0 0">Most traded items</h2>
+  <section class="card" style="margin-top:16px;scroll-margin-top:12px" id="active-card">
+    <div class="row"><h2 style="margin:0 auto 0 0">Most traded items (busiest markets)</h2>
       <label style="font-size:14px"><input type="checkbox" id="act-safe" checked style="min-height:auto;margin-right:6px">Safe cities only (the 5 royal cities)</label>
       <select id="act-sort" aria-label="Sort by"><option value="silver">Silver traded</option><option value="units">Units sold</option></select>
       <input id="act-q" type="search" placeholder="Filter, e.g. leather, T5, bag" aria-label="Filter items" style="max-width:240px"></div>
+    <p id="act-cities" style="margin:0 0 8px;font-weight:600"></p>
     <div class="scroll" style="max-height:520px;overflow:auto"><table class="mk" id="active">
       <thead><tr><th>Item</th><th>Silver / day</th><th>Units / day</th><th>Avg price</th><th>Busiest market</th><th>Cheapest avg</th><th>Dearest avg</th><th>Gap</th></tr></thead>
       <tbody></tbody></table></div>
@@ -341,7 +342,12 @@ function readHash() {
 function writeHash() { history.replaceState(null, '', `#item=${encodeURIComponent(S.item)}&q=${S.q}&city=${encodeURIComponent(S.city)}`); }
 function go(change) { Object.assign(S, change); writeHash(); load(); }
 $('quality').addEventListener('change', e => go({q: +e.target.value}));
-addEventListener('hashchange', () => { readHash(); load(); });
+addEventListener('hashchange', () => { if (location.hash === '#most-traded') return showMostTraded(); readHash(); load(); });
+let pendingMT = false;
+function showMostTraded() {
+  writeHash();
+  $('active-card').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
 
 // ---- statistics
 function vwap(pts) { const n = pts.reduce((s, p) => s + p.n, 0); return n ? pts.reduce((s, p) => s + p.p * p.n, 0) / n : null; }
@@ -470,6 +476,7 @@ async function load() {
     M = build(book, daily, hourly, older);
     $('status').textContent = 'Live · loaded ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
     draw();
+    if (pendingMT) { pendingMT = false; requestAnimationFrame(showMostTraded); }
   } catch (e) {
     if (my !== seq) return;
     $('status').textContent = e.message || 'Could not load prices.';
@@ -513,6 +520,9 @@ function drawActive() {
       <td>${x.lo ? `${num(x.lo[1][2])} <span class="dim">${esc(x.lo[0])}</span>` : '–'}</td>
       <td>${x.hi ? `${num(x.hi[1][2])} <span class="dim">${esc(x.hi[0])}</span>` : '–'}</td>
       <td>${x.lo && x.hi && x.lo !== x.hi ? pctS(x.hi[1][2] / x.lo[1][2] - 1, 0) : '–'}</td></tr>`).join('');
+  const cityLine = Object.entries(ACT.cities).filter(([c]) => !safe || SAFE.has(c)).sort((a, b) => b[1].silver - a[1].silver)
+    .map(([c, v]) => `${c} ${short(v.silver / ACT.days)}`).join(' · ');
+  $('act-cities').textContent = 'Silver traded per day, by city: ' + cityLine;
   $('act-note').textContent = `Average per day over ${ACT.days} days of reported sales, ${ACT.from} to ${ACT.to} (the newest days are left out until players have uploaded most of them). `
     + `Gap compares the average sale price in the cheapest and dearest city: a big gap on a busy item is where hauling can pay, before tax. Click an item to open it.`;
 }
@@ -917,6 +927,7 @@ health();
 
 new ResizeObserver(() => { if (M) { drawPrice(); drawVolume(); } }).observe($('pchart'));
 new ResizeObserver(() => { if (M) drawAllBooks(); }).observe($('abchart'));
+pendingMT = location.hash === '#most-traded';
 readHash(); writeHash(); load();
 }
 </script>

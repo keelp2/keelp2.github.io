@@ -463,6 +463,8 @@ class Opportunity:
     buy_recent: float | None = None    # recent average sale price in the buy city (how near your buy order is)
     fill_h: float | None = None        # expected hours for your buy order to fill (bid kinds)
     p_fill: float | None = None        # chance your buy order fills within the horizon (bid kinds)
+    travel: str | None = None          # "ride" or "teleport" (the Travel Planner), whichever ranks higher
+    tp_fee: float | None = None        # Travel Planner fee for the trip as sized, if known
     order_price: int | None = None     # your buy order's price (bid kinds); buy_price includes its 2.5% fee
 
 
@@ -815,12 +817,24 @@ def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: floa
     lock_h, swing_h = rk.timing(model, o.kind, units, o.daily_volume, rate)
     p_die = o.p_die or 0.0
     fallback = units * (o.fallback_net or model.salvage * o.buy_price)
-    ev, ce = rk.score(model, bankroll or max(cost, 1.0), kind=o.kind, units=units, cost=cost,
+    W = bankroll or max(cost, 1.0)
+    ev, ce = rk.score(model, W, kind=o.kind, units=units, cost=cost,
                       profit=profit, p_ok=p_ok, p_ask=p_ask, p_die=p_die, fallback=fallback,
                       minutes=mins, lock_h=lock_h, swing_h=swing_h, volatility=o.volatility,
                       miss_loss=miss)
-    out.update(p_ok=p_ok, p_ask=p_ask, ev=ev, ce=ce, mins=mins,
+    out.update(p_ok=p_ok, p_ask=p_ask, ev=ev, ce=ce, mins=mins, travel="ride", tp_fee=None, p_die=p_die,
                exit_h=rk.exit_hours(model, o.kind, units, o.daily_volume))
+    # Fast travel instead: pay the Travel Planner, skip the road (no cargo risk, a few minutes).
+    # The exit chances barely change (they were computed with the ride time, slightly conservative).
+    fee = rk.teleport_fee(model, o.item_id, o.unit_weight, units, o.buy_city, o.sell_city)
+    if fee is not None:
+        tmin = model.teleport_minutes
+        tev, tce = rk.score(model, W, kind=o.kind, units=units, cost=cost + fee, profit=profit - fee,
+                            p_ok=p_ok, p_ask=p_ask, p_die=0.0, fallback=fallback - fee, minutes=tmin,
+                            lock_h=lock_h, swing_h=swing_h, volatility=o.volatility, miss_loss=miss)
+        out["tp_fee"] = fee
+        if tce / max(tmin, 1.0) > ce / max(mins, 1.0):
+            out.update(ev=tev, ce=tce, mins=tmin, travel="teleport", p_die=0.0)
     return out
 
 
@@ -840,6 +854,7 @@ def apply_risk(opps: list["Opportunity"], model, bankroll: float | None = None) 
         r = score_trade(o, model, bankroll, units, cost, profit)
         o.p_ok, o.p_ask, o.p_ok_base, o.bait = r["p_ok"], r["p_ask"], r["p_ok_base"], r["bait"]
         o.fill_h, o.p_fill, o.exit_h = r["fill_h"], r["p_fill"], r["exit_h"]
+        o.travel, o.tp_fee = r["travel"], r["tp_fee"]
         o.ev, o.ce = round(r["ev"], 1), round(r["ce"], 1)
         o.ev_min = round(r["ce"] / max(r["mins"], 1.0), 1)
 

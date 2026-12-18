@@ -91,7 +91,7 @@ footer{font-size:14px;color:var(--soft)}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <nav class="tabs"><a href="./" aria-current="page">Trade routes</a><a href="market.html">Market</a></nav>
+  <nav class="tabs"><a href="./" aria-current="page">Trade routes</a><a href="market.html">Market</a><a href="market.html#most-traded">Most traded</a></nav>
   <p class="kick">Albion Online, Americas markets · scanned __STAMP__ · <span id="live">order books not checked live yet</span>
     <button type="button" id="recheck" class="mini">Check prices now</button></p>
   <h1 id="headline">Trade routes</h1>
@@ -102,6 +102,7 @@ footer{font-size:14px;color:var(--soft)}
     <input id="silver" inputmode="decimal" autocomplete="off" placeholder="e.g. 113k">
     <label for="carry">Carry (kg)</label>
     <input id="carry" inputmode="decimal" autocomplete="off" placeholder="no limit" style="flex-basis:120px">
+    <label style="white-space:nowrap"><input type="checkbox" id="tp" checked style="min-height:auto;flex:none;margin-right:6px">Fast travel when it pays</label>
     <small id="silver-note">Trips re-plan as you type. You can write 150k or 1.2m.</small>
   </form>
 </div></header>
@@ -177,6 +178,10 @@ footer{font-size:14px;color:var(--soft)}
        (cheaper, but you wait for sellers, pay a 2.5% order fee, and it may not fill). Get out by selling into buy orders on arrival,
        or by listing and waiting. Buy orders only fill near the going price: one far below what the item recently sold for is counted as unlikely to fill.
        A name ending in .1 to .4 is an enchanted item.</p>
+    <p><b>Fast travel.</b> The Travel Planner in each royal city moves you and your cargo to another royal city (or Brecilien)
+       for about 150 silver per kg carried, twice that between cities that aren't neighbours. When the fee is worth the time saved
+       and the road it skips, the trip uses it: the fee comes off the profit and there is no cargo risk. The fee for resources,
+       journals and luxury goods isn't known, so those trips always ride. Check the fee in the planner before you pay: discounts change it.</p>
     <p><b>Possible bait</b> marks a buy order for one or two units far above the item's usual price, a classic trap for haulers.</p>
     <p>Prices are crowdsourced by players, so check them in the market window before you buy.</p>
   </div>
@@ -265,6 +270,15 @@ function size(r, budget) {
   const swingH = toBids(r.kind) ? 0 : Math.min(r.exit_h ?? H, H);
   [r.ev, r.ce] = score(budget, r.cost, r.profit_t, r.p_ok, r.p_ask, die, fb, mins, lockH, swingH, r.volatility, miss);
   r.ev_min = r.ce / Math.max(mins, 1);
+  // Fast travel (risk.teleport_fee): pay the Travel Planner, skip the road. Used when it ranks higher.
+  r.travel = 'ride'; r.tp_fee = tpFee(r, u);
+  if (r.tp_fee != null && tpBox.checked) {
+    const tmin = M.teleport_minutes ?? 3;
+    const [tev, tce] = score(budget, r.cost + r.tp_fee, r.profit_t - r.tp_fee, r.p_ok, r.p_ask, 0, fb - r.tp_fee, tmin, lockH, swingH, r.volatility, miss);
+    if (tce / Math.max(tmin, 1) > r.ev_min) {
+      r.travel = 'teleport'; r.ev = tev; r.ce = tce; r.ev_min = tce / Math.max(tmin, 1); r.mins = tmin; r.die = 0;
+    }
+  }
   // How far the price usually moves while your silver is tied up (ride + time to sell), one standard deviation.
   const days = (mins / 60 + Math.min(r.exit_h ?? 48, 96)) / 24;
   r.move = r.volatility ? r.volatility * Math.sqrt(Math.max(days, 1 / 24)) : null;
@@ -296,6 +310,21 @@ function bidRate(r, price) {
   const below = 1 - price / r.buy_recent, near = M.bid_near ?? 0.05;
   const reach = below <= near ? 1 : Math.exp(-(below - near) / (M.bid_decay ?? 0.05));
   return (M.bid_fill_share ?? 0.25) * (r.buy_volume || 0) / 24 * reach;
+}
+// risk.teleport_fee: 150 silver per kg x distance (1 between neighbouring royal cities, 2 otherwise).
+// Unknown (null) for resources, journals and luxury goods, whose travel factor we can't confirm.
+const RING = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock'];
+const UNKNOWN_FACTOR = /_(ORE|WOOD|HIDE|FIBER|ROCK|METALBAR|PLANKS|LEATHER|CLOTH|STONEBLOCK)(_LEVEL\d)?(@\d)?$|JOURNAL|TREASURE|ARTEFACT|_RELIC|_SOUL|_RUNE|_SHARD/;
+function tpDist(a, b) {
+  const ok = c => RING.includes(c) || c === 'Brecilien';
+  if (!ok(a) || !ok(b) || a === b) return null;
+  if (RING.includes(a) && RING.includes(b)) { const d = (RING.indexOf(a) - RING.indexOf(b) + 5) % 5; return d === 1 || d === 4 ? 1 : 2; }
+  return 2;
+}
+function tpFee(r, units) {
+  const d = tpDist(r.buy_city, r.sell_city);
+  if (d == null || !r.unit_weight || r.unit_weight <= 0 || units <= 0 || UNKNOWN_FACTOR.test(r.item_id)) return null;
+  return Math.ceil(150 * r.unit_weight * units * (M.teleport_scale ?? 1)) * d;
 }
 const isBid = k => k === 'bid' || k === 'bidlist';
 const toBids = k => k === 'instant' || k === 'bid';
@@ -352,8 +381,10 @@ function drawTop(budget) {
         <div class="how">${isBid(r.kind) ? `Place a buy order for ${r.units} in ${esc(r.buy_city)} at ${num(r.order_price)} (1 above the best one; ${num(r.buy_price)} with the 2.5% fee), collect them, then`
             : `Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},`}
           ${toBids(r.kind) ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${!toBids(r.kind) && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
-          <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
-          ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}.
+          ${r.travel === 'teleport'
+            ? `<b>Fast travel</b> with the Travel Planner: about ${num(r.tp_fee)} silver for ${num(r.kg || 0)} kg (already taken off the profit), instead of a ${Math.round(minsOf(r) ?? 0)}-min ${esc(r.route_worst || '')} ride.`
+            : `<span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
+          ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}${r.tp_fee != null ? ` (fast travel would cost ${num(r.tp_fee)})` : ''}.`}
           ${exitText(r)}</div>
         <div class="bar"><i style="width:${Math.max(4, 100 * r.ce / maxEv)}%"></i></div></div>
       <div class="ev">${num(r.ce)}<small>after risk · ${num(r.profit_t)} if it works · ${pct(r.p_ask * r.p_ok)} odds</small></div>
@@ -426,7 +457,7 @@ function drawTable() {
       <td class="${r.ev >= 0 ? 'pos' : 'neg'}">${num(r.ev)}</td>
       <td class="${r.ce >= 0 ? 'pos' : 'neg'}">${num(r.ce)}</td>
       <td class="${r.ev_min >= 0 ? 'pos' : 'neg'}">${num(r.ev_min)}</td>
-      <td>${r.mins == null ? 'mists' : Math.round(r.mins)}</td>
+      <td>${r.mins == null ? 'mists' : Math.round(r.mins)}${r.travel === 'teleport' ? `<span class="sub">fast travel, ${num(r.tp_fee)} fee</span>` : ''}</td>
       <td>${isBid(r.kind) ? (r.fill_h == null ? 'fill ?' : 'fill ~' + hrs(r.fill_h)) + ', ' : ''}${toBids(r.kind) ? 'on arrival' : r.exit_h == null ? '?' : '~' + hrs(r.exit_h)}<span class="sub">${r.daily_volume ? num(r.daily_volume) + '/day' : 'no sales data'}</span></td>
       <td>${r.move ? '±' + Math.round(r.move * 100) + '%' : ''}</td>
       <td class="${(r.trend || 0) > 0.001 ? 'pos' : (r.trend || 0) < -0.001 ? 'neg' : ''}">${r.trend == null ? '' : (r.trend > 0 ? '+' : '') + (r.trend * 100).toFixed(1) + '%/d'}</td>
@@ -486,6 +517,9 @@ carry.addEventListener('input', () => {
   try { localStorage.setItem('albion-carry', v ? String(v) : ''); } catch {}
   apply(current);
 });
+const tpBox = document.getElementById('tp');
+try { tpBox.checked = localStorage.getItem('albion-teleport') !== 'off'; } catch {}
+tpBox.addEventListener('change', () => { try { localStorage.setItem('albion-teleport', tpBox.checked ? 'on' : 'off'); } catch {} apply(current); });
 document.getElementById('silver-form').addEventListener('submit', e => e.preventDefault());
 // ---- your own ride time: one measured trip rescales every estimate
 const tfRoute = document.getElementById('tf-route'), tfMin = document.getElementById('tf-min'), tfNote = document.getElementById('tf-note');
@@ -667,7 +701,7 @@ recheckBooks();
     <td>${cell(s6, k)}</td><td>${cell(s24, k)}</td><td>${num(ev)}</td><td>${spark(k)}</td></tr>`).join('');
   const hrs = Math.round((nowT - T(scans[0])) / 36e5);
   document.getElementById('moves-note').textContent = `Ranked by silver per minute of riding after every risk, at ${num(R.budget)} silver, as of each scan. `
-    + `${scans.length} scans over the last ${hrs} h. ▲▼ is the change in rank since 24 hours ago (or the oldest scan we have).`;
+    + (scans.length > 1 ? `${scans.length} scans over the last ${hrs} h. ▲▼ is the change in rank since 24 hours ago (or the oldest scan we have).` : `This history restarted with the latest scan (the ranking or the routes changed), so moves show from the next scan on.`);
   // trades that were top 5 in the last 24 h but are not in the top 10 now
   const recent = scans.filter(s => T(s) >= nowT - 24 * 36e5), peak = {};
   for (const s of recent) s.top.slice(0, 5).forEach(([k, ev], i) => { if (!peak[k] || i + 1 < peak[k].rank) peak[k] = {rank: i + 1, ev, t: T(s)}; });

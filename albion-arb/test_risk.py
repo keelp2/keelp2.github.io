@@ -204,5 +204,36 @@ class BidReach(unittest.TestCase):
         self.assertEqual(risk.bid_reach(self.M, 1000, None), 0.0)
 
 
+class Teleport(unittest.TestCase):
+    M = risk.RiskModel()
+
+    def test_ring_distances(self):
+        self.assertEqual(risk.teleport_distance("Martlock", "Bridgewatch"), 1)
+        self.assertEqual(risk.teleport_distance("Martlock", "Thetford"), 1)
+        self.assertEqual(risk.teleport_distance("Martlock", "Lymhurst"), 2)
+        self.assertEqual(risk.teleport_distance("Lymhurst", "Brecilien"), 2)
+        self.assertIsNone(risk.teleport_distance("Martlock", "Caerleon"))
+
+    def test_fee_is_150_per_kg_times_distance_and_unknown_for_resources(self):
+        self.assertEqual(risk.teleport_fee(self.M, "T5_HEAD_LEATHER_SET2", 2.0, 5, "Martlock", "Bridgewatch"), 1500)
+        self.assertEqual(risk.teleport_fee(self.M, "T5_HEAD_LEATHER_SET2", 2.0, 5, "Martlock", "Lymhurst"), 3000)
+        self.assertIsNone(risk.teleport_fee(self.M, "T6_LEATHER", 1.0, 5, "Martlock", "Bridgewatch"))
+        self.assertIsNone(risk.teleport_fee(self.M, "T6_METALBAR@1", 1.0, 5, "Martlock", "Bridgewatch"))
+        self.assertIsNone(risk.teleport_fee(self.M, "T5_BAG", None, 5, "Martlock", "Bridgewatch"))
+
+    def test_teleport_chosen_when_it_ranks_higher_per_minute(self):
+        o = arb.Opportunity("instant", "T5_HEAD", "Helmet", 1, "Thetford", 1000, "Martlock", 2000,
+                            840.0, 0.84, 1.0, 1.0, False)
+        o.route_min, o.min_by_level, o.unit_weight, o.fallback_net = 20, {"yellow": 20}, 1.0, 900
+        arb.apply_risk([o], risk.RiskModel(), 100_000)
+        self.assertEqual(o.travel, "teleport")
+        self.assertEqual(o.tp_fee, 150)
+        heavy = arb.Opportunity("instant", "T5_HEAD", "Helmet", 1, "Thetford", 1000, "Martlock", 2000,
+                                840.0, 0.84, 1.0, 1.0, False)
+        heavy.route_min, heavy.min_by_level, heavy.unit_weight, heavy.fallback_net = 20, {"yellow": 20}, 10.0, 900
+        arb.apply_risk([heavy], risk.RiskModel(), 100_000)
+        self.assertEqual(heavy.travel, "ride")     # 1,500 fee > 840 profit
+
+
 if __name__ == "__main__":
     unittest.main()

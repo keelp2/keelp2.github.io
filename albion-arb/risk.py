@@ -16,6 +16,7 @@ deliberately simple and easy to change; tune them as you learn the game.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 
 
@@ -52,6 +53,11 @@ class RiskModel:
     # Sellers only dump into buy orders near the going price. Your order gets the full
     # share while it is within bid_near of the city's recent sale price; beyond that the
     # share shrinks by e for every further bid_decay below it.
+    # Fast travel (the cities' Travel Planner): 150 silver x kg x distance (1 between
+    # neighbouring royal cities, 2 otherwise), times teleport_scale for discounts. About
+    # teleport_minutes at the planner and loading, and no road to die on.
+    teleport_minutes: float = 3.0
+    teleport_scale: float = 1.0
     bid_near: float = 0.05
     bid_decay: float = 0.05
 
@@ -188,3 +194,30 @@ def score(model: RiskModel, bankroll: float, *, kind: str, units: int, cost: flo
     log_growth = sum(p * math.log(max(1 + x / W, 1e-9)) for p, x in outcomes if p > 0)
     ce = W * (math.exp(log_growth) - 1) - charge
     return ev, ce
+
+
+# Royal cities sit in a ring: each neighbours two others (distance 1); the rest are distance 2.
+ROYAL_RING = ["Thetford", "Fort Sterling", "Lymhurst", "Bridgewatch", "Martlock"]
+TELEPORT_CITIES = set(ROYAL_RING) | {"Brecilien"}
+# Resources, journals and luxury goods use a higher, tier-dependent travel factor that we
+# can't confirm, so their fee is unknown and fast travel isn't offered for them.
+_UNKNOWN_FACTOR = re.compile(r"_(ORE|WOOD|HIDE|FIBER|ROCK|METALBAR|PLANKS|LEATHER|CLOTH|STONEBLOCK)"
+                             r"(_LEVEL\d)?(@\d)?$|JOURNAL|TREASURE|ARTEFACT|_RELIC|_SOUL|_RUNE|_SHARD")
+
+
+def teleport_distance(src: str, dst: str) -> int | None:
+    if src not in TELEPORT_CITIES or dst not in TELEPORT_CITIES or src == dst:
+        return None
+    if src in ROYAL_RING and dst in ROYAL_RING:
+        i, j = ROYAL_RING.index(src), ROYAL_RING.index(dst)
+        return 1 if (i - j) % 5 in (1, 4) else 2
+    return 2
+
+
+def teleport_fee(model: RiskModel, item_id: str, unit_weight: float | None, units: int,
+                 src: str, dst: str) -> float | None:
+    """Travel Planner fee for carrying `units` of one item from src to dst, or None if unknown."""
+    dist = teleport_distance(src, dst)
+    if dist is None or not unit_weight or unit_weight <= 0 or units <= 0 or _UNKNOWN_FACTOR.search(item_id):
+        return None
+    return math.ceil(150 * unit_weight * units * model.teleport_scale) * dist
