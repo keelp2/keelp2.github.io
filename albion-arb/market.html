@@ -179,7 +179,7 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
     <section class="card">
       <div class="row">
         <h2 style="margin:0 auto 0 0">Price history</h2>
-        <div class="seg" role="group" aria-label="Time range">
+        <div class="seg" id="range-seg" role="group" aria-label="Time range">
           <button data-r="180d" aria-pressed="false">6 months</button><button data-r="30d" aria-pressed="true">30 days</button><button data-r="7d" aria-pressed="false">7 days · 6 h</button>
         </div>
       </div>
@@ -613,11 +613,11 @@ $('legend').addEventListener('click', e => {
   S.hidden.has(c) ? S.hidden.delete(c) : S.hidden.add(c);
   drawLegend(); drawPrice();
 });
-document.querySelector('.seg').addEventListener('click', e => {
+$('range-seg').addEventListener('click', e => {
   const b = e.target.closest('[data-r]'); if (!b) return;
   const needLoad = b.dataset.r === '180d' && S.range !== '180d';
   S.range = b.dataset.r;
-  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('range-seg').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
   if (needLoad) load(); else { drawPrice(); drawVolume(); }
 });
 function rangeData(r) {
