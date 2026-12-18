@@ -58,6 +58,7 @@ th{font-weight:600;color:var(--soft);cursor:pointer;user-select:none}
 tbody tr{cursor:pointer}tbody tr:hover,tbody tr.on{background:var(--panel)}
 td .sub{display:block;font-size:13px;color:var(--soft)}
 tbody tr.poor{opacity:.55}
+.mkl{font-size:13px;font-weight:400;color:var(--soft);margin-left:4px}
 .pos{color:var(--good)}.neg{color:var(--bad)}
 .tag{font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--bad);color:#fff;margin-left:6px}
 .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px}
@@ -73,12 +74,14 @@ footer{font-size:14px;color:var(--soft)}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <p class="kick">Albion Online, Americas markets · prices as of __STAMP__</p>
+  <p class="kick">Albion Online, Americas markets · prices as of __STAMP__ · <a href="market.html" style="color:inherit">open the market view</a></p>
   <h1 id="headline">Trade routes</h1>
   <p id="lede"></p>
   <form class="silver" id="silver-form">
     <label for="silver">Your silver</label>
     <input id="silver" inputmode="decimal" autocomplete="off" placeholder="e.g. 113k">
+    <label for="carry">Carry (kg)</label>
+    <input id="carry" inputmode="decimal" autocomplete="off" placeholder="no limit" style="flex-basis:120px">
     <small id="silver-note">Trips re-plan as you type. You can write 150k or 1.2m.</small>
   </form>
 </div></header>
@@ -109,7 +112,7 @@ footer{font-size:14px;color:var(--soft)}
     <thead><tr>
       <th data-k="name">Item</th><th data-k="buy_city">Route</th><th data-k="depth_units">Units</th>
       <th data-k="cost">Cost</th><th data-k="profit_t">If it works</th><th data-k="p_ok">Deal there</th>
-      <th data-k="p_die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ev_min">Per minute</th><th data-k="route_min">Minutes</th>
+      <th data-k="p_die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ev_min">Per minute</th><th data-k="route_min">Minutes</th><th data-k="trend">Trend</th>
     </tr></thead>
     <tbody></tbody>
   </table></div>
@@ -150,24 +153,30 @@ const pct = v => v == null ? '' : Math.round(v * 100) + '%';
 const lvlColor = {blue:'var(--blue)', yellow:'var(--yellow)', red:'var(--red)', black:'var(--black)', mists:'var(--black)'};
 const label = r => (r.name || r.item_id) + (r.quality > 1 ? ' (q' + r.quality + ')' : '');
 const where = r => r.buy_city + ' → ' + r.sell_city;
+const mk = r => `market.html#item=${encodeURIComponent(r.item_id)}&q=${r.quality}&city=${encodeURIComponent(r.sell_city)}`;
 let selected = null;
 let plan = [];
 
 // ---- sizing each trade for a budget (mirrors arb.py walk_book and risk.py)
+let carryKg = null;
 function size(r, budget) {
   let units = 0, cost = 0, profit = 0;
-  r.low = null;
+  const w = r.unit_weight || 0;
+  const room = () => carryKg && w ? Math.floor(carryKg / w) - units : Infinity;
+  r.low = null; r.high = r.fills && r.fills.length ? r.fills[0][3] : null;
   if (r.fills && r.fills.length) {
     for (const [n, ask, margin, bid] of r.fills) {
-      const k = Math.min(n, Math.floor((budget - cost) / ask));
+      const k = Math.min(n, Math.floor((budget - cost) / ask), room());
       if (k <= 0) break;
       units += k; cost += k * ask; profit += k * margin; if (bid) r.low = bid;
       if (k < n) break;
     }
-  } else if (r.buy_price <= budget) {
+  } else if (r.buy_price <= budget && room() >= 1) {
     units = 1; cost = r.buy_price; profit = r.profit;
   }
   r.units = units; r.cost = cost; r.profit_t = profit; r.fits = units > 0;
+  r.kg = w ? Math.max(units, 1) * w : null;
+  r.why = r.fits ? '' : r.buy_price > budget ? 'over budget' : 'too heavy';
   if (!r.fits) { r.units = 1; r.cost = r.buy_price; r.profit_t = r.profit; }
   const u = r.units;
   if (r.kind === 'instant') {
@@ -220,11 +229,11 @@ function drawTop(budget) {
   document.getElementById('plan').innerHTML = plan.length ? plan.map((r, k) => `
     <div class="trip" tabindex="0" data-i="${r.i}">
       <div class="n">${k + 1}</div>
-      <div><div class="what">${esc(label(r))}${r.bait ? '<span class="tag">possible bait</span>' : ''}</div>
+      <div><div class="what">${esc(label(r))} <a class="mkl" href="${mk(r)}">market</a>${r.bait ? '<span class="tag">possible bait</span>' : ''}</div>
         <div class="how">Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},
-          ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.sell_price)}${r.low && r.low < r.sell_price ? ' down to ' + num(r.low) : ''}.
+          ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${r.kind === 'order' && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
           <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
-          ${r.route_min == null ? 'mists' : Math.round(r.route_min) + ' min'}.</div>
+          ${r.route_min == null ? 'mists' : Math.round(r.route_min) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}.</div>
         <div class="bar"><i style="width:${Math.max(4, 100 * r.ev / maxEv)}%"></i></div></div>
       <div class="ev">${num(r.ev)}<small>of ${num(r.profit_t)} · ${pct(r.p_ok)} odds</small></div>
     </div>`).join('') : '<p>Nothing to do: no affordable trade has a positive expected profit.</p>';
@@ -289,13 +298,14 @@ function visible() {
 function drawTable() {
   document.querySelector('#list tbody').innerHTML = visible().map(r => `
     <tr tabindex="0" data-i="${r.i}" class="${r.i === selected ? 'on' : ''}${r.fits ? '' : ' poor'}">
-      <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}<span class="sub">${r.kind === 'instant' ? 'sell to buy order' : 'list and wait'}</span></td>
+      <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}<span class="sub">${r.kind === 'instant' ? 'sell to buy order' : 'list and wait'} · <a href="${mk(r)}">market</a></span></td>
       <td>${esc(where(r))}<span class="sub"><span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')}</span></td>
-      <td>${r.units}</td><td>${num(r.cost)}${r.fits ? '' : '<span class="sub">over budget</span>'}</td><td>${num(r.profit_t)}</td>
+      <td>${r.units}${r.kg ? `<span class="sub">${num(r.kg)} kg</span>` : ''}</td><td>${num(r.cost)}${r.fits ? '' : `<span class="sub">${r.why}</span>`}</td><td>${num(r.profit_t)}</td>
       <td>${pct(r.p_ok)}</td><td>${pct(r.p_die)}</td>
       <td class="${r.ev >= 0 ? 'pos' : 'neg'}">${num(r.ev)}</td>
       <td class="${r.ev_min >= 0 ? 'pos' : 'neg'}">${num(r.ev_min)}</td>
       <td>${r.route_min == null ? 'mists' : Math.round(r.route_min)}</td>
+      <td class="${(r.trend || 0) > 0.001 ? 'pos' : (r.trend || 0) < -0.001 ? 'neg' : ''}">${r.trend == null ? '' : (r.trend > 0 ? '+' : '') + (r.trend * 100).toFixed(1) + '%/d'}</td>
     </tr>`).join('');
 }
 function pick(i) {
@@ -304,7 +314,7 @@ function pick(i) {
   drawMap();
   if (selected != null) svg.scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
-document.addEventListener('click', e => { const el = e.target.closest('[data-i]'); if (el) pick(+el.dataset.i); });
+document.addEventListener('click', e => { if (e.target.closest('a')) return; const el = e.target.closest('[data-i]'); if (el) pick(+el.dataset.i); });
 document.addEventListener('keydown', e => {
   const el = e.target.closest?.('[data-i]');
   if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(+el.dataset.i); }
@@ -335,21 +345,33 @@ let saved = null;
 try { saved = parseSilver(localStorage.getItem('albion-silver') || ''); } catch {}
 const start = saved || D.meta.budget || 100000;
 silver.value = num(start);
+let current = null;
 silver.addEventListener('input', () => {
   const b = parseSilver(silver.value);
   if (!b) return;
   try { localStorage.setItem('albion-silver', String(b)); } catch {}
-  apply(b);
+  apply(current = b);
+});
+const carry = document.getElementById('carry');
+try { carryKg = parseSilver(localStorage.getItem('albion-carry') || '') || null; } catch {}
+if (carryKg) carry.value = carryKg;
+carry.addEventListener('input', () => {
+  const v = carry.value.trim() ? parseSilver(carry.value) : null;
+  if (carry.value.trim() && !v) return;
+  carryKg = v;
+  try { localStorage.setItem('albion-carry', v ? String(v) : ''); } catch {}
+  apply(current);
 });
 document.getElementById('silver-form').addEventListener('submit', e => e.preventDefault());
-apply(start);
+apply(current = start);
 if (/github\.io$/.test(location.hostname)) setTimeout(() => location.reload(), 30 * 60 * 1000);
 
 addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r => ({
   Item: label(r), Route: where(r), Kind: r.kind, Units: r.units, Cost: num(r.cost),
   'If it works': num(r.profit_t), 'Deal there': pct(r.p_ok), 'Lose cargo': pct(r.p_die),
   Expected: num(r.ev), 'Per minute': num(r.ev_min), Minutes: r.route_min == null ? 'mists' : Math.round(r.route_min),
-  Road: r.route_worst || '', 'Possible bait': r.bait ? 'yes' : ''}))));
+  Road: r.route_worst || '', 'Trend per day': r.trend == null ? '' : (r.trend * 100).toFixed(1) + '%',
+  'Possible bait': r.bait ? 'yes' : ''}))));
 
 // ---- notes
 const cmd = D.meta.command || 'python3 arb.py --report report/index.html';

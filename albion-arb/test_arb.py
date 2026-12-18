@@ -196,5 +196,35 @@ class TestListingSlippage(unittest.TestCase):
         self.assertEqual(arb.price_volatility(flat, now), 0.02)
         self.assertEqual(arb.price_volatility(flat[:2], now), arb.DEFAULT_VOLATILITY)
 
+
+class TestTrend(unittest.TestCase):
+    def test_rising_and_falling(self):
+        now = arb.datetime(2026, 12, 18)
+        up = [{"timestamp": f"2026-12-{d:02d}T00:00:00", "avg_price": 100 * 1.02 ** d, "item_count": 10}
+              for d in range(11, 18)]
+        self.assertAlmostEqual(arb.price_trend(up, now), 0.02, places=3)
+        down = [dict(p, avg_price=10000 / p["avg_price"]) for p in up]
+        self.assertAlmostEqual(arb.price_trend(down, now), 1 / 1.02 - 1, places=3)
+        self.assertIsNone(arb.price_trend(up[:2], now))
+
+    def test_falling_market_lowers_later_listings(self):
+        flat = arb.listing_ladder(1000, 20, 0.1)
+        down = arb.listing_ladder(1000, 20, 0.1, trend=-0.03)
+        self.assertLess(down[-1]["price"], flat[-1]["price"])
+
+
+class TestListingStart(unittest.TestCase):
+    def test_capped_by_recent_sales(self):
+        self.assertAlmostEqual(arb.listing_start(4957, 3331, 0.2), 3331 * 1.2)
+        self.assertEqual(arb.listing_start(3000, 3331, 0.2), 3000)
+        self.assertEqual(arb.listing_start(3000, None, 0.2), 3000)
+
+    def test_recent_price_is_volume_weighted(self):
+        now = arb.datetime(2026, 12, 18)
+        pts = [{"timestamp": "2026-12-16T00:00:00", "avg_price": 100, "item_count": 3},
+               {"timestamp": "2026-12-17T00:00:00", "avg_price": 200, "item_count": 1},
+               {"timestamp": "2026-11-01T00:00:00", "avg_price": 999, "item_count": 50}]
+        self.assertAlmostEqual(arb.recent_price(pts, now), 125)
+
 if __name__ == "__main__":
     unittest.main()

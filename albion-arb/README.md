@@ -97,6 +97,23 @@ A copy is live at https://keelp2.github.io/albion-arb/. The workflow
 `.github/workflows/albion-arb.yml` re-scans every hour and commits `albion-arb/index.html`;
 change its flags there, or start it by hand from the Actions tab ("Run workflow").
 
+## Market view
+
+`market.html` (https://keelp2.github.io/albion-arb/market.html) is a trading screen for any item:
+search it, pick a quality, and it loads live from the API in your browser (3 requests per item,
+at most 30 a minute across your tabs). It shows the order book for any city, daily and hourly
+price history per city, units sold, and per-market stats: spread, the current cheapest sell
+against the week's average sale, the 7-day trend, typical daily swing and how fresh the data is.
+
+## Trends and listing prices
+
+Listings are priced from history, not just the current book: the list price is capped at the
+7-day average sale price plus a typical day's swing (`listing_start`), each extra unit is lower by
+the square-root impact rule, and the price drifts with the 7-day trend over the days it takes to
+sell (`price_trend`). Sales history is uploaded by players and can lag a few days.
+
+On the page, "Carry (kg)" caps each trip by weight (item weights from the game files).
+
 ## Caveats
 
 - The best price is often for only one or two units. Use `--depth` and check in game before buying a lot.

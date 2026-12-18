@@ -304,14 +304,52 @@ def price_volatility(points: list[dict], now: datetime, days: int = 30) -> float
     return min(max(sd, 0.02), 0.30)
 
 
+def recent_price(points: list[dict], now: datetime, days: int = 8) -> float | None:
+    """Volume-weighted average sale price over the last `days` days."""
+    pts = [p for p in points if p.get("avg_price") and p.get("item_count")
+           and (now - parse_date(p["timestamp"])).days < days]
+    n = sum(p["item_count"] for p in pts)
+    return sum(p["avg_price"] * p["item_count"] for p in pts) / n if n else None
+
+
+def listing_start(ask: float, recent: float | None, volatility: float | None) -> float:
+    """Where a listing realistically sells: the current cheapest sell order,
+    but no more than a typical day's swing above what the item actually sold
+    for this week. Listings far above recent sales sit unsold."""
+    if not recent:
+        return ask
+    return min(ask, recent * (1 + (volatility or DEFAULT_VOLATILITY)))
+
+
+def price_trend(points: list[dict], now: datetime, days: int = 8) -> float | None:
+    """Average daily price change over the last week: a least-squares fit of
+    log price on day, weighting each day by the square root of units sold.
+    Clamped to +-5% a day; None with fewer than three days."""
+    pts = [(parse_date(p["timestamp"]), p["avg_price"], p.get("item_count") or 1) for p in points
+           if p.get("avg_price") and (now - parse_date(p["timestamp"])).days < days]
+    if len(pts) < 3:
+        return None
+    sw = sx = sy = sxx = sxy = 0.0
+    for t, price, n in pts:
+        w, x, y = math.sqrt(n), (t - now).total_seconds() / 86400, math.log(price)
+        sw += w; sx += w * x; sy += w * y; sxx += w * x * x; sxy += w * x * y
+    d = sw * sxx - sx * sx
+    if not d:
+        return None
+    return min(max(math.exp((sw * sxy - sx * sy) / d) - 1, -0.05), 0.05)
+
+
 def listing_ladder(price: float, daily_volume: float | None, volatility: float, *,
-                   impact: float = 1.0, horizon_days: float = 2.0, steps: int = 12) -> list[dict]:
+                   impact: float = 1.0, horizon_days: float = 2.0, steps: int = 12,
+                   trend: float | None = None, fill_share: float = 0.5) -> list[dict]:
     """Price levels for listing more and more units, by the square-root impact law.
 
     Selling q units into a market that trades V a day moves the price you can get
     for the last unit down by about impact * volatility * sqrt(q / V). The ladder
     stops at what the market buys in `horizon_days`; with no volume known you get
-    one unit at the list price.
+    one unit at the list price. With a `trend` (daily price change), each chunk
+    also drifts by the trend over the days it takes to sell at `fill_share` of
+    the daily volume.
     """
     v = daily_volume or 0.0
     total = int(v * horizon_days)
@@ -323,6 +361,8 @@ def listing_ladder(price: float, daily_volume: float | None, volatility: float, 
         n = min(chunk, total - done)
         mid = done + n / 2
         level = price * (1 - impact * volatility * math.sqrt(mid / v))
+        if trend:
+            level *= (1 + trend) ** (mid / (fill_share * v))
         if level <= 0:
             break
         levels.append({"price": round(level), "amount": n})
@@ -376,6 +416,8 @@ class Opportunity:
     fallback_net: float | None = None  # per unit, if the deal is gone: best other buy order, after tax
     usual_price: float | None = None   # median daily price in the sell city (30-day history)
     volatility: float | None = None    # daily log-price volatility in the sell city
+    trend: float | None = None         # average daily price change in the sell city, last 7 days
+    recent_price: float | None = None  # volume-weighted average sale price in the sell city, last 7 days
     min_by_level: dict | None = None   # minutes on the road per zone colour
     bait: bool = False                 # bid far above the usual price, for 1-2 units
     p_ok: float | None = None          # chance the deal is there / the listing sells
@@ -477,10 +519,11 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
             bids = fresh_levels(dst.get("buy", []), max_age_h, now)
             net = 1 - fees.sales_tax
         else:
-            # Listing: each extra unit sells a little lower (see listing_ladder),
-            # up to what the market buys in two days.
-            bids = listing_ladder(o.sell_price, o.daily_volume, o.volatility or DEFAULT_VOLATILITY,
-                              impact=impact)
+            # Listing: start no higher than recent sales support (listing_start),
+            # each extra unit a little lower (listing_ladder), up to two days of volume.
+            start = round(listing_start(o.sell_price, o.recent_price, o.volatility))
+            bids = listing_ladder(start, o.daily_volume, o.volatility or DEFAULT_VOLATILITY,
+                              impact=impact, trend=o.trend)
             net = 1 - fees.sales_tax - fees.setup_fee
         o.fills = []
         o.depth_units, o.depth_cost, o.depth_profit = walk_book(
@@ -800,6 +843,8 @@ def main(argv: list[str] | None = None) -> int:
             pts = hist.get((o.item_id, o.sell_city, o.quality))
             o.daily_volume, o.usual_price = summarize_history(pts, now) if pts else (0.0, None)
             o.volatility = price_volatility(pts, now) if pts else DEFAULT_VOLATILITY
+            o.trend = price_trend(pts, now) if pts else None
+            o.recent_price = recent_price(pts, now) if pts else None
         books = fetch_orderbooks(host, top, a.pause)
         apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry, impact=a.impact)
         opps = [o for o in top if o.depth_profit]
@@ -834,6 +879,7 @@ def main(argv: list[str] | None = None) -> int:
                                 f"Listings sell lower the more you list: the last unit by about "
                                 f"{a.impact:g} x daily volatility x sqrt(units / daily volume)."),
             }, a.cache)
+            report.write_items(os.path.join(os.path.dirname(os.path.abspath(a.report)), "items.json"), names)
             print(f"Wrote {a.report}", file=sys.stderr)
     if a.csv:
         write_csv(opps, a.csv)

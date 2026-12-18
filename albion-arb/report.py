@@ -11,6 +11,7 @@ import html
 import json
 import os
 import random
+import re
 from dataclasses import asdict
 from datetime import datetime, timezone
 
@@ -131,6 +132,13 @@ def build(opps: list, zones: dict[str, routing.Zone], meta: dict, cache_dir: str
     stamp = meta.get("generated", "")
     return (page.replace("__DATA__", blob)
                 .replace("__STAMP__", html.escape(stamp)))
+
+
+def write_items(path: str, names: dict[str, str]) -> None:
+    """[[id, name], ...] for every tiered item, for the market page's search box."""
+    items = [[i, n] for i, n in names.items() if n and re.match(r"T\d_", i)]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(items, f, separators=(",", ":"))
 
 
 def write(path: str, opps: list, zones: dict[str, routing.Zone], meta: dict, cache_dir: str) -> None:

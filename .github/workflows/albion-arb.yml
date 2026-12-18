@@ -32,7 +32,7 @@ jobs:
         run: |
           git config user.name "albion-arb"
           git config user.email "actions@users.noreply.github.com"
-          git add albion-arb/index.html
+          git add albion-arb/index.html albion-arb/items.json
           git diff --cached --quiet && exit 0
           git commit -m "Albion trade page: $(date -u +%Y-%m-%dT%H:%MZ)"
           for i in 1 2 3 4; do

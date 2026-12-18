@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albion market</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf8,#141012);--ink:light-dark(#1c1917,#f1ece6);--soft:light-dark(#6b625b,#b3a89e);
+--band:light-dark(#7a1626,#4a0e18);--bandink:#fbf3ee;--gold:light-dark(#9a6b00,#e0b341);
+--panel:light-dark(#f1ede7,#1f191b);--card:light-dark(#ffffff,#1a1517);--line:light-dark(#ddd5cc,#3a3033);
+--grid:light-dark(#ece6df,#2b2326);
+--good:light-dark(#1d7a46,#5cc489);--bad:light-dark(#b3261e,#ff8a7a);
+--bidbar:light-dark(#d7eedf,#1d3a2a);--askbar:light-dark(#f6dcd8,#45221f);
+/* city colours: the validated eight-slot categorical palette, one fixed slot per market */
+--c-martlock:light-dark(#257de0,#338ced);--c-bridgewatch:light-dark(#f47230,#e76624);
+--c-fortsterling:light-dark(#00b894,#00a888);--c-blackmarket:light-dark(#f2a600,#d28e05);
+--c-brecilien:light-dark(#ee7fac,#e24d8b);--c-lymhurst:light-dark(#008a17,#0aac23);
+--c-thetford:light-dark(#6a4ce2,#9887ef);--c-caerleon:light-dark(#ec4647,#eb6263)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0}
+h2{font-size:18px;margin-bottom:10px}
+a{color:inherit}
+.wrap{max-width:1400px;margin:0 auto;padding-inline:max(3vw,14px)}
+header{background:var(--band);color:var(--bandink);padding-block:14px}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+header h1{font-size:22px}
+nav{display:flex;gap:4px}
+nav a{padding:8px 12px;border-radius:8px;text-decoration:none;opacity:.85;min-height:40px;display:inline-flex;align-items:center}
+nav a[aria-current]{background:rgba(255,255,255,.14);opacity:1;font-weight:600}
+.pick{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 420px;justify-content:flex-end}
+.search{position:relative;flex:1 1 300px;max-width:460px}
+input,select,button{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+header input,header select{border-color:transparent}
+.search input{width:100%}
+#results{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 8px 28px rgba(0,0,0,.18);list-style:none;margin:0;padding:4px;max-height:60vh;overflow:auto}
+#results[hidden]{display:none}
+#results li{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+#results li[aria-selected=true],#results li:hover{background:var(--panel)}
+#results small{color:var(--soft);white-space:nowrap}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.title{display:flex;align-items:center;gap:14px;padding-block:18px 6px;flex-wrap:wrap}
+.title img{width:56px;height:56px}
+.title h2{font-size:clamp(22px,3vw,30px);margin:0}
+.title .meta{color:var(--soft);font-size:14px}
+#status{color:var(--soft);font-size:14px;margin-left:auto}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:10px 0 16px}
+.strip div{background:var(--card);padding:10px 14px}
+.strip b{display:block;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.strip span{font-size:13px;color:var(--soft)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:36px;padding:6px 12px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--band);color:var(--bandink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:34px;padding:4px 10px;font-size:14px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;background:transparent}
+.chip[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.chip.focus{border-color:var(--ink);font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;
+  box-shadow:0 6px 20px rgba(0,0,0,.18);white-space:nowrap;z-index:3}
+.tip[hidden]{display:none}
+.tip b{display:block;margin-bottom:4px}
+.tip div{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.tip div span:last-child{margin-left:auto;padding-left:14px}
+.note{font-size:13px;color:var(--soft);margin:6px 0 0}
+.empty{padding:40px 10px;text-align:center;color:var(--soft)}
+/* order book */
+.book{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.book th{font-weight:600;color:var(--soft);font-size:12px;text-align:right;padding:4px 8px}
+.book td{padding:3px 8px;text-align:right;position:relative}
+.book th:first-child,.book td:first-child{text-align:left}
+.book tr.lvl td:first-child{font-weight:600}
+.book tr.ask td:first-child{color:var(--bad)}.book tr.bid td:first-child{color:var(--good)}
+.book tr.lvl{background-repeat:no-repeat;background-position:right}
+.book tr.stale{opacity:.5}
+.book tr.mid td{text-align:center;color:var(--soft);font-size:13px;padding:8px;border-block:1px solid var(--line)}
+.book caption{caption-side:top;text-align:left;font-size:13px;color:var(--soft);padding-bottom:6px}
+.sidehead td{font-size:12px;font-weight:600;color:var(--soft);text-align:left!important;padding-top:8px}
+/* markets table */
+.scroll{overflow-x:auto}
+table.mk{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.mk th,.mk td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.mk th:first-child,.mk td:first-child{text-align:left}
+.mk th{color:var(--soft);font-weight:600;font-size:13px}
+.mk tbody tr{cursor:pointer}.mk tbody tr:hover,.mk tbody tr.on{background:var(--panel)}
+.pos{color:var(--good)}.neg{color:var(--bad)}.dim{color:var(--soft)}
+.arb li{margin-bottom:6px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-block:16px}
+.cols p{margin:0 0 8px}
+footer{color:var(--soft);font-size:13px;padding-block:24px}
+@media(max-width:640px){
+  .stack thead{display:none}
+  .stack tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+  .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px;white-space:normal;text-align:right}
+  .stack td::before{content:attr(data-l);color:var(--soft);text-align:left}
+  .stack td:first-child::before{content:none}
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Albion market</h1>
+  <nav><a href="./">Trade routes</a><a href="market.html" aria-current="page">Market</a></nav>
+  <div class="pick">
+    <div class="search">
+      <input id="q" type="search" placeholder="Search any item, e.g. knight boots 5.1" autocomplete="off"
+        role="combobox" aria-expanded="false" aria-controls="results" aria-label="Search items">
+      <ul id="results" role="listbox" hidden></ul>
+    </div>
+    <select id="quality" aria-label="Quality">
+      <option value="1">Normal</option><option value="2">Good</option><option value="3">Outstanding</option>
+      <option value="4">Excellent</option><option value="5">Masterpiece</option>
+    </select>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <div class="title">
+    <img id="icon" alt="" width="56" height="56" onerror="this.style.visibility='hidden'" onload="this.style.visibility=''">
+    <div><h2 id="name">Loading…</h2><div class="meta" id="sub"></div></div>
+    <div id="status" role="status"></div>
+  </div>
+  <div class="strip" id="strip"></div>
+
+  <div class="grid">
+    <section class="card">
+      <div class="row">
+        <h2 style="margin:0 auto 0 0">Price history</h2>
+        <div class="seg" role="group" aria-label="Time range">
+          <button data-r="30d" aria-pressed="true">30 days</button><button data-r="7d" aria-pressed="false">7 days, hourly</button><button data-r="48h" aria-pressed="false">48 h, hourly</button>
+        </div>
+      </div>
+      <div class="chips" id="legend" aria-label="Markets shown"></div>
+      <div class="chart" id="pchart"><svg id="price" role="img" aria-label="Average sale price by market over time"></svg><div class="tip" id="ptip" hidden></div></div>
+      <div class="row" style="margin:10px 0 0"><h2 style="margin:0;font-size:15px" id="vol-title">Units sold</h2></div>
+      <div class="chart" id="vchart"><svg id="volume" role="img" aria-label="Units sold per period in the selected market"></svg><div class="tip" id="vtip" hidden></div></div>
+      <p class="note">Average sale price per day (30 days) or per hour, as players reported them. Hourly data arrives late and patchy, so the daily view is the most complete. Prices far outside the usual range are cut off at the chart edge.</p>
+    </section>
+
+    <section class="card">
+      <div class="row"><h2 style="margin:0 auto 0 0" id="book-title">Order book</h2></div>
+      <div id="book"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Every market for this item</h2>
+    <div class="scroll"><table class="mk stack" id="markets">
+      <thead><tr><th>Market</th><th>Best buy order</th><th>Cheapest sell</th><th>Spread</th><th>7 d avg sale</th><th>Sell vs avg</th>
+        <th>Last day</th><th>7 d trend</th><th>Sold / day</th><th>Swing / day</th><th>Sales to</th><th>Book seen</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="note"><b>Sell vs avg</b> compares today's cheapest sell order with what the item actually sold for over the last week: above zero, it's listed dear. <b>Last day</b> is the latest day's average sale price against the day before. <b>7 d trend</b> is the average daily change fitted through the week's sales. <b>Swing / day</b> is how much the daily price usually moves (30 days). Sales history is uploaded by players and can lag by a few days: <b>Sales to</b> shows its latest day. Click a market to see its order book.</p>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <h2>Buy here, sell there</h2>
+      <label style="font-size:14px"><input type="checkbox" id="premium" style="min-height:auto;margin-right:6px">I have Premium (4% tax, not 8%)</label>
+      <ol class="arb" id="arb"></ol>
+      <p class="note">For one unit, from the best prices in the books, after tax (and the 2.5% listing fee for listings). Listing prices are capped near what the item really sold for this week. No travel risk counted: the <a href="./">trade routes</a> page does that.</p>
+    </section>
+    <section class="card">
+      <h2>How the market works</h2>
+      <p><b>Sell orders</b> are items listed for sale; you buy them instantly at their price. <b>Buy orders</b> are standing bids; you can sell into them instantly.</p>
+      <p>Selling costs <b>8% tax</b> (4% with Premium). Placing an order of either kind also costs a <b>2.5% setup fee</b>.</p>
+      <p>Each city is its own market: nothing moves between them unless someone carries it. The Black Market in Caerleon only buys, to stock loot for PvE.</p>
+      <p>All data comes from players running the data client, so a market nobody has visited lately shows old orders. Check the "Book seen" age.</p>
+    </section>
+  </div>
+</main>
+<footer class="wrap">Data: Albion Online Data Project (crowdsourced), ao-bin-dumps (item names). Loads live from your browser, at most 30 requests a minute.</footer>
+
+<script>
+{
+const API = 'https://west.albion-online-data.com/api/v2/stats/';
+const CITIES = [
+  ['Martlock', 'martlock'], ['Bridgewatch', 'bridgewatch'], ['Fort Sterling', 'fortsterling'], ['Black Market', 'blackmarket'],
+  ['Brecilien', 'brecilien'], ['Lymhurst', 'lymhurst'], ['Thetford', 'thetford'], ['Caerleon', 'caerleon']];
+const color = Object.fromEntries(CITIES.map(([c, k]) => [c, `var(--c-${k})`]));
+const QNAMES = ['', 'Normal', 'Good', 'Outstanding', 'Excellent', 'Masterpiece'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => v == null || !isFinite(v) ? '–' : Math.round(v).toLocaleString('en-US');
+const short = v => v == null ? '' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'm' : Math.abs(v) >= 1e4 ? Math.round(v / 1e3) + 'k' : Math.round(v).toLocaleString('en-US');
+const pctS = (v, d = 1) => v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(d) + '%';
+const cls = v => v == null ? 'dim' : v > 0.0005 ? 'pos' : v < -0.0005 ? 'neg' : 'dim';
+const ago = t => { if (!t) return '–'; const h = (Date.now() - t) / 36e5; return h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' d'; };
+const utc = s => Date.parse(s.endsWith('Z') ? s : s + 'Z');
+const tierOf = id => { const m = /^T(\d)_.*?(?:@(\d))?$/.exec(id); return m ? m[1] + '.' + (m[2] || 0) : ''; };
+const $ = id => document.getElementById(id);
+
+// ---- rate limit: shared by every tab on this site, well under the API's 100/min and 300/5 min
+const LIMITS = [[60e3, 30], [300e3, 120]];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function stamps() { try { return JSON.parse(localStorage.getItem('aodp-calls') || '[]'); } catch { return []; } }
+function save(k, v) { try { localStorage.setItem(k, v); } catch {} }
+async function slot() {
+  for (;;) {
+    const now = Date.now();
+    let block = 0; try { block = +localStorage.getItem('aodp-block') || 0; } catch {}
+    let wait = Math.max(0, block - now);
+    const ts = stamps().filter(t => now - t < 300e3);
+    for (const [win, max] of LIMITS) {
+      const inWin = ts.filter(t => now - t < win);
+      if (inWin.length >= max) wait = Math.max(wait, inWin[0] + win - now + 50);
+    }
+    if (!wait) { ts.push(now); save('aodp-calls', JSON.stringify(ts)); return; }
+    $('status').textContent = `Pausing ${Math.ceil(wait / 1000)} s to stay under the data site's rate limit…`;
+    await sleep(Math.min(wait, 5000));
+  }
+}
+const cache = new Map();
+async function get(path) {
+  const hit = cache.get(path);
+  if (hit && Date.now() - hit.t < 180e3) return hit.data;
+  await slot();
+  const r = await fetch(API + path);
+  if (r.status === 429) { save('aodp-block', String(Date.now() + 300e3)); throw new Error('The data site says too many requests. Waiting 5 minutes before asking again.'); }
+  if (!r.ok) throw new Error(`The data site answered ${r.status}.`);
+  const data = await r.json();
+  cache.set(path, {t: Date.now(), data});
+  return data;
+}
+
+// ---- item search
+let ITEMS = [], NAME = {};
+const itemsReady = fetch('items.json').then(r => r.json()).then(list => {
+  ITEMS = list.map(([id, name]) => ({id, name, tier: tierOf(id), hay: (name + ' ' + id + ' ' + tierOf(id)).toLowerCase()}));
+  NAME = Object.fromEntries(list);
+}).catch(() => {});
+const q = $('q'), results = $('results');
+let matches = [], active = -1;
+function search() {
+  const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) { results.hidden = true; q.setAttribute('aria-expanded', 'false'); return; }
+  matches = ITEMS.filter(it => words.every(w => it.hay.includes(w)))
+    .sort((a, b) => (a.name.toLowerCase().startsWith(words[0]) ? 0 : 1) - (b.name.toLowerCase().startsWith(words[0]) ? 0 : 1)
+      || a.name.length - b.name.length || a.id.localeCompare(b.id)).slice(0, 12);
+  active = matches.length ? 0 : -1;
+  results.innerHTML = matches.length ? matches.map((it, i) =>
+    `<li role="option" id="opt${i}" data-k="${i}" aria-selected="${i === active}">${esc(it.name)}<small>tier ${esc(it.tier)}</small></li>`).join('')
+    : '<li aria-disabled="true">No item matches</li>';
+  results.hidden = false; q.setAttribute('aria-expanded', 'true');
+}
+function choose(i) {
+  const it = matches[i]; if (!it) return;
+  results.hidden = true; q.setAttribute('aria-expanded', 'false'); q.value = ''; q.blur();
+  go({item: it.id});
+}
+q.addEventListener('input', search);
+q.addEventListener('keydown', e => {
+  if (results.hidden) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+    results.querySelectorAll('li').forEach((li, i) => li.setAttribute('aria-selected', i === active));
+    q.setAttribute('aria-activedescendant', 'opt' + active);
+    results.querySelector(`[data-k="${active}"]`)?.scrollIntoView({block: 'nearest'});
+  } else if (e.key === 'Enter') { e.preventDefault(); choose(active); }
+  else if (e.key === 'Escape') { results.hidden = true; }
+});
+results.addEventListener('mousedown', e => { const li = e.target.closest('[data-k]'); if (li) { e.preventDefault(); choose(+li.dataset.k); } });
+q.addEventListener('blur', () => setTimeout(() => results.hidden = true, 150));
+
+// ---- state in the URL: #item=T5_SHOES_PLATE_SET2&q=2&city=Lymhurst
+const S = {item: 'T4_BAG', q: 1, city: 'Lymhurst', range: '30d', hidden: new Set()};
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('item')) S.item = h.get('item');
+  if (h.get('q')) S.q = Math.min(5, Math.max(1, +h.get('q') || 1));
+  if (h.get('city') && color[h.get('city')]) S.city = h.get('city');
+}
+function writeHash() { history.replaceState(null, '', `#item=${encodeURIComponent(S.item)}&q=${S.q}&city=${encodeURIComponent(S.city)}`); }
+function go(change) { Object.assign(S, change); writeHash(); load(); }
+$('quality').addEventListener('change', e => go({q: +e.target.value}));
+addEventListener('hashchange', () => { readHash(); load(); });
+
+// ---- statistics
+function vwap(pts) { const n = pts.reduce((s, p) => s + p.n, 0); return n ? pts.reduce((s, p) => s + p.p * p.n, 0) / n : null; }
+function trend(daily) {           // weighted least squares of ln(price) on day, last 7 days
+  const pts = daily.filter(p => Date.now() - p.t < 8 * 864e5 && p.p > 0);
+  if (pts.length < 3) return null;
+  let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (const p of pts) { const w = Math.sqrt(p.n || 1), x = p.t / 864e5, y = Math.log(p.p); sw += w; sx += w * x; sy += w * y; sxx += w * x * x; sxy += w * x * y; }
+  const d = sw * sxx - sx * sx; if (!d) return null;
+  return Math.exp((sw * sxy - sx * sy) / d) - 1;
+}
+function swing(daily) {
+  const pts = daily.filter(p => Date.now() - p.t < 31 * 864e5 && p.p > 0);
+  const r = pts.slice(1).map((p, i) => Math.log(p.p / pts[i].p));
+  if (r.length < 3) return null;
+  const m = r.reduce((a, b) => a + b, 0) / r.length;
+  return Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / (r.length - 1));
+}
+function series(list) {
+  const out = {};
+  for (const s of list || []) {
+    if (+s.quality !== S.q) continue;
+    out[s.location] = (s.data || []).map(d => ({t: utc(d.timestamp), p: d.avg_price, n: d.item_count})).sort((a, b) => a.t - b.t);
+  }
+  return out;
+}
+let M = null;   // everything about the loaded item
+function build(book, daily, hourly) {
+  const books = {};
+  for (const b of book || []) if (+b.quality === S.q || b.quality == null) books[b.city] = b;
+  const D = series(daily), H = series(hourly);
+  const rows = CITIES.map(([city]) => {
+    const b = books[city] || {sell: [], buy: []};
+    const sell = (b.sell || []).map(l => ({...l, t: utc(l.updated_at)})).sort((x, y) => x.price - y.price);
+    const buy = (b.buy || []).map(l => ({...l, t: utc(l.updated_at)})).sort((x, y) => y.price - x.price);
+    const h = H[city] || [], d = D[city] || [];
+    const now = Date.now();
+    const seen = Math.max(0, ...sell.map(l => l.t), ...buy.map(l => l.t)) || null;
+    // History arrives only when players upload it, so it can lag by days: anchor on the latest day we have.
+    const week = d.filter(p => now - p.t < 8 * 864e5);
+    const avg7 = vwap(week), last = d[d.length - 1], prev = d[d.length - 2];
+    const ask = sell[0]?.price ?? null;
+    return {city, sell, buy, bid: buy[0]?.price ?? null, ask, avg7,
+      vsAvg: ask && avg7 ? ask / avg7 - 1 : null,
+      lastDay: last || null, dayChg: last && prev && now - last.t < 4 * 864e5 ? last.p / prev.p - 1 : null,
+      trend: trend(d), swing: swing(d),
+      perDay: week.length ? week.reduce((s, p) => s + p.n, 0) / 7 : null,
+      seen, hourly: h, daily: d};
+  });
+  return {rows, by: Object.fromEntries(rows.map(r => [r.city, r]))};
+}
+
+// ---- loading
+let seq = 0;
+async function load() {
+  const my = ++seq;
+  $('quality').value = S.q;
+  await itemsReady;
+  const name = NAME[S.item] || S.item;
+  document.title = `${name} · Albion market`;
+  $('name').textContent = name;
+  $('sub').textContent = `${S.item} · tier ${tierOf(S.item) || '?'} · ${QNAMES[S.q]} quality · Americas`;
+  $('icon').src = `https://render.albiononline.com/v1/item/${encodeURIComponent(S.item)}.png?quality=${S.q}&size=112`;
+  $('status').textContent = 'Loading live prices…';
+  const ids = encodeURIComponent(S.item), locs = encodeURIComponent(CITIES.map(c => c[0]).join(','));
+  try {
+    const [book, daily, hourly] = await Promise.all([
+      get(`orderbook/${ids}?locations=${locs}&qualities=${S.q}`),
+      get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=24`),
+      get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=1`)]);
+    if (my !== seq) return;
+    M = build(book, daily, hourly);
+    $('status').textContent = 'Live · loaded ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    draw();
+  } catch (e) {
+    if (my !== seq) return;
+    $('status').textContent = e.message || 'Could not load prices.';
+  }
+}
+
+// ---- drawing
+function draw() { drawStrip(); drawLegend(); drawPrice(); drawVolume(); drawBook(); drawMarkets(); drawArb(); }
+function drawStrip() {
+  const r = M.by[S.city];
+  const spread = r.bid && r.ask ? r.ask - r.bid : null;
+  const day = r.lastDay ? new Date(r.lastDay.t).toLocaleDateString([], {month: 'short', day: 'numeric', timeZone: 'UTC'}) : null;
+  const cells = [
+    [num(r.ask), `cheapest sell in ${S.city}`],
+    [num(r.bid), 'best buy order'],
+    [spread == null ? '–' : num(spread) + ` (${pctS(spread / r.ask, 0).replace('+', '')})`, 'spread'],
+    [pctS(r.vsAvg), `sell now vs 7 d avg sale (${num(r.avg7)})`],
+    [`<span class="${cls(r.trend)}">${pctS(r.trend)}</span>`, '7 d trend, per day'],
+    [r.perDay == null ? '–' : num(r.perDay), day ? `sold per day · ${num(r.lastDay.n)} on ${day}` : 'sold per day (7 d)'],
+  ];
+  $('strip').innerHTML = cells.map(([b, s]) => `<div><b>${b}</b><span>${esc(s)}</span></div>`).join('');
+}
+function drawLegend() {
+  $('legend').innerHTML = CITIES.map(([c]) => {
+    const has = (M.by[c].hourly.length || M.by[c].daily.length);
+    return `<button class="chip${c === S.city ? ' focus' : ''}" data-c="${esc(c)}" aria-pressed="${!S.hidden.has(c)}" ${has ? '' : 'disabled title="No sales reported"'}>
+      <span class="dot" style="background:${color[c]}"></span>${esc(c)}</button>`;
+  }).join('');
+}
+$('legend').addEventListener('click', e => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  const c = b.dataset.c;
+  S.hidden.has(c) ? S.hidden.delete(c) : S.hidden.add(c);
+  drawLegend(); drawPrice();
+});
+document.querySelector('.seg').addEventListener('click', e => {
+  const b = e.target.closest('[data-r]'); if (!b) return;
+  S.range = b.dataset.r;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawPrice(); drawVolume();
+});
+function rangeData(r) {
+  const now = Date.now(), span = {'48h': 2, '7d': 7, '30d': 30}[S.range] * 864e5;
+  return (S.range === '30d' ? r.daily : r.hourly).filter(p => now - p.t < span);
+}
+function niceTicks(lo, hi, n = 4) {
+  const step0 = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(step0 || 1));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0) || mag * 10;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v); return out;
+}
+function timeTicks(t0, t1, W) {
+  const day = 864e5, span = t1 - t0, n = Math.max(2, Math.floor(W / 110));
+  const step = [3, 6, 12, 24, 48, 72, 168].map(h => h * 36e5).find(s => span / s <= n) || 7 * day;
+  const out = []; let t = Math.ceil(t0 / step) * step; for (; t <= t1; t += step) out.push(t); return out;
+}
+const fmtT = (t, hourly) => new Date(t).toLocaleString([], hourly ? {weekday: 'short', hour: '2-digit'} : {month: 'short', day: 'numeric'});
+let PX = null;   // last price-chart geometry, for the hover layer
+function drawPrice() {
+  const svg = $('price'), W = svg.clientWidth || 700, H = Math.max(220, Math.min(360, W * 0.48));
+  const L = 64, R = 14, T = 10, B = 26;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+  const shown = CITIES.map(c => c[0]).filter(c => !S.hidden.has(c));
+  const lines = shown.map(c => [c, rangeData(M.by[c])]).filter(([, d]) => d.length);
+  if (!lines.length) { PX = null; svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--soft)">No sales reported in this range</text>`; return; }
+  const all = lines.flatMap(([, d]) => d.map(p => p.p)).sort((a, b) => a - b);
+  const qn = f => all[Math.min(all.length - 1, Math.floor(f * (all.length - 1)))];
+  let lo = qn(0.03), hi = qn(0.97); const pad = (hi - lo) * 0.12 || hi * 0.05 || 1; lo = Math.max(0, lo - pad); hi += pad;
+  const now = Date.now(), t0 = now - {'48h': 2, '7d': 7, '30d': 30}[S.range] * 864e5, t1 = now;
+  const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = p => T + (1 - (p - lo) / (hi - lo)) * (H - T - B);
+  let out = `<defs><clipPath id="clip"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>`;
+  for (const v of niceTicks(lo, hi)) out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
+    <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${short(v)}</text>`;
+  const hourly = S.range !== '30d';
+  for (const t of timeTicks(t0, t1, W)) out += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--soft)">${esc(fmtT(t, hourly))}</text>`;
+  const gap = hourly ? 3 * 36e5 : 2.5 * 864e5;
+  const order = lines.sort(([a], [b]) => (a === S.city) - (b === S.city));   // focused city on top
+  for (const [c, d] of order) {
+    let path = '', prev = null;
+    for (const p of d) { path += (prev && p.t - prev.t <= gap ? 'L' : 'M') + x(p.t).toFixed(1) + ',' + y(p.p).toFixed(1); prev = p; }
+    const f = c === S.city;
+    out += `<path d="${path}" fill="none" stroke="${color[c]}" stroke-width="${f ? 3 : 2}" stroke-linejoin="round" stroke-linecap="round"
+      opacity="${f ? 1 : 0.6}" clip-path="url(#clip)"/>`;
+    if (d.length === 1 || f) { const p = d[d.length - 1];
+      out += `<circle cx="${x(p.t)}" cy="${y(p.p)}" r="4" fill="${color[c]}" stroke="var(--card)" stroke-width="2" clip-path="url(#clip)"/>`; }
+  }
+  out += `<line id="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--soft)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  out += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="phit"/>`;
+  svg.innerHTML = out;
+  PX = {x, t0, t1, L, R, W, lines: order, hourly};
+}
+function hover(svgId, tipId, getRows) {
+  const svg = $(svgId), tip = $(tipId);
+  function move(e) {
+    const g = getRows(); if (!g) return;
+    const box = svg.getBoundingClientRect(), mx = (e.clientX - box.left) * (g.W / box.width);
+    if (mx < g.L || mx > g.W - g.R) return hide();
+    const t = g.t0 + (mx - g.L) / (g.W - g.L - g.R) * (g.t1 - g.t0);
+    const res = g.rows(t); if (!res) return hide();
+    const cross = svg.querySelector('#cross') || svg.querySelector('.cross');
+    if (cross) { cross.setAttribute('x1', g.x(res.t)); cross.setAttribute('x2', g.x(res.t)); cross.setAttribute('visibility', 'visible'); }
+    tip.innerHTML = `<b>${esc(new Date(res.t).toLocaleString([], g.hourly ? {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'} : {weekday: 'short', month: 'short', day: 'numeric'}))}</b>`
+      + res.items.map(([c, v]) => `<div><span class="dot" style="background:${color[c]}"></span><span>${esc(c)}</span><span>${v}</span></div>`).join('');
+    tip.hidden = false;
+    const px = g.x(res.t) * box.width / g.W, wrapW = svg.parentElement.clientWidth;
+    tip.style.left = Math.min(Math.max(0, px + 14), wrapW - tip.offsetWidth) + 'px';
+    if (px + 14 + tip.offsetWidth > wrapW) tip.style.left = Math.max(0, px - 14 - tip.offsetWidth) + 'px';
+    tip.style.top = '8px';
+  }
+  function hide() { tip.hidden = true; const c = svg.querySelector('#cross') || svg.querySelector('.cross'); c?.setAttribute('visibility', 'hidden'); }
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', hide);
+}
+function nearest(d, t) { let best = null; for (const p of d) if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p; return best; }
+hover('price', 'ptip', () => PX && {...PX, rows: t => {
+  const hits = PX.lines.map(([c, d]) => [c, nearest(d, t)]).filter(([, p]) => p);
+  if (!hits.length) return null;
+  const tt = hits.reduce((a, [, p]) => Math.abs(p.t - t) < Math.abs(a - t) ? p.t : a, hits[0][1].t);
+  const tol = PX.hourly ? 90 * 6e4 : 864e5 * 0.6;
+  const items = hits.filter(([, p]) => Math.abs(p.t - tt) <= tol).sort((a, b) => b[1].p - a[1].p)
+    .map(([c, p]) => [c, num(p.p) + ` <small class="dim">× ${p.n}</small>`]);
+  return {t: tt, items};
+}});
+let VX = null;
+function drawVolume() {
+  const svg = $('volume'), W = svg.clientWidth || 700, H = 120, L = 64, R = 14, T = 8, B = 22;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+  $('vol-title').innerHTML = `Units sold in <span class="dot" style="background:${color[S.city]};margin:0 4px"></span>${esc(S.city)}, per ${S.range === '30d' ? 'day' : 'hour'}`;
+  const d = rangeData(M.by[S.city]);
+  const now = Date.now(), t0 = now - {'48h': 2, '7d': 7, '30d': 30}[S.range] * 864e5, t1 = now;
+  const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+  if (!d.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--soft)">No sales reported here in this range</text>`; VX = null; return; }
+  const max = Math.max(...d.map(p => p.n)), hi = niceTicks(0, max, 2).pop() || max;
+  const y = v => T + (1 - v / hi) * (H - T - B);
+  const slot = (S.range === '30d' ? 864e5 : 36e5) / (t1 - t0) * (W - L - R);
+  const bw = Math.max(1, slot - 2);
+  let out = '';
+  for (const v of niceTicks(0, hi, 2)) out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
+    <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${short(v)}</text>`;
+  for (const p of d) {
+    const h = Math.max(1, y(0) - y(p.n)), rx = Math.min(4, bw / 2, h / 2);
+    out += `<path d="M${x(p.t) - bw / 2},${y(0)}v${-(h - rx)}q0,${-rx} ${rx},${-rx}h${bw - 2 * rx}q${rx},0 ${rx},${rx}v${h - rx}z" fill="${color[S.city]}"/>`;
+  }
+  out += `<line class="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--soft)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  svg.innerHTML = out;
+  VX = {x, t0, t1, L, R, W, hourly: S.range !== '30d', d};
+}
+hover('volume', 'vtip', () => VX && {...VX, rows: t => { const p = nearest(VX.d, t); return p && {t: p.t, items: [[S.city, num(p.n) + ' sold at ' + num(p.p)]]}; }});
+
+function drawBook() {
+  const r = M.by[S.city];
+  $('book-title').innerHTML = `Order book · <span class="dot" style="background:${color[S.city]};margin:0 2px"></span>${esc(S.city)}`;
+  if (!r.sell.length && !r.buy.length) { $('book').innerHTML = '<p class="empty">No orders reported here for this item.</p>'; return; }
+  const N = 12, asks = r.sell.slice(0, N), bids = r.buy.slice(0, N);
+  let ca = 0, cb = 0;
+  const A = asks.map(l => ({...l, cum: ca += l.amount})), B = bids.map(l => ({...l, cum: cb += l.amount}));
+  const max = Math.max(1, ca, cb), stale = l => Date.now() - l.t > 6 * 36e5;
+  const row = (l, side) => `<tr class="lvl ${side}${stale(l) ? ' stale' : ''}" style="background-image:linear-gradient(var(--${side}bar),var(--${side}bar));background-size:${(100 * l.cum / max).toFixed(1)}% 100%">
+      <td>${num(l.price)}</td><td>${num(l.amount)}</td><td>${num(l.cum)}</td><td>${ago(l.t)}</td></tr>`;
+  const spread = r.bid && r.ask ? r.ask - r.bid : null;
+  $('book').innerHTML = `<table class="book">
+    <caption>Nearest ${N} price levels each side. Bars show units stacked up to that price. Faded rows were last seen over 6 h ago.</caption>
+    <thead><tr><th>Price</th><th>Units</th><th>Total</th><th>Seen</th></tr></thead><tbody>
+    <tr class="sidehead"><td colspan="4">Sell orders · you buy at these${r.sell.length > N ? ` (${r.sell.length - N} more levels up)` : ''}</td></tr>
+    ${A.length ? A.slice().reverse().map(l => row(l, 'ask')).join('') : '<tr><td colspan="4" class="dim">None</td></tr>'}
+    <tr class="mid"><td colspan="4">${spread == null ? 'No spread: one side is empty' : `Spread ${num(spread)} · ${pctS(spread / r.ask, 1).replace('+', '')} of the sell price`}</td></tr>
+    ${B.length ? B.map(l => row(l, 'bid')).join('') : '<tr><td colspan="4" class="dim">None</td></tr>'}
+    <tr class="sidehead"><td colspan="4">Buy orders · you sell into these${r.buy.length > N ? ` (${r.buy.length - N} more levels down)` : ''}</td></tr>
+    </tbody></table>`;
+}
+function drawMarkets() {
+  $('markets').querySelector('tbody').innerHTML = M.rows.map(r => {
+    const spread = r.bid && r.ask ? (r.ask - r.bid) / r.ask : null;
+    return `<tr tabindex="0" data-c="${esc(r.city)}" class="${r.city === S.city ? 'on' : ''}">
+      <td><span class="dot" style="background:${color[r.city]};margin-right:6px"></span>${esc(r.city)}</td>
+      <td>${num(r.bid)}</td><td>${num(r.ask)}</td><td>${spread == null ? '–' : pctS(spread, 0).replace('+', '')}</td>
+      <td>${num(r.avg7)}</td><td>${pctS(r.vsAvg)}</td><td class="${cls(r.dayChg)}">${pctS(r.dayChg)}</td>
+      <td class="${cls(r.trend)}">${pctS(r.trend)}</td>
+      <td>${r.perDay == null ? '–' : r.perDay < 10 ? r.perDay.toFixed(1) : num(r.perDay)}</td>
+      <td>${r.swing == null ? '–' : (r.swing * 100).toFixed(0) + '%'}</td>
+      <td>${r.lastDay ? esc(new Date(r.lastDay.t).toLocaleDateString([], {month: 'short', day: 'numeric', timeZone: 'UTC'})) : '–'}</td><td>${ago(r.seen)}</td></tr>`;
+  }).join('');
+}
+function pickCity(c) { S.city = c; writeHash(); draw(); }
+$('markets').addEventListener('click', e => { const tr = e.target.closest('tr[data-c]'); if (tr) pickCity(tr.dataset.c); });
+$('markets').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-c]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickCity(tr.dataset.c); } });
+$('legend').addEventListener('dblclick', e => { const b = e.target.closest('[data-c]'); if (b) pickCity(b.dataset.c); });
+
+function drawArb() {
+  const tax = $('premium').checked ? 0.04 : 0.08, fee = 0.025, out = [];
+  for (const a of M.rows) for (const b of M.rows) {
+    if (a === b || a.ask == null || a.city === 'Black Market') continue;
+    if (b.bid != null) out.push({a, b, kind: 'sell to the buy order', p: b.bid * (1 - tax) - a.ask, at: b.bid});
+    if (b.ask != null && b.city !== 'Black Market') {
+      // list just under the cheapest listing, but no higher than a day's swing above this week's sales
+      const at = Math.round(Math.min(b.ask - 1, b.avg7 ? b.avg7 * (1 + (b.swing ?? 0.1)) : Infinity));
+      out.push({a, b, kind: 'list', p: at * (1 - tax - fee) - a.ask, at});
+    }
+  }
+  const best = out.filter(o => o.p > 0).sort((x, y) => y.p - x.p).slice(0, 5);
+  $('arb').innerHTML = best.length ? best.map(o => `<li>Buy in <b>${esc(o.a.city)}</b> at ${num(o.a.ask)}, ${o.kind} in <b>${esc(o.b.city)}</b> at ${num(o.at)}:
+      <span class="pos">+${num(o.p)}</span> <span class="dim">(${pctS(o.p / o.a.ask, 0)}) · prices seen ${ago(Math.min(o.a.seen || Date.now(), o.b.seen || Date.now()))} ago</span></li>`).join('')
+    : '<li class="dim">No city pair makes money on this item after tax right now.</li>';
+}
+$('premium').addEventListener('change', drawArb);
+
+new ResizeObserver(() => { if (M) { drawPrice(); drawVolume(); } }).observe($('pchart'));
+readHash(); writeHash(); load();
+}
+</script>
+</body>
+</html>
