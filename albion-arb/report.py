@@ -167,7 +167,7 @@ def at_budget(o, budget: float, model: dict) -> tuple[float, float] | None:
     return round(r["ce"]), round(r["ce"] / max(r["mins"], 1.0), 1)
 
 
-SCORE_VERSION = 5   # bump when the ranking formula changes, so old scans aren't compared with new ones
+SCORE_VERSION = 6   # bump when the ranking formula changes, so old scans aren't compared with new ones
 
 
 def record_ranking(path: str, opps: list, budget: float, model: dict, when: str,
