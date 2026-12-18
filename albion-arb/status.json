@@ -1,77 +1,53 @@
 {
- "generated": "2026-12-18 14:24 UTC",
- "generated_iso": "2026-12-18T14:24:36Z",
- "rows": 279040,
+ "generated": "2026-12-18 14:33 UTC",
+ "generated_iso": "2026-12-18T14:33:30Z",
+ "rows": 174400,
  "freshness": {
-  "Black Market": {
-   "quotes": 24037,
-   "within_1h": 0.0,
-   "within_6h": 0.944,
-   "within_24h": 1.0,
-   "median_age_h": 1.6,
-   "newest_age_h": 1.49
-  },
-  "Brecilien": {
-   "quotes": 2006,
-   "within_1h": 0.032,
-   "within_6h": 0.184,
-   "within_24h": 1.0,
-   "median_age_h": 13.8,
-   "newest_age_h": 0.4
-  },
   "Bridgewatch": {
-   "quotes": 2027,
-   "within_1h": 0.047,
-   "within_6h": 0.13,
-   "within_24h": 0.987,
-   "median_age_h": 14.0,
-   "newest_age_h": 0.24
-  },
-  "Caerleon": {
-   "quotes": 5577,
-   "within_1h": 0.004,
-   "within_6h": 0.085,
-   "within_24h": 0.994,
-   "median_age_h": 18.0,
-   "newest_age_h": 0.82
+   "quotes": 2000,
+   "within_1h": 0.048,
+   "within_6h": 0.132,
+   "within_24h": 1.0,
+   "median_age_h": 14.1,
+   "newest_age_h": 0.39
   },
   "Fort Sterling": {
-   "quotes": 4381,
-   "within_1h": 0.045,
-   "within_6h": 0.12,
-   "within_24h": 0.996,
-   "median_age_h": 13.0,
-   "newest_age_h": 0.07
+   "quotes": 4348,
+   "within_1h": 0.018,
+   "within_6h": 0.121,
+   "within_24h": 0.998,
+   "median_age_h": 13.1,
+   "newest_age_h": 0.22
   },
   "Lymhurst": {
    "quotes": 4259,
-   "within_1h": 0.005,
+   "within_1h": 0.004,
    "within_6h": 0.1,
    "within_24h": 1.0,
-   "median_age_h": 13.4,
-   "newest_age_h": 0.65
+   "median_age_h": 13.6,
+   "newest_age_h": 0.81
   },
   "Martlock": {
-   "quotes": 2420,
-   "within_1h": 0.013,
-   "within_6h": 0.11,
+   "quotes": 2465,
+   "within_1h": 0.042,
+   "within_6h": 0.135,
    "within_24h": 1.0,
    "median_age_h": 12.3,
-   "newest_age_h": 0.07
+   "newest_age_h": 0.06
   },
   "Thetford": {
    "quotes": 3525,
-   "within_1h": 0.014,
+   "within_1h": 0.011,
    "within_6h": 0.191,
    "within_24h": 1.0,
-   "median_age_h": 10.0,
-   "newest_age_h": 0.07
+   "median_age_h": 10.1,
+   "newest_age_h": 0.22
   }
  },
  "qc": {
-  "quote_crossed": 12,
-  "history_outlier": 2,
-  "book_superseded_level": 55
+  "quote_crossed": 11,
+  "history_outlier": 3,
+  "book_superseded_level": 111
  },
- "trades": 60
+ "trades": 10
 }
