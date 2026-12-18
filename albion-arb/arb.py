@@ -688,6 +688,35 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
 
 
 ARCHIVE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+ARCHIVE_URL = "https://github.com/keelp2/keelp2.github.io/releases/download/albion-history/history-{month}.csv.gz"
+
+
+def ensure_archive(store: str = ARCHIVE_DIR, max_age_h: float = 20, url: str = ARCHIVE_URL,
+                   now: datetime | None = None) -> list[str]:
+    """Download this month's and last month's sales archive (loop.sh publishes them as a
+    GitHub release) when missing or older than `max_age_h`. Keeps any old copy on failure.
+    Returns the months fetched."""
+    import urllib.request
+    now = now or datetime.now(timezone.utc).replace(tzinfo=None)
+    first = now.replace(day=1)
+    prev = (first - timedelta(days=1)).replace(day=1)
+    got = []
+    os.makedirs(store, exist_ok=True)
+    for month in (prev.strftime("%Y-%m"), now.strftime("%Y-%m")):
+        path = os.path.join(store, f"history-{month}.csv.gz")
+        if os.path.exists(path) and time.time() - os.path.getmtime(path) < max_age_h * 3600:
+            continue
+        try:
+            with urllib.request.urlopen(url.format(month=month), timeout=60) as r:
+                body = r.read()
+            gzip.decompress(body)   # must be a real gzip file, not an error page
+            with open(path + ".part", "wb") as f:
+                f.write(body)
+            os.replace(path + ".part", path)
+            got.append(month)
+        except Exception as e:  # no archive just means the cruder buy-order ranking
+            print(f"  sales archive {month}: not downloaded ({e})", file=sys.stderr)
+    return got
 
 
 def maker_key(makers: list["Opportunity"], model, bankroll: float | None, store: str = ARCHIVE_DIR):
@@ -1182,6 +1211,7 @@ def main(argv: list[str] | None = None) -> int:
         makers = [o for o in opps if o.kind in _rk.BID_KINDS]
         # Look at the trading history of a wider pool, then check the order books of
         # the best `depth` trades, those between steadily-traded (deep) markets first.
+        ensure_archive()
         pool = (sorted(takers, key=pre, reverse=True)[:2 * (a.depth - a.depth // 2)]
                 + sorted(makers, key=maker_key(makers, model, a.plan_budget or a.budget),
                          reverse=True)[:2 * (a.depth // 2)])

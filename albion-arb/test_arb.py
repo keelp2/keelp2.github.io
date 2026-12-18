@@ -381,3 +381,22 @@ class MakerPick(unittest.TestCase):
         import risk, tempfile
         o = arb.Opportunity("bid", "X", "X", 1, "A", 100, "B", 150, 30, 0.3, 1, 1, False)
         self.assertEqual(arb.maker_key([o], risk.RiskModel(), None, store=tempfile.mkdtemp())(o), 30)
+
+
+class ArchiveDownload(unittest.TestCase):
+    def test_fetches_missing_months_and_keeps_fresh_ones(self):
+        import gzip, os, tempfile
+        src, dst = tempfile.mkdtemp(), tempfile.mkdtemp()
+        for m in ("2026-11", "2026-12"):
+            with gzip.open(os.path.join(src, f"history-{m}.csv.gz"), "wt") as f:
+                f.write("date,item_id,city,quality,item_count,avg_price\n")
+        url = "file://" + src + "/history-{month}.csv.gz"
+        self.assertEqual(arb.ensure_archive(dst, url=url, now=NOW), ["2026-11", "2026-12"])
+        self.assertEqual(arb.ensure_archive(dst, url=url, now=NOW), [])
+
+    def test_a_bad_download_keeps_nothing(self):
+        import os, tempfile
+        src, dst = tempfile.mkdtemp(), tempfile.mkdtemp()
+        open(os.path.join(src, "history-2026-12.csv.gz"), "w").write("<html>not found</html>")
+        arb.ensure_archive(dst, url="file://" + src + "/history-{month}.csv.gz", now=NOW)
+        self.assertEqual([f for f in os.listdir(dst) if not f.endswith(".part")], [])
