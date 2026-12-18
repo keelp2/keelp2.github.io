@@ -1,76 +1,76 @@
 {
- "generated": "2026-12-18 11:24 UTC",
- "generated_iso": "2026-12-18T11:24:23Z",
+ "generated": "2026-12-18 11:54 UTC",
+ "generated_iso": "2026-12-18T11:54:19Z",
  "rows": 279040,
  "freshness": {
   "Black Market": {
    "quotes": 20010,
-   "within_1h": 0.032,
-   "within_6h": 0.12,
+   "within_1h": 0.007,
+   "within_6h": 0.088,
    "within_24h": 1.0,
-   "median_age_h": 14.9,
-   "newest_age_h": 0.4
+   "median_age_h": 15.4,
+   "newest_age_h": 0.9
   },
   "Brecilien": {
    "quotes": 1852,
-   "within_1h": 0.032,
+   "within_1h": 0.0,
    "within_6h": 0.106,
    "within_24h": 1.0,
-   "median_age_h": 11.6,
-   "newest_age_h": 0.65
+   "median_age_h": 12.1,
+   "newest_age_h": 1.15
   },
   "Bridgewatch": {
-   "quotes": 2000,
+   "quotes": 1965,
    "within_1h": 0.002,
-   "within_6h": 0.125,
+   "within_6h": 0.072,
    "within_24h": 1.0,
-   "median_age_h": 14.1,
-   "newest_age_h": 0.4
+   "median_age_h": 14.6,
+   "newest_age_h": 0.9
   },
   "Caerleon": {
    "quotes": 5622,
-   "within_1h": 0.009,
-   "within_6h": 0.043,
+   "within_1h": 0.001,
+   "within_6h": 0.041,
    "within_24h": 1.0,
-   "median_age_h": 15.0,
-   "newest_age_h": 0.4
-  },
-  "Fort Sterling": {
-   "quotes": 4236,
-   "within_1h": 0.004,
-   "within_6h": 0.053,
-   "within_24h": 1.0,
-   "median_age_h": 10.1,
+   "median_age_h": 15.5,
    "newest_age_h": 0.9
   },
-  "Lymhurst": {
-   "quotes": 4549,
-   "within_1h": 0.008,
-   "within_6h": 0.137,
+  "Fort Sterling": {
+   "quotes": 4148,
+   "within_1h": 0.003,
+   "within_6h": 0.043,
    "within_24h": 1.0,
-   "median_age_h": 10.5,
-   "newest_age_h": 0.07
+   "median_age_h": 10.6,
+   "newest_age_h": 0.49
+  },
+  "Lymhurst": {
+   "quotes": 4576,
+   "within_1h": 0.013,
+   "within_6h": 0.098,
+   "within_24h": 1.0,
+   "median_age_h": 11.0,
+   "newest_age_h": 0.15
   },
   "Martlock": {
-   "quotes": 2340,
-   "within_1h": 0.037,
-   "within_6h": 0.182,
+   "quotes": 2397,
+   "within_1h": 0.05,
+   "within_6h": 0.191,
    "within_24h": 1.0,
-   "median_age_h": 10.2,
+   "median_age_h": 10.6,
    "newest_age_h": 0.24
   },
   "Thetford": {
-   "quotes": 3612,
-   "within_1h": 0.0,
-   "within_6h": 0.163,
+   "quotes": 3613,
+   "within_1h": 0.002,
+   "within_6h": 0.158,
    "within_24h": 1.0,
-   "median_age_h": 12.8,
-   "newest_age_h": 1.74
+   "median_age_h": 13.3,
+   "newest_age_h": 0.49
   }
  },
  "qc": {
   "quote_crossed": 13,
-  "book_superseded_level": 15
+  "book_superseded_level": 2
  },
- "trades": 5
+ "trades": 3
 }
