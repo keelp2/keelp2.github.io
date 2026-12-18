@@ -162,8 +162,8 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
     <div class="chart" id="abchart"><svg id="allbooks" role="img" aria-label="Order books in every market on one price scale"></svg></div>
     <p class="note">One row per market, all on the same price scale (log), so the best prices line up. <b style="color:var(--good)">Green</b> grows left from the
       best buy order: units people will buy, stacked as the price falls. <b style="color:var(--bad)">Red</b> grows right from the cheapest sell order: units for sale,
-      stacked as the price rises. Taller means deeper. The dashed lines mark the best buy order and cheapest sell anywhere; if green sits right of red
-      somewhere, one city buys for more than another sells (before tax and travel). Faded rows were last seen over 6 h ago. Click a row for its full book.</p>
+      stacked as the price rises. Taller means deeper. The dashed lines mark the best buy order and cheapest sell in the five safe royal cities; if green sits right of red
+      somewhere, one city buys for more than another sells (before tax and travel). Each city's best prices show how long ago they were seen; a faded row's best prices are over 6 h old. Click a row for its full book.</p>
   </section>
 
   <section class="card" style="margin-bottom:16px" id="now-card">
@@ -200,10 +200,10 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
     <h2>Every market for this item</h2>
     <div class="scroll"><table class="mk stack" id="markets">
       <thead><tr><th>Market</th><th>Best buy order</th><th>Cheapest sell</th><th>Spread</th><th>7 d avg sale</th><th>Sell vs avg</th>
-        <th>Last day</th><th>7 d trend</th><th>Sold / day</th><th>Sold, latest 6 h</th><th>Depth now</th><th>Orders seen, 6 h</th><th>Swing / day</th><th>Sales to</th><th>Book seen</th></tr></thead>
+        <th>Last day</th><th>7 d trend</th><th>Sold / day</th><th>Sold, latest 6 h</th><th>Depth now</th><th>Orders seen, 6 h</th><th>Swing / day</th><th>Sales to</th><th>Book last updated</th></tr></thead>
       <tbody></tbody>
     </table></div>
-    <p class="note"><b>Sell vs avg</b> compares today's cheapest sell order with what the item actually sold for over the last week: above zero, it's listed dear. <b>Last day</b> is the latest day's average sale price against the day before. <b>7 d trend</b> is the average daily change fitted through the week's sales. <b>Sold, latest 6 h</b> is the newest 6-hour block of sales and how long ago it ended (players upload sales late). <b>Depth now</b> is units for sale within 5% of the cheapest sell / units wanted within 5% of the best buy order, from the live book. <b>Orders seen, 6 h</b> counts orders posted or seen in the last 6 hours: a live sign of how busy the market is. <b>Swing / day</b> is how much the daily price usually moves (30 days). Sales history is uploaded by players and can lag by a few days: <b>Sales to</b> shows its latest day. Click a market to see its order book.</p>
+    <p class="note"><b>Sell vs avg</b> compares today's cheapest sell order with what the item actually sold for over the last week: above zero, it's listed dear. <b>Last day</b> is the latest day's average sale price against the day before. <b>7 d trend</b> is the average daily change fitted through the week's sales. <b>Sold, latest 6 h</b> is the newest 6-hour block of sales and how long ago it ended (players upload sales late). <b>Depth now</b> is units for sale within 5% of the cheapest sell / units wanted within 5% of the best buy order, from the live book. <b>Orders seen, 6 h</b> counts orders posted or seen in the last 6 hours: a live sign of how busy the market is. <b>Swing / day</b> is how much the daily price usually moves (30 days). Sales history is uploaded by players and can lag by a few days: <b>Sales to</b> shows its latest day. The small grey time next to each best price is how long ago a player last saw that price (it may be gone since). <b>Book last updated</b> is the newest look at any part of that market's book. Click a market to see its order book.</p>
   </section>
 
   <section class="card" style="margin-top:16px;scroll-margin-top:12px" id="active-card">
@@ -235,7 +235,7 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
       <p><b>Sell orders</b> are items listed for sale; you buy them instantly at their price. <b>Buy orders</b> are standing bids; you can sell into them instantly.</p>
       <p>Selling costs <b>8% tax</b> (4% with Premium). Placing an order of either kind also costs a <b>2.5% setup fee</b>.</p>
       <p>Each city is its own market: nothing moves between them unless someone carries it. The Black Market in Caerleon only buys, to stock loot for PvE.</p>
-      <p>All data comes from players running the data client, so a market nobody has visited lately shows old orders. Check the "Book seen" age.</p>
+      <p>All data comes from players running the data client, so a market nobody has visited lately shows old orders. Every price shows how long ago it was seen: check anything older than an hour in game.</p>
     </section>
   </div>
 </main>
@@ -385,10 +385,25 @@ function dropSuperseded(levels, better) {
   const keep = levels.filter(l => !(l.t < cut && better(l.price, edge)));
   return [keep, levels.length - keep.length];
 }
-function cleanBook(city, b) {
+// qc.apply_quote: the order-book feed often misses the newest look at a market that the price feed has.
+// At that look the best price was `price`, so older levels better than it were gone; if the book lacks
+// the quote itself, add it with an unknown amount (counted as 1 unit, shown as "?").
+function applyQuote(levels, price, seen, better) {
+  const t = seen && !seen.startsWith('0001') ? utc(seen) : NaN;
+  if (!(price > 0) || !isFinite(t)) return [levels, 0];
+  const keep = levels.filter(l => !(l.t < t && better(l.price, price)));
+  if (!keep.some(l => l.price === price && l.t >= t - 10 * 6e4)) keep.push({price, amount: 1, t, unknown: true});
+  return [keep, levels.length - keep.filter(l => !l.unknown).length];
+}
+function cleanBook(city, b, q) {
   let sell = city === 'Black Market' ? [] : (b.sell || []).map(l => ({...l, t: utc(l.updated_at)}));
   let buy = (b.buy || []).map(l => ({...l, t: utc(l.updated_at)}));
-  const [s2, gs] = dropSuperseded(sell, (x, y) => x < y), [b2, gb] = dropSuperseded(buy, (x, y) => x > y);
+  let [s2, gs] = dropSuperseded(sell, (x, y) => x < y), [b2, gb] = dropSuperseded(buy, (x, y) => x > y);
+  if (q) {
+    let n;
+    if (city !== 'Black Market') { [s2, n] = applyQuote(s2, q.sell_price_min, q.sell_price_min_date, (x, y) => x < y); gs += n; }
+    [b2, n] = applyQuote(b2, q.buy_price_max, q.buy_price_max_date, (x, y) => x > y); gb += n;
+  }
   sell = s2.sort((x, y) => x.price - y.price); buy = b2.sort((x, y) => y.price - x.price);
   let crossed = 0;
   while (sell.length && buy.length && buy[0].price >= sell[0].price) { crossed++; (sell[0].t >= buy[0].t ? buy : sell).shift(); }
@@ -408,13 +423,14 @@ function cleanSeries(pts) {
 }
 
 let M = null;   // everything about the loaded item
-function build(book, daily, hourly, older) {
-  const books = {};
+function build(book, daily, hourly, older, prices) {
+  const books = {}, quotes = {};
   for (const b of book || []) if (+b.quality === S.q || b.quality == null) books[b.city] = b;
+  for (const p of prices || []) if (+p.quality === S.q) quotes[p.city] = p;
   const D = series([...(older || []), ...(daily || [])]), H = series(hourly);
   const rows = CITIES.map(([city]) => {
     const b = books[city] || {sell: [], buy: []};
-    const {sell, buy, gone, crossed} = cleanBook(city, b);
+    const {sell, buy, gone, crossed} = cleanBook(city, b, quotes[city]);
     const cd = cleanSeries(D[city] || []), ch = cleanSeries(H[city] || []);
     const h = ch.d, d = cd.d, outliers = cd.out + ch.out;
     const now = Date.now();
@@ -426,7 +442,7 @@ function build(book, daily, hourly, older) {
     const week = d.filter(p => anchor - p.t < 7 * 864e5);
     const avg7 = vwap(week), last = d[d.length - 1], prev = d[d.length - 2];
     const ask = sell[0]?.price ?? null;
-    return {city, sell, buy, bid: buy[0]?.price ?? null, ask, avg7,
+    return {city, sell, buy, bid: buy[0]?.price ?? null, ask, avg7, bidT: buy[0]?.t ?? null, askT: sell[0]?.t ?? null,
       vsAvg: ask && avg7 ? ask / avg7 - 1 : null,
       lastDay: last || null, dayChg: last && prev && now - last.t < 4 * 864e5 ? last.p / prev.p - 1 : null,
       trend: trend(d, anchor), swing: swing(d, anchor),
@@ -454,10 +470,11 @@ async function load() {
   $('status').textContent = 'Loading live prices…';
   const ids = encodeURIComponent(S.item), locs = encodeURIComponent(CITIES.map(c => c[0]).join(','));
   try {
-    const [book, daily, hourly] = await Promise.all([
+    const [book, daily, hourly, prices] = await Promise.all([
       get(`orderbook/${ids}?locations=${locs}&qualities=${S.q}`),
       get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=24`),
-      get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=6`)]);
+      get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=6`),
+      get(`prices/${ids}?locations=${locs}&qualities=${S.q}`)]);
     if (my !== seq) return;
     // The API answers 30 days per request and keeps about 6 months: fetch the older windows only when asked.
     let older = null;
@@ -473,7 +490,7 @@ async function load() {
       if (my !== seq) return;
     }
     RAW = {daily, hourly, older, item: S.item, q: S.q};
-    M = build(book, daily, hourly, older);
+    M = build(book, daily, hourly, older, prices);
     $('status').textContent = 'Live · loaded ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
     draw();
     if (pendingMT) { pendingMT = false; requestAnimationFrame(showMostTraded); }
@@ -489,9 +506,10 @@ async function refreshBooks() {
   if (!RAW || RAW.item !== S.item || RAW.q !== S.q || document.visibilityState !== 'visible') return;
   const my = seq, ids = encodeURIComponent(S.item), locs = encodeURIComponent(CITIES.map(c => c[0]).join(','));
   try {
-    const book = await get(`orderbook/${ids}?locations=${locs}&qualities=${S.q}`);
+    const [book, prices] = await Promise.all([get(`orderbook/${ids}?locations=${locs}&qualities=${S.q}`),
+      get(`prices/${ids}?locations=${locs}&qualities=${S.q}`)]);
     if (my !== seq) return;
-    M = build(book, RAW.daily, RAW.hourly, RAW.older);
+    M = build(book, RAW.daily, RAW.hourly, RAW.older, prices);
     $('status').textContent = 'Live · order books updated ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
     draw();
   } catch {}
@@ -579,8 +597,8 @@ function drawNow() {
     return `<td class="ok" title="Buy ${num(w.units)} in ${esc(a.city)} for ${num(w.cost)}, ${NOWMODE === 'instant' ? 'sell to buy orders' : 'list'} in ${esc(b.city)}: +${num(w.profit)} after tax. Oldest order used seen ${ago(w.oldest)} ago.">
       <b>+${short(w.profit)}</b><small>${num(w.units)} units · ${short(w.cost)} in</small><small>${isFinite(w.oldest) ? ago(w.oldest) + ' old' : ''}</small></td>`;
   };
-  const head = `<thead><tr><th class="rowh">Buy in ↓ · sell in →</th>${sellRows.map(b => `<th><span class="dot" style="background:${color[b.city]};margin-right:4px"></span>${esc(b.city)}<small style="display:block;color:var(--soft);font-weight:400">${b.buy.length ? `${num(b.buy.reduce((s, l) => s + l.amount, 0))} wanted from ${short(b.bid)}` : 'no buy orders'}</small></th>`).join('')}</tr></thead>`;
-  const body = buyRows.map(a => `<tr><th class="rowh"><span class="dot" style="background:${color[a.city]};margin-right:6px"></span>${esc(a.city)}<small style="display:block;color:var(--soft);font-weight:400">${a.sell.length ? `${num(a.sell.reduce((s, l) => s + l.amount, 0))} for sale from ${short(a.ask)}` : 'nothing for sale'}</small></th>${sellRows.map(b => cell(a, b)).join('')}</tr>`).join('');
+  const head = `<thead><tr><th class="rowh">Buy in ↓ · sell in →</th>${sellRows.map(b => `<th><span class="dot" style="background:${color[b.city]};margin-right:4px"></span>${esc(b.city)}<small style="display:block;color:var(--soft);font-weight:400">${b.buy.length ? `${num(b.buy.reduce((s, l) => s + l.amount, 0))} wanted from ${short(b.bid)} · ${ago(b.bidT)}` : 'no buy orders'}</small></th>`).join('')}</tr></thead>`;
+  const body = buyRows.map(a => `<tr><th class="rowh"><span class="dot" style="background:${color[a.city]};margin-right:6px"></span>${esc(a.city)}<small style="display:block;color:var(--soft);font-weight:400">${a.sell.length ? `${num(a.sell.reduce((s, l) => s + l.amount, 0))} for sale from ${short(a.ask)} · ${ago(a.askT)}` : 'nothing for sale'}</small></th>${sellRows.map(b => cell(a, b)).join('')}</tr>`).join('');
   $('nowm').innerHTML = head + '<tbody>' + body + '</tbody>';
   $('now-note').textContent = (best ? `Best now: buy ${num(best.w.units)} in ${best.a.city} for ${num(best.w.cost)}, ${NOWMODE === 'instant' ? 'sell them to the buy orders' : 'list them'} in ${best.b.city}: about +${num(best.w.profit)} after tax. ` : 'Nothing makes money between these markets right now. ')
     + (NOWMODE === 'instant'
@@ -601,8 +619,8 @@ function drawStrip() {
   const spread = r.bid && r.ask ? r.ask - r.bid : null;
   const day = r.lastDay ? new Date(r.lastDay.t).toLocaleDateString([], {month: 'short', day: 'numeric', timeZone: 'UTC'}) : null;
   const cells = [
-    [num(r.ask), `cheapest sell in ${S.city}`],
-    [num(r.bid), 'best buy order'],
+    [num(r.ask), `cheapest sell in ${S.city}` + (r.askT ? ` · seen ${ago(r.askT)} ago` : '')],
+    [num(r.bid), 'best buy order' + (r.bidT ? ` · seen ${ago(r.bidT)} ago` : '')],
     [spread == null ? '–' : num(spread) + ` (${pctS(spread / r.ask, 0).replace('+', '')})`, 'spread'],
     [pctS(r.vsAvg), `sell now vs 7 d avg sale (${num(r.avg7)})`],
     [`<span class="${cls(r.trend)}">${pctS(r.trend)}</span>`, '7 d trend, per day'],
@@ -771,9 +789,9 @@ function drawBook() {
   let ca = 0, cb = 0;
   const A = asks.map(l => ({...l, cum: ca += l.amount})), B = bids.map(l => ({...l, cum: cb += l.amount}));
   const askRow = (l, i) => `<tr class="ask${i === 0 ? ' best' : ''}${stale(l) ? ' stale' : ''}" title="${num(l.cum)} units up to ${num(l.price)} · seen ${ago(l.t)} ago">
-      <td class="t"></td><td class="b"></td><td class="p">${num(l.price)}</td><td class="a" style="--w:${w(l)}">${num(l.amount)}</td><td class="t">${ago(l.t)}</td></tr>`;
+      <td class="t"></td><td class="b"></td><td class="p">${num(l.price)}</td><td class="a" style="--w:${w(l)}">${l.unknown ? '?' : num(l.amount)}</td><td class="t">${ago(l.t)}</td></tr>`;
   const bidRow = (l, i) => `<tr class="bid${i === 0 ? ' best' : ''}${stale(l) ? ' stale' : ''}" title="${num(l.cum)} units down to ${num(l.price)} · seen ${ago(l.t)} ago">
-      <td class="t">${ago(l.t)}</td><td class="b" style="--w:${w(l)}">${num(l.amount)}</td><td class="p">${num(l.price)}</td><td class="a"></td><td class="t"></td></tr>`;
+      <td class="t">${ago(l.t)}</td><td class="b" style="--w:${w(l)}">${l.unknown ? '?' : num(l.amount)}</td><td class="p">${num(l.price)}</td><td class="a"></td><td class="t"></td></tr>`;
   const spread = r.bid && r.ask ? r.ask - r.bid : null;
   const notes = [];
   if (asksNear.length > asks.length || bidsNear.length > bids.length) notes.push(`Showing the nearest ${N} prices each side.`);
@@ -789,7 +807,7 @@ function drawBook() {
     <tr class="mid"><td colspan="5">${spread == null ? 'No spread: one side is empty' : `Spread ${num(spread)} · ${pctS(spread / r.ask, 1).replace('+', '')}`}</td></tr>
     ${B.length ? B.map(bidRow).join('') : '<tr class="mid"><td colspan="5">No buy orders</td></tr>'}
     </tbody></table>
-    <p class="note">Sell orders (red) you buy from instantly; buy orders (green) you sell into instantly. Bar = units at that price. Hover a row for the running total. Faded rows were last seen over 6 h ago.${notes.length ? ' ' + esc(notes.join(' ')) : ''}</p>`;
+    <p class="note">Sell orders (red) you buy from instantly; buy orders (green) you sell into instantly. Bar = units at that price. Hover a row for the running total. Faded rows were last seen over 6 h ago. "?" = the newest best price came from the price feed, which doesn't say how many units.${notes.length ? ' ' + esc(notes.join(' ')) : ''}</p>`;
 }
 
 // Every market's book on one shared price axis, so best prices line up across cities.
@@ -808,7 +826,9 @@ function drawAllBooks() {
   const sideSteps = (levels, inRange) => { let c = 0; const out = []; for (const l of levels) { if (!inRange(l.price)) break; c += l.amount; out.push([l.price, c]); } cums.push(c); return out; };
   const data = rows.map(r => ({r, bids: sideSteps(r.buy, p => p >= lo), asks: sideSteps(r.sell, p => p <= hi)}));
   const maxC = Math.max(1, ...cums), hgt = c => (lane - 14) * Math.sqrt(c / maxC);
-  const nbBid = rows.filter(r => r.bid).sort((a, b) => b.bid - a.bid)[0], nbAsk = rows.filter(r => r.ask).sort((a, b) => a.ask - b.ask)[0];
+  // Best prices among the safe royal cities (Caerleon, Brecilien and the Black Market need red zones or the mists).
+  const nbBid = rows.filter(r => r.bid && SAFE.has(r.city)).sort((a, b) => b.bid - a.bid)[0], nbAsk = rows.filter(r => r.ask && SAFE.has(r.city)).sort((a, b) => a.ask - b.ask)[0];
+  const anyBid = rows.filter(r => r.bid).sort((a, b) => b.bid - a.bid)[0], anyAsk = rows.filter(r => r.ask).sort((a, b) => a.ask - b.ask)[0];
   let out = '';
   // price grid
   const step = (() => { const raw = (hi - lo) / 5, m = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].map(k => k * m).find(k => raw <= k); })();
@@ -817,7 +837,7 @@ function drawAllBooks() {
   if (nbBid && nbAsk && nbBid.bid > nbAsk.ask)
     out += `<rect x="${x(nbAsk.ask)}" y="${T}" width="${x(nbBid.bid) - x(nbAsk.ask)}" height="${H - B - T}" fill="var(--gold)" opacity=".12"/>`;
   data.forEach(({r, bids, asks}, i) => {
-    const y0 = T + (i + 1) * lane - 6, top = T + i * lane, fade = r.seen && Date.now() - r.seen > 6 * 36e5;
+    const y0 = T + (i + 1) * lane - 6, top = T + i * lane, fade = Math.max(r.bidT || 0, r.askT || 0) > 0 && Date.now() - Math.max(r.bidT || 0, r.askT || 0) > 6 * 36e5;
     const area = (steps, start, dir) => {
       if (!steps.length) return '';
       let d = `M${x(start)},${y0}`, prevH = 0;
@@ -827,7 +847,7 @@ function drawAllBooks() {
     };
     const bidD = area(bids, bids.length ? bids[0][0] : lo, -1), askD = area(asks, asks.length ? asks[0][0] : hi, 1);
     out += `<g class="lane" data-c="${esc(r.city)}" opacity="${fade ? 0.5 : 1}" tabindex="0" role="button" aria-label="${esc(r.city)} order book">
-      <title>${esc(r.city)}: best buy order ${num(r.bid)}, cheapest sell ${num(r.ask)}, seen ${ago(r.seen)} ago</title>
+      <title>${esc(r.city)}: best buy order ${num(r.bid)}${r.bidT ? ` (seen ${ago(r.bidT)} ago)` : ''}, cheapest sell ${num(r.ask)}${r.askT ? ` (seen ${ago(r.askT)} ago)` : ''}</title>
       <rect class="bg" x="0" y="${top}" width="${W}" height="${lane}" fill="${r.city === S.city ? 'var(--panel)' : 'transparent'}"/>
       <line x1="${L}" x2="${W - Rm}" y1="${y0}" y2="${y0}" stroke="var(--line)"/>
       ${bidD ? `<path d="${bidD}" fill="var(--good)" fill-opacity=".28" stroke="var(--good)" stroke-width="1.5"/>` : ''}
@@ -836,20 +856,22 @@ function drawAllBooks() {
       ${r.ask ? `<line x1="${x(r.ask)}" x2="${x(r.ask)}" y1="${top + 4}" y2="${y0}" stroke="var(--bad)" stroke-width="3"/>` : ''}
       <circle cx="10" cy="${top + 15}" r="5" fill="${color[r.city]}"/>
       <text x="20" y="${top + 19}" font-size="${narrow ? 13 : 14}" font-weight="600" fill="var(--ink)">${esc(narrow ? r.city.replace('Fort Sterling', 'Ft Sterling').replace('Black Market', 'Black Mkt') : r.city)}</text>
-      <text x="20" y="${top + 35}" font-size="12" fill="var(--soft)"><tspan fill="var(--good)">${r.bid ? short(r.bid) : '–'}</tspan> / <tspan fill="var(--bad)">${r.ask ? short(r.ask) : '–'}</tspan>${narrow ? '' : ` · ${ago(r.seen)}`}</text>
+      <text x="20" y="${top + 35}" font-size="12" fill="var(--soft)"><tspan fill="var(--good)">${r.bid ? short(r.bid) + (narrow ? '' : ' · ' + ago(r.bidT)) : '–'}</tspan> / <tspan fill="var(--bad)">${r.ask ? short(r.ask) + (narrow ? '' : ' · ' + ago(r.askT)) : '–'}</tspan></text>
     </g>`;
   });
   if (nbBid) out += `<line x1="${x(nbBid.bid)}" x2="${x(nbBid.bid)}" y1="${T - 6}" y2="${H - B}" stroke="var(--good)" stroke-dasharray="4 3"/>`;
   if (nbAsk) out += `<line x1="${x(nbAsk.ask)}" x2="${x(nbAsk.ask)}" y1="${T - 6}" y2="${H - B}" stroke="var(--bad)" stroke-dasharray="4 3"/>`;
   const lab = (v, txt, col, anchor) => (anchor = anchor === 'start' && x(v) > W - 140 ? 'end' : anchor === 'end' && x(v) < 140 ? 'start' : anchor, `<text x="${x(v)}" y="${T - 10}" text-anchor="${anchor}" font-size="12" font-weight="600" fill="${col}" paint-order="stroke" stroke="var(--card)" stroke-width="4">${txt}</text>`);
   const bidLeft = !nbAsk || !nbBid || nbBid.bid <= nbAsk.ask;
-  if (nbBid) out += lab(nbBid.bid, `best buy ${short(nbBid.bid)}`, 'var(--good)', bidLeft ? 'end' : 'start');
-  if (nbAsk) out += lab(nbAsk.ask, `cheapest sell ${short(nbAsk.ask)}`, 'var(--bad)', bidLeft ? 'start' : 'end');
+  if (nbBid) out += lab(nbBid.bid, `best safe buy ${short(nbBid.bid)}`, 'var(--good)', bidLeft ? 'end' : 'start');
+  if (nbAsk) out += lab(nbAsk.ask, `cheapest safe sell ${short(nbAsk.ask)}`, 'var(--bad)', bidLeft ? 'start' : 'end');
   svg.setAttribute('height', H);
   svg.innerHTML = out;
   const gap = nbBid && nbAsk ? nbBid.bid - nbAsk.ask : null;
   $('ab-sum').textContent = nbBid && nbAsk
-    ? `Best buy order: ${num(nbBid.bid)} in ${nbBid.city} · cheapest sell: ${num(nbAsk.ask)} in ${nbAsk.city}` + (gap > 0 ? ` · ${num(gap)} apart before tax` : '')
+    ? `Safe cities: best buy order ${num(nbBid.bid)} in ${nbBid.city} (seen ${ago(nbBid.bidT)} ago) · cheapest sell ${num(nbAsk.ask)} in ${nbAsk.city} (seen ${ago(nbAsk.askT)} ago)` + (gap > 0 ? ` · ${num(gap)} apart before tax` : '')
+      + (anyBid && anyBid !== nbBid ? ` · Unsafe ${anyBid.city} buys at ${num(anyBid.bid)}` : '')
+      + (anyAsk && anyAsk !== nbAsk ? ` · Unsafe ${anyAsk.city} sells at ${num(anyAsk.ask)}` : '')
     : '';
 }
 $('allbooks').addEventListener('click', e => { const g = e.target.closest('[data-c]'); if (g) pickCity(g.dataset.c); });
@@ -860,7 +882,7 @@ function drawMarkets() {
     const spread = r.bid && r.ask ? (r.ask - r.bid) / r.ask : null;
     return `<tr tabindex="0" data-c="${esc(r.city)}" class="${r.city === S.city ? 'on' : ''}">
       <td><span class="dot" style="background:${color[r.city]};margin-right:6px"></span>${esc(r.city)}</td>
-      <td>${num(r.bid)}</td><td>${num(r.ask)}</td><td>${spread == null ? '–' : pctS(spread, 0).replace('+', '')}</td>
+      <td>${num(r.bid)}${r.bidT ? ` <span class="dim">· ${ago(r.bidT)}</span>` : ''}</td><td>${num(r.ask)}${r.askT ? ` <span class="dim">· ${ago(r.askT)}</span>` : ''}</td><td>${spread == null ? '–' : pctS(spread, 0).replace('+', '')}</td>
       <td>${num(r.avg7)}</td><td>${pctS(r.vsAvg)}</td><td class="${cls(r.dayChg)}">${pctS(r.dayChg)}</td>
       <td class="${cls(r.trend)}">${pctS(r.trend)}</td>
       <td>${r.perDay == null ? '–' : r.perDay < 10 ? r.perDay.toFixed(1) : num(r.perDay)}</td>

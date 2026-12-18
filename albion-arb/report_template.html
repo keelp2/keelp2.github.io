@@ -77,6 +77,7 @@ td .sub{display:block;font-size:13px;color:var(--soft)}
 tbody tr.poor{opacity:.55}
 .mkl{font-size:13px;font-weight:400;color:var(--soft);margin-left:4px}
 .pos{color:var(--good)}.neg{color:var(--bad)}
+.age{font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;margin-left:6px;white-space:nowrap;background:var(--line);color:var(--ink)}.age.old{background:#c98a1b;color:#fff}.age.ok{background:#2e7d4f;color:#fff}.thin{font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--line);color:var(--ink);margin-left:6px}
 .tag{font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--bad);color:#fff;margin-left:6px}
 .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px}
 .notes p{margin:0 0 10px}
@@ -102,6 +103,7 @@ footer{font-size:14px;color:var(--soft)}
     <input id="silver" inputmode="decimal" autocomplete="off" placeholder="e.g. 113k">
     <label for="carry">Carry (kg)</label>
     <input id="carry" inputmode="decimal" autocomplete="off" placeholder="no limit" style="flex-basis:120px">
+    <label style="white-space:nowrap" title="Both cities sold this item on at least 80% of the last 4 weeks' days, and a typical day moved 10+ units and 250k+ silver"><input type="checkbox" id="deep" checked style="min-height:auto;flex:none;margin-right:6px">Deep markets only</label>
     <label style="white-space:nowrap"><input type="checkbox" id="tp" checked style="min-height:auto;flex:none;margin-right:6px">Fast travel when it pays</label>
     <small id="silver-note">Trips re-plan as you type. You can write 150k or 1.2m.</small>
   </form>
@@ -201,7 +203,19 @@ footer{font-size:14px;color:var(--soft)}
 {
 const D = JSON.parse(document.getElementById('data').textContent);
 const M = D.meta.model || {};
-const rows = D.rows.map((r, i) => ({...r, i}));
+const GEN = Date.parse(D.meta.generated_iso || '') || Date.now();
+// Absolute times each price was seen, so ages stay right however long the page is open.
+const rows = D.rows.map((r, i) => ({...r, i, buy_t: GEN - (r.buy_age_h || 0) * 36e5, sell_t: GEN - (r.sell_age_h || 0) * 36e5}));
+const ago = t => { const m = (Date.now() - t) / 6e4; return m < 1 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : m < 48 * 60 ? (m / 60).toFixed(m < 600 ? 1 : 0) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
+// How old the older of the two prices is. Over an hour: check both in game before you go.
+const seenT = r => Math.min(r.buy_t, r.sell_t);
+const ageTag = r => { const h = (Date.now() - seenT(r)) / 36e5;
+  return `<span class="age ${h <= 1 ? 'ok' : 'old'}" title="Buy price seen ${ago(r.buy_t)} in ${esc(r.buy_city)}; sell price seen ${ago(r.sell_t)} in ${esc(r.sell_city)}">${h <= 1 ? 'seen ' + ago(seenT(r)) : 'check in game · ' + ago(seenT(r))}</span>`; };
+const depthTxt = d => d ? `sold on ${Math.round(d.days * 100)}% of days, typical day ${num(d.units)} units / ${num(d.silver)} silver` : 'no history';
+const deepTag = r => r.deep === true ? '' : `<span class="thin" title="Not a deep market. ${esc(r.buy_city)}: ${depthTxt(r.buy_depth)}. ${esc(r.sell_city)}: ${depthTxt(r.sell_depth)}.">${r.deep === false ? 'thin market' : 'depth unknown'}</span>`;
+const deepBox = document.getElementById('deep');
+try { deepBox.checked = localStorage.getItem('albion-deep') !== 'off'; } catch {}
+const shown = r => !deepBox.checked || r.deep === true;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => v == null ? '' : Math.round(v).toLocaleString('en-US');
 const pct = v => v == null ? '' : Math.round(v * 100) + '%';
@@ -346,7 +360,7 @@ function makePlan(budget, n = 5) {
   let free = budget;
   for (const r of [...rows].sort((a, b) => b.ev_min - a.ev_min)) {
     const key = r.item_id + '|' + r.quality;
-    if (!r.fits || r.ce <= 0 || seen.has(key) || r.route_min == null || r.cost > free) continue;
+    if (!shown(r) || !r.fits || r.ce <= 0 || seen.has(key) || r.route_min == null || r.cost > free) continue;
     if (r.kind !== 'instant') free -= r.cost;
     out.push(r); seen.add(key);
     if (out.length === n) break;
@@ -372,14 +386,14 @@ function drawTop(budget) {
     [num(evSum), 'silver after risk, all trips'],
     [num(used), 'biggest trip, of ' + num(budget)],
     [Math.round(minSum) + ' min', 'riding, all trips one way'],
-    [rows.filter(r => r.fits).length, 'trades you can afford'],
+    [rows.filter(r => r.fits && shown(r)).length, deepBox.checked ? 'deep-market trades you can afford' : 'trades you can afford'],
   ];
   document.getElementById('figs').innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
   const maxEv = Math.max(1, ...plan.map(r => r.ce));
   document.getElementById('plan').innerHTML = plan.length ? plan.map((r, k) => `
     <div class="trip" tabindex="0" data-i="${r.i}">
       <div class="n">${k + 1}</div>
-      <div><div class="what">${esc(label(r))} <a class="mkl" href="${mk(r)}">market</a>${r.bait ? '<span class="tag">possible bait</span>' : ''}</div>
+      <div><div class="what">${esc(label(r))} <a class="mkl" href="${mk(r)}">market</a>${r.bait ? '<span class="tag">possible bait</span>' : ''}${ageTag(r)}${deepTag(r)}</div>
         <div class="how">${isBid(r.kind) ? `Place a buy order for ${r.units} in ${esc(r.buy_city)} at ${num(r.order_price)} (1 above the best one; ${num(r.buy_price)} with the 2.5% fee), collect them, then`
             : `Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},`}
           ${toBids(r.kind) ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${!toBids(r.kind) && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
@@ -390,7 +404,7 @@ function drawTop(budget) {
           ${exitText(r)}</div>
         <div class="bar"><i style="width:${Math.max(4, 100 * r.ce / maxEv)}%"></i></div></div>
       <div class="ev">${num(r.ce)}<small>after risk · ${num(r.profit_t)} if it works · ${pct(r.p_ask * r.p_ok)} odds</small></div>
-    </div>`).join('') : '<p>Nothing to do: no affordable trade is worth its risk.</p>';
+    </div>`).join('') : '<p>Nothing to do: no affordable trade is worth its risk' + (deepBox.checked ? ' between deep markets. Untick "Deep markets only" to see thinner ones (riskier: your listing may sit unsold).' : '.') + '</p>';
 }
 
 // ---- map
@@ -439,7 +453,7 @@ let sortKey = 'ev_min', sortDir = -1;
 const fRisk = document.getElementById('f-risk'), fKind = document.getElementById('f-kind'), fQ = document.getElementById('f-q');
 function visible() {
   const q = fQ.value.trim().toLowerCase();
-  return rows.filter(r =>
+  return rows.filter(r => shown(r) &&
     (fRisk.value === 'all' || ['blue', 'yellow'].includes(r.route_worst)) &&
     (fKind.value === 'all' || r.kind === fKind.value) &&
     (!q || (label(r) + ' ' + where(r)).toLowerCase().includes(q)))
@@ -452,7 +466,7 @@ function visible() {
 function drawTable() {
   document.querySelector('#list tbody').innerHTML = visible().map(r => `
     <tr tabindex="0" data-i="${r.i}" class="${r.i === selected ? 'on' : ''}${r.fits ? '' : ' poor'}">
-      <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}<span class="sub">${KIND[r.kind]} · <a href="${mk(r)}">market</a></span></td>
+      <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}${deepTag(r)}<span class="sub">${KIND[r.kind]} · <a href="${mk(r)}">market</a></span>${ageTag(r)}</td>
       <td>${esc(where(r))}<span class="sub"><span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')}</span></td>
       <td>${r.units}${r.kg ? `<span class="sub">${num(r.kg)} kg</span>` : ''}</td><td>${num(r.cost)}${r.fits ? '' : `<span class="sub">${r.why}</span>`}</td><td>${num(r.profit_t)}</td>
       <td>${pct(r.p_ask * r.p_ok)}</td><td>${pct(r.die)}</td>
@@ -521,6 +535,7 @@ carry.addEventListener('input', () => {
 });
 const tpBox = document.getElementById('tp');
 try { tpBox.checked = localStorage.getItem('albion-teleport') !== 'off'; } catch {}
+deepBox.addEventListener('change', () => { try { localStorage.setItem('albion-deep', deepBox.checked ? 'on' : 'off'); } catch {} apply(current); });
 tpBox.addEventListener('change', () => { try { localStorage.setItem('albion-teleport', tpBox.checked ? 'on' : 'off'); } catch {} apply(current); });
 document.getElementById('silver-form').addEventListener('submit', e => e.preventDefault());
 // ---- your own ride time: one measured trip rescales every estimate
@@ -570,11 +585,24 @@ function dropSuperseded(levels, better) {   // same rule as qc.py: older levels 
   const edge = better(1, 2) ? Math.min(...snap) : Math.max(...snap);
   return levels.filter(l => !(l.t < cut && better(l.price, edge)));
 }
-function cleanBook(city, b) {
+// qc.apply_quote: the price feed's newer best quote removes older, better levels the book still shows.
+function applyQuote(levels, price, seen, better) {
+  const t = seen && !seen.startsWith('0001') ? utc(seen) : NaN;
+  if (!(price > 0) || !isFinite(t)) return levels;
+  const keep = levels.filter(l => !(l.t < t && better(l.price, price)));
+  if (!keep.some(l => l.price === price && l.t >= t - 10 * 6e4)) keep.push({price, amount: 1, t, unknown: true});
+  return keep;
+}
+function cleanBook(city, b, q) {
   let sell = city === 'Black Market' ? [] : (b.sell || []).map(l => ({...l, t: utc(l.updated_at)}));
   let buy = (b.buy || []).map(l => ({...l, t: utc(l.updated_at)}));
-  sell = dropSuperseded(sell, (x, y) => x < y).sort((x, y) => x.price - y.price);
-  buy = dropSuperseded(buy, (x, y) => x > y).sort((x, y) => y.price - x.price);
+  sell = dropSuperseded(sell, (x, y) => x < y);
+  buy = dropSuperseded(buy, (x, y) => x > y);
+  if (q) {
+    if (city !== 'Black Market') sell = applyQuote(sell, q.sell_price_min, q.sell_price_min_date, (x, y) => x < y);
+    buy = applyQuote(buy, q.buy_price_max, q.buy_price_max_date, (x, y) => x > y);
+  }
+  sell.sort((x, y) => x.price - y.price); buy.sort((x, y) => y.price - x.price);
   while (sell.length && buy.length && buy[0].price >= sell[0].price) (sell[0].t >= buy[0].t ? buy : sell).shift();
   return {sell, buy};
 }
@@ -622,7 +650,14 @@ async function recheckBooks() {
       const res = await fetch(`${API}orderbook/${g.map(encodeURIComponent).join(',')}.json?locations=${locs}`);
       if (res.status === 429) { store('aodp-block', String(Date.now() + 300e3)); throw new Error('the data site asked us to slow down; trying again in 5 minutes'); }
       if (!res.ok) throw new Error('the data site answered ' + res.status);
-      for (const b of await res.json()) books[`${b.item_id}|${b.city}|${b.quality}`] = cleanBook(b.city, b);
+      const raw = await res.json();
+      // The price feed often has a newer look at each market's best prices than the book.
+      await slot();
+      const pr = await fetch(`${API}prices/${g.map(encodeURIComponent).join(',')}.json?locations=${locs}`);
+      if (pr.status === 429) { store('aodp-block', String(Date.now() + 300e3)); throw new Error('the data site asked us to slow down; trying again in 5 minutes'); }
+      const quotes = {};
+      if (pr.ok) for (const p of await pr.json()) quotes[`${p.item_id}|${p.city}|${p.quality}`] = p;
+      for (const b of raw) { const k = `${b.item_id}|${b.city}|${b.quality}`; books[k] = cleanBook(b.city, b, quotes[k]); }
     }
   } catch (e) { live.textContent = 'live check failed: ' + e.message; recheck.disabled = false; return; }
   const now = Date.now(), maxAge = (D.meta.max_age ?? 4) * 36e5, tax = D.meta.fees?.tax ?? 0.08, setup = D.meta.fees?.setup ?? 0.025;
@@ -638,7 +673,7 @@ async function recheckBooks() {
       const cap = best ? Math.floor(bidRate(r, best.price + 1) * (M.horizon_h ?? 48)) : 0;
       if (!best || (asks[0] && best.price + 1 >= asks[0].price) || cap < 1) { asks = []; }
       else {
-        r.order_price = best.price + 1; r.buy_age_h = (now - best.t) / 36e5;
+        r.order_price = best.price + 1; r.buy_age_h = (now - best.t) / 36e5; r.buy_t = best.t;
         asks = [{price: r.order_price * (1 + setup), amount: cap, t: best.t}];
       }
     }
@@ -653,20 +688,23 @@ async function recheckBooks() {
     const fills = walk(asks, bids, net);
     const before = JSON.stringify(r.fills);
     r.fills = fills; r.dead = !fills.length;
-    if (asks[0]) { r.buy_price = Math.round(asks[0].price); if (!isBid(r.kind)) r.buy_age_h = (now - asks[0].t) / 36e5; }
+    if (asks[0]) { r.buy_price = Math.round(asks[0].price); if (!isBid(r.kind)) { r.buy_age_h = (now - asks[0].t) / 36e5; r.buy_t = asks[0].t; } }
     if (sellAt) r.sell_price = sellAt;
     if (fills.length) r.profit = fills[0][2];
-    if (toBids(r.kind) && bids[0]) r.sell_age_h = (now - bids[0].t) / 36e5;
+    if (toBids(r.kind) && bids[0]) { r.sell_age_h = (now - bids[0].t) / 36e5; r.sell_t = bids[0].t; }
+    else if (!toBids(r.kind) && fresh(dst.sell)[0]) { r.sell_age_h = (now - fresh(dst.sell)[0].t) / 36e5; r.sell_t = fresh(dst.sell)[0].t; }
     if (JSON.stringify(fills) !== before) changed++;
     if (r.dead) gone++;
   }
   live.textContent = `order books checked ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}`
-    + ` (${groups.length} request${groups.length > 1 ? 's' : ''}; ${changed} trades changed, ${gone} gone)`;
+    + ` (${2 * groups.length} requests; ${changed} trades changed, ${gone} gone)`;
   recheck.disabled = false;
   apply(current);
 }
 recheck.addEventListener('click', recheckBooks);
 // Re-check every 5 minutes while the page is open and visible: 1-2 requests each time.
+// Keep the "seen ... ago" ages ticking.
+setInterval(() => { if (document.visibilityState === 'visible') { drawTop(current); drawTable(); } }, 60e3);
 setInterval(() => { if (document.visibilityState === 'visible') recheckBooks();
  }, 5 * 60e3);
 apply(current = start);

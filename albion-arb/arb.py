@@ -309,6 +309,33 @@ def summarize_history(points: list[dict], now: datetime, days: int = 7) -> tuple
     return volume, usual
 
 
+def market_depth(points: list[dict], now: datetime, days: int = 28) -> dict:
+    """How steadily a market trades: over the last `days` reported days, the share of
+    days with any sales, and the median units and silver a day (days with no sales
+    count as zero). The window ends at the latest reported day (history_anchor),
+    because history reaches the data site days late.
+    """
+    end = history_anchor(points, now)
+    units, silver = [0.0] * days, [0.0] * days
+    for p in points:
+        k = (end - parse_date(p["timestamp"])).days
+        if 0 <= k < days and p.get("item_count"):
+            units[k] += p["item_count"]
+            silver[k] += p["item_count"] * (p.get("avg_price") or 0)
+    med = lambda xs: sorted(xs)[len(xs) // 2]
+    return {"days": round(sum(1 for u in units if u > 0) / days, 2),
+            "units": med(units), "silver": round(med(silver))}
+
+
+# A market is deep when it traded on at least DEEP_DAYS of the last 4 weeks and a
+# typical (median) day moved at least DEEP_UNITS units and DEEP_SILVER silver.
+DEEP_DAYS, DEEP_UNITS, DEEP_SILVER = 0.8, 10, 250_000
+
+
+def is_deep(d: dict | None) -> bool:
+    return bool(d) and d["days"] >= DEEP_DAYS and d["units"] >= DEEP_UNITS and d["silver"] >= DEEP_SILVER
+
+
 DEFAULT_VOLATILITY = 0.10
 
 
@@ -467,6 +494,9 @@ class Opportunity:
     tp_fee: float | None = None        # Travel Planner fee for the trip as sized, if known
     travel_factor: float | None = None # the Travel Planner's per-item factor (game data; 1 for most gear)
     order_price: int | None = None     # your buy order's price (bid kinds); buy_price includes its 2.5% fee
+    buy_depth: dict | None = None      # market_depth() of the buy city: {days, units, silver}
+    sell_depth: dict | None = None     # market_depth() of the sell city
+    deep: bool | None = None           # both cities trade steadily (is_deep); None if not checked
 
 
 def walk_book(asks: list[dict], bids: list[dict], net_factor: float, *,
@@ -548,7 +578,7 @@ def carry_cap(weight: float | None, carry: float | None) -> int | None:
 def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: float, *,
                 budget: float | None = None, carry: float | None = None,
                 impact: float = 1.0, now: datetime | None = None, stats=None,
-                model=None) -> None:
+                model=None, quotes: dict | None = None) -> None:
     """Size each trade from the live order books (both cities) and record its fills.
 
     Bid kinds: your buy order sits one silver above the best fresh buy order in the
@@ -562,7 +592,9 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
         if not src or not dst:
             continue
         import qc
-        src, dst = qc.clean_book(src, now, stats, city=o.buy_city), qc.clean_book(dst, now, stats, city=o.sell_city)
+        q = quotes or {}
+        src = qc.clean_book(src, now, stats, city=o.buy_city, quote=q.get((o.item_id, o.buy_city, o.quality)))
+        dst = qc.clean_book(dst, now, stats, city=o.sell_city, quote=q.get((o.item_id, o.sell_city, o.quality)))
         asks = fresh_levels(src.get("sell", []), max_age_h, now)
         if o.kind in ("bid", "bidlist"):
             live_bids = fresh_levels(src.get("buy", []), max_age_h, now)
@@ -947,6 +979,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="look up 7-day average daily volume in the sell city for the top N results")
     p.add_argument("--depth", type=int, default=0, metavar="N",
                    help="check the live order book for the top N results and rank by total profit")
+    p.add_argument("--deep-only", action="store_true",
+                   help="only trades between markets that traded steadily over the last 4 weeks "
+                        "(80%% of days, median day >= 10 units and 250k silver)")
     p.add_argument("--budget", type=float, help="silver you can spend (caps cost and depth sizing)")
     p.add_argument("--impact", type=float, default=1.0,
                    help="listing slippage: price drop for the last unit is IMPACT x volatility x "
@@ -1037,13 +1072,15 @@ def main(argv: list[str] | None = None) -> int:
         import risk as _rk
         takers = [o for o in opps if o.kind not in _rk.BID_KINDS]
         makers = [o for o in opps if o.kind in _rk.BID_KINDS]
-        top = (sorted(takers, key=pre, reverse=True)[:a.depth - a.depth // 2]
-               + sorted(makers, key=lambda o: o.profit * min(1.0, o.roi / 0.1), reverse=True)[:a.depth // 2])
+        # Look at the trading history of a wider pool, then check the order books of
+        # the best `depth` trades, those between steadily-traded (deep) markets first.
+        pool = (sorted(takers, key=pre, reverse=True)[:2 * (a.depth - a.depth // 2)]
+                + sorted(makers, key=lambda o: o.profit * min(1.0, o.roi / 0.1), reverse=True)[:2 * (a.depth // 2)])
         # Trading activity and usual prices in both cities feed the risk score.
-        hist = fetch_history(host, [(o.item_id, c, o.quality) for o in top
-                                    for c in (o.sell_city, o.buy_city)], a.pause)
+        hist = fetch_history(host, [(o.item_id, c, o.quality) for o in pool
+                                    for c in (o.sell_city, o.buy_city)], a.pause, days=45)
         now = datetime.now(timezone.utc).replace(tzinfo=None)
-        for o in top:
+        for o in pool:
             pts = qc.clean_history(hist.get((o.item_id, o.sell_city, o.quality)) or [], now, qc_stats)
             o.daily_volume, o.usual_price = summarize_history(pts, now) if pts else (0.0, None)
             anchor = history_anchor(pts, now)
@@ -1054,9 +1091,18 @@ def main(argv: list[str] | None = None) -> int:
             bpts = qc.clean_history(hist.get((o.item_id, o.buy_city, o.quality)) or [], now, qc_stats)
             o.buy_volume = summarize_history(bpts, now)[0] if bpts else 0.0
             o.buy_recent = recent_price(bpts, history_anchor(bpts, now)) if bpts else None
+            o.sell_depth = market_depth(pts, now) if o.sell_city != BLACK_MARKET else None
+            o.buy_depth = market_depth(bpts, now)
+            o.deep = is_deep(o.buy_depth) and (o.sell_city == BLACK_MARKET or is_deep(o.sell_depth))
+        if a.deep_only:
+            pool = [o for o in pool if o.deep]
+        nt = a.depth - a.depth // 2
+        pick = lambda xs: sorted(xs, key=lambda o: not o.deep)  # stable: deep first, rank kept
+        top = (pick([o for o in pool if o.kind not in _rk.BID_KINDS])[:nt]
+               + pick([o for o in pool if o.kind in _rk.BID_KINDS])[:a.depth - nt])
         books = fetch_orderbooks(host, top, a.pause)
         apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry, impact=a.impact, stats=qc_stats,
-                    model=model)
+                    model=model, quotes={(r["item_id"], r["city"], r["quality"]): r for r in rows})
         opps = [o for o in top if o.depth_profit]
         if planner:
             opps = apply_routes(opps, planner)  # refresh per-minute with real trip sizes

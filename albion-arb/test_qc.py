@@ -85,3 +85,24 @@ class TestHistory(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuoteSupersedes(unittest.TestCase):
+    """The price feed's newer best quote removes book levels it shows are gone."""
+
+    def test_stale_cheaper_listing_dropped_and_quote_added(self):
+        now = datetime(2026, 12, 18, 16, 0)
+        book = {"sell": [{"price": 3480, "amount": 109, "updated_at": "2026-12-17T19:00:00"},
+                         {"price": 4400, "amount": 5, "updated_at": "2026-12-17T19:00:00"}], "buy": []}
+        quote = {"sell_price_min": 4275, "sell_price_min_date": "2026-12-18T15:00:00",
+                 "buy_price_max": 0, "buy_price_max_date": "0001-01-01T00:00:00"}
+        out = qc.clean_book(book, now, city="Fort Sterling", quote=quote)
+        self.assertEqual([l["price"] for l in out["sell"]], [4275, 4400])
+        self.assertFalse(out["sell"][0]["amount_known"])
+
+    def test_older_quote_changes_nothing(self):
+        now = datetime(2026, 12, 18, 16, 0)
+        book = {"sell": [], "buy": [{"price": 2506, "amount": 37, "updated_at": "2026-12-17T19:00:00"}]}
+        quote = {"buy_price_max": 2506, "buy_price_max_date": "2026-12-17T18:55:00"}
+        out = qc.clean_book(book, now, quote=quote)
+        self.assertEqual(out["buy"], book["buy"])

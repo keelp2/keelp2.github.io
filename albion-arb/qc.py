@@ -108,19 +108,53 @@ def drop_superseded(levels: list[dict], better, stats: Counter, window_min: floa
     return out
 
 
-def clean_book(book: dict, now: datetime, stats: Counter | None = None, city: str | None = None) -> dict:
+def apply_quote(levels: list[dict], price: float | None, seen: str | None, better, stats: Counter) -> list[dict]:
+    """Bring one side of a book up to date with the price feed's best quote.
+
+    The order-book feed often misses the newest look at a market that the price
+    feed (/prices: sell_price_min, buy_price_max and when they were seen) has.
+    At that look the best price was `price`, so any level seen before it and
+    better than it was gone. If the book lacks the quote itself, it is added with
+    an unknown amount (counted as 1 unit, flagged amount_known=False).
+    """
+    d = _date(seen)
+    if not price or price <= 0 or d is None:
+        return levels
+    out = []
+    for l in levels:
+        ld = _date(l.get("updated_at"))
+        if (ld is None or ld < d) and better(l["price"], price):
+            stats["book_superseded_by_quote"] += 1
+            continue
+        out.append(l)
+    if not any(l["price"] == price and (_date(l.get("updated_at")) or d) >= d - timedelta(minutes=10) for l in out):
+        stats["book_quote_added"] += 1
+        out.append({"price": price, "amount": 1, "updated_at": seen, "amount_known": False})
+    return out
+
+
+def clean_book(book: dict, now: datetime, stats: Counter | None = None, city: str | None = None,
+               quote: dict | None = None) -> dict:
     """Clean one city's order book ({"sell": [...], "buy": [...]}); returns a new dict.
 
     - Black Market: only its buy orders are real trades for players, so the
       sell side is dropped.
-    - Levels superseded by a newer snapshot are dropped (drop_superseded).
+    - Levels superseded by a newer snapshot are dropped (drop_superseded), and so
+      are levels the price feed's newer best quote shows are gone (apply_quote;
+      `quote` is that market's /prices row).
     - While the best buy level is at or above the best sell level, one of them
       is stale: drop whichever was seen longer ago.
     """
     stats = stats if stats is not None else Counter()
     sell = [] if city == "Black Market" else book.get("sell", [])
     sell = sorted(drop_superseded(sell, lambda a, b: a < b, stats), key=lambda l: l["price"])
-    buy = sorted(drop_superseded(book.get("buy", []), lambda a, b: a > b, stats), key=lambda l: -l["price"])
+    buy = drop_superseded(book.get("buy", []), lambda a, b: a > b, stats)
+    if quote:
+        if city != "Black Market":
+            sell = apply_quote(sell, quote.get("sell_price_min"), quote.get("sell_price_min_date"), lambda a, b: a < b, stats)
+        buy = apply_quote(buy, quote.get("buy_price_max"), quote.get("buy_price_max_date"), lambda a, b: a > b, stats)
+    sell = sorted(sell, key=lambda l: l["price"])
+    buy = sorted(buy, key=lambda l: -l["price"])
     while sell and buy and buy[0]["price"] >= sell[0]["price"]:
         stats["book_crossed_level"] += 1
         ds, db = _date(sell[0].get("updated_at")), _date(buy[0].get("updated_at"))
