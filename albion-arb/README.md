@@ -168,6 +168,17 @@ All prices go through `qc.py` before they are used, both in the scanner and on t
 Every scan writes `status.json`: what was cleaned, and how fresh each market's prices are. The market
 page shows it under "Data health", and both pages warn when the scan is more than 3 hours old.
 
+## Checking the page against the scanner
+
+The page re-scores every trade in JavaScript (`size()`, `score()`) when you change your silver.
+`tools/page_check.js` loads a written page in a browser with its clock frozen at the scan and the
+data site blocked, scores every row, and `tools/page_check.py` compares that with the scanner's
+`report.at_budget`; any difference over 0.2% is listed. It needs Playwright:
+
+    python3 arb.py ... --report /tmp/p/index.html
+    node tools/page_check.js /tmp/p/index.html 164000 /tmp/p/js.json
+    python3 tools/page_check.py /tmp/p/index.html 164000 /tmp/p/js.json
+
 ## Deep markets
 
 `arb.market_depth` measures how steadily a market trades over the last 4 weeks of reported history:

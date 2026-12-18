@@ -280,9 +280,9 @@ async function slot() {
   }
 }
 const cache = new Map();
-async function get(path) {
+async function get(path, fresh = false) {
   const hit = cache.get(path);
-  if (hit && Date.now() - hit.t < 180e3) return hit.data;
+  if (!fresh && hit && Date.now() - hit.t < 180e3) return hit.data;
   await slot();
   const r = await fetch(API + path);
   if (r.status === 429) { save('aodp-block', String(Date.now() + 300e3)); throw new Error('The data site says too many requests. Waiting 5 minutes before asking again.'); }
@@ -438,9 +438,11 @@ function build(book, daily, hourly, older, prices) {
     // History arrives only when players upload it, so it can lag by days: anchor on the latest day we have.
     // History arrives when a player opens the item's history graph in game, so the latest days are often
     // missing rather than zero: count the week back from the latest reported day.
-    const anchor = d.length ? Math.min(now, d[d.length - 1].t + 864e5) : now;
-    const week = d.filter(p => anchor - p.t < 7 * 864e5);
-    const avg7 = vwap(week), last = d[d.length - 1], prev = d[d.length - 2];
+    // Today's point is a partial day, so sales per day count complete days only (as arb.complete_days).
+    const today = Math.floor(now / 864e5) * 864e5, full = d.filter(p => p.t < today);
+    const anchor = full.length ? Math.min(now, full[full.length - 1].t + 864e5) : now;
+    const week = full.filter(p => anchor - p.t < 7 * 864e5);
+    const avg7 = vwap(week), last = full[full.length - 1], prev = full[full.length - 2];
     const ask = sell[0]?.price ?? null;
     return {city, sell, buy, bid: buy[0]?.price ?? null, ask, avg7, bidT: buy[0]?.t ?? null, askT: sell[0]?.t ?? null,
       vsAvg: ask && avg7 ? ask / avg7 - 1 : null,
@@ -471,10 +473,10 @@ async function load() {
   const ids = encodeURIComponent(S.item), locs = encodeURIComponent(CITIES.map(c => c[0]).join(','));
   try {
     const [book, daily, hourly, prices] = await Promise.all([
-      get(`orderbook/${ids}?locations=${locs}&qualities=${S.q}`),
+      get(`orderbook/${ids}?locations=${locs}&qualities=${S.q}`, true),
       get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=24`),
       get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=6`),
-      get(`prices/${ids}?locations=${locs}&qualities=${S.q}`)]);
+      get(`prices/${ids}?locations=${locs}&qualities=${S.q}`, true)]);
     if (my !== seq) return;
     // The API answers 30 days per request and keeps about 6 months: fetch the older windows only when asked.
     let older = null;
@@ -506,8 +508,8 @@ async function refreshBooks() {
   if (!RAW || RAW.item !== S.item || RAW.q !== S.q || document.visibilityState !== 'visible') return;
   const my = seq, ids = encodeURIComponent(S.item), locs = encodeURIComponent(CITIES.map(c => c[0]).join(','));
   try {
-    const [book, prices] = await Promise.all([get(`orderbook/${ids}?locations=${locs}&qualities=${S.q}`),
-      get(`prices/${ids}?locations=${locs}&qualities=${S.q}`)]);
+    const [book, prices] = await Promise.all([get(`orderbook/${ids}?locations=${locs}&qualities=${S.q}`, true),
+      get(`prices/${ids}?locations=${locs}&qualities=${S.q}`, true)]);
     if (my !== seq) return;
     M = build(book, RAW.daily, RAW.hourly, RAW.older, prices);
     $('status').textContent = 'Live · order books updated ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});

@@ -271,3 +271,36 @@ class TypicalVolume(unittest.TestCase):
 
     def test_no_history(self):
         self.assertEqual(arb.typical_volume([], arb.datetime(2026, 12, 18)), 0.0)
+
+
+class Freshness(unittest.TestCase):
+    def test_todays_partial_day_is_left_out(self):
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 18, 16)
+        pts = [{"timestamp": (datetime(2026, 12, 18) - timedelta(days=k)).isoformat(), "item_count": 40, "avg_price": 100}
+               for k in range(0, 29)]
+        pts[0]["item_count"] = 3          # today so far
+        self.assertAlmostEqual(arb.typical_volume(pts, now), 40)
+
+    def test_stale_history_is_not_deep(self):
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 18, 16)
+        old = [{"timestamp": (datetime(2026, 12, 1) - timedelta(days=k)).isoformat(), "item_count": 50, "avg_price": 10000}
+               for k in range(28)]
+        d = arb.market_depth(old, now)
+        self.assertGreater(d["age_d"], 4)
+        self.assertFalse(arb.is_deep(d))
+
+
+class DepthReprices(unittest.TestCase):
+    def test_trade_takes_the_live_books_prices_and_ages(self):
+        from datetime import datetime
+        now = datetime(2026, 12, 18, 16)
+        o = arb.Opportunity("instant", "T4_BAG", "Bag", 1, "Martlock", 1000, "Lymhurst", 1300, 196, 0.196,
+                            3.0, 3.0, False)
+        books = {("T4_BAG", "Martlock", 1): {"sell": [{"price": 1010, "amount": 5, "updated_at": "2026-12-18T15:30:00"}], "buy": []},
+                 ("T4_BAG", "Lymhurst", 1): {"sell": [], "buy": [{"price": 1250, "amount": 9, "updated_at": "2026-12-18T15:00:00"}]}}
+        arb.apply_depth([o], books, arb.Fees.for_account(premium=False), 4, now=now)
+        self.assertEqual((o.buy_price, o.buy_age_h, o.sell_price, o.sell_age_h), (1010, 0.5, 1250, 1.0))
+        self.assertEqual(o.depth_units, 5)
+        self.assertAlmostEqual(o.profit, 1250 * 0.92 - 1010)
