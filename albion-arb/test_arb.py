@@ -1,0 +1,108 @@
+"""Offline tests for arb.py. Run: python3 -m unittest test_arb.py"""
+import unittest
+from datetime import datetime
+
+import arb
+
+NOW = datetime(2026, 12, 18, 12, 0, 0)
+FRESH = "2026-12-18T11:00:00"
+STALE = "2026-12-17T00:00:00"
+EMPTY = arb.EMPTY_DATE
+
+
+def row(city, sell_min=0, sell_date=EMPTY, buy_max=0, buy_date=EMPTY, item="T4_BAG", q=1):
+    return {"item_id": item, "city": city, "quality": q,
+            "sell_price_min": sell_min, "sell_price_min_date": sell_date,
+            "buy_price_max": buy_max, "buy_price_max_date": buy_date}
+
+
+def find(rows, **kw):
+    opts = dict(max_age_h=6, min_profit=0, min_roi=0, max_cost=None, now=NOW)
+    opts.update(kw)
+    return arb.find_opportunities(rows, {"T4_BAG": "Adept's Bag"}, arb.Fees(0.04), **opts)
+
+
+class FeeMath(unittest.TestCase):
+    def test_instant_profit_after_sales_tax(self):
+        rows = [row("Martlock", sell_min=10_000, sell_date=FRESH),
+                row("Lymhurst", buy_max=12_000, buy_date=FRESH)]
+        [o] = [o for o in find(rows) if o.kind == "instant"]
+        self.assertEqual((o.buy_city, o.sell_city), ("Martlock", "Lymhurst"))
+        self.assertAlmostEqual(o.profit, 12_000 * 0.96 - 10_000)  # 1520
+
+    def test_order_profit_includes_setup_fee_and_undercut(self):
+        rows = [row("Martlock", sell_min=10_000, sell_date=FRESH),
+                row("Lymhurst", sell_min=13_001, sell_date=FRESH)]
+        [o] = find(rows)
+        self.assertEqual(o.kind, "order")
+        self.assertEqual(o.sell_price, 13_000)
+        self.assertAlmostEqual(o.profit, round(13_000 * (1 - 0.04 - 0.025) - 10_000, 1))
+
+    def test_non_premium_tax(self):
+        self.assertEqual(arb.Fees.for_account(premium=False).sales_tax, 0.08)
+
+
+class Filters(unittest.TestCase):
+    def test_stale_prices_are_skipped(self):
+        rows = [row("Martlock", sell_min=10_000, sell_date=STALE),
+                row("Lymhurst", buy_max=20_000, buy_date=FRESH)]
+        self.assertEqual(find(rows), [])
+
+    def test_missing_prices_are_skipped(self):
+        rows = [row("Martlock"), row("Lymhurst", buy_max=20_000, buy_date=FRESH)]
+        self.assertEqual(find(rows), [])
+
+    def test_cannot_buy_from_black_market_or_list_orders_there(self):
+        rows = [row("Black Market", sell_min=1, sell_date=FRESH, buy_max=50_000, buy_date=FRESH),
+                row("Martlock", sell_min=10_000, sell_date=FRESH)]
+        opps = find(rows)
+        self.assertTrue(all(o.buy_city != "Black Market" for o in opps))
+        self.assertEqual([(o.kind, o.sell_city, o.risky) for o in opps],
+                         [("instant", "Black Market", True)])
+
+    def test_safe_only_drops_risky_routes(self):
+        rows = [row("Martlock", sell_min=10_000, sell_date=FRESH),
+                row("Black Market", buy_max=50_000, buy_date=FRESH)]
+        self.assertEqual(find(rows, allow_risky=False), [])
+
+    def test_qualities_are_not_mixed(self):
+        rows = [row("Martlock", sell_min=10_000, sell_date=FRESH, q=1),
+                row("Lymhurst", buy_max=20_000, buy_date=FRESH, q=4)]
+        self.assertEqual(find(rows), [])
+
+    def test_min_roi_and_max_cost(self):
+        rows = [row("Martlock", sell_min=10_000, sell_date=FRESH),
+                row("Lymhurst", buy_max=11_000, buy_date=FRESH)]
+        self.assertEqual(find(rows, min_roi=0.10), [])
+        self.assertEqual(find(rows, max_cost=5_000), [])
+
+
+class Items(unittest.TestCase):
+    def test_parse_and_filter(self):
+        text = ("   1: UNIQUE_HIDEOUT     : Hideout Construction Kit\n"
+                "   2: T4_BAG             : Adept's Bag\n"
+                "   3: T4_BAG@1           : Adept's Bag\n"
+                "   4: T3_BAG             : Journeyman's Bag\n"
+                "   5: T5_SKIN_X          : Skin\n")
+        items = arb.parse_items(text)
+        self.assertEqual(items["T4_BAG"], "Adept's Bag")
+        self.assertEqual(arb.filter_items(items, {4, 5}, None, arb.DEFAULT_EXCLUDE),
+                         ["T4_BAG", "T4_BAG@1"])
+
+    def test_batches_respect_length(self):
+        ids = [f"T4_ITEM_{i:04d}" for i in range(1000)]
+        chunks = list(arb.batches(ids, max_chars=300))
+        self.assertEqual(sum(len(c) for c in chunks), 1000)
+        self.assertTrue(all(len(",".join(c)) <= 300 for c in chunks))
+
+
+class Http(unittest.TestCase):
+    def test_decodes_gzip_and_deflate(self):
+        import gzip, zlib
+        self.assertEqual(arb._decode(gzip.compress(b"[1]"), "gzip"), "[1]")
+        self.assertEqual(arb._decode(zlib.compress(b"[2]"), "deflate"), "[2]")
+        self.assertEqual(arb._decode(b"[3]", ""), "[3]")
+
+
+if __name__ == "__main__":
+    unittest.main()

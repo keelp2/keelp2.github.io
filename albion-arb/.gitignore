@@ -1,0 +1,4 @@
+.cache/
+__pycache__/
+*.csv
+raw*.json
