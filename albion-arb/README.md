@@ -114,6 +114,29 @@ sell (`price_trend`). Sales history is uploaded by players and can lag a few day
 
 On the page, "Carry (kg)" caps each trip by weight (item weights from the game files).
 
+## Data quality
+
+All prices go through `qc.py` before they are used, both in the scanner and on the market page:
+
+- Quotes with bad dates or prices are dropped. A "crossed" quote (a buy order at or above a sell
+  order in the same city) means one side is stale, since in game it would have filled; the older
+  side is dropped.
+- Order books keep every order anyone has seen until someone sees it again. The game lists the
+  best prices first, so any older level better than the newest look's best price is gone and is
+  dropped. The Black Market's sell side is ignored (players can only sell to it).
+- History points that are broken, duplicated, or far outliers (more than 5 robust standard
+  deviations and over 2x from the median) are dropped before trends, volatility and averages.
+
+Every scan writes `status.json`: what was cleaned, and how fresh each market's prices are. The market
+page shows it under "Data health", and both pages warn when the scan is more than 3 hours old.
+
+## History archive
+
+`archive.py` saves daily history for every item, market and quality as monthly gzip CSVs. The
+workflow `.github/workflows/albion-history.yml` keeps them as assets of the `albion-history`
+release (download them there), re-fetches the last 14 days daily (uploads arrive late) and
+everything the data site holds (about 6 months) on Sundays. `archive.json` summarizes what is held.
+
 ## Caveats
 
 - The best price is often for only one or two units. Use `--depth` and check in game before buying a lot.

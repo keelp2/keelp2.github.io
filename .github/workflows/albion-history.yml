@@ -1,0 +1,59 @@
+name: albion market history
+on:
+  schedule:
+    - cron: '23 5 * * *'    # daily: re-fetch the last 14 days (uploads arrive late)
+    - cron: '17 7 * * 0'    # Sundays: re-fetch everything the data site still holds
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Days of history to (re)fetch (185 = all the data site keeps)'
+        default: '14'
+permissions:
+  contents: write
+concurrency:
+  group: albion-arb          # never at the same time as the price scan: they share one rate limit
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pick the window
+        id: win
+        run: |
+          days='${{ github.event.inputs.days }}'
+          if [ -z "$days" ]; then
+            if [ "${{ github.event.schedule }}" = '17 7 * * 0' ]; then days=185; else days=14; fi
+          fi
+          echo "days=$days" >> "$GITHUB_OUTPUT"
+      # Monthly files live as assets of the "albion-history" release, so the
+      # repo stays small. Fetch them, update, and put them back.
+      - name: Get the archive
+        run: |
+          gh release view albion-history >/dev/null 2>&1 || gh release create albion-history \
+            --title "Albion market history" \
+            --notes "Daily history for every item, market and quality, one gzip CSV per month (date,item_id,city,quality,item_count,avg_price). Updated by .github/workflows/albion-history.yml."
+          mkdir -p albion-arb/data
+          gh release download albion-history -p 'history-*.csv.gz' -D albion-arb/data --clobber || true
+      - name: Fetch history
+        working-directory: albion-arb
+        run: python archive.py --days ${{ steps.win.outputs.days }}
+      - name: Save the archive
+        run: |
+          gh release upload albion-history albion-arb/data/history-*.csv.gz --clobber
+          git config user.name "albion-arb"
+          git config user.email "actions@users.noreply.github.com"
+          git add albion-arb/archive.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Albion history archive: $(date -u +%Y-%m-%d)"
+          for i in 1 2 3 4; do
+            git pull --rebase -X theirs && git push && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

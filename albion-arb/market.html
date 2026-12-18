@@ -99,6 +99,9 @@ table.mk{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric
 .arb li{margin-bottom:6px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-block:16px}
 .cols p{margin:0 0 8px}
+.warn{background:light-dark(#fff3d6,#3a2c0a);border:1px solid light-dark(#e8c46a,#7a5c14);border-radius:10px;padding:8px 12px;margin:0 0 10px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 28px}
+.hgrid p{margin:0 0 6px}
 footer{color:var(--soft);font-size:13px;padding-block:24px}
 @media(max-width:640px){
   .stack thead{display:none}
@@ -140,14 +143,14 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
       <div class="row">
         <h2 style="margin:0 auto 0 0">Price history</h2>
         <div class="seg" role="group" aria-label="Time range">
-          <button data-r="30d" aria-pressed="true">30 days</button><button data-r="7d" aria-pressed="false">7 days, hourly</button><button data-r="48h" aria-pressed="false">48 h, hourly</button>
+          <button data-r="180d" aria-pressed="false">6 months</button><button data-r="30d" aria-pressed="true">30 days</button><button data-r="7d" aria-pressed="false">7 days · 6 h</button>
         </div>
       </div>
       <div class="chips" id="legend" aria-label="Markets shown"></div>
       <div class="chart" id="pchart"><svg id="price" role="img" aria-label="Average sale price by market over time"></svg><div class="tip" id="ptip" hidden></div></div>
       <div class="row" style="margin:10px 0 0"><h2 style="margin:0;font-size:15px" id="vol-title">Units sold</h2></div>
       <div class="chart" id="vchart"><svg id="volume" role="img" aria-label="Units sold per period in the selected market"></svg><div class="tip" id="vtip" hidden></div></div>
-      <p class="note">Average sale price per day (30 days) or per hour, as players reported them. Hourly data arrives late and patchy, so the daily view is the most complete. Prices far outside the usual range are cut off at the chart edge.</p>
+      <p class="note">Average sale price per day, or per 6 hours over the last week, as players reported them. Broken points and outliers (more than double or half the usual price and far outside its normal spread) are removed. Prices far outside the usual range are cut off at the chart edge.</p>
     </section>
 
     <section class="card">
@@ -164,6 +167,11 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
       <tbody></tbody>
     </table></div>
     <p class="note"><b>Sell vs avg</b> compares today's cheapest sell order with what the item actually sold for over the last week: above zero, it's listed dear. <b>Last day</b> is the latest day's average sale price against the day before. <b>7 d trend</b> is the average daily change fitted through the week's sales. <b>Swing / day</b> is how much the daily price usually moves (30 days). Sales history is uploaded by players and can lag by a few days: <b>Sales to</b> shows its latest day. Click a market to see its order book.</p>
+  </section>
+
+  <section class="card" style="margin-top:16px" id="health-card">
+    <h2>Data health</h2>
+    <div id="health"><p class="dim">Loading the latest scan report…</p></div>
   </section>
 
   <div class="cols">
@@ -308,20 +316,53 @@ function series(list) {
   const out = {};
   for (const s of list || []) {
     if (+s.quality !== S.q) continue;
-    out[s.location] = (s.data || []).map(d => ({t: utc(d.timestamp), p: d.avg_price, n: d.item_count})).sort((a, b) => a.t - b.t);
+    out[s.location] = (out[s.location] || []).concat((s.data || []).map(d => ({t: utc(d.timestamp), p: d.avg_price, n: d.item_count})));
   }
   return out;
 }
+// ---- data checks (same rules as qc.py in the scanner)
+// The order book keeps every order anyone has seen until someone sees it again. The game lists the best
+// prices first, so older levels better than the newest look's best price are gone.
+function dropSuperseded(levels, better) {
+  if (!levels.length) return [levels, 0];
+  const newest = Math.max(...levels.map(l => l.t)), cut = newest - 10 * 6e4;
+  const snap = levels.filter(l => l.t >= cut).map(l => l.price);
+  const edge = better(1, 2) ? Math.min(...snap) : Math.max(...snap);
+  const keep = levels.filter(l => !(l.t < cut && better(l.price, edge)));
+  return [keep, levels.length - keep.length];
+}
+function cleanBook(city, b) {
+  let sell = city === 'Black Market' ? [] : (b.sell || []).map(l => ({...l, t: utc(l.updated_at)}));
+  let buy = (b.buy || []).map(l => ({...l, t: utc(l.updated_at)}));
+  const [s2, gs] = dropSuperseded(sell, (x, y) => x < y), [b2, gb] = dropSuperseded(buy, (x, y) => x > y);
+  sell = s2.sort((x, y) => x.price - y.price); buy = b2.sort((x, y) => y.price - x.price);
+  let crossed = 0;
+  while (sell.length && buy.length && buy[0].price >= sell[0].price) { crossed++; (sell[0].t >= buy[0].t ? buy : sell).shift(); }
+  return {sell, buy, gone: gs + gb, crossed};
+}
+// History: drop broken and duplicate points and price outliers (over 5 robust SDs and 2x from the median).
+function cleanSeries(pts) {
+  const byT = new Map();
+  for (const p of pts) if (p.p > 0 && p.n > 0 && isFinite(p.t) && p.t < Date.now() + 36e5) byT.set(p.t, p);
+  const d = [...byT.values()].sort((a, b) => a.t - b.t);
+  if (d.length < 5) return {d, out: 0};
+  const logs = d.map(p => Math.log(p.p)), sorted = [...logs].sort((a, b) => a - b), med = sorted[sorted.length >> 1];
+  const mad = [...logs].map(x => Math.abs(x - med)).sort((a, b) => a - b)[logs.length >> 1] * 1.4826;
+  const lim = Math.max(5 * mad, Math.log(2));
+  const keep = d.filter((p, i) => Math.abs(logs[i] - med) <= lim);
+  return {d: keep, out: d.length - keep.length};
+}
+
 let M = null;   // everything about the loaded item
-function build(book, daily, hourly) {
+function build(book, daily, hourly, older) {
   const books = {};
   for (const b of book || []) if (+b.quality === S.q || b.quality == null) books[b.city] = b;
-  const D = series(daily), H = series(hourly);
+  const D = series([...(older || []), ...(daily || [])]), H = series(hourly);
   const rows = CITIES.map(([city]) => {
     const b = books[city] || {sell: [], buy: []};
-    const sell = (b.sell || []).map(l => ({...l, t: utc(l.updated_at)})).sort((x, y) => x.price - y.price);
-    const buy = (b.buy || []).map(l => ({...l, t: utc(l.updated_at)})).sort((x, y) => y.price - x.price);
-    const h = H[city] || [], d = D[city] || [];
+    const {sell, buy, gone, crossed} = cleanBook(city, b);
+    const cd = cleanSeries(D[city] || []), ch = cleanSeries(H[city] || []);
+    const h = ch.d, d = cd.d, outliers = cd.out + ch.out;
     const now = Date.now();
     const seen = Math.max(0, ...sell.map(l => l.t), ...buy.map(l => l.t)) || null;
     // History arrives only when players upload it, so it can lag by days: anchor on the latest day we have.
@@ -333,7 +374,7 @@ function build(book, daily, hourly) {
       lastDay: last || null, dayChg: last && prev && now - last.t < 4 * 864e5 ? last.p / prev.p - 1 : null,
       trend: trend(d), swing: swing(d),
       perDay: week.length ? week.reduce((s, p) => s + p.n, 0) / 7 : null,
-      seen, hourly: h, daily: d};
+      seen, hourly: h, daily: d, gone, crossed, outliers};
   });
   return {rows, by: Object.fromEntries(rows.map(r => [r.city, r]))};
 }
@@ -355,9 +396,22 @@ async function load() {
     const [book, daily, hourly] = await Promise.all([
       get(`orderbook/${ids}?locations=${locs}&qualities=${S.q}`),
       get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=24`),
-      get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=1`)]);
+      get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=6`)]);
     if (my !== seq) return;
-    M = build(book, daily, hourly);
+    // The API answers 30 days per request and keeps about 6 months: fetch the older windows only when asked.
+    let older = null;
+    if (S.range === '180d') {
+      $('status').textContent = 'Loading 6 months of history…';
+      const md = d => `${d.getUTCMonth() + 1}-${d.getUTCDate()}-${d.getUTCFullYear()}`;
+      const wins = [];
+      for (let k = 1; k < 7; k++) {
+        const end = new Date(Date.now() - (30 * k) * 864e5), start = new Date(Date.now() - (30 * k + 29) * 864e5);
+        wins.push(get(`history/${ids}?locations=${locs}&qualities=${S.q}&time-scale=24&date=${md(start)}&end_date=${md(end)}`));
+      }
+      older = (await Promise.all(wins)).flat();
+      if (my !== seq) return;
+    }
+    M = build(book, daily, hourly, older);
     $('status').textContent = 'Live · loaded ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
     draw();
   } catch (e) {
@@ -397,13 +451,14 @@ $('legend').addEventListener('click', e => {
 });
 document.querySelector('.seg').addEventListener('click', e => {
   const b = e.target.closest('[data-r]'); if (!b) return;
+  const needLoad = b.dataset.r === '180d' && S.range !== '180d';
   S.range = b.dataset.r;
   document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  drawPrice(); drawVolume();
+  if (needLoad) load(); else { drawPrice(); drawVolume(); }
 });
 function rangeData(r) {
-  const now = Date.now(), span = {'48h': 2, '7d': 7, '30d': 30}[S.range] * 864e5;
-  return (S.range === '30d' ? r.daily : r.hourly).filter(p => now - p.t < span);
+  const now = Date.now(), span = {'7d': 7, '30d': 30, '180d': 182}[S.range] * 864e5;
+  return (S.range === '7d' ? r.hourly : r.daily).filter(p => now - p.t < span);
 }
 function niceTicks(lo, hi, n = 4) {
   const step0 = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(step0 || 1));
@@ -412,7 +467,7 @@ function niceTicks(lo, hi, n = 4) {
 }
 function timeTicks(t0, t1, W) {
   const day = 864e5, span = t1 - t0, n = Math.max(2, Math.floor(W / 110));
-  const step = [3, 6, 12, 24, 48, 72, 168].map(h => h * 36e5).find(s => span / s <= n) || 7 * day;
+  const step = [6, 12, 24, 48, 72, 168, 336, 720].map(h => h * 36e5).find(s => span / s <= n) || 7 * day;
   const out = []; let t = Math.ceil(t0 / step) * step; for (; t <= t1; t += step) out.push(t); return out;
 }
 const fmtT = (t, hourly) => new Date(t).toLocaleString([], hourly ? {weekday: 'short', hour: '2-digit'} : {month: 'short', day: 'numeric'});
@@ -427,14 +482,14 @@ function drawPrice() {
   const all = lines.flatMap(([, d]) => d.map(p => p.p)).sort((a, b) => a - b);
   const qn = f => all[Math.min(all.length - 1, Math.floor(f * (all.length - 1)))];
   let lo = qn(0.03), hi = qn(0.97); const pad = (hi - lo) * 0.12 || hi * 0.05 || 1; lo = Math.max(0, lo - pad); hi += pad;
-  const now = Date.now(), t0 = now - {'48h': 2, '7d': 7, '30d': 30}[S.range] * 864e5, t1 = now;
+  const now = Date.now(), t0 = now - {'7d': 7, '30d': 30, '180d': 182}[S.range] * 864e5, t1 = now;
   const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = p => T + (1 - (p - lo) / (hi - lo)) * (H - T - B);
   let out = `<defs><clipPath id="clip"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>`;
   for (const v of niceTicks(lo, hi)) out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
     <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${short(v)}</text>`;
-  const hourly = S.range !== '30d';
+  const hourly = S.range === '7d';
   for (const t of timeTicks(t0, t1, W)) out += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--soft)">${esc(fmtT(t, hourly))}</text>`;
-  const gap = hourly ? 3 * 36e5 : 2.5 * 864e5;
+  const gap = hourly ? 13 * 36e5 : 2.5 * 864e5;
   const order = lines.sort(([a], [b]) => (a === S.city) - (b === S.city));   // focused city on top
   for (const [c, d] of order) {
     let path = '', prev = null;
@@ -476,23 +531,24 @@ hover('price', 'ptip', () => PX && {...PX, rows: t => {
   const hits = PX.lines.map(([c, d]) => [c, nearest(d, t)]).filter(([, p]) => p);
   if (!hits.length) return null;
   const tt = hits.reduce((a, [, p]) => Math.abs(p.t - t) < Math.abs(a - t) ? p.t : a, hits[0][1].t);
-  const tol = PX.hourly ? 90 * 6e4 : 864e5 * 0.6;
+  const tol = PX.hourly ? 3 * 36e5 : 864e5 * 0.6;
   const items = hits.filter(([, p]) => Math.abs(p.t - tt) <= tol).sort((a, b) => b[1].p - a[1].p)
     .map(([c, p]) => [c, num(p.p) + ` <small class="dim">× ${p.n}</small>`]);
   return {t: tt, items};
 }});
 let VX = null;
 function drawVolume() {
-  const svg = $('volume'), W = svg.clientWidth || 700, H = 120, L = 64, R = 14, T = 8, B = 22;
+  const svg = $('volume'), W = svg.clientWidth || 700, H = 124, L = 64, R = 14, T = 12, B = 22;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
-  $('vol-title').innerHTML = `Units sold in <span class="dot" style="background:${color[S.city]};margin:0 4px"></span>${esc(S.city)}, per ${S.range === '30d' ? 'day' : 'hour'}`;
+  $('vol-title').innerHTML = `Units sold in <span class="dot" style="background:${color[S.city]};margin:0 4px"></span>${esc(S.city)}, per ${S.range === '7d' ? '6 hours' : 'day'}`;
   const d = rangeData(M.by[S.city]);
-  const now = Date.now(), t0 = now - {'48h': 2, '7d': 7, '30d': 30}[S.range] * 864e5, t1 = now;
+  const now = Date.now(), t0 = now - {'7d': 7, '30d': 30, '180d': 182}[S.range] * 864e5, t1 = now;
   const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
   if (!d.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--soft)">No sales reported here in this range</text>`; VX = null; return; }
-  const max = Math.max(...d.map(p => p.n)), hi = niceTicks(0, max, 2).pop() || max;
+  const max = Math.max(...d.map(p => p.n)), tk = niceTicks(0, max, 2);
+  const hi = tk[tk.length - 1] >= max ? tk[tk.length - 1] : tk[tk.length - 1] + (tk[1] - tk[0] || max);
   const y = v => T + (1 - v / hi) * (H - T - B);
-  const slot = (S.range === '30d' ? 864e5 : 36e5) / (t1 - t0) * (W - L - R);
+  const slot = (S.range === '7d' ? 6 * 36e5 : 864e5) / (t1 - t0) * (W - L - R);
   const bw = Math.max(1, slot - 2);
   let out = '';
   for (const v of niceTicks(0, hi, 2)) out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
@@ -503,30 +559,47 @@ function drawVolume() {
   }
   out += `<line class="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--soft)" stroke-dasharray="3 3" visibility="hidden"/>`;
   svg.innerHTML = out;
-  VX = {x, t0, t1, L, R, W, hourly: S.range !== '30d', d};
+  VX = {x, t0, t1, L, R, W, hourly: S.range === '7d', d};
 }
 hover('volume', 'vtip', () => VX && {...VX, rows: t => { const p = nearest(VX.d, t); return p && {t: p.t, items: [[S.city, num(p.n) + ' sold at ' + num(p.p)]]}; }});
 
 function drawBook() {
   const r = M.by[S.city];
   $('book-title').innerHTML = `Order book · <span class="dot" style="background:${color[S.city]};margin:0 2px"></span>${esc(S.city)}`;
-  if (!r.sell.length && !r.buy.length) { $('book').innerHTML = '<p class="empty">No orders reported here for this item.</p>'; return; }
-  const N = 12, asks = r.sell.slice(0, N), bids = r.buy.slice(0, N);
+  const bm = S.city === 'Black Market';
+  if (!r.sell.length && !r.buy.length) {
+    $('book').innerHTML = `<p class="empty">No current orders reported here for this item.${r.gone ? ` ${r.gone} old orders were hidden because a newer look at this market no longer showed them.` : ''}</p>`;
+    return;
+  }
+  // Far-off levels (a buy order at 27 silver, a listing at 10x) are real but irrelevant, and would swamp the depth bars.
+  const near = (l, side) => side === 'ask' ? l.price <= 3 * r.sell[0].price : l.price >= r.buy[0].price / 3;
+  const asksNear = r.sell.filter(l => near(l, 'ask')), bidsNear = r.buy.filter(l => near(l, 'bid'));
+  const N = 12, asks = asksNear.slice(0, N), bids = bidsNear.slice(0, N);
   let ca = 0, cb = 0;
   const A = asks.map(l => ({...l, cum: ca += l.amount})), B = bids.map(l => ({...l, cum: cb += l.amount}));
   const max = Math.max(1, ca, cb), stale = l => Date.now() - l.t > 6 * 36e5;
   const row = (l, side) => `<tr class="lvl ${side}${stale(l) ? ' stale' : ''}" style="background-image:linear-gradient(var(--${side}bar),var(--${side}bar));background-size:${(100 * l.cum / max).toFixed(1)}% 100%">
       <td>${num(l.price)}</td><td>${num(l.amount)}</td><td>${num(l.cum)}</td><td>${ago(l.t)}</td></tr>`;
   const spread = r.bid && r.ask ? r.ask - r.bid : null;
+  const more = (all, near, shown, dir) => {
+    const parts = [];
+    if (near.length > shown.length) parts.push(`${near.length - shown.length} more levels ${dir}`);
+    if (all.length > near.length) parts.push(`${all.length - near.length} far-off hidden`);
+    return parts.length ? ` (${parts.join(', ')})` : '';
+  };
+  const notes = [];
+  if (r.gone) notes.push(`${r.gone} old order${r.gone > 1 ? 's' : ''} hidden: a newer look at this market no longer showed ${r.gone > 1 ? 'them' : 'it'}.`);
+  if (r.crossed) notes.push(`${r.crossed} stale level${r.crossed > 1 ? 's' : ''} dropped where buy and sell prices overlapped.`);
   $('book').innerHTML = `<table class="book">
     <caption>Nearest ${N} price levels each side. Bars show units stacked up to that price. Faded rows were last seen over 6 h ago.</caption>
     <thead><tr><th>Price</th><th>Units</th><th>Total</th><th>Seen</th></tr></thead><tbody>
-    <tr class="sidehead"><td colspan="4">Sell orders · you buy at these${r.sell.length > N ? ` (${r.sell.length - N} more levels up)` : ''}</td></tr>
+    ${bm ? '<tr class="sidehead"><td colspan="4">The Black Market only buys: there is nothing to buy here.</td></tr>' : `
+    <tr class="sidehead"><td colspan="4">Sell orders · you buy at these${more(r.sell, asksNear, asks, 'up')}</td></tr>
     ${A.length ? A.slice().reverse().map(l => row(l, 'ask')).join('') : '<tr><td colspan="4" class="dim">None</td></tr>'}
-    <tr class="mid"><td colspan="4">${spread == null ? 'No spread: one side is empty' : `Spread ${num(spread)} · ${pctS(spread / r.ask, 1).replace('+', '')} of the sell price`}</td></tr>
+    <tr class="mid"><td colspan="4">${spread == null ? 'No spread: one side is empty' : `Spread ${num(spread)} · ${pctS(spread / r.ask, 1).replace('+', '')} of the sell price`}</td></tr>`}
     ${B.length ? B.map(l => row(l, 'bid')).join('') : '<tr><td colspan="4" class="dim">None</td></tr>'}
-    <tr class="sidehead"><td colspan="4">Buy orders · you sell into these${r.buy.length > N ? ` (${r.buy.length - N} more levels down)` : ''}</td></tr>
-    </tbody></table>`;
+    <tr class="sidehead"><td colspan="4">Buy orders · you sell into these${more(r.buy, bidsNear, bids, 'down')}</td></tr>
+    </tbody></table>${notes.length ? `<p class="note">${esc(notes.join(' '))}</p>` : ''}`;
 }
 function drawMarkets() {
   $('markets').querySelector('tbody').innerHTML = M.rows.map(r => {
@@ -563,6 +636,37 @@ function drawArb() {
     : '<li class="dim">No city pair makes money on this item after tax right now.</li>';
 }
 $('premium').addEventListener('change', drawArb);
+
+// ---- data health: the hourly scan's report (status.json) and the history archive's summary (archive.json)
+async function health() {
+  const [st, ar] = await Promise.all(['status.json', 'archive.json'].map(f =>
+    fetch(f, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null)));
+  if (!st) { $('health').innerHTML = '<p class="dim">No scan report found next to this page.</p>'; return; }
+  const t = Date.parse(st.generated_iso || ''), age = isFinite(t) ? (Date.now() - t) / 36e5 : null;
+  const q = st.qc || {};
+  const fr = Object.entries(st.freshness || {});
+  const pc = v => Math.round(v * 100) + '%';
+  const days = ar ? ar.day_count : 0;
+  const rows = ar && ar.days ? Object.values(ar.days) : [];
+  const perDay = rows.length ? rows.reduce((s, d) => s + d.rows, 0) / rows.length : 0;
+  $('health').innerHTML = `
+    ${age != null && age > 3 ? `<p class="warn">The last market scan was ${ago(t)} ago. GitHub runs it hourly but sometimes late; prices below the trade plan may be out of date.</p>` : ''}
+    <div class="hgrid">
+      <div>
+        <p><b>Last scan:</b> ${age == null ? '–' : ago(t) + ' ago'} (${esc(st.generated || '')}), ${num(st.rows)} prices across every item, ${num(st.trades)} trades scored.</p>
+        <p><b>Cleaned in that scan:</b> ${num(q.quote_crossed || 0)} crossed quotes (a buy order at or above a sell order, so one was stale),
+          ${num(q.quote_bad_date_or_price || 0)} bad prices or dates, ${num(q.book_superseded_level || 0)} order-book levels a newer look showed were gone,
+          ${num(q.book_crossed_level || 0)} crossed book levels, and ${num(q.history_outlier || 0)} outlier history days.</p>
+        <p><b>History archive:</b> ${ar ? `${days} days saved, ${esc(ar.first)} to ${esc(ar.last)}, about ${num(perDay)} item-market records a day. Refreshed daily; kept beyond the ~6 months the data site holds.` : 'not built yet.'}</p>
+      </div>
+      <div class="scroll"><table class="mk stack">
+        <thead><tr><th>Market</th><th>Prices seen</th><th>Within 1 h</th><th>Within 6 h</th><th>Within 24 h</th><th>Median age</th></tr></thead>
+        <tbody>${fr.map(([c, f]) => `<tr><td><span class="dot" style="background:${color[c] || 'var(--soft)'};margin-right:6px"></span>${esc(c)}</td>
+          <td>${num(f.quotes)}</td><td>${pc(f.within_1h)}</td><td>${pc(f.within_6h)}</td><td>${pc(f.within_24h)}</td><td>${f.median_age_h} h</td></tr>`).join('')}</tbody>
+      </table><p class="note">How recently players' data clients reported each market's prices, over every item. A market with low numbers is visited less, so its prices are older.</p></div>
+    </div>`;
+}
+health();
 
 new ResizeObserver(() => { if (M) { drawPrice(); drawVolume(); } }).observe($('pchart'));
 readHash(); writeHash(); load();

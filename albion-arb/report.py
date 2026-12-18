@@ -144,6 +144,13 @@ def write_items(path: str, names: dict[str, str]) -> None:
 def write(path: str, opps: list, zones: dict[str, routing.Zone], meta: dict, cache_dir: str) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     meta = dict(meta)
-    meta.setdefault("generated", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+    now = datetime.now(timezone.utc)
+    meta.setdefault("generated", now.strftime("%Y-%m-%d %H:%M UTC"))
+    meta.setdefault("generated_iso", now.strftime("%Y-%m-%dT%H:%M:%SZ"))
     with open(path, "w", encoding="utf-8") as f:
         f.write(build(opps, zones, meta, cache_dir))
+    # A small file the market page reads for its data-health panel.
+    status = {k: meta.get(k) for k in ("generated", "generated_iso", "rows", "freshness", "qc")}
+    status["trades"] = len(opps)
+    with open(os.path.join(os.path.dirname(os.path.abspath(path)), "status.json"), "w", encoding="utf-8") as f:
+        json.dump(status, f, indent=1)

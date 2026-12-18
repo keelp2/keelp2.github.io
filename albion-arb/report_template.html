@@ -24,6 +24,7 @@ h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}
 header{background:var(--band);color:var(--bandink)}
 header p{margin:10px 0 0;max-width:68ch;opacity:.92}
 .kick{font-size:14px;opacity:.85;margin:0 0 10px}
+.stale{background:rgba(255,255,255,.14);border-radius:10px;padding:8px 12px;font-weight:600}
 .tabs{display:flex;gap:6px;margin:-8px 0 18px}
 .tabs a{color:var(--bandink);text-decoration:none;padding:10px 16px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center;
   font-weight:600;background:rgba(255,255,255,.08)}
@@ -83,6 +84,7 @@ footer{font-size:14px;color:var(--soft)}
   <p class="kick">Albion Online, Americas markets · prices as of __STAMP__</p>
   <h1 id="headline">Trade routes</h1>
   <p id="lede"></p>
+  <p id="stale" class="stale" hidden></p>
   <form class="silver" id="silver-form">
     <label for="silver">Your silver</label>
     <input id="silver" inputmode="decimal" autocomplete="off" placeholder="e.g. 113k">
@@ -387,6 +389,14 @@ document.getElementById('copy').addEventListener('click', async e => {
   catch { e.target.textContent = 'Select the text to copy'; }
 });
 document.getElementById('assume').textContent = D.meta.assumptions || '';
+{
+  const t = Date.parse(D.meta.generated_iso || ''), h = (Date.now() - t) / 36e5;
+  if (isFinite(h) && h > 3) {
+    const el = document.getElementById('stale');
+    el.textContent = `These prices are ${Math.round(h)} hours old: the scan normally runs twice an hour, so it is running late. Check prices in game before trading.`;
+    el.hidden = false;
+  }
+}
 }
 </script>
 </body>

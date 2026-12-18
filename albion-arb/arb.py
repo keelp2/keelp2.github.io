@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 import zlib
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 HOSTS = {
     "west": "https://west.albion-online-data.com",    # Americas
@@ -257,10 +257,19 @@ def fetch_prices(host: str, item_ids: list[str], locations: list[str],
     return rows
 
 
-def fetch_history(host: str, pairs: list[tuple[str, str, int]], pause: float) -> dict:
-    """Daily history (last 30 days) for each (item, city, quality): {key: [points]}.
+def history_since(days: int, now: datetime | None = None) -> str:
+    """The API's `date` parameter (M-D-YYYY) for `days` ago. Without it the API
+    returns about 30 days; with it, up to the ~6 months it keeps."""
+    d = (now or datetime.now(timezone.utc)) - timedelta(days=days)
+    return f"{d.month}-{d.day}-{d.year}"
 
-    One request covers a batch of items in all the cities involved.
+
+def fetch_history(host: str, pairs: list[tuple[str, str, int]], pause: float,
+                  days: int | None = None, scale: int = 24) -> dict:
+    """History for each (item, city, quality): {key: [points]}, `scale` hours per point.
+
+    One request covers a batch of items in all the cities involved. `days`
+    asks for that much history (the API keeps about 180 days).
     """
     items = sorted({i for i, _c, _q in pairs})
     cities = sorted({c for _i, c, _q in pairs})
@@ -268,7 +277,8 @@ def fetch_history(host: str, pairs: list[tuple[str, str, int]], pause: float) ->
     for chunk in batches(items, max_chars=2500):
         q_ids = urllib.parse.quote(",".join(chunk), safe=",@")
         url = (f"{host}/api/v2/stats/history/{q_ids}.json"
-               f"?locations={urllib.parse.quote(','.join(cities))}&time-scale=24")
+               f"?locations={urllib.parse.quote(','.join(cities))}&time-scale={scale}"
+               + (f"&date={history_since(days)}" if days else ""))
         print(f"  history ({len(chunk)} items, {len(cities)} cities)", file=sys.stderr)
         for series in json.loads(http_get(url)):
             out[(series["item_id"], series["location"], series["quality"])] = series.get("data", [])
@@ -277,7 +287,15 @@ def fetch_history(host: str, pairs: list[tuple[str, str, int]], pause: float) ->
 
 
 def summarize_history(points: list[dict], now: datetime, days: int = 7) -> tuple[float, float | None]:
-    """(average units sold per day over the last `days` days, median daily average price)."""
+    """(average units sold per day over the last `days` days, median daily average price).
+
+    History is uploaded by players and can lag a day or two, so the window ends
+    at the latest day we have (if that is within three days), not at `now`.
+    """
+    if points:
+        last = max(parse_date(p["timestamp"]) for p in points) + timedelta(days=1)
+        if now - last < timedelta(days=3):
+            now = min(now, last)
     recent = [p for p in points if (now - parse_date(p["timestamp"])).days < days]
     volume = sum(p["item_count"] for p in recent) / days
     prices = sorted(p["avg_price"] for p in points if p.get("avg_price"))
@@ -507,13 +525,15 @@ def carry_cap(weight: float | None, carry: float | None) -> int | None:
 
 def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: float, *,
                 budget: float | None = None, carry: float | None = None,
-                impact: float = 1.0, now: datetime | None = None) -> None:
+                impact: float = 1.0, now: datetime | None = None, stats=None) -> None:
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
     for o in opps:
         src = books.get((o.item_id, o.buy_city, o.quality))
         dst = books.get((o.item_id, o.sell_city, o.quality))
         if not src or not dst:
             continue
+        import qc
+        src, dst = qc.clean_book(src, now, stats, city=o.buy_city), qc.clean_book(dst, now, stats, city=o.sell_city)
         asks = fresh_levels(src.get("sell", []), max_age_h, now)
         if o.kind == "instant":
             bids = fresh_levels(dst.get("buy", []), max_age_h, now)
@@ -796,9 +816,22 @@ def main(argv: list[str] | None = None) -> int:
             locations = [c for c in locations if c not in RISKY]
         print(f"Fetching prices for {len(ids)} items from {host} ...", file=sys.stderr)
         rows = fetch_prices(host, ids, locations, a.pause)
+        if len(rows) < 1000:
+            # The API normally returns tens of thousands of rows; a near-empty
+            # answer means it is down or refusing us. Fail loudly rather than
+            # publish an empty page.
+            print(f"Only {len(rows)} price rows came back; not trusting this run.", file=sys.stderr)
+            return 2
         if a.save_raw:
             with open(a.save_raw, "w", encoding="utf-8") as f:
                 json.dump(rows, f)
+
+    import qc
+    from collections import Counter
+    qc_stats: Counter = Counter()
+    now0 = datetime.now(timezone.utc).replace(tzinfo=None)
+    rows = qc.clean_quotes(rows, now0, qc_stats)
+    fresh = qc.freshness(rows, now0)
 
     fees = Fees.for_account(premium=not a.no_premium)
     if a.budget:
@@ -840,13 +873,13 @@ def main(argv: list[str] | None = None) -> int:
                                     for c in (o.sell_city, o.buy_city)], a.pause)
         now = datetime.now(timezone.utc).replace(tzinfo=None)
         for o in top:
-            pts = hist.get((o.item_id, o.sell_city, o.quality))
+            pts = qc.clean_history(hist.get((o.item_id, o.sell_city, o.quality)) or [], now, qc_stats)
             o.daily_volume, o.usual_price = summarize_history(pts, now) if pts else (0.0, None)
             o.volatility = price_volatility(pts, now) if pts else DEFAULT_VOLATILITY
             o.trend = price_trend(pts, now) if pts else None
             o.recent_price = recent_price(pts, now) if pts else None
         books = fetch_orderbooks(host, top, a.pause)
-        apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry, impact=a.impact)
+        apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry, impact=a.impact, stats=qc_stats)
         opps = [o for o in top if o.depth_profit]
         if planner:
             opps = apply_routes(opps, planner)  # refresh per-minute with real trip sizes
@@ -870,6 +903,7 @@ def main(argv: list[str] | None = None) -> int:
                 x if x.replace("-", "").replace(".", "").replace("_", "").isalnum() else repr(x)
                 for x in (argv if argv is not None else sys.argv[1:]))
             report.write(a.report, opps, planner.zones, {
+                "rows": len(rows), "freshness": fresh, "qc": dict(qc_stats),
                 "budget": a.plan_budget or a.budget, "max_budget": a.budget,
                 "command": cmd, "risk": a.risk, "model": asdict(model),
                 "assumptions": (f"Assumes {'no Premium (8%' if a.no_premium else 'Premium (4%'} sales tax), "
