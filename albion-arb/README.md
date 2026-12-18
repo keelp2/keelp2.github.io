@@ -15,9 +15,13 @@ python3 arb.py --safe-only                       # skip Caerleon, Black Market, 
 python3 arb.py --include 'BAG|CAPE' --volume 20  # bags and capes; check daily volume of top 20
 python3 arb.py --kind instant --max-age 2        # sell straight into buy orders, prices < 2h old
 python3 arb.py --safe-only --budget 3000 --depth 30  # fit your wallet; check real order-book depth
+python3 arb.py --risk safe --budget 3000 --depth 30 --sort per-min  # best silver per minute, safe roads
+python3 arb.py --carry 150 --depth 30            # cap units per trip by weight (kg)
+python3 route.py Thetford Lymhurst               # zone-by-zone path between two markets
+python3 route.py Martlock Caerleon --risk red
 python3 arb.py --save-raw raw.json               # keep the snapshot...
 python3 arb.py --from-raw raw.json --min-roi 0.2 # ...and re-filter it offline
-python3 -m unittest test_arb.py                  # offline tests
+python3 -m unittest test_arb.py test_route.py    # offline tests
 ```
 
 ## The two kinds of trade
@@ -29,11 +33,26 @@ python3 -m unittest test_arb.py                  # offline tests
 
 Sales tax is 4% with Premium, 8% without (`--no-premium`). These rates are assumptions, so check them in game.
 
+## Routes
+
+The first run downloads the game's world map and item list from the community
+[ao-bin-dumps](https://github.com/ao-data/ao-bin-dumps) repo (about 24 MB, cached in `.cache/`).
+
+- `--risk safe` keeps routes on blue/yellow zones (and skips Caerleon, the Black Market and Brecilien).
+- `--risk red` (default) allows red zones, which you need to reach Caerleon and the Black Market.
+  Between royal cities it still takes the safe road unless the red one is at least 25% faster.
+- `--risk any` also allows black zones.
+- Brecilien has no fixed road (only random mists portals), so it shows as `mists` with no time.
+- Times are rough: exit-to-exit distance in each zone divided by `--speed`, plus a few seconds per
+  zone change. Time one zone crossing in game and adjust `--speed` (default 6.5, about a basic mount).
+- `--carry KG` limits each trip to what you can carry, using item weights from the game files.
+
 ## Reading the results
 
 - `profit` is silver per unit after fees. `roi` is profit / cost.
 - `age h` is how many hours ago each side's price was seen (buy / sell).
-- `!` marks routes through red or black zones or the mists, where you can lose the cargo.
+- `min` is the estimated one-way travel time, and `route` is the most dangerous zone on the way.
+- `/min` is profit per minute of travel: the whole order-book trip with `--depth`, else one unit.
 - `vol/d` (with `--volume`) is the 7-day average number of units traded per day in the sell city.
 - `units` / `total` (with `--depth N`) come from the live order book: how many units you can
   actually buy and sell at a profit, and the total profit on them. Results are then ranked by total.
@@ -43,6 +62,6 @@ Sales tax is 4% with Premium, 8% without (`--no-premium`). These rates are assum
 ## Caveats
 
 - The best price is often for only one or two units. Use `--depth` and check in game before buying a lot.
-- Item weight and mount capacity are not modelled yet.
+- Travel time is an estimate and ignores the trip back.
 - Qualities are matched exactly (a quality-1 sell order is only compared with quality-1 buy orders).
 - API limits: 100 requests per minute and 300 per 5 minutes. The script requests gzip and waits on HTTP 429.

@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Route planner for Albion Online cities.
+
+Builds the zone graph from the community game-data dump
+(ao-data/ao-bin-dumps, cluster/world.xml) and finds the fastest path between
+two city markets that stays within a chosen danger level.
+
+    python3 route.py Thetford Lymhurst            # safest (blue/yellow only)
+    python3 route.py Martlock Caerleon --risk red  # allow red zones
+
+Travel times are rough estimates: distance inside each zone (exit to exit)
+divided by a movement speed, plus a few seconds per zone change. Time one
+zone crossing in game and pass --speed to calibrate.
+"""
+from __future__ import annotations
+
+import argparse
+import heapq
+import math
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+
+WORLD_URL = "https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/cluster/world.xml"
+ITEMS_XML_URL = "https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/items.xml"
+
+# Market name (as the price API spells it) -> world cluster id.
+CITY_CLUSTERS = {
+    "Thetford": "0000",
+    "Lymhurst": "1000",
+    "Bridgewatch": "2000",
+    "Martlock": "3004",
+    "Fort Sterling": "4000",
+    "Caerleon": "3003",
+    "Black Market": "3003",  # inside Caerleon
+    "Brecilien": "5000",     # in the mists: only random portals, no fixed road
+}
+
+# Danger levels, lowest first.
+LEVELS = ["blue", "yellow", "red", "black"]
+RISK_MODES = {"safe": 1, "red": 2, "any": 3}  # highest level allowed
+
+# Zone kinds that are not part of the open road network.
+SKIP = ("TUNNEL", "DUNGEON", "HELL", "ISLAND", "ARENA", "DEBUG", "HALL", "EXPEDITION")
+
+# Rough movement speeds in map units per second (a typical zone is ~600 units
+# exit to exit). Calibrate with --speed after timing a crossing in game.
+SPEEDS = {"foot": 4.5, "mount": 6.5}
+ZONE_CHANGE_S = 8.0  # loading screen / portal transition
+
+
+def zone_level(kind: str) -> str | None:
+    """Map a cluster type to blue / yellow / red / black, or None if not road."""
+    if not kind or any(s in kind for s in SKIP):
+        return None
+    if "SAFEAREA" in kind or "STARTAREA" in kind:
+        return "blue"
+    if "YELLOW" in kind:
+        return "yellow"
+    if "RED" in kind or kind.startswith("PLAYERCITY_BLACK_ROYAL"):
+        return "red"  # Caerleon is a red-zone city
+    if "BLACK" in kind:
+        return "black"
+    return None
+
+
+@dataclass
+class Zone:
+    id: str
+    name: str
+    level: str
+    market: tuple[float, float] | None = None
+    exits: list[tuple[str, tuple[float, float], str]] = field(default_factory=list)
+    # (target zone id, position of this exit, id of the matching exit over there)
+    exit_pos: dict[str, tuple[float, float]] = field(default_factory=dict)
+
+
+@dataclass
+class Route:
+    start: str
+    end: str
+    zones: list[Zone]
+    seconds: float
+
+    @property
+    def worst(self) -> str:
+        return max((z.level for z in self.zones), key=LEVELS.index)
+
+    @property
+    def minutes(self) -> float:
+        return self.seconds / 60
+
+    def describe(self) -> str:
+        path = " > ".join(f"{z.name} ({z.level})" for z in self.zones)
+        return (f"{self.start} -> {self.end}: {len(self.zones) - 2} zones between, "
+                f"~{self.minutes:.0f} min, worst zone: {self.worst}\n  {path}")
+
+
+def _pos(s: str) -> tuple[float, float]:
+    x, y = s.split()
+    return float(x), float(y)
+
+
+def parse_world(xml_text: str) -> dict[str, Zone]:
+    root = ET.fromstring(xml_text)
+    zones: dict[str, Zone] = {}
+    for c in root.find("clusters"):
+        level = zone_level(c.get("type") or "")
+        if level is None:
+            continue
+        z = Zone(c.get("id"), c.get("displayname") or c.get("id"), level)
+        exits = c.find("exits")
+        for e in exits if exits is not None else []:
+            p = _pos(e.get("pos", "0 0"))
+            z.exit_pos[e.get("id")] = p
+            if e.get("minimapicon") == "Marketplace" and z.market is None:
+                z.market = p
+            target = e.get("targetid") or ""
+            if e.get("targettype") == "Cluster" and "@" in target:
+                far_exit, far_zone = target.split("@", 1)
+                z.exits.append((far_zone, p, far_exit))
+        zones[z.id] = z
+    # Keep only links between road zones.
+    for z in zones.values():
+        z.exits = [x for x in z.exits if x[0] in zones]
+    return zones
+
+
+def find_route(zones: dict[str, Zone], start: str, end: str, risk: str = "safe",
+               speed: float = SPEEDS["mount"]) -> Route | None:
+    """Fastest path between two market names within the allowed danger level."""
+    a, b = CITY_CLUSTERS.get(start), CITY_CLUSTERS.get(end)
+    if not a or not b or a not in zones or b not in zones:
+        return None
+    if a == b:
+        return Route(start, end, [zones[a]], 0.0)
+    max_level = RISK_MODES[risk]
+    # Never route *through* a city you did not ask for: they are slow detours,
+    # and Caerleon/Brecilien would raise the risk.
+    cities = set(CITY_CLUSTERS.values())
+
+    def allowed(z: Zone) -> bool:
+        if z.id in (a, b):
+            return True
+        return LEVELS.index(z.level) <= max_level and z.id not in cities
+
+    # State: (zone, position you are standing at inside it).
+    origin = zones[a].market or (0.0, 0.0)
+    goal = zones[b].market
+    best: dict[tuple[str, tuple[float, float]], float] = {}
+    heap = [(0.0, a, origin, [a])]
+    while heap:
+        t, zid, here, path = heapq.heappop(heap)
+        key = (zid, here)
+        if key in best and best[key] <= t:
+            continue
+        best[key] = t
+        if zid == b:
+            finish = t + (math.dist(here, goal) / speed if goal else 0.0)
+            return Route(start, end, [zones[i] for i in path], finish)
+        for far_zone, exit_p, far_exit in zones[zid].exits:
+            nxt = zones[far_zone]
+            if not allowed(nxt) or far_zone in path:
+                continue
+            arrive = nxt.exit_pos.get(far_exit, (0.0, 0.0))
+            cost = t + math.dist(here, exit_p) / speed + ZONE_CHANGE_S
+            heapq.heappush(heap, (cost, far_zone, arrive, path + [far_zone]))
+    return None
+
+
+# ------------------------------------------------------------- item weights --
+def parse_weights(xml_text: str) -> dict[str, float]:
+    """{item_id: weight in kg} from items.xml. Enchanted ids share the base weight."""
+    out: dict[str, float] = {}
+    for m in re.finditer(r'<\w+\s+uniquename="([^"]+)"[^>]*?\sweight="([0-9.]+)"', xml_text):
+        out[m.group(1)] = float(m.group(2))
+    return out
+
+
+def weight_of(weights: dict[str, float], item_id: str) -> float | None:
+    return weights.get(item_id) or weights.get(item_id.split("@")[0])
+
+
+# ------------------------------------------------------------------ loading --
+def _cached(url: str, path: str, fetch) -> str:
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        print(f"  downloading {os.path.basename(path)} (one time)", file=sys.stderr)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(fetch(url))
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def load_world(cache_dir: str, fetch) -> dict[str, Zone]:
+    return parse_world(_cached(WORLD_URL, os.path.join(cache_dir, "world.xml"), fetch))
+
+
+def load_weights(cache_dir: str, fetch) -> dict[str, float]:
+    return parse_weights(_cached(ITEMS_XML_URL, os.path.join(cache_dir, "items.xml"), fetch))
+
+
+class Planner:
+    """Caches routes so a scan can look up hundreds of city pairs cheaply."""
+
+    def __init__(self, zones: dict[str, Zone], risk: str, speed: float):
+        self.zones, self.risk, self.speed = zones, risk, speed
+        self._memo: dict[tuple[str, str], Route | None] = {}
+
+    # Take a more dangerous road only if it is at least this much faster.
+    RISK_SAVING = 0.25
+
+    def route(self, start: str, end: str) -> Route | None:
+        key = (start, end)
+        if key not in self._memo:
+            best = find_route(self.zones, start, end, self.risk, self.speed)
+            # Step down through safer modes; keep the safer route unless the
+            # riskier one saves a real chunk of time.
+            modes = list(RISK_MODES)
+            for safer in reversed(modes[:modes.index(self.risk)]):
+                alt = find_route(self.zones, start, end, safer, self.speed)
+                if alt and (best is None or best.seconds > (1 - self.RISK_SAVING) * alt.seconds):
+                    best = alt
+            self._memo[key] = best
+        return self._memo[key]
+
+
+def main(argv: list[str] | None = None) -> int:
+    from arb import http_get  # same polite HTTP client
+
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("start", help="e.g. Thetford")
+    p.add_argument("end", help="e.g. Lymhurst")
+    p.add_argument("--risk", choices=RISK_MODES, default="safe",
+                   help="safe = blue/yellow only (default), red = allow red, any = allow black")
+    p.add_argument("--speed", type=float, default=SPEEDS["mount"],
+                   help=f"map units per second (default {SPEEDS['mount']}, about a basic mount)")
+    p.add_argument("--cache", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache"))
+    a = p.parse_args(argv)
+    names = {n.lower().replace(" ", ""): n for n in CITY_CLUSTERS}
+    start = names.get(a.start.lower().replace(" ", ""), a.start)
+    end = names.get(a.end.lower().replace(" ", ""), a.end)
+    zones = load_world(a.cache, http_get)
+    r = find_route(zones, start, end, a.risk, a.speed)
+    if r is None:
+        print(f"No {a.risk} route from {start} to {end}."
+              + (" Brecilien is only reachable through random mists portals." if "Brecilien" in (start, end) else "")
+              + ("" if a.risk == "any" else " Try --risk red or --risk any."))
+        return 1
+    print(r.describe())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

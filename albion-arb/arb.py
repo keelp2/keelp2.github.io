@@ -234,6 +234,11 @@ class Opportunity:
     depth_units: int | None = None     # units you can move at a profit, from the order book
     depth_cost: float | None = None    # silver needed to buy them
     depth_profit: float | None = None  # total profit on them after fees
+    unit_weight: float | None = None   # kg per unit
+    route_min: float | None = None     # estimated one-way travel time
+    route_zones: int | None = None     # zones crossed between the two cities
+    route_worst: str | None = None     # most dangerous zone on the route
+    per_min: float | None = None       # profit per minute of travel for one trip
 
 
 def walk_book(asks: list[dict], bids: list[dict], net_factor: float, *,
@@ -300,8 +305,16 @@ def fresh_levels(levels: list[dict], max_age_h: float, now: datetime) -> list[di
             if (a := age_hours(l.get("updated_at", EMPTY_DATE), now)) is not None and a <= max_age_h]
 
 
+def carry_cap(weight: float | None, carry: float | None) -> int | None:
+    """Units of an item that fit in `carry` kg, or None when there is no limit."""
+    if not carry or not weight:
+        return None
+    return int(carry // weight)
+
+
 def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: float, *,
-                budget: float | None = None, now: datetime | None = None) -> None:
+                budget: float | None = None, carry: float | None = None,
+                now: datetime | None = None) -> None:
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
     for o in opps:
         src = books.get((o.item_id, o.buy_city, o.quality))
@@ -317,7 +330,31 @@ def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: f
             cap = int(o.daily_volume) if o.daily_volume else 1
             bids = [{"price": o.sell_price, "amount": max(cap, 1)}]
             net = 1 - fees.sales_tax - fees.setup_fee
-        o.depth_units, o.depth_cost, o.depth_profit = walk_book(asks, bids, net, budget=budget)
+        o.depth_units, o.depth_cost, o.depth_profit = walk_book(
+            asks, bids, net, budget=budget, max_units=carry_cap(o.unit_weight, carry))
+
+
+def apply_routes(opps: list["Opportunity"], planner, keep_unrouted: bool = True) -> list["Opportunity"]:
+    """Attach travel time and danger. Drops trades whose route breaks the risk limit.
+
+    Brecilien has no fixed road (random mists portals), so those trades are kept
+    without a time when `keep_unrouted` is set.
+    """
+    out = []
+    for o in opps:
+        r = planner.route(o.buy_city, o.sell_city)
+        if r is None:
+            if keep_unrouted and "Brecilien" in (o.buy_city, o.sell_city):
+                o.route_worst = "mists"
+                out.append(o)
+            continue
+        o.route_min = round(r.minutes, 1)
+        o.route_zones = len(r.zones) - 2
+        o.route_worst = r.worst
+        trip = o.depth_profit if o.depth_profit is not None else o.profit
+        o.per_min = round(trip / max(r.minutes, 1.0), 1)
+        out.append(o)
+    return out
 
 
 def find_opportunities(rows: list[dict], names: dict[str, str], fees: Fees, *,
@@ -402,20 +439,26 @@ def print_table(opps: list[Opportunity], limit: int) -> None:
     if not opps:
         print("No opportunities matched the filters.")
         return
-    hdr = (f"{'kind':7} {'item':38} {'q':>1} {'buy in':13} {'price':>9} "
-           f"{'sell in':13} {'price':>9} {'profit':>8} {'roi':>6} {'age h':>9} {'vol/d':>6} {'units':>5} {'total':>9}")
+    hdr = (f"{'kind':7} {'item':34} {'q':>1} {'buy in':13} {'price':>9} "
+           f"{'sell in':13} {'price':>9} {'profit':>8} {'roi':>5} {'age h':>7} {'vol/d':>5} "
+           f"{'units':>5} {'total':>9} {'min':>4} {'route':>6} {'/min':>7}")
     print(hdr)
     print("-" * len(hdr))
     for o in opps[:limit]:
-        label = (o.name or o.item_id)[:38]
-        flag = "!" if o.risky else " "
+        label = (o.name or o.item_id)[:34]
         vol = "" if o.daily_volume is None else f"{o.daily_volume:.0f}"
         units = "" if o.depth_units is None else f"{o.depth_units}"
         total = "" if o.depth_profit is None else f"{o.depth_profit:,.0f}"
-        print(f"{o.kind:7} {label:38} {o.quality:>1} {o.buy_city[:13]:13} {o.buy_price:>9,} "
-              f"{o.sell_city[:12] + flag:13} {o.sell_price:>9,} {o.profit:>8,.0f} "
-              f"{o.roi:>6.0%} {o.buy_age_h:>4.0f}/{o.sell_age_h:<4.0f} {vol:>6} {units:>5} {total:>9}")
-    print("\n! = route goes through red/black zones or the mists (you can lose your cargo).")
+        mins = "" if o.route_min is None else f"{o.route_min:.0f}"
+        route = o.route_worst or ("risky" if o.risky else "")
+        per = "" if o.per_min is None else f"{o.per_min:,.0f}"
+        print(f"{o.kind:7} {label:34} {o.quality:>1} {o.buy_city[:13]:13} {o.buy_price:>9,} "
+              f"{o.sell_city[:13]:13} {o.sell_price:>9,} {o.profit:>8,.0f} "
+              f"{o.roi:>5.0%} {o.buy_age_h:>3.0f}/{o.sell_age_h:<3.0f} {vol:>5} {units:>5} {total:>9} "
+              f"{mins:>4} {route:>6} {per:>7}")
+    print("\nmin = estimated one-way travel time. route = most dangerous zone on the way "
+          "(red/black: you can lose your cargo; mists: no fixed road).\n"
+          "/min = profit per minute of travel (whole order-book trip when --depth is used, else one unit).")
 
 
 def write_csv(opps: list[Opportunity], path: str) -> None:
@@ -442,7 +485,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--exclude", default=DEFAULT_EXCLUDE, help="regex of item IDs to skip")
     p.add_argument("--no-enchanted", action="store_true", help="skip enchanted (@1-@4) items")
     p.add_argument("--no-premium", action="store_true", help="use the non-premium 8%% sales tax")
-    p.add_argument("--safe-only", action="store_true", help="skip Caerleon, Black Market and Brecilien")
+    p.add_argument("--safe-only", action="store_true", help="same as --risk safe")
+    p.add_argument("--risk", choices=["safe", "red", "any"], default="red",
+                   help="most dangerous zones a route may cross: safe = blue/yellow, "
+                        "red (default, needed for Caerleon/Black Market), any = black too")
+    p.add_argument("--carry", type=float, metavar="KG", help="weight you can carry (caps units per trip)")
+    p.add_argument("--speed", type=float, default=6.5,
+                   help="travel speed in map units/s for time estimates (default 6.5, a basic mount)")
+    p.add_argument("--sort", choices=["profit", "total", "per-min"], default=None,
+                   help="ranking: per-unit profit (default), total trip profit, or profit per minute")
+    p.add_argument("--no-route", action="store_true", help="skip route planning (no map download)")
     p.add_argument("--kind", choices=["instant", "order", "both"], default="both")
     p.add_argument("--max-age", type=float, default=6, help="max hours since each price was seen (default 6)")
     p.add_argument("--min-profit", type=float, default=2000, help="min silver profit per unit (default 2000)")
@@ -460,6 +512,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pause", type=float, default=1.2, help="seconds between API calls (default 1.2; the API allows 300 per 5 min)")
     p.add_argument("--cache", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache"))
     a = p.parse_args(argv)
+    if a.safe_only:
+        a.risk = "safe"
 
     host = HOSTS[a.server]
     names = load_items(a.cache)
@@ -471,7 +525,7 @@ def main(argv: list[str] | None = None) -> int:
         if a.no_enchanted:
             ids = [i for i in ids if "@" not in i]
         locations = CITIES + [BLACK_MARKET]
-        if a.safe_only:
+        if a.risk == "safe":
             locations = [c for c in locations if c not in RISKY]
         print(f"Fetching prices for {len(ids)} items from {host} ...", file=sys.stderr)
         rows = fetch_prices(host, ids, locations, a.pause)
@@ -483,7 +537,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.budget:
         a.max_cost = min(a.max_cost or a.budget, a.budget)
     opps = find_opportunities(rows, names, fees, max_age_h=a.max_age, min_profit=a.min_profit,
-                              min_roi=a.min_roi, max_cost=a.max_cost, allow_risky=not a.safe_only)
+                              min_roi=a.min_roi, max_cost=a.max_cost, allow_risky=a.risk != "safe")
     if a.kind != "both":
         opps = [o for o in opps if o.kind == a.kind]
 
@@ -494,13 +548,32 @@ def main(argv: list[str] | None = None) -> int:
         for o in top:
             o.daily_volume = vols.get((o.item_id, o.sell_city, o.quality))
 
+    planner = None
+    if not a.no_route:
+        import route as routing
+        planner = routing.Planner(routing.load_world(a.cache, http_get), a.risk, a.speed)
+        opps = apply_routes(opps, planner)
+        if a.carry or a.depth:
+            weights = routing.load_weights(a.cache, http_get)
+            for o in opps:
+                o.unit_weight = routing.weight_of(weights, o.item_id)
+
     if a.depth and opps and not a.from_raw:
-        top = opps[:a.depth]
+        ranked = opps
+        if a.sort == "per-min":
+            ranked = sorted(opps, key=lambda o: o.per_min or 0, reverse=True)
+        top = ranked[:a.depth]
         books = fetch_orderbooks(host, top, a.pause)
-        apply_depth(top, books, fees, a.max_age, budget=a.budget)
-        top = [o for o in top if o.depth_profit]
-        top.sort(key=lambda o: o.depth_profit, reverse=True)
-        opps = top
+        apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry)
+        opps = [o for o in top if o.depth_profit]
+        if planner:
+            opps = apply_routes(opps, planner)  # refresh per-minute with real trip sizes
+        a.sort = a.sort or "total"
+
+    key = {"profit": lambda o: o.profit,
+           "total": lambda o: o.depth_profit or 0,
+           "per-min": lambda o: o.per_min or 0}[a.sort or "profit"]
+    opps.sort(key=key, reverse=True)
 
     print_table(opps, a.top)
     if a.csv:
