@@ -231,12 +231,100 @@ class Opportunity:
     sell_age_h: float
     risky: bool
     daily_volume: float | None = None
+    depth_units: int | None = None     # units you can move at a profit, from the order book
+    depth_cost: float | None = None    # silver needed to buy them
+    depth_profit: float | None = None  # total profit on them after fees
+
+
+def walk_book(asks: list[dict], bids: list[dict], net_factor: float, *,
+              max_units: int | None = None, budget: float | None = None) -> tuple[int, float, float]:
+    """Match source sell orders (cheapest first) against destination prices.
+
+    `bids` are destination buy-order levels (richest first) for instant trades;
+    for listing trades pass a single synthetic level with your list price and the
+    amount you expect to sell. Each unit is taken only while
+    bid * net_factor > ask. Returns (units, cost, profit).
+    """
+    asks = [dict(l) for l in sorted(asks, key=lambda l: l["price"])]
+    bids = [dict(l) for l in sorted(bids, key=lambda l: -l["price"])]
+    units, cost, profit = 0, 0.0, 0.0
+    i = j = 0
+    while i < len(asks) and j < len(bids):
+        ask, bid = asks[i], bids[j]
+        margin = bid["price"] * net_factor - ask["price"]
+        if margin <= 0:
+            break
+        n = min(ask["amount"], bid["amount"])
+        if max_units is not None:
+            n = min(n, max_units - units)
+        if budget is not None:
+            n = min(n, int((budget - cost) // ask["price"]))
+        if n <= 0:
+            break
+        units += n
+        cost += n * ask["price"]
+        profit += n * margin
+        ask["amount"] -= n
+        bid["amount"] -= n
+        if ask["amount"] == 0:
+            i += 1
+        if bid["amount"] == 0:
+            j += 1
+    return units, cost, round(profit, 1)
+
+
+def fetch_orderbooks(host: str, opps: list["Opportunity"], pause: float) -> dict:
+    """{(item, city, quality): {"sell": [...], "buy": [...]}} for both legs of each opp."""
+    by_item: dict[str, set[str]] = {}
+    for o in opps:
+        by_item.setdefault(o.item_id, set()).update({o.buy_city, o.sell_city})
+    # One request per group of items sharing a city set keeps URLs short and calls few.
+    groups: dict[tuple[str, ...], list[str]] = {}
+    for item, cities in by_item.items():
+        groups.setdefault(tuple(sorted(cities)), []).append(item)
+    out: dict = {}
+    for cities, items in groups.items():
+        for chunk in batches(sorted(items), max_chars=2500):
+            ids = urllib.parse.quote(",".join(chunk), safe=",@")
+            url = (f"{host}/api/v2/stats/orderbook/{ids}.json"
+                   f"?locations={urllib.parse.quote(','.join(cities))}")
+            print(f"  order book {len(chunk)} items in {', '.join(cities)}", file=sys.stderr)
+            for r in json.loads(http_get(url)):
+                out[(r["item_id"], r["city"], r["quality"])] = r
+            time.sleep(pause)
+    return out
+
+
+def fresh_levels(levels: list[dict], max_age_h: float, now: datetime) -> list[dict]:
+    return [l for l in levels
+            if (a := age_hours(l.get("updated_at", EMPTY_DATE), now)) is not None and a <= max_age_h]
+
+
+def apply_depth(opps: list["Opportunity"], books: dict, fees: Fees, max_age_h: float, *,
+                budget: float | None = None, now: datetime | None = None) -> None:
+    now = now or datetime.now(timezone.utc).replace(tzinfo=None)
+    for o in opps:
+        src = books.get((o.item_id, o.buy_city, o.quality))
+        dst = books.get((o.item_id, o.sell_city, o.quality))
+        if not src or not dst:
+            continue
+        asks = fresh_levels(src.get("sell", []), max_age_h, now)
+        if o.kind == "instant":
+            bids = fresh_levels(dst.get("buy", []), max_age_h, now)
+            net = 1 - fees.sales_tax
+        else:
+            # Listing: assume you can sell up to a day's volume at your list price.
+            cap = int(o.daily_volume) if o.daily_volume else 1
+            bids = [{"price": o.sell_price, "amount": max(cap, 1)}]
+            net = 1 - fees.sales_tax - fees.setup_fee
+        o.depth_units, o.depth_cost, o.depth_profit = walk_book(asks, bids, net, budget=budget)
 
 
 def find_opportunities(rows: list[dict], names: dict[str, str], fees: Fees, *,
                        max_age_h: float, min_profit: float, min_roi: float,
                        max_cost: float | None, now: datetime | None = None,
-                       allow_risky: bool = True) -> list[Opportunity]:
+                       allow_risky: bool = True,
+                       max_list_ratio: float = 1.5) -> list[Opportunity]:
     """Rank cross-city trades.
 
     instant: pay the cheapest sell order in city A, immediately fill the best
@@ -244,6 +332,9 @@ def find_opportunities(rows: list[dict], names: dict[str, str], fees: Fees, *,
     order:   pay the cheapest sell order in city A, list just under the
              cheapest sell order in city B and wait. Fees: sales tax + setup fee.
              (Not possible at the Black Market, which only has buy orders.)
+             Skipped when city B's ask is over `max_list_ratio` x the median ask
+             across cities, or over 2x the best buy order anywhere (or there is
+             no buy order at all), since such listings rarely sell.
     """
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
     book: dict[tuple[str, int], dict[str, dict]] = {}
@@ -252,6 +343,17 @@ def find_opportunities(rows: list[dict], names: dict[str, str], fees: Fees, *,
 
     opps: list[Opportunity] = []
     for (item_id, q), cities in book.items():
+        # Typical asking price across cities, to spot joke listings like 99,999,995.
+        asks_seen = sorted(
+            c["sell_price_min"] for name, c in cities.items()
+            if name != BLACK_MARKET and (c.get("sell_price_min") or 0) > 0
+            and (h := age_hours(c.get("sell_price_min_date", EMPTY_DATE), now)) is not None
+            and h <= max_age_h)
+        typical = asks_seen[len(asks_seen) // 2] if len(asks_seen) >= 3 else None
+        # Best real buy order anywhere: silver someone has actually put up.
+        best_bid = max((c.get("buy_price_max") or 0 for c in cities.values()
+                        if (h := age_hours(c.get("buy_price_max_date", EMPTY_DATE), now)) is not None
+                        and h <= max_age_h), default=0)
         for src, a in cities.items():
             if src == BLACK_MARKET:
                 continue  # you cannot buy from the Black Market
@@ -275,7 +377,11 @@ def find_opportunities(rows: list[dict], names: dict[str, str], fees: Fees, *,
                 if dst != BLACK_MARKET:
                     dst_ask = b.get("sell_price_min") or 0
                     dst_age = age_hours(b.get("sell_price_min_date", EMPTY_DATE), now)
-                    if dst_ask > 1 and dst_age is not None and dst_age <= max_age_h:
+                    # Only trust a listing price that is close to the typical ask and
+                    # to what buyers are actually bidding somewhere.
+                    sane = (best_bid > 0 and dst_ask <= 2 * best_bid
+                            and (typical is None or dst_ask <= max_list_ratio * typical))
+                    if dst_ask > 1 and sane and dst_age is not None and dst_age <= max_age_h:
                         price = dst_ask - 1  # undercut by one silver
                         net = price * (1 - fees.sales_tax - fees.setup_fee)
                         legs.append(("order", price, net, dst_age))
@@ -297,16 +403,18 @@ def print_table(opps: list[Opportunity], limit: int) -> None:
         print("No opportunities matched the filters.")
         return
     hdr = (f"{'kind':7} {'item':38} {'q':>1} {'buy in':13} {'price':>9} "
-           f"{'sell in':13} {'price':>9} {'profit':>8} {'roi':>6} {'age h':>9} {'vol/d':>6}")
+           f"{'sell in':13} {'price':>9} {'profit':>8} {'roi':>6} {'age h':>9} {'vol/d':>6} {'units':>5} {'total':>9}")
     print(hdr)
     print("-" * len(hdr))
     for o in opps[:limit]:
         label = (o.name or o.item_id)[:38]
         flag = "!" if o.risky else " "
         vol = "" if o.daily_volume is None else f"{o.daily_volume:.0f}"
+        units = "" if o.depth_units is None else f"{o.depth_units}"
+        total = "" if o.depth_profit is None else f"{o.depth_profit:,.0f}"
         print(f"{o.kind:7} {label:38} {o.quality:>1} {o.buy_city[:13]:13} {o.buy_price:>9,} "
               f"{o.sell_city[:12] + flag:13} {o.sell_price:>9,} {o.profit:>8,.0f} "
-              f"{o.roi:>6.0%} {o.buy_age_h:>4.0f}/{o.sell_age_h:<4.0f} {vol:>6}")
+              f"{o.roi:>6.0%} {o.buy_age_h:>4.0f}/{o.sell_age_h:<4.0f} {vol:>6} {units:>5} {total:>9}")
     print("\n! = route goes through red/black zones or the mists (you can lose your cargo).")
 
 
@@ -342,6 +450,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-cost", type=float, help="skip items costing more than this per unit")
     p.add_argument("--volume", type=int, default=0, metavar="N",
                    help="look up 7-day average daily volume in the sell city for the top N results")
+    p.add_argument("--depth", type=int, default=0, metavar="N",
+                   help="check the live order book for the top N results and rank by total profit")
+    p.add_argument("--budget", type=float, help="silver you can spend (caps cost and depth sizing)")
     p.add_argument("--top", type=int, default=40, help="rows to print (default 40)")
     p.add_argument("--csv", help="also write every match to this CSV file")
     p.add_argument("--save-raw", help="save the raw price JSON here (for offline re-runs)")
@@ -369,6 +480,8 @@ def main(argv: list[str] | None = None) -> int:
                 json.dump(rows, f)
 
     fees = Fees.for_account(premium=not a.no_premium)
+    if a.budget:
+        a.max_cost = min(a.max_cost or a.budget, a.budget)
     opps = find_opportunities(rows, names, fees, max_age_h=a.max_age, min_profit=a.min_profit,
                               min_roi=a.min_roi, max_cost=a.max_cost, allow_risky=not a.safe_only)
     if a.kind != "both":
@@ -380,6 +493,14 @@ def main(argv: list[str] | None = None) -> int:
                                          if o.sell_city != BLACK_MARKET], 7, a.pause)
         for o in top:
             o.daily_volume = vols.get((o.item_id, o.sell_city, o.quality))
+
+    if a.depth and opps and not a.from_raw:
+        top = opps[:a.depth]
+        books = fetch_orderbooks(host, top, a.pause)
+        apply_depth(top, books, fees, a.max_age, budget=a.budget)
+        top = [o for o in top if o.depth_profit]
+        top.sort(key=lambda o: o.depth_profit, reverse=True)
+        opps = top
 
     print_table(opps, a.top)
     if a.csv:

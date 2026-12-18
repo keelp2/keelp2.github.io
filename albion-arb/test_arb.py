@@ -33,10 +33,18 @@ class FeeMath(unittest.TestCase):
     def test_order_profit_includes_setup_fee_and_undercut(self):
         rows = [row("Martlock", sell_min=10_000, sell_date=FRESH),
                 row("Lymhurst", sell_min=13_001, sell_date=FRESH)]
-        [o] = find(rows)
-        self.assertEqual(o.kind, "order")
+        rows.append(row("Thetford", buy_max=9_000, buy_date=FRESH))
+        [o] = [o for o in find(rows) if o.kind == "order" and o.sell_city == "Lymhurst"]
         self.assertEqual(o.sell_price, 13_000)
         self.assertAlmostEqual(o.profit, round(13_000 * (1 - 0.04 - 0.025) - 10_000, 1))
+
+    def test_joke_listings_are_ignored(self):
+        rows = [row("Martlock", sell_min=10_000, sell_date=FRESH),
+                row("Thetford", sell_min=10_500, sell_date=FRESH),
+                row("Bridgewatch", sell_min=11_000, sell_date=FRESH),
+                row("Lymhurst", sell_min=99_999_995, sell_date=FRESH),
+                row("Thetford", buy_max=9_000, buy_date=FRESH)]
+        self.assertTrue(all(o.sell_city != "Lymhurst" for o in find(rows)))
 
     def test_non_premium_tax(self):
         self.assertEqual(arb.Fees.for_account(premium=False).sales_tax, 0.08)
@@ -94,6 +102,20 @@ class Items(unittest.TestCase):
         chunks = list(arb.batches(ids, max_chars=300))
         self.assertEqual(sum(len(c) for c in chunks), 1000)
         self.assertTrue(all(len(",".join(c)) <= 300 for c in chunks))
+
+
+class Depth(unittest.TestCase):
+    def test_walk_book_stops_when_margin_gone(self):
+        asks = [{"price": 100, "amount": 3}, {"price": 120, "amount": 5}, {"price": 200, "amount": 9}]
+        bids = [{"price": 150, "amount": 4}, {"price": 130, "amount": 10}]
+        units, cost, profit = arb.walk_book(asks, bids, 1.0)
+        # 3 @100 vs 150, 1 @120 vs 150, 4 @120 vs 130; 200 > 130 stops it
+        self.assertEqual((units, cost, profit), (8, 3 * 100 + 5 * 120, 3 * 50 + 30 + 4 * 10))
+
+    def test_walk_book_budget(self):
+        asks = [{"price": 1000, "amount": 10}]
+        bids = [{"price": 2000, "amount": 10}]
+        self.assertEqual(arb.walk_book(asks, bids, 0.96, budget=3000)[0], 3)
 
 
 class Http(unittest.TestCase):
