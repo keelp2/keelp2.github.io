@@ -149,11 +149,26 @@ All prices go through `qc.py` before they are used, both in the scanner and on t
 - Order books keep every order anyone has seen until someone sees it again. The game lists the
   best prices first, so any older level better than the newest look's best price is gone and is
   dropped. The Black Market's sell side is ignored (players can only sell to it).
+- The order-book feed sometimes misses the newest look at a market that the price feed has
+  (`/prices`: best sell and buy and when each was seen). Levels seen before that look and better
+  than its price are dropped, and the quote itself is added (amount unknown, counted as 1) if the
+  book lacks it (`qc.apply_quote`). On the 120 busiest items this changed about 1% of best sells.
+- Every price on both pages shows how long ago it was seen. Trades older than an hour say
+  "check in game": prices only update when someone running the data client opens that market.
 - History points that are broken, duplicated, or far outliers (more than 5 robust standard
   deviations and over 2x from the median) are dropped before trends, volatility and averages.
 
 Every scan writes `status.json`: what was cleaned, and how fresh each market's prices are. The market
 page shows it under "Data health", and both pages warn when the scan is more than 3 hours old.
+
+## Deep markets
+
+`arb.market_depth` measures how steadily a market trades over the last 4 weeks of reported history:
+the share of days with any sales, and the median units and silver a day (no-sale days count as
+zero). A market is deep when it sold on at least 80% of days and a typical day moved at least 10
+units and 250k silver. The scanner looks at the history of twice as many candidates as it checks
+in depth and checks deep ones first; `--deep-only` drops the rest. The page's "Deep markets only"
+box (on by default) hides trades where either city is thin, and marks them "thin market" when off.
 
 ## History archive
 

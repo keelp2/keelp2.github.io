@@ -228,3 +228,25 @@ class TestListingStart(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MarketDepth(unittest.TestCase):
+    def test_steady_market_is_deep(self):
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 18)
+        pts = [{"timestamp": (now - timedelta(days=d + 1)).isoformat(), "item_count": 50, "avg_price": 10000}
+               for d in range(28)]
+        d = arb.market_depth(pts, now)
+        self.assertGreaterEqual(d["days"], 0.9)
+        self.assertEqual(d["units"], 50)
+        self.assertTrue(arb.is_deep(d))
+
+    def test_sporadic_market_is_thin(self):
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 18)
+        pts = [{"timestamp": (now - timedelta(days=d + 1)).isoformat(), "item_count": 400, "avg_price": 10000}
+               for d in range(0, 28, 3)]
+        d = arb.market_depth(pts, now)
+        self.assertEqual(d["units"], 0)
+        self.assertFalse(arb.is_deep(d))
+        self.assertFalse(arb.is_deep(None))
