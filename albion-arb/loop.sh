@@ -64,7 +64,7 @@ while [ "$(date +%s)" -lt "$end" ]; do
     gh release download albion-history -p 'history-*.csv.gz' -D data --clobber || true
     if python archive.py --days "$days"; then
       gh release upload albion-history data/history-*.csv.gz --clobber
-      push "Albion history archive: $(date -u +%Y-%m-%d) ($days days)" archive.json
+      push "Albion history archive: $(date -u +%Y-%m-%d) ($days days)" archive.json active.json
     fi
   fi
 

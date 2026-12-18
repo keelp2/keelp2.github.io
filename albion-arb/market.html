@@ -185,10 +185,21 @@ footer{color:var(--soft);font-size:13px;padding-block:24px}
     <h2>Every market for this item</h2>
     <div class="scroll"><table class="mk stack" id="markets">
       <thead><tr><th>Market</th><th>Best buy order</th><th>Cheapest sell</th><th>Spread</th><th>7 d avg sale</th><th>Sell vs avg</th>
-        <th>Last day</th><th>7 d trend</th><th>Sold / day</th><th>Swing / day</th><th>Sales to</th><th>Book seen</th></tr></thead>
+        <th>Last day</th><th>7 d trend</th><th>Sold / day</th><th>Sold, latest 6 h</th><th>Depth now</th><th>Orders seen, 6 h</th><th>Swing / day</th><th>Sales to</th><th>Book seen</th></tr></thead>
       <tbody></tbody>
     </table></div>
-    <p class="note"><b>Sell vs avg</b> compares today's cheapest sell order with what the item actually sold for over the last week: above zero, it's listed dear. <b>Last day</b> is the latest day's average sale price against the day before. <b>7 d trend</b> is the average daily change fitted through the week's sales. <b>Swing / day</b> is how much the daily price usually moves (30 days). Sales history is uploaded by players and can lag by a few days: <b>Sales to</b> shows its latest day. Click a market to see its order book.</p>
+    <p class="note"><b>Sell vs avg</b> compares today's cheapest sell order with what the item actually sold for over the last week: above zero, it's listed dear. <b>Last day</b> is the latest day's average sale price against the day before. <b>7 d trend</b> is the average daily change fitted through the week's sales. <b>Sold, latest 6 h</b> is the newest 6-hour block of sales and how long ago it ended (players upload sales late). <b>Depth now</b> is units for sale within 5% of the cheapest sell / units wanted within 5% of the best buy order, from the live book. <b>Orders seen, 6 h</b> counts orders posted or seen in the last 6 hours: a live sign of how busy the market is. <b>Swing / day</b> is how much the daily price usually moves (30 days). Sales history is uploaded by players and can lag by a few days: <b>Sales to</b> shows its latest day. Click a market to see its order book.</p>
+  </section>
+
+  <section class="card" style="margin-top:16px" id="active-card">
+    <div class="row"><h2 style="margin:0 auto 0 0">Most traded items</h2>
+      <label style="font-size:14px"><input type="checkbox" id="act-safe" checked style="min-height:auto;margin-right:6px">Safe cities only (the 5 royal cities)</label>
+      <select id="act-sort" aria-label="Sort by"><option value="silver">Silver traded</option><option value="units">Units sold</option></select>
+      <input id="act-q" type="search" placeholder="Filter, e.g. leather, T5, bag" aria-label="Filter items" style="max-width:240px"></div>
+    <div class="scroll" style="max-height:520px;overflow:auto"><table class="mk" id="active">
+      <thead><tr><th>Item</th><th>Silver / day</th><th>Units / day</th><th>Avg price</th><th>Busiest market</th><th>Cheapest avg</th><th>Dearest avg</th><th>Gap</th></tr></thead>
+      <tbody></tbody></table></div>
+    <p class="note" id="act-note"></p>
   </section>
 
   <section class="card" style="margin-top:16px" id="health-card">
@@ -399,7 +410,11 @@ function build(book, daily, hourly, older) {
       lastDay: last || null, dayChg: last && prev && now - last.t < 4 * 864e5 ? last.p / prev.p - 1 : null,
       trend: trend(d, anchor), swing: swing(d, anchor),
       perDay: week.length ? week.reduce((s, p) => s + p.n, 0) / 7 : null,
-      seen, hourly: h, daily: d, gone, crossed, outliers};
+      seen, hourly: h, daily: d, gone, crossed, outliers,
+      last6: h.length && now - h[h.length - 1].t < 2 * 864e5 ? h[h.length - 1] : null,
+      depthAsk: sell.filter(l => l.price <= (ask || 0) * 1.05).reduce((a, l) => a + l.amount, 0),
+      depthBid: buy.filter(l => l.price >= (buy[0]?.price || Infinity) * 0.95).reduce((a, l) => a + l.amount, 0),
+      recent: sell.concat(buy).filter(l => now - l.t < 6 * 36e5).length};
   });
   return {rows, by: Object.fromEntries(rows.map(r => [r.city, r]))};
 }
@@ -460,6 +475,37 @@ async function refreshBooks() {
   } catch {}
 }
 setInterval(refreshBooks, 120e3);
+
+// ---- most traded items (active.json, rebuilt daily from the history archive)
+let ACT = null;
+fetch('active.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(a => { ACT = a; drawActive(); }).catch(() => {});
+const SAFE = new Set(['Martlock', 'Bridgewatch', 'Fort Sterling', 'Lymhurst', 'Thetford']);
+function drawActive() {
+  if (!ACT) { $('act-note').textContent = 'No activity file yet.'; return; }
+  const safe = $('act-safe').checked, key = $('act-sort').value, f = $('act-q').value.trim().toLowerCase();
+  const rows = ACT.items.map(r => {
+    const cs = Object.entries(r.cities).filter(([c]) => !safe || SAFE.has(c));
+    const silver = cs.reduce((a, [, v]) => a + v[1], 0), units = cs.reduce((a, [, v]) => a + v[0], 0);
+    const priced = cs.filter(([, v]) => v[2] && v[0] >= 1).sort((a, b) => a[1][2] - b[1][2]);
+    const busiest = cs.sort((a, b) => b[1][1] - a[1][1])[0];
+    const name = (NAME[r.item] || r.item) + (r.q > 1 ? ` (${QNAMES[r.q]})` : '');
+    return {r, name, silver, units, busiest, lo: priced[0], hi: priced[priced.length - 1]};
+  }).filter(x => x.units > 0 && (!f || (x.name + ' ' + x.r.item + ' t' + tierOf(x.r.item)).toLowerCase().includes(f)))
+    .sort((a, b) => b[key] - a[key]).slice(0, 150);
+  $('active').querySelector('tbody').innerHTML = rows.map(x => `<tr tabindex="0" data-item="${esc(x.r.item)}" data-q="${x.r.q}">
+      <td>${esc(x.name)} <span class="dim">${esc(tierOf(x.r.item))}</span></td><td>${short(x.silver)}</td><td>${num(x.units)}</td><td>${num(x.silver / x.units)}</td>
+      <td>${x.busiest ? `<span class="dot" style="background:${color[x.busiest[0]]};margin-right:6px"></span>${esc(x.busiest[0])}` : '–'}</td>
+      <td>${x.lo ? `${num(x.lo[1][2])} <span class="dim">${esc(x.lo[0])}</span>` : '–'}</td>
+      <td>${x.hi ? `${num(x.hi[1][2])} <span class="dim">${esc(x.hi[0])}</span>` : '–'}</td>
+      <td>${x.lo && x.hi && x.lo !== x.hi ? pctS(x.hi[1][2] / x.lo[1][2] - 1, 0) : '–'}</td></tr>`).join('');
+  $('act-note').textContent = `Average per day over ${ACT.days} days of reported sales, ${ACT.from} to ${ACT.to} (the newest days are left out until players have uploaded most of them). `
+    + `Gap compares the average sale price in the cheapest and dearest city: a big gap on a busy item is where hauling can pay, before tax. Click an item to open it.`;
+}
+['act-safe', 'act-sort'].forEach(id => $(id).addEventListener('change', drawActive));
+$('act-q').addEventListener('input', drawActive);
+$('active').addEventListener('click', e => { const tr = e.target.closest('tr[data-item]'); if (tr) { go({item: tr.dataset.item, q: +tr.dataset.q}); scrollTo({top: 0, behavior: 'smooth'}); } });
+$('active').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-item]'); if (tr && e.key === 'Enter') go({item: tr.dataset.item, q: +tr.dataset.q}); });
+itemsReady.then(() => drawActive());
 
 // ---- drawing
 function draw() { drawStrip(); drawLegend(); drawAllBooks(); drawPrice(); drawVolume(); drawBook(); drawMarkets(); drawArb(); }
@@ -731,6 +777,9 @@ function drawMarkets() {
       <td>${num(r.avg7)}</td><td>${pctS(r.vsAvg)}</td><td class="${cls(r.dayChg)}">${pctS(r.dayChg)}</td>
       <td class="${cls(r.trend)}">${pctS(r.trend)}</td>
       <td>${r.perDay == null ? '–' : r.perDay < 10 ? r.perDay.toFixed(1) : num(r.perDay)}</td>
+      <td>${r.last6 ? `${num(r.last6.n)} <span class="dim">· ${ago(r.last6.t + 6 * 36e5)} ago</span>` : '–'}</td>
+      <td><span class="neg">${r.ask ? num(r.depthAsk) : '–'}</span> / <span class="pos">${r.bid ? num(r.depthBid) : '–'}</span></td>
+      <td>${r.recent || '–'}</td>
       <td>${r.swing == null ? '–' : (r.swing * 100).toFixed(0) + '%'}</td>
       <td>${r.lastDay ? esc(new Date(r.lastDay.t).toLocaleDateString([], {month: 'short', day: 'numeric', timeZone: 'UTC'})) : '–'}</td><td>${ago(r.seen)}</td></tr>`;
   }).join('');

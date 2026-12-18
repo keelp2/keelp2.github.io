@@ -139,6 +139,51 @@ def summarize(store: str, path: str, full: bool = False) -> dict:
     return out
 
 
+def activity(store: str, path: str, days: int = 7, top: int = 400) -> dict:
+    """active.json: the most traded items, by silver changing hands per day.
+
+    Players upload sales late, so the newest days are thin. The window is the
+    latest `days` days that each hold at least half the median day's rows.
+    For every item and quality: units and silver per day in each market, and the
+    average sale price, over that window.
+    """
+    by_day: dict[str, list] = {}
+    for name in sorted(os.listdir(store))[-2:]:          # the last two months cover any 7-day window
+        if name.startswith("history-") and name.endswith(".csv.gz"):
+            by_day.update(read_month(os.path.join(store, name)))
+    sizes = sorted(len(v) for v in by_day.values())
+    if not sizes:
+        return {}
+    floor = sizes[len(sizes) // 2] / 2
+    window = sorted(d for d, v in by_day.items() if len(v) >= floor)[-days:]
+    acc: dict = defaultdict(lambda: defaultdict(lambda: [0, 0.0]))
+    for d in window:
+        for item, city, q, n, price in by_day[d]:
+            a = acc[(item, int(q))][city]
+            a[0] += int(n)
+            a[1] += int(n) * float(price)
+    rows = []
+    for (item, q), cities in acc.items():
+        per = {c: [round(n / len(window), 1), round(v / len(window)), round(v / n) if n else None]
+               for c, (n, v) in cities.items()}
+        silver = sum(v[1] for v in per.values())
+        units = sum(v[0] for v in per.values())
+        rows.append({"item": item, "q": q, "silver": silver, "units": round(units, 1), "cities": per})
+    rows.sort(key=lambda r: -r["silver"])
+    city_tot: dict = defaultdict(lambda: [0.0, 0])
+    for r in rows:
+        for c, (n, v, _) in r["cities"].items():
+            city_tot[c][0] += n
+            city_tot[c][1] += v
+    out = {"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "from": window[0], "to": window[-1], "days": len(window),
+           "cities": {c: {"units": round(n), "silver": v} for c, (n, v) in city_tot.items()},
+           "items": rows[:top]}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(out, f, separators=(",", ":"))
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--days", type=int, default=21, help="days of history to (re)fetch (default 21; 185 = all)")
@@ -146,9 +191,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--store", default=os.path.join(HERE, "data"), help="folder of monthly files")
     p.add_argument("--summary", default=os.path.join(HERE, "archive.json"))
     p.add_argument("--pause", type=float, default=0.5)
+    p.add_argument("--active", default=os.path.join(HERE, "active.json"),
+                   help="where to write the most-traded items")
+    p.add_argument("--active-only", action="store_true", help="only rebuild active.json from the store")
     p.add_argument("--cache", default=os.path.join(HERE, ".cache"))
     a = p.parse_args(argv)
 
+    if a.active_only:
+        activity(a.store, a.active)
+        return 0
     names = arb.load_items(a.cache)
     ids = [i for i in names if i.startswith("T") and "_" in i]
     stats: Counter = Counter()
@@ -160,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
     first = (datetime.now(timezone.utc) - timedelta(days=a.days - 1)).strftime("%Y-%m-%d")
     written = merge(a.store, by_day, first)
     info = summarize(a.store, a.summary, full=a.days >= 180)
+    activity(a.store, a.active)
     print(f"Updated {len(written)} month files ({stats['points']} points, {stats['broken']} broken dropped). "
           f"Archive covers {info['first']} to {info['last']} ({info['day_count']} days).", file=sys.stderr)
     return 0
