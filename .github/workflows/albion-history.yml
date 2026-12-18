@@ -1,13 +1,13 @@
 name: albion market history
 on:
   schedule:
-    - cron: '23 5 * * *'    # daily: re-fetch the last 14 days (uploads arrive late)
+    - cron: '23 5 * * *'    # daily: re-fetch the last 21 days (history uploads arrive up to weeks late)
     - cron: '17 7 * * 0'    # Sundays: re-fetch everything the data site still holds
   workflow_dispatch:
     inputs:
       days:
         description: 'Days of history to (re)fetch (185 = all the data site keeps)'
-        default: '14'
+        default: '21'
 permissions:
   contents: write
 concurrency:
@@ -29,7 +29,7 @@ jobs:
         run: |
           days='${{ github.event.inputs.days }}'
           if [ -z "$days" ]; then
-            if [ "${{ github.event.schedule }}" = '17 7 * * 0' ]; then days=185; else days=14; fi
+            if [ "${{ github.event.schedule }}" = '17 7 * * 0' ]; then days=185; else days=21; fi
           fi
           echo "days=$days" >> "$GITHUB_OUTPUT"
       # Monthly files live as assets of the "albion-history" release, so the

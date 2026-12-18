@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import json
+import math
 import os
 import random
 import re
@@ -134,6 +135,82 @@ def build(opps: list, zones: dict[str, routing.Zone], meta: dict, cache_dir: str
                 .replace("__STAMP__", html.escape(stamp)))
 
 
+def trade_key(o) -> str:
+    return f"{o.kind}|{o.item_id}|{o.quality}|{o.buy_city}|{o.sell_city}"
+
+
+def at_budget(o, budget: float, model: dict) -> tuple[float, float] | None:
+    """(expected silver, per minute) for one trade sized to `budget`, the same way
+    the page's size() does it. None if not even one unit fits."""
+    units = cost = profit = 0
+    if o.fills:
+        for n, ask, margin, *_ in o.fills:
+            k = min(n, int((budget - cost) // ask))
+            if k <= 0:
+                break
+            units += k; cost += k * ask; profit += k * margin
+            if k < n:
+                break
+    elif o.buy_price <= budget:
+        units, cost, profit = 1, o.buy_price, o.profit
+    if units == 0:
+        return None
+    if o.kind == "instant":
+        bait = bool(o.usual_price) and o.sell_price > model.get("bait_ratio", 1.6) * o.usual_price and units <= 2
+        p_ok = (o.p_ok_base if o.p_ok_base is not None else (o.p_ok or 0)) * (model.get("bait_penalty", 0.5) if bait else 1)
+    else:
+        rate = model.get("fill_share", 0.5) * (o.daily_volume or 0) / 24
+        p_ok = 1 - math.exp(-rate * model.get("horizon_h", 48) / units)
+    fb = units * (o.fallback_net or model.get("salvage", 0.5) * o.buy_price)
+    die = o.p_die or 0
+    ev = (1 - die) * (p_ok * profit + (1 - p_ok) * (fb - cost)) - die * cost
+    mins = o.route_min if o.route_min is not None else model.get("mists_minutes", 15)
+    return round(ev), round(ev / max(mins, 1.0), 1)
+
+
+def record_ranking(path: str, opps: list, budget: float, model: dict, when: str,
+                   keep_hours: float = 72, top: int = 40) -> dict:
+    """Append this scan's top trades (at the page's starting budget) to a rolling file.
+
+    rankings.json: {"budget": B, "scans": [{"t": iso, "top": [[key, ev, ev_min], ...]}, ...],
+    "names": {key: [item name, kind, buy city, sell city, quality]}}, newest scan last,
+    trimmed to `keep_hours`. The page uses it to show how each trade's rank moved.
+    """
+    data = {"budget": budget, "scans": [], "names": {}}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            pass
+    scored = []
+    for o in opps:
+        v = at_budget(o, budget, model)
+        if v and v[0] > 0 and o.route_min is not None:
+            scored.append((trade_key(o), v[0], v[1], o))
+    scored.sort(key=lambda x: -x[2])
+    # One entry per item, as in the page's plan.
+    seen, rows = set(), []
+    for key, ev, evm, o in scored:
+        if (o.item_id, o.quality) in seen:
+            continue
+        seen.add((o.item_id, o.quality))
+        rows.append([key, ev, evm])
+        data["names"][key] = [o.name or o.item_id, o.kind, o.buy_city, o.sell_city, o.quality]
+        if len(rows) == top:
+            break
+    data["budget"] = budget
+    data["scans"] = [s for s in data.get("scans", []) if s.get("t") != when] + [{"t": when, "top": rows}]
+    cutoff = datetime.strptime(when, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() - keep_hours * 3600
+    data["scans"] = [s for s in data["scans"]
+                     if datetime.strptime(s["t"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() >= cutoff]
+    live = {k for s in data["scans"] for k, *_ in s["top"]}
+    data["names"] = {k: v for k, v in data["names"].items() if k in live}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, separators=(",", ":"))
+    return data
+
+
 def write_items(path: str, names: dict[str, str]) -> None:
     """[[id, name], ...] for every tiered item, for the market page's search box."""
     items = [[i, n] for i, n in names.items() if n and re.match(r"T\d_", i)]
@@ -152,5 +229,8 @@ def write(path: str, opps: list, zones: dict[str, routing.Zone], meta: dict, cac
     # A small file the market page reads for its data-health panel.
     status = {k: meta.get(k) for k in ("generated", "generated_iso", "rows", "freshness", "qc")}
     status["trades"] = len(opps)
+    if meta.get("budget"):
+        record_ranking(os.path.join(os.path.dirname(os.path.abspath(path)), "rankings.json"),
+                       opps, meta["budget"], meta.get("model") or {}, meta["generated_iso"])
     with open(os.path.join(os.path.dirname(os.path.abspath(path)), "status.json"), "w", encoding="utf-8") as f:
         json.dump(status, f, indent=1)

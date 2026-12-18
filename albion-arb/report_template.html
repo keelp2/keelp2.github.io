@@ -28,6 +28,13 @@ header p{margin:10px 0 0;max-width:68ch;opacity:.92}
 #timefix{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--soft);margin-top:12px}
 #timefix select,#timefix input{min-height:40px;font-size:15px;padding:6px 10px}
 #timefix input{flex:0 0 90px}
+.since{background:var(--panel);border-left:4px solid var(--gold);border-radius:8px;padding:10px 14px;margin:0 0 12px}
+table.mv td:nth-child(n+3),table.mv th:nth-child(n+3){text-align:right}
+table.mv tbody tr{cursor:default}
+.mv svg{vertical-align:middle}
+.up{color:var(--good)}.down{color:var(--bad)}
+#dropped{margin-top:14px;font-size:15px}
+#dropped li{margin-bottom:4px}
 .stale{background:rgba(255,255,255,.14);border-radius:10px;padding:8px 12px;font-weight:600}
 .tabs{display:flex;gap:6px;margin:-8px 0 18px}
 .tabs a{color:var(--bandink);text-decoration:none;padding:10px 16px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center;
@@ -119,6 +126,17 @@ footer{font-size:14px;color:var(--soft)}
       <span id="tf-note"></span>
     </form>
   </div>
+</div></section>
+
+<section class="band" style="padding-top:0" id="moves-sec" hidden><div class="wrap">
+  <h2>How the top trades moved</h2>
+  <p class="since" id="since" hidden></p>
+  <p class="mapnote" id="moves-note"></p>
+  <div class="scroll"><table class="stack mv" id="moves">
+    <thead><tr><th>Trade</th><th>Route</th><th>Now</th><th>6 h ago</th><th>24 h ago</th><th>Expected now</th><th>Last 3 days</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <div id="dropped"></div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -524,9 +542,139 @@ async function recheckBooks() {
 }
 recheck.addEventListener('click', recheckBooks);
 // Re-check every 5 minutes while the page is open and visible: 1-2 requests each time.
-setInterval(() => { if (document.visibilityState === 'visible') recheckBooks(); }, 5 * 60e3);
+setInterval(() => { if (document.visibilityState === 'visible') recheckBooks();
+// ---- ranking history: rankings.json holds each scan's top trades for the last 3 days
+(async () => {
+  let R = null;
+  try { const res = await fetch('rankings.json', {cache: 'no-store'}); if (res.ok) R = await res.json(); } catch {}
+  if (!R || !R.scans || !R.scans.length) return;
+  const T = s => Date.parse(s.t), scans = R.scans, last = scans[scans.length - 1], nowT = T(last);
+  const nameOf = k => { const n = R.names[k]; return n ? n[0] + (n[4] > 1 ? ` (q${n[4]})` : '') : k.split('|')[1]; };
+  const routeOf = k => { const n = R.names[k] || k.split('|').slice(1); const p = k.split('|'); return `${p[3]} → ${p[4]}`; };
+  const rankIn = (scan, k) => { const i = scan.top.findIndex(e => e[0] === k); return i < 0 ? null : {rank: i + 1, ev: scan.top[i][1]}; };
+  const near = hrs => { let best = null; for (const s of scans) if (T(s) <= nowT - hrs * 36e5 + 45 * 6e4) best = s; return best; };
+  const s6 = near(6), s24 = near(24);
+  const cell = (s, k) => { if (!s) return '<span class="dim">–</span>'; const r = rankIn(s, k); return r ? '#' + r.rank : '<span class="dim">not top 40</span>'; };
+  const move = (k, s) => { const a = s && rankIn(s, k), b = rankIn(last, k); if (!a || !b || a.rank === b.rank) return ''; return a.rank > b.rank ? ` <span class="up">▲${a.rank - b.rank}</span>` : ` <span class="down">▼${b.rank - a.rank}</span>`; };
+  function spark(k) {
+    const pts = scans.map(s => { const r = rankIn(s, k); return r ? [T(s), r.ev] : [T(s), null]; });
+    const vals = pts.filter(p => p[1] != null).map(p => p[1]);
+    if (vals.length < 2) return '';
+    const W = 130, H = 30, t0 = nowT - 72 * 36e5, lo = Math.min(0, ...vals), hi = Math.max(...vals) || 1;
+    const x = t => 2 + (t - t0) / (nowT - t0) * (W - 4), y = v => H - 3 - (v - lo) / (hi - lo || 1) * (H - 6);
+    let d = '', pen = false;
+    for (const [t, v] of pts) { if (v == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + x(t).toFixed(1) + ',' + y(v).toFixed(1); pen = true; }
+    const lp = pts.filter(p => p[1] != null).pop();
+    return `<svg width="${W}" height="${H}" role="img" aria-label="Expected silver over the last 3 days"><title>Expected silver over the last 3 days, ${num(Math.min(...vals))} to ${num(Math.max(...vals))}</title>
+      <path d="${d}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/><circle cx="${x(lp[0])}" cy="${y(lp[1])}" r="3" fill="var(--gold)"/></svg>`;
+  }
+  const top10 = last.top.slice(0, 10);
+  document.querySelector('#moves tbody').innerHTML = top10.map(([k, ev]) => `<tr>
+    <td>${esc(nameOf(k))}<span class="sub">${k.startsWith('instant') ? 'sell to buy order' : 'list and wait'}</span></td>
+    <td>${esc(routeOf(k))}</td><td><b>#${rankIn(last, k).rank}</b>${move(k, s24 || s6)}</td>
+    <td>${cell(s6, k)}</td><td>${cell(s24, k)}</td><td>${num(ev)}</td><td>${spark(k)}</td></tr>`).join('');
+  const hrs = Math.round((nowT - T(scans[0])) / 36e5);
+  document.getElementById('moves-note').textContent = `Ranked by expected silver per minute of riding, at ${num(R.budget)} silver, as of each scan. `
+    + `${scans.length} scans over the last ${hrs} h. ▲▼ is the change in rank since 24 hours ago (or the oldest scan we have).`;
+  // trades that were top 5 in the last 24 h but are not in the top 10 now
+  const recent = scans.filter(s => T(s) >= nowT - 24 * 36e5), peak = {};
+  for (const s of recent) s.top.slice(0, 5).forEach(([k, ev], i) => { if (!peak[k] || i + 1 < peak[k].rank) peak[k] = {rank: i + 1, ev, t: T(s)}; });
+  const fell = Object.entries(peak).filter(([k]) => !top10.some(e => e[0] === k));
+  document.getElementById('dropped').innerHTML = fell.length ? `<h3 style="font-size:16px;margin:0 0 6px">Fell out of the top 10 in the last 24 hours</h3><ul>${fell.map(([k, p]) => {
+    const r = rankIn(last, k);
+    return `<li><b>${esc(nameOf(k))}</b>, ${esc(routeOf(k))}: was #${p.rank} (about ${num(p.ev)} expected) ${Math.round((nowT - p.t) / 36e5)} h ago,
+      now ${r ? `#${r.rank} (about ${num(r.ev)})` : 'not worth doing at all'}.</li>`; }).join('')}</ul>` : '';
+  document.getElementById('moves-sec').hidden = false;
+
+  // since your last visit: compare with the top 5 this browser saw last time
+  let prev = null; try { prev = JSON.parse(localStorage.getItem('albion-visit') || 'null'); } catch {}
+  const mine = {t: nowT, top: last.top.slice(0, 5).map(([k, ev]) => [k, ev])};
+  if (prev && prev.t < nowT - 30 * 6e4) {
+    const was = prev.top[0], is = last.top[0], ago = Math.round((Date.now() - prev.t) / 36e5);
+    const parts = [];
+    if (was && is && was[0] !== is[0]) {
+      const r = rankIn(last, was[0]);
+      parts.push(`${nameOf(was[0])} (${routeOf(was[0])}) was #1 at about ${num(was[1])} expected; now ${r ? `#${r.rank} at about ${num(r.ev)}` : 'it is not worth doing'}.`
+        + ` The new #1 is ${nameOf(is[0])} (${routeOf(is[0])}), about ${num(is[1])} expected.`);
+    } else if (was && is) {
+      parts.push(`${nameOf(is[0])} is still #1: about ${num(was[1])} expected then, ${num(is[1])} now.`);
+    }
+    const fresh = last.top.slice(0, 5).filter(([k]) => !prev.top.some(e => e[0] === k)).map(([k]) => nameOf(k));
+    if (fresh.length) parts.push(`New in the top 5: ${fresh.join(', ')}.`);
+    const el = document.getElementById('since');
+    el.textContent = `Since your last visit ${ago < 1 ? 'less than an hour' : ago + ' hour' + (ago > 1 ? 's' : '')} ago: ` + parts.join(' ');
+    el.hidden = false;
+    store('albion-visit', JSON.stringify(mine));
+  } else if (!prev) store('albion-visit', JSON.stringify(mine));
+})();
+ }, 5 * 60e3);
 apply(current = start);
 recheckBooks();
+// ---- ranking history: rankings.json holds each scan's top trades for the last 3 days
+(async () => {
+  let R = null;
+  try { const res = await fetch('rankings.json', {cache: 'no-store'}); if (res.ok) R = await res.json(); } catch {}
+  if (!R || !R.scans || !R.scans.length) return;
+  const T = s => Date.parse(s.t), scans = R.scans, last = scans[scans.length - 1], nowT = T(last);
+  const nameOf = k => { const n = R.names[k]; return n ? n[0] + (n[4] > 1 ? ` (q${n[4]})` : '') : k.split('|')[1]; };
+  const routeOf = k => { const n = R.names[k] || k.split('|').slice(1); const p = k.split('|'); return `${p[3]} → ${p[4]}`; };
+  const rankIn = (scan, k) => { const i = scan.top.findIndex(e => e[0] === k); return i < 0 ? null : {rank: i + 1, ev: scan.top[i][1]}; };
+  const near = hrs => { let best = null; for (const s of scans) if (T(s) <= nowT - hrs * 36e5 + 45 * 6e4) best = s; return best; };
+  const s6 = near(6), s24 = near(24);
+  const cell = (s, k) => { if (!s) return '<span class="dim">–</span>'; const r = rankIn(s, k); return r ? '#' + r.rank : '<span class="dim">not top 40</span>'; };
+  const move = (k, s) => { const a = s && rankIn(s, k), b = rankIn(last, k); if (!a || !b || a.rank === b.rank) return ''; return a.rank > b.rank ? ` <span class="up">▲${a.rank - b.rank}</span>` : ` <span class="down">▼${b.rank - a.rank}</span>`; };
+  function spark(k) {
+    const pts = scans.map(s => { const r = rankIn(s, k); return r ? [T(s), r.ev] : [T(s), null]; });
+    const vals = pts.filter(p => p[1] != null).map(p => p[1]);
+    if (vals.length < 2) return '';
+    const W = 130, H = 30, t0 = nowT - 72 * 36e5, lo = Math.min(0, ...vals), hi = Math.max(...vals) || 1;
+    const x = t => 2 + (t - t0) / (nowT - t0) * (W - 4), y = v => H - 3 - (v - lo) / (hi - lo || 1) * (H - 6);
+    let d = '', pen = false;
+    for (const [t, v] of pts) { if (v == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + x(t).toFixed(1) + ',' + y(v).toFixed(1); pen = true; }
+    const lp = pts.filter(p => p[1] != null).pop();
+    return `<svg width="${W}" height="${H}" role="img" aria-label="Expected silver over the last 3 days"><title>Expected silver over the last 3 days, ${num(Math.min(...vals))} to ${num(Math.max(...vals))}</title>
+      <path d="${d}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/><circle cx="${x(lp[0])}" cy="${y(lp[1])}" r="3" fill="var(--gold)"/></svg>`;
+  }
+  const top10 = last.top.slice(0, 10);
+  document.querySelector('#moves tbody').innerHTML = top10.map(([k, ev]) => `<tr>
+    <td>${esc(nameOf(k))}<span class="sub">${k.startsWith('instant') ? 'sell to buy order' : 'list and wait'}</span></td>
+    <td>${esc(routeOf(k))}</td><td><b>#${rankIn(last, k).rank}</b>${move(k, s24 || s6)}</td>
+    <td>${cell(s6, k)}</td><td>${cell(s24, k)}</td><td>${num(ev)}</td><td>${spark(k)}</td></tr>`).join('');
+  const hrs = Math.round((nowT - T(scans[0])) / 36e5);
+  document.getElementById('moves-note').textContent = `Ranked by expected silver per minute of riding, at ${num(R.budget)} silver, as of each scan. `
+    + `${scans.length} scans over the last ${hrs} h. ▲▼ is the change in rank since 24 hours ago (or the oldest scan we have).`;
+  // trades that were top 5 in the last 24 h but are not in the top 10 now
+  const recent = scans.filter(s => T(s) >= nowT - 24 * 36e5), peak = {};
+  for (const s of recent) s.top.slice(0, 5).forEach(([k, ev], i) => { if (!peak[k] || i + 1 < peak[k].rank) peak[k] = {rank: i + 1, ev, t: T(s)}; });
+  const fell = Object.entries(peak).filter(([k]) => !top10.some(e => e[0] === k));
+  document.getElementById('dropped').innerHTML = fell.length ? `<h3 style="font-size:16px;margin:0 0 6px">Fell out of the top 10 in the last 24 hours</h3><ul>${fell.map(([k, p]) => {
+    const r = rankIn(last, k);
+    return `<li><b>${esc(nameOf(k))}</b>, ${esc(routeOf(k))}: was #${p.rank} (about ${num(p.ev)} expected) ${Math.round((nowT - p.t) / 36e5)} h ago,
+      now ${r ? `#${r.rank} (about ${num(r.ev)})` : 'not worth doing at all'}.</li>`; }).join('')}</ul>` : '';
+  document.getElementById('moves-sec').hidden = false;
+
+  // since your last visit: compare with the top 5 this browser saw last time
+  let prev = null; try { prev = JSON.parse(localStorage.getItem('albion-visit') || 'null'); } catch {}
+  const mine = {t: nowT, top: last.top.slice(0, 5).map(([k, ev]) => [k, ev])};
+  if (prev && prev.t < nowT - 30 * 6e4) {
+    const was = prev.top[0], is = last.top[0], ago = Math.round((Date.now() - prev.t) / 36e5);
+    const parts = [];
+    if (was && is && was[0] !== is[0]) {
+      const r = rankIn(last, was[0]);
+      parts.push(`${nameOf(was[0])} (${routeOf(was[0])}) was #1 at about ${num(was[1])} expected; now ${r ? `#${r.rank} at about ${num(r.ev)}` : 'it is not worth doing'}.`
+        + ` The new #1 is ${nameOf(is[0])} (${routeOf(is[0])}), about ${num(is[1])} expected.`);
+    } else if (was && is) {
+      parts.push(`${nameOf(is[0])} is still #1: about ${num(was[1])} expected then, ${num(is[1])} now.`);
+    }
+    const fresh = last.top.slice(0, 5).filter(([k]) => !prev.top.some(e => e[0] === k)).map(([k]) => nameOf(k));
+    if (fresh.length) parts.push(`New in the top 5: ${fresh.join(', ')}.`);
+    const el = document.getElementById('since');
+    el.textContent = `Since your last visit ${ago < 1 ? 'less than an hour' : ago + ' hour' + (ago > 1 ? 's' : '')} ago: ` + parts.join(' ');
+    el.hidden = false;
+    store('albion-visit', JSON.stringify(mine));
+  } else if (!prev) store('albion-visit', JSON.stringify(mine));
+})();
+
 if (/github\.io$/.test(location.hostname)) setTimeout(() => location.reload(), 30 * 60 * 1000);
 
 addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r => ({

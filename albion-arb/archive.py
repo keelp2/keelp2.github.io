@@ -133,7 +133,7 @@ def summarize(store: str, path: str) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--days", type=int, default=14, help="days of history to (re)fetch (default 14; 185 = all)")
+    p.add_argument("--days", type=int, default=21, help="days of history to (re)fetch (default 21; 185 = all)")
     p.add_argument("--server", choices=sorted(arb.HOSTS), default="west")
     p.add_argument("--store", default=os.path.join(HERE, "data"), help="folder of monthly files")
     p.add_argument("--summary", default=os.path.join(HERE, "archive.json"))

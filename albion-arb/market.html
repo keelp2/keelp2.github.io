@@ -297,16 +297,16 @@ addEventListener('hashchange', () => { readHash(); load(); });
 
 // ---- statistics
 function vwap(pts) { const n = pts.reduce((s, p) => s + p.n, 0); return n ? pts.reduce((s, p) => s + p.p * p.n, 0) / n : null; }
-function trend(daily) {           // weighted least squares of ln(price) on day, last 7 days
-  const pts = daily.filter(p => Date.now() - p.t < 8 * 864e5 && p.p > 0);
+function trend(daily, anchor = Date.now()) {   // weighted least squares of ln(price) on day, last 7 days
+  const pts = daily.filter(p => anchor - p.t < 8 * 864e5 && p.p > 0);
   if (pts.length < 3) return null;
   let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
   for (const p of pts) { const w = Math.sqrt(p.n || 1), x = p.t / 864e5, y = Math.log(p.p); sw += w; sx += w * x; sy += w * y; sxx += w * x * x; sxy += w * x * y; }
   const d = sw * sxx - sx * sx; if (!d) return null;
   return Math.exp((sw * sxy - sx * sy) / d) - 1;
 }
-function swing(daily) {
-  const pts = daily.filter(p => Date.now() - p.t < 31 * 864e5 && p.p > 0);
+function swing(daily, anchor = Date.now()) {
+  const pts = daily.filter(p => anchor - p.t < 31 * 864e5 && p.p > 0);
   const r = pts.slice(1).map((p, i) => Math.log(p.p / pts[i].p));
   if (r.length < 3) return null;
   const m = r.reduce((a, b) => a + b, 0) / r.length;
@@ -366,13 +366,16 @@ function build(book, daily, hourly, older) {
     const now = Date.now();
     const seen = Math.max(0, ...sell.map(l => l.t), ...buy.map(l => l.t)) || null;
     // History arrives only when players upload it, so it can lag by days: anchor on the latest day we have.
-    const week = d.filter(p => now - p.t < 8 * 864e5);
+    // History arrives when a player opens the item's history graph in game, so the latest days are often
+    // missing rather than zero: count the week back from the latest reported day.
+    const anchor = d.length ? Math.min(now, d[d.length - 1].t + 864e5) : now;
+    const week = d.filter(p => anchor - p.t < 7 * 864e5);
     const avg7 = vwap(week), last = d[d.length - 1], prev = d[d.length - 2];
     const ask = sell[0]?.price ?? null;
     return {city, sell, buy, bid: buy[0]?.price ?? null, ask, avg7,
       vsAvg: ask && avg7 ? ask / avg7 - 1 : null,
       lastDay: last || null, dayChg: last && prev && now - last.t < 4 * 864e5 ? last.p / prev.p - 1 : null,
-      trend: trend(d), swing: swing(d),
+      trend: trend(d, anchor), swing: swing(d, anchor),
       perDay: week.length ? week.reduce((s, p) => s + p.n, 0) / 7 : null,
       seen, hourly: h, daily: d, gone, crossed, outliers};
   });

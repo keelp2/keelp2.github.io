@@ -286,16 +286,22 @@ def fetch_history(host: str, pairs: list[tuple[str, str, int]], pause: float,
     return out
 
 
+def history_anchor(points: list[dict], now: datetime) -> datetime:
+    """End of the latest reported day, or `now` if that is later than now."""
+    if not points:
+        return now
+    return min(now, max(parse_date(p["timestamp"]) for p in points) + timedelta(days=1))
+
+
 def summarize_history(points: list[dict], now: datetime, days: int = 7) -> tuple[float, float | None]:
     """(average units sold per day over the last `days` days, median daily average price).
 
-    History is uploaded by players and can lag a day or two, so the window ends
-    at the latest day we have (if that is within three days), not at `now`.
+    History reaches the data site only when a player opens the item's history
+    graph in game (which also fills in the days before), so the latest days are
+    often missing rather than zero. The window therefore ends at the latest
+    day we have (history_anchor), not at `now`.
     """
-    if points:
-        last = max(parse_date(p["timestamp"]) for p in points) + timedelta(days=1)
-        if now - last < timedelta(days=3):
-            now = min(now, last)
+    now = history_anchor(points, now)
     recent = [p for p in points if (now - parse_date(p["timestamp"])).days < days]
     volume = sum(p["item_count"] for p in recent) / days
     prices = sorted(p["avg_price"] for p in points if p.get("avg_price"))
@@ -436,6 +442,7 @@ class Opportunity:
     volatility: float | None = None    # daily log-price volatility in the sell city
     trend: float | None = None         # average daily price change in the sell city, last 7 days
     recent_price: float | None = None  # volume-weighted average sale price in the sell city, last 7 days
+    history_age_d: float | None = None # days since the sell city's latest reported history day
     min_by_level: dict | None = None   # minutes on the road per zone colour
     bait: bool = False                 # bid far above the usual price, for 1-2 units
     p_ok: float | None = None          # chance the deal is there / the listing sells
@@ -875,9 +882,11 @@ def main(argv: list[str] | None = None) -> int:
         for o in top:
             pts = qc.clean_history(hist.get((o.item_id, o.sell_city, o.quality)) or [], now, qc_stats)
             o.daily_volume, o.usual_price = summarize_history(pts, now) if pts else (0.0, None)
-            o.volatility = price_volatility(pts, now) if pts else DEFAULT_VOLATILITY
-            o.trend = price_trend(pts, now) if pts else None
-            o.recent_price = recent_price(pts, now) if pts else None
+            anchor = history_anchor(pts, now)
+            o.history_age_d = round((now - anchor).total_seconds() / 86400, 1) if pts else None
+            o.volatility = price_volatility(pts, anchor) if pts else DEFAULT_VOLATILITY
+            o.trend = price_trend(pts, anchor) if pts else None
+            o.recent_price = recent_price(pts, anchor) if pts else None
         books = fetch_orderbooks(host, top, a.pause)
         apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry, impact=a.impact, stats=qc_stats)
         opps = [o for o in top if o.depth_profit]
