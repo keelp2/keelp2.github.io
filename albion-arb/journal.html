@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albion trade journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf8,#141012);--ink:light-dark(#1c1917,#f1ece6);--soft:light-dark(#6b625b,#b3a89e);
+--band:light-dark(#7a1626,#4a0e18);--bandink:#fbf3ee;--gold:light-dark(#9a6b00,#e0b341);
+--panel:light-dark(#f1ede7,#1f191b);--card:light-dark(#ffffff,#1a1517);--line:light-dark(#ddd5cc,#3a3033);
+--grid:light-dark(#ece6df,#2b2326);--good:light-dark(#1d7a46,#5cc489);--bad:light-dark(#b3261e,#ff8a7a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0}
+h2{font-size:18px;margin-bottom:10px}
+a{color:inherit}
+.wrap{max-width:1200px;margin:0 auto;padding-inline:max(3vw,14px)}
+header{background:var(--band);color:var(--bandink);padding-block:14px}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+header h1{font-size:22px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{padding:8px 12px;border-radius:8px;text-decoration:none;opacity:.85;min-height:40px;display:inline-flex;align-items:center}
+nav a[aria-current]{background:rgba(255,255,255,.14);opacity:1;font-weight:600}
+input,select,button,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{cursor:pointer}
+button.main{background:var(--band);color:var(--bandink);border-color:transparent;font-weight:600}
+button.mini{min-height:34px;padding:4px 10px;font-size:14px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main{padding-block:18px 30px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 16px}
+.strip div{background:var(--card);padding:10px 14px}
+.strip b{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.strip div>span{font-size:13px;color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.seg button{border:0;border-radius:0;min-height:38px;padding:6px 12px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--band);color:var(--bandink)}
+form .f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--soft)}
+form label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+form label.chk input{min-height:auto}
+.note{font-size:13px;color:var(--soft);margin:6px 0 0}
+.pos{color:var(--good)}.neg{color:var(--bad)}.dim{color:var(--soft)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:top}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--soft);font-weight:600;font-size:13px}
+td small{display:block;color:var(--soft);font-size:12px}
+.acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.18);white-space:nowrap;z-index:3}
+.tip[hidden]{display:none}
+.empty{padding:24px 10px;text-align:center;color:var(--soft)}
+.warn{background:light-dark(#fff3d6,#3a2c0a);border:1px solid light-dark(#e8c46a,#7a5c14);border-radius:10px;padding:8px 12px;margin:0 0 12px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:16px;max-width:min(520px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+footer{color:var(--soft);font-size:13px;padding-block:10px 30px}
+@media(max-width:640px){
+  .stack thead{display:none}
+  .stack tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+  .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px;white-space:normal;text-align:right}
+  .stack td::before{content:attr(data-l);color:var(--soft);text-align:left}
+  .stack td:first-child::before{content:none}
+  .stack td:first-child{display:block;text-align:left}
+  .stack td{flex-wrap:wrap}
+  .stack td:not(:first-child) small{flex-basis:100%;text-align:right}
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Trade journal</h1>
+  <nav><a href="./">Trade routes</a><a href="market.html">Market</a><a href="journal.html" aria-current="page">Journal</a></nav>
+</div></header>
+<main class="wrap">
+  <div id="banner"></div>
+  <div class="strip" id="strip"></div>
+
+  <section class="card">
+    <h2>Profit over time</h2>
+    <div class="chart"><svg id="curve" role="img" aria-label="Realized profit over time"></svg><div class="tip" id="tip" hidden></div></div>
+    <p class="note" id="curve-note"></p>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <div class="seg" id="tabs" role="group" aria-label="What to record">
+        <button type="button" data-tab="trade" aria-pressed="true">Log a trade</button>
+        <button type="button" data-tab="capital" aria-pressed="false">Silver in / out</button>
+        <button type="button" data-tab="balance" aria-pressed="false">Check my silver</button>
+      </div>
+      <form id="f-trade">
+        <p class="note" id="prefill-note" style="margin:0 0 10px"></p>
+        <div class="f">
+          <label style="grid-column:1/-1">Item (name or ID)<input id="t-item" list="items" required autocomplete="off" placeholder="e.g. Adept's Bag or T4_BAG"></label>
+          <label>Quality<select id="t-q"><option value="1">Normal</option><option value="2">Good</option><option value="3">Outstanding</option><option value="4">Excellent</option><option value="5">Masterpiece</option></select></label>
+          <label>How you bought<select id="t-how"><option value="instant">Bought listings</option><option value="bid">My buy order</option></select></label>
+          <label>Bought in<select id="t-buy" class="city"></select></label>
+          <label>To sell in<select id="t-sell" class="city"></select></label>
+          <label>Units<input id="t-units" type="number" min="1" step="1" required></label>
+          <label>Price paid per unit<input id="t-price" type="number" min="0" step="any" required></label>
+          <label>Fast-travel fee<input id="t-tp" type="number" min="0" step="any" value="0"></label>
+          <label>When<input id="t-when" type="datetime-local" required></label>
+          <label style="grid-column:1/-1">Note<input id="t-note" placeholder="optional"></label>
+        </div>
+        <button class="main" type="submit">Save trade</button>
+        <p class="note">A buy order's price is before its 2.5% setup fee: the journal adds the fee. If you bought listings at several prices, enter the average.</p>
+      </form>
+      <form id="f-capital" hidden>
+        <div class="f">
+          <label>Silver<input id="c-amount" type="number" step="any" required placeholder="e.g. 50000"></label>
+          <label>In or out<select id="c-dir"><option value="1">Put in</option><option value="-1">Taken out / paid back</option></select></label>
+          <label>Whose<input id="c-who" list="people" value="me" required></label>
+          <label>When<input id="c-when" type="datetime-local" required></label>
+          <label style="grid-column:1/-1">Note<input id="c-note" placeholder="optional"></label>
+        </div>
+        <button class="main" type="submit">Save</button>
+        <p class="note">Your starting silver goes here as "me". Silver a friend invests goes in under their name; paying them back goes out under their name. Each person's share grows with the profit made after their silver came in.</p>
+      </form>
+      <form id="f-balance" hidden>
+        <div class="f">
+          <label>Silver in game now<input id="b-silver" type="number" step="any" required></label>
+          <label>When<input id="b-when" type="datetime-local" required></label>
+        </div>
+        <button class="main" type="submit">Save</button>
+        <p class="note">Compares your real silver with what the journal says you should have. A gap means something wasn't logged (repairs, a trade, a gift).</p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Who owns what</h2>
+      <div class="scroll"><table class="stack" id="owners"><thead><tr><th>Person</th><th>Put in</th><th>Share</th><th>Worth now</th><th>Profit</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Like a fund: silver put in buys a share at the account's value at that moment (silver plus goods at cost), so a friend who joins later only shares later profit. "Worth now" counts goods you still hold at today's best buy order.</p>
+      <h2 style="margin-top:18px">Is the scanner right?</h2>
+      <div id="model"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Open trades</h2>
+    <p class="note" id="marks-note" style="margin:-4px 0 8px"></p>
+    <div class="scroll"><table class="stack" id="open"><thead><tr><th>Trade</th><th>Paid</th><th>Sold</th><th>Still held</th><th>Worth now</th><th>Profit so far</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Finished trades</h2>
+    <div class="scroll"><table class="stack" id="closed"><thead><tr><th>Trade</th><th>Paid</th><th>Got back</th><th>Profit</th><th>Return</th><th>Scanner said</th><th>Took</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>History</h2>
+    <div class="scroll"><table class="stack" id="log"><thead><tr><th>What</th><th>When</th><th>Silver</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Your data</h2>
+    <p style="margin:0 0 10px">The journal lives only in this browser (nothing is uploaded). Export it now and then to keep a copy, or to move it to another device.</p>
+    <div class="acts" style="justify-content:flex-start">
+      <button type="button" id="export">Export (.json)</button>
+      <button type="button" id="csv">Trades as CSV</button>
+      <input type="file" id="import" accept="application/json,.json" hidden><button type="button" id="import-btn">Import…</button>
+      <label style="display:inline-flex;align-items:center;gap:8px"><input type="checkbox" id="premium" style="min-height:auto"> I have Premium (4% tax on new sales)</label>
+    </div>
+  </section>
+</main>
+<footer class="wrap">P&amp;L counts the 8% sales tax (4% with Premium) and the 2.5% setup fee on buy orders and listings. Goods you still hold are valued at the best buy order in the sell city (else the buy city), after tax, from the Albion Online Data Project; with no buy order known they count at cost.</footer>
+
+<dialog id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
+<datalist id="items"></datalist><datalist id="people"></datalist>
+
+<script src="journal-calc.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => v == null || !isFinite(v) ? '–' : Math.round(v).toLocaleString('en-US');
+const sgn = v => v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('en-US');
+const cls = v => v == null ? 'dim' : v > 0 ? 'pos' : v < 0 ? 'neg' : 'dim';
+const pct = v => v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(1) + '%';
+const when = t => new Date(t).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+const hrs = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : (h / 24).toFixed(1) + ' days';
+const ago = t => hrs((Date.now() - t) / 36e5) + ' ago';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const localNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const parseLocal = s => new Date(s).getTime();
+const CITIES = ['Bridgewatch', 'Fort Sterling', 'Lymhurst', 'Martlock', 'Thetford', 'Brecilien', 'Caerleon', 'Black Market'];
+const QN = ['', '', ' (q2)', ' (q3)', ' (q4)', ' (q5)'];
+const label = e => (e.name || e.item_id) + (/@(\d)$/.test(e.item_id) ? ' .' + e.item_id.slice(-1) : '') + (QN[e.q] || '');
+
+// ---- storage
+const KEY = 'albion-journal-v1';
+let J = {v: 1, premium: false, events: []};
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.events)) J = s; } catch {}
+let saveOk = true;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(J)); saveOk = true; } catch { saveOk = false; }
+  render();
+}
+const tax = () => J.premium ? 0.04 : 0.08;
+
+// ---- live values for goods still held: best buy order in the sell city (else the buy city), after tax
+const API = 'https://west.albion-online-data.com/api/v2/stats/';
+const LIMITS = [[60e3, 30], [300e3, 120]];      // shared with the other pages, well under the API's limits
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function slot() {
+  for (;;) {
+    const now = Date.now();
+    let ts = []; try { ts = JSON.parse(localStorage.getItem('aodp-calls') || '[]'); } catch {}
+    ts = ts.filter(t => now - t < 300e3);
+    let wait = 0; try { wait = Math.max(0, (+localStorage.getItem('aodp-block') || 0) - now); } catch {}
+    for (const [win, max] of LIMITS) { const w = ts.filter(t => now - t < win); if (w.length >= max) wait = Math.max(wait, w[0] + win - now + 50); }
+    if (!wait) { ts.push(now); try { localStorage.setItem('aodp-calls', JSON.stringify(ts)); } catch {} return; }
+    await sleep(Math.min(wait, 5000));
+  }
+}
+let MARKS = {}, MARK_INFO = {}, marksAt = null, marksErr = '';
+async function loadMarks() {
+  const open = J.events.filter(e => e.type === 'trade' && JCalc.tradeStats(e, null).held > 0);
+  if (!open.length) { MARKS = {}; MARK_INFO = {}; marksAt = Date.now(); render(); return; }
+  const ids = [...new Set(open.map(e => e.item_id))], locs = [...new Set(open.flatMap(e => [e.sell_city, e.buy_city]))];
+  try {
+    const rows = [];
+    for (let i = 0; i < ids.length; i += 60) {
+      await slot();
+      const res = await fetch(`${API}prices/${ids.slice(i, i + 60).map(encodeURIComponent).join(',')}.json?locations=${encodeURIComponent(locs.join(','))}`);
+      if (res.status === 429) { try { localStorage.setItem('aodp-block', String(Date.now() + 300e3)); } catch {} throw new Error('the data site asked us to slow down'); }
+      if (!res.ok) throw new Error('the data site answered ' + res.status);
+      rows.push(...await res.json());
+    }
+    const at = (id, city, q) => rows.find(r => r.item_id === id && r.city === city && r.quality === q);
+    MARKS = {}; MARK_INFO = {};
+    for (const e of open) {
+      for (const city of [e.sell_city, e.buy_city]) {
+        const r = at(e.item_id, city, e.q);
+        if (r && r.buy_price_max > 0 && !String(r.buy_price_max_date).startsWith('0001')) {
+          MARKS[e.id] = r.buy_price_max * (1 - tax());
+          MARK_INFO[e.id] = {price: r.buy_price_max, city, t: Date.parse(r.buy_price_max_date + (r.buy_price_max_date.endsWith('Z') ? '' : 'Z'))};
+          break;
+        }
+      }
+    }
+    marksAt = Date.now(); marksErr = '';
+  } catch (err) { marksErr = err.message; }
+  render();
+}
+
+// ---- forms
+const cityOpts = CITIES.map(c => `<option>${c}</option>`).join('');
+document.querySelectorAll('select.city').forEach(s => s.innerHTML = cityOpts);
+$('t-sell').value = 'Lymhurst';
+for (const id of ['t-when', 'c-when', 'b-when']) $(id).value = localNow();
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  $('tabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  for (const t of ['trade', 'capital', 'balance']) $('f-' + t).hidden = t !== b.dataset.tab;
+});
+let ITEMS = [], BYNAME = {}, NAME = {};
+fetch('items.json').then(r => r.json()).then(list => {
+  ITEMS = list; NAME = Object.fromEntries(list);
+  for (const [id, n] of list) BYNAME[(n + ' ' + (/@(\d)$/.test(id) ? '.' + id.slice(-1) : '')).trim().toLowerCase()] ??= id;
+}).catch(() => {});
+$('t-item').addEventListener('input', () => {       // suggestions: the first 30 matches
+  const q = $('t-item').value.trim().toLowerCase();
+  if (q.length < 2) return;
+  const hits = ITEMS.filter(([id, n]) => (n + ' ' + id).toLowerCase().includes(q)).slice(0, 30);
+  $('items').innerHTML = hits.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}${/@(\d)$/.test(id) ? ' .' + id.slice(-1) : ''}</option>`).join('');
+});
+function itemId(text) {
+  const t = text.trim();
+  if (NAME[t] !== undefined || /^T\d_/.test(t)) return t;
+  return BYNAME[t.toLowerCase()] || null;
+}
+let PLAN = null;   // the scanner's numbers for a trip logged from the trade page
+$('f-trade').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = itemId($('t-item').value);
+  if (!id) { $('prefill-note').textContent = 'Pick the item from the suggestions, or type its ID (like T4_BAG).'; return; }
+  const how = $('t-how').value;
+  J.events.push({type: 'trade', id: uid(), t: parseLocal($('t-when').value), item_id: id, name: NAME[id] || (PLAN && PLAN.name) || '',
+    q: +$('t-q').value, kind: how, buy_order: how === 'bid', buy_city: $('t-buy').value, sell_city: $('t-sell').value,
+    units: +$('t-units').value, price: +$('t-price').value, travel_fee: +$('t-tp').value || 0, note: $('t-note').value.trim(),
+    plan: PLAN && PLAN.item_id === id ? PLAN : null, sales: [], fees: [], lost: []});
+  PLAN = null; $('prefill-note').textContent = '';
+  $('f-trade').reset(); $('t-when').value = localNow(); $('t-tp').value = 0;
+  save(); loadMarks();
+});
+$('f-capital').addEventListener('submit', e => {
+  e.preventDefault();
+  J.events.push({type: 'capital', id: uid(), t: parseLocal($('c-when').value), amount: Math.abs(+$('c-amount').value) * +$('c-dir').value,
+    who: $('c-who').value.trim() || 'me', note: $('c-note').value.trim()});
+  $('f-capital').reset(); $('c-who').value = 'me'; $('c-when').value = localNow();
+  save();
+});
+$('f-balance').addEventListener('submit', e => {
+  e.preventDefault();
+  J.events.push({type: 'balance', id: uid(), t: parseLocal($('b-when').value), silver: +$('b-silver').value, note: ''});
+  $('f-balance').reset(); $('b-when').value = localNow();
+  save();
+});
+
+// A trip sent from the trade page: journal.html#log=<json>
+function prefill() {
+  const m = /[#&]log=([^&]+)/.exec(location.hash);
+  if (!m) return;
+  let p; try { p = JSON.parse(decodeURIComponent(m[1])); } catch { return; }
+  history.replaceState(null, '', location.pathname);
+  PLAN = p;
+  $('t-item').value = p.item_id; $('t-q').value = p.q || 1; $('t-how').value = p.buy_order ? 'bid' : 'instant';
+  $('t-buy').value = p.buy_city; $('t-sell').value = p.sell_city; $('t-units').value = p.units; $('t-price').value = Math.round(p.price);
+  $('t-tp').value = p.travel_fee || 0;
+  $('prefill-note').innerHTML = `Filled in from the trade page: <b>${esc(p.name || p.item_id)}</b>, ${esc(p.buy_city)} → ${esc(p.sell_city)}. Change anything that went differently, then save.`;
+  $('f-trade').scrollIntoView({block: 'center'});
+}
+addEventListener('hashchange', prefill);
+
+// ---- dialogs for an open trade: sold, lost, fee
+function ask(title, fields, onOk) {
+  const f = $('dlg-form');
+  f.innerHTML = `<h2>${esc(title)}</h2><div class="f">${fields.map(x => x.html).join('')}</div>
+    <div class="acts"><button value="cancel" formnovalidate>Cancel</button><button class="main" value="ok">Save</button></div>`;
+  $('dlg').showModal();
+  f.onsubmit = ev => { if (ev.submitter?.value === 'ok') onOk(Object.fromEntries(new FormData(f))); };
+}
+const fld = (name, lbl, attrs = '') => ({html: `<label>${lbl}<input name="${name}" ${attrs}></label>`});
+function trade(id) { return J.events.find(e => e.id === id); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const tr = trade(b.dataset.id), act = b.dataset.act;
+  if (act === 'del') {
+    const ev = J.events.find(x => x.id === b.dataset.id);
+    if (ev && confirm('Delete this entry? This cannot be undone (unless you exported a copy).')) { J.events = J.events.filter(x => x !== ev); save(); }
+    return;
+  }
+  if (!tr) return;
+  const s = JCalc.tradeStats(tr, null);
+  if (act === 'sell') ask(`Sold ${label(tr)}`, [
+    fld('units', 'Units sold', `type="number" min="1" max="${s.held}" step="1" value="${s.held}" required`),
+    fld('price', 'Price per unit', `type="number" min="0" step="any" required value="${tr.plan?.sell_price ?? ''}"`),
+    {html: `<label>How<select name="listed"><option value="0">Into a buy order</option><option value="1"${['order', 'bidlist'].includes(tr.plan?.kind) ? ' selected' : ''}>My listing sold</option></select></label>`},
+    fld('when', 'When', `type="datetime-local" value="${localNow()}" required`)],
+    v => { tr.sales.push({id: uid(), t: parseLocal(v.when), units: Math.min(+v.units, s.held), price: +v.price, listed: v.listed === '1', tax: tax()}); save(); });
+  if (act === 'lost') ask(`Lost cargo: ${label(tr)}`, [
+    fld('units', 'Units lost', `type="number" min="1" max="${s.held}" step="1" value="${s.held}" required`),
+    fld('when', 'When', `type="datetime-local" value="${localNow()}" required`)],
+    v => { tr.lost.push({id: uid(), t: parseLocal(v.when), units: Math.min(+v.units, s.held)}); save(); });
+  if (act === 'fee') ask(`Extra cost: ${label(tr)}`, [
+    fld('amount', 'Silver', 'type="number" min="0" step="any" required'),
+    fld('note', 'What for', 'placeholder="relisting, repairs…"'),
+    fld('when', 'When', `type="datetime-local" value="${localNow()}" required`)],
+    v => { tr.fees.push({id: uid(), t: parseLocal(v.when), amount: +v.amount, note: v.note}); save(); });
+});
+
+// ---- export / import
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const stamp = () => new Date().toISOString().slice(0, 10);
+$('export').addEventListener('click', () => download(`albion-journal-${stamp()}.json`, JSON.stringify(J, null, 1), 'application/json'));
+$('csv').addEventListener('click', () => {
+  const head = ['opened', 'item', 'quality', 'how', 'buy_city', 'sell_city', 'units', 'price', 'paid', 'sold', 'lost', 'held', 'got_back', 'realized', 'scanner_worth', 'scanner_if_works', 'note'];
+  const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+  const lines = J.events.filter(e => e.type === 'trade').map(tr => { const s = JCalc.tradeStats(tr, null);
+    return [new Date(tr.t).toISOString(), tr.name || tr.item_id, tr.q, tr.buy_order ? 'buy order' : 'listings', tr.buy_city, tr.sell_city, tr.units, tr.price,
+      Math.round(s.cost), s.sold, s.lost, s.held, Math.round(s.proceeds), Math.round(s.realized), tr.plan?.ce ?? '', tr.plan?.profit_t ?? '', tr.note || ''].map(q).join(','); });
+  download(`albion-trades-${stamp()}.csv`, [head.join(','), ...lines].join('\n'), 'text/csv');
+});
+$('import-btn').addEventListener('click', () => $('import').click());
+$('import').addEventListener('change', async () => {
+  const file = $('import').files[0]; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || !Array.isArray(data.events)) throw new Error('not a journal file');
+    if (J.events.length && !confirm(`Replace this browser's journal (${J.events.length} entries) with the file's (${data.events.length})?`)) return;
+    J = data; save(); loadMarks();
+  } catch (err) { alert('Could not import: ' + err.message); }
+  $('import').value = '';
+});
+$('premium').checked = !!J.premium;
+$('premium').addEventListener('change', () => { J.premium = $('premium').checked; save(); loadMarks(); });
+
+// ---- drawing
+function render() {
+  const A = JCalc.account(J.events, MARKS);
+  $('banner').innerHTML = (saveOk ? '' : '<p class="warn">This browser would not save the journal (private mode or storage full). Export now so you don\'t lose it.</p>')
+    + (!J.events.length ? '<p class="warn">Start by entering the silver you trade with under "Silver in / out" (as "me"), then log each trip. On the trade page, every planned trip has a "Log this trip" link that fills the form in for you.</p>' : '');
+  const ret = A.capital > 0 ? A.pnl / A.capital : null;
+  const cells = [
+    [num(A.equity), 'worth now (silver + goods)'],
+    [`<span class="${cls(A.pnl)}">${sgn(A.pnl)}</span>`, `profit since the start (${pct(ret)} on ${num(A.capital)} put in)`],
+    [`<span class="${cls(A.realized)}">${sgn(A.realized)}</span>`, 'realized: from finished sales'],
+    [`<span class="${cls(A.unrealized)}">${sgn(A.unrealized)}</span>`, 'unrealized: goods held, at today\'s buy orders' + (A.unpriced ? ` (${A.unpriced} at cost: no buy order known)` : '')],
+    [num(A.cash), 'silver you should have in hand'],
+    A.check ? [`<span class="${Math.abs(A.check.diff) < 1 ? 'pos' : 'neg'}">${sgn(A.check.diff)}</span>`, `your silver vs the journal (checked ${ago(A.check.t)})`]
+      : ['–', 'not checked against your real silver yet'],
+  ];
+  $('strip').innerHTML = cells.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
+  drawCurve(A);
+  // owners
+  $('people').innerHTML = A.holders.map(h => `<option value="${esc(h.who)}">`).join('');
+  $('owners').querySelector('tbody').innerHTML = A.holders.length ? A.holders.map(h => `<tr><td>${esc(h.who)}</td><td>${num(h.put)}</td><td>${(h.share * 100).toFixed(1)}%</td><td>${num(h.value)}</td><td class="${cls(h.pnl)}">${sgn(h.pnl)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="empty">No silver entered yet.</td></tr>';
+  // scanner check
+  const mc = JCalc.modelCheck(A.trades);
+  $('model').innerHTML = mc.n
+    ? `<p style="margin:0 0 6px">On ${mc.n} finished trade${mc.n > 1 ? 's' : ''} logged from the trade page: you made <b class="${cls(mc.actual)}">${sgn(mc.actual)}</b>.
+       The scanner valued them at <b>${sgn(mc.worth)}</b> after risk, and <b>${sgn(mc.ifWorks)}</b> if everything worked. ${mc.wins} of ${mc.n} made money.</p>
+       <p class="note">Above "after risk" and near "if it works" means the scanner is too cautious; below "after risk" means it is too hopeful. After 10–20 trades this tells us how to tune it.</p>`
+    : '<p class="note">Once you finish trades logged with "Log this trip", this compares what the scanner expected with what you made.</p>';
+  // open and finished trades
+  const info = id => MARK_INFO[id] ? `at ${num(MARK_INFO[id].price)} in ${esc(MARK_INFO[id].city)}, seen ${ago(MARK_INFO[id].t)}` : 'no buy order known: at cost';
+  const open = A.trades.filter(x => x.s.open).sort((a, b) => b.tr.t - a.tr.t);
+  $('open').querySelector('tbody').innerHTML = open.length ? open.map(({tr, s}) => `<tr>
+      <td><b>${esc(label(tr))}</b><small>${esc(tr.buy_city)} → ${esc(tr.sell_city)} · ${tr.buy_order ? 'my buy order' : 'bought listings'} · ${when(tr.t)}</small>${tr.note ? `<small>${esc(tr.note)}</small>` : ''}</td>
+      <td>${num(s.cost)}<small>${tr.units} × ${num(tr.price)}</small></td>
+      <td>${s.sold}${s.lost ? `<small>${s.lost} lost</small>` : ''}<small>got ${num(s.proceeds)}</small></td>
+      <td>${s.held}</td>
+      <td>${s.value == null ? num(s.held * s.unitCost) : num(s.value)}<small>${info(tr.id)}</small></td>
+      <td class="${cls(s.total ?? s.realized)}">${sgn(s.total ?? s.realized)}${s.total == null ? '<small>realized only</small>' : ''}</td>
+      <td><div class="acts"><button type="button" class="mini" data-act="sell" data-id="${tr.id}">Sold</button><button type="button" class="mini" data-act="lost" data-id="${tr.id}">Lost</button><button type="button" class="mini" data-act="fee" data-id="${tr.id}">Extra cost</button><button type="button" class="mini" data-act="del" data-id="${tr.id}" aria-label="Delete">✕</button></div></td>
+    </tr>`).join('') : '<tr><td colspan="7" class="empty">No open trades.</td></tr>';
+  $('marks-note').textContent = marksErr ? `Could not value held goods: ${marksErr}. Showing them at cost.`
+    : marksAt && open.length ? `Held goods valued at the best buy order, after tax, checked ${ago(marksAt)}. Refreshes every 5 minutes.` : '';
+  const done = A.trades.filter(x => !x.s.open).sort((a, b) => (b.s.closedAt || b.tr.t) - (a.s.closedAt || a.tr.t));
+  $('closed').querySelector('tbody').innerHTML = done.length ? done.map(({tr, s}) => `<tr>
+      <td><b>${esc(label(tr))}</b><small>${esc(tr.buy_city)} → ${esc(tr.sell_city)} · ${when(tr.t)}</small>${tr.note ? `<small>${esc(tr.note)}</small>` : ''}</td>
+      <td>${num(s.cost)}<small>${tr.units} × ${num(tr.price)}</small></td>
+      <td>${num(s.proceeds)}${s.lost ? `<small>${s.lost} lost</small>` : ''}</td>
+      <td class="${cls(s.realized)}">${sgn(s.realized)}</td>
+      <td class="${cls(s.realized)}">${pct(s.cost ? s.realized / s.cost : null)}</td>
+      <td>${tr.plan ? `${sgn(tr.plan.ce * JCalc.planScale(tr))}<small>after risk · ${sgn(tr.plan.profit_t * JCalc.planScale(tr))} if it works${JCalc.planScale(tr) !== 1 ? ` (scaled to your ${tr.units} units)` : ''}</small>` : '<span class="dim">–</span>'}</td>
+      <td>${s.closedAt ? hrs((s.closedAt - tr.t) / 36e5) : '–'}${tr.plan?.exit_h != null ? `<small>expected ~${hrs(tr.plan.exit_h)} to sell</small>` : ''}</td>
+      <td><div class="acts"><button type="button" class="mini" data-act="del" data-id="${tr.id}" aria-label="Delete">✕</button></div></td>
+    </tr>`).join('') : '<tr><td colspan="8" class="empty">No finished trades yet.</td></tr>';
+  // history: every entry, newest first
+  const rows = [];
+  for (const e of J.events) {
+    if (e.type === 'capital') rows.push([e.t, `${e.amount >= 0 ? 'Silver in' : 'Silver out'}: ${esc(e.who)}${e.note ? ' · ' + esc(e.note) : ''}`, e.amount, e.id]);
+    if (e.type === 'balance') rows.push([e.t, 'Checked my silver: ' + num(e.silver), null, e.id]);
+    if (e.type === 'trade') {
+      rows.push([e.t, `Bought ${e.units} ${esc(label(e))} in ${esc(e.buy_city)}`, -JCalc.tradeCost({...e, fees: []}), e.id]);
+      for (const s of e.sales) rows.push([s.t, `Sold ${s.units} ${esc(label(e))} at ${num(s.price)} ${s.listed ? '(listing)' : '(buy order)'}`, JCalc.saleNet(s), null]);
+      for (const l of e.lost) rows.push([l.t, `Lost ${l.units} ${esc(label(e))}`, null, null]);
+      for (const f of e.fees) rows.push([f.t, `Extra cost on ${esc(label(e))}${f.note ? ': ' + esc(f.note) : ''}`, -f.amount, null]);
+    }
+  }
+  rows.sort((a, b) => b[0] - a[0]);
+  $('log').querySelector('tbody').innerHTML = rows.length ? rows.slice(0, 200).map(([t, what, amt, id]) => `<tr><td>${what}</td><td>${when(t)}</td><td class="${cls(amt)}">${amt == null ? '' : sgn(amt)}</td>
+      <td>${id ? `<div class="acts"><button type="button" class="mini" data-act="del" data-id="${id}" aria-label="Delete">✕</button></div>` : ''}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">Nothing logged yet.</td></tr>';
+}
+
+// Realized profit over time: one line, a crosshair and tooltip on hover.
+function drawCurve(A) {
+  const svg = $('curve'), W = svg.clientWidth || 800, H = 220, L = 64, R = 14, T = 14, B = 28;
+  const pts = A.curve.map(c => [c.t, c.realized]);
+  if (pts.length) pts.push([Math.max(Date.now(), pts[pts.length - 1][0]), pts[pts.length - 1][1]]);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+  if (pts.length < 2) { svg.innerHTML = `<text x="${L}" y="${H / 2}" fill="var(--soft)" font-size="14">The line starts with your first sale.</text>`; $('curve-note').textContent = ''; return; }
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0], vs = pts.map(p => p[1]);
+  let lo = Math.min(0, ...vs), hi = Math.max(0, ...vs); if (hi - lo < 1) hi = lo + 1;
+  // Round ticks: a 1/2/5 step that gives about four lines.
+  const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 5, 10].map(k => k * mag).find(s => s >= raw);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = t => L + (t1 > t0 ? (t - t0) / (t1 - t0) : 0) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let out = '';
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${sgn(v)}</text>`; }
+  out += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1.5"/>`;
+  for (const t of [t0, t1]) out += `<text x="${x(t)}" y="${H - 8}" text-anchor="${t === t0 ? 'start' : 'end'}" font-size="12" fill="var(--soft)">${new Date(t).toLocaleDateString([], {month: 'short', day: 'numeric'})}</text>`;
+  let d = ''; pts.forEach(([t, v], i) => { d += (i ? `H${x(t)}V${y(v)}` : `M${x(t)},${y(v)}`); });   // steps: profit changes at each sale
+  out += `<path d="${d}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/>`;
+  out += `<line id="xh" y1="${T}" y2="${H - B}" stroke="var(--soft)" stroke-dasharray="3 3" visibility="hidden"/><circle id="xd" r="5" fill="var(--gold)" stroke="var(--card)" stroke-width="2" visibility="hidden"/>`;
+  out += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="hit"/>`;
+  svg.innerHTML = out;
+  const tip = $('tip'), hit = svg.querySelector('#hit');
+  const show = ev => {
+    const r = svg.getBoundingClientRect(), mx = (ev.clientX - r.left) * W / r.width;
+    const t = t0 + (mx - L) / (W - L - R) * (t1 - t0);
+    let i = 0; while (i + 1 < pts.length && pts[i + 1][0] <= t) i++;
+    const [pt, pv] = pts[i];
+    svg.querySelector('#xh').setAttribute('x1', mx); svg.querySelector('#xh').setAttribute('x2', mx); svg.querySelector('#xh').setAttribute('visibility', 'visible');
+    const dot = svg.querySelector('#xd'); dot.setAttribute('cx', mx); dot.setAttribute('cy', y(pv)); dot.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>${new Date(Math.min(t, Date.now())).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</b>Realized profit <b class="${cls(pv)}">${sgn(pv)}</b>`;
+    tip.hidden = false;
+    const left = (mx / W) * r.width; tip.style.left = Math.min(left + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = (y(pv) * r.height / H - 40) + 'px';
+  };
+  hit.addEventListener('pointermove', show);
+  hit.addEventListener('pointerleave', () => { tip.hidden = true; svg.querySelector('#xh').setAttribute('visibility', 'hidden'); svg.querySelector('#xd').setAttribute('visibility', 'hidden'); });
+  $('curve-note').textContent = `Profit from finished sales and lost cargo, after tax and fees. ${A.curve.length} entries since ${new Date(t0).toLocaleDateString()}.`;
+}
+new ResizeObserver(() => render()).observe($('curve'));
+
+prefill();
+render();
+loadMarks();
+setInterval(() => { if (document.visibilityState === 'visible') loadMarks(); }, 5 * 60e3);
+window.JOURNAL = {get: () => J};
+}
+</script>
+</body>
+</html>

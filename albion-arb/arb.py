@@ -925,6 +925,9 @@ def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: floa
     # Fast travel instead: pay the Travel Planner, skip the road (no cargo risk, a few minutes).
     # The exit chances barely change (they were computed with the ride time, slightly conservative).
     fee = rk.teleport_fee(model, o.item_id, o.unit_weight, units, o.buy_city, o.sell_city, o.travel_factor)
+    # The fee is paid on top of the goods, so it has to fit in your silver too.
+    if fee is not None and bankroll and cost + fee > bankroll:
+        fee = None
     if fee is not None:
         tmin = model.teleport_minutes
         tev, tce = rk.score(model, W, kind=o.kind, units=units, cost=cost + fee, profit=profit - fee,
