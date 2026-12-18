@@ -24,6 +24,10 @@ h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}
 header{background:var(--band);color:var(--bandink)}
 header p{margin:10px 0 0;max-width:68ch;opacity:.92}
 .kick{font-size:14px;opacity:.85;margin:0 0 10px}
+.mini{min-height:34px;padding:4px 12px;font-size:14px;background:rgba(255,255,255,.16);color:var(--bandink);margin-left:6px}
+#timefix{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--soft);margin-top:12px}
+#timefix select,#timefix input{min-height:40px;font-size:15px;padding:6px 10px}
+#timefix input{flex:0 0 90px}
 .stale{background:rgba(255,255,255,.14);border-radius:10px;padding:8px 12px;font-weight:600}
 .tabs{display:flex;gap:6px;margin:-8px 0 18px}
 .tabs a{color:var(--bandink);text-decoration:none;padding:10px 16px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center;
@@ -81,7 +85,8 @@ footer{font-size:14px;color:var(--soft)}
 <body>
 <header class="band"><div class="wrap">
   <nav class="tabs"><a href="./" aria-current="page">Trade routes</a><a href="market.html">Market</a></nav>
-  <p class="kick">Albion Online, Americas markets · prices as of __STAMP__</p>
+  <p class="kick">Albion Online, Americas markets · scanned __STAMP__ · <span id="live">order books not checked live yet</span>
+    <button type="button" id="recheck" class="mini">Check prices now</button></p>
   <h1 id="headline">Trade routes</h1>
   <p id="lede"></p>
   <p id="stale" class="stale" hidden></p>
@@ -106,6 +111,13 @@ footer{font-size:14px;color:var(--soft)}
     <div class="figs" id="figs"></div>
     <h2 id="plan-title">Your trips, in order</h2>
     <div id="plan"></div>
+    <form id="timefix">
+      <span>Ride times are estimates.</span>
+      <label for="tf-route">I rode</label><select id="tf-route"></select>
+      <label for="tf-min">in</label><input id="tf-min" inputmode="decimal" placeholder="min"><span>minutes</span>
+      <button type="button" id="tf-reset" class="mini" style="color:var(--ink);background:var(--panel)">Reset</button>
+      <span id="tf-note"></span>
+    </form>
   </div>
 </div></section>
 
@@ -120,7 +132,7 @@ footer{font-size:14px;color:var(--soft)}
     <thead><tr>
       <th data-k="name">Item</th><th data-k="buy_city">Route</th><th data-k="depth_units">Units</th>
       <th data-k="cost">Cost</th><th data-k="profit_t">If it works</th><th data-k="p_ok">Deal there</th>
-      <th data-k="p_die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ev_min">Per minute</th><th data-k="route_min">Minutes</th><th data-k="trend">Trend</th>
+      <th data-k="die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ev_min">Per minute</th><th data-k="mins">Minutes</th><th data-k="trend">Trend</th>
     </tr></thead>
     <tbody></tbody>
   </table></div>
@@ -167,6 +179,8 @@ let plan = [];
 
 // ---- sizing each trade for a budget (mirrors arb.py walk_book and risk.py)
 let carryKg = null;
+let tf = 1;   // your real ride time / the estimate, from the "I rode" box
+const minsOf = r => r.route_min == null ? null : r.route_min * tf;
 function size(r, budget) {
   let units = 0, cost = 0, profit = 0;
   const w = r.unit_weight || 0;
@@ -182,9 +196,9 @@ function size(r, budget) {
   } else if (r.buy_price <= budget && room() >= 1) {
     units = 1; cost = r.buy_price; profit = r.profit;
   }
-  r.units = units; r.cost = cost; r.profit_t = profit; r.fits = units > 0;
+  r.units = units; r.cost = cost; r.profit_t = profit; r.fits = units > 0 && !r.dead;
   r.kg = w ? Math.max(units, 1) * w : null;
-  r.why = r.fits ? '' : r.buy_price > budget ? 'over budget' : 'too heavy';
+  r.why = r.fits ? '' : r.dead ? 'gone: no profit in the live book' : r.buy_price > budget ? 'over budget' : 'too heavy';
   if (!r.fits) { r.units = 1; r.cost = r.buy_price; r.profit_t = r.profit; }
   const u = r.units;
   if (r.kind === 'instant') {
@@ -196,9 +210,11 @@ function size(r, budget) {
     r.p_ok = 1 - Math.exp(-rate * (M.horizon_h ?? 48) / u);
   }
   const fb = u * (r.fallback_net || (M.salvage ?? 0.5) * r.buy_price);
-  const die = r.p_die || 0;
+  // Danger grows with time on the road: p_die = 1 - exp(-hazard x minutes), so scaling minutes by tf gives 1 - (1 - p)^tf.
+  const die = r.route_min == null ? (r.p_die || 0) : 1 - Math.pow(1 - (r.p_die || 0), tf);
+  r.die = die; r.mins = minsOf(r);
   r.ev = (1 - die) * (r.p_ok * r.profit_t + (1 - r.p_ok) * (fb - r.cost)) - die * r.cost;
-  const mins = r.route_min ?? (M.mists_minutes ?? 15);
+  const mins = r.mins ?? (M.mists_minutes ?? 15);
   r.ev_min = r.ev / Math.max(mins, 1);
 }
 function makePlan(n = 5) {
@@ -220,7 +236,7 @@ function drawTop(budget) {
     : 'No trade beats its risk right now';
   const used = Math.max(0, ...plan.map(r => r.cost));
   const evSum = plan.reduce((s, r) => s + r.ev, 0);
-  const minSum = plan.reduce((s, r) => s + (r.route_min || 0), 0);
+  const minSum = plan.reduce((s, r) => s + (r.mins || 0), 0);
   document.getElementById('lede').textContent = best
     ? `About ${num(best.ev)} silver expected on the first trip, after the chance the deal is gone or the road goes wrong. `
       + `Below are the ${plan.length} best trips to do one after another; each fits your ${num(budget)} silver, `
@@ -241,7 +257,7 @@ function drawTop(budget) {
         <div class="how">Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},
           ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${r.kind === 'order' && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
           <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
-          ${r.route_min == null ? 'mists' : Math.round(r.route_min) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}.</div>
+          ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}.</div>
         <div class="bar"><i style="width:${Math.max(4, 100 * r.ev / maxEv)}%"></i></div></div>
       <div class="ev">${num(r.ev)}<small>of ${num(r.profit_t)} · ${pct(r.p_ok)} odds</small></div>
     </div>`).join('') : '<p>Nothing to do: no affordable trade has a positive expected profit.</p>';
@@ -309,10 +325,10 @@ function drawTable() {
       <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}<span class="sub">${r.kind === 'instant' ? 'sell to buy order' : 'list and wait'} · <a href="${mk(r)}">market</a></span></td>
       <td>${esc(where(r))}<span class="sub"><span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')}</span></td>
       <td>${r.units}${r.kg ? `<span class="sub">${num(r.kg)} kg</span>` : ''}</td><td>${num(r.cost)}${r.fits ? '' : `<span class="sub">${r.why}</span>`}</td><td>${num(r.profit_t)}</td>
-      <td>${pct(r.p_ok)}</td><td>${pct(r.p_die)}</td>
+      <td>${pct(r.p_ok)}</td><td>${pct(r.die)}</td>
       <td class="${r.ev >= 0 ? 'pos' : 'neg'}">${num(r.ev)}</td>
       <td class="${r.ev_min >= 0 ? 'pos' : 'neg'}">${num(r.ev_min)}</td>
-      <td>${r.route_min == null ? 'mists' : Math.round(r.route_min)}</td>
+      <td>${r.mins == null ? 'mists' : Math.round(r.mins)}</td>
       <td class="${(r.trend || 0) > 0.001 ? 'pos' : (r.trend || 0) < -0.001 ? 'neg' : ''}">${r.trend == null ? '' : (r.trend > 0 ? '+' : '') + (r.trend * 100).toFixed(1) + '%/d'}</td>
     </tr>`).join('');
 }
@@ -371,13 +387,152 @@ carry.addEventListener('input', () => {
   apply(current);
 });
 document.getElementById('silver-form').addEventListener('submit', e => e.preventDefault());
+// ---- your own ride time: one measured trip rescales every estimate
+const tfRoute = document.getElementById('tf-route'), tfMin = document.getElementById('tf-min'), tfNote = document.getElementById('tf-note');
+const routes = [...new Map(rows.filter(r => r.route_min != null).sort((a, b) => a.route_min - b.route_min)
+  .map(r => [r.buy_city + '|' + r.sell_city, r])).values()];
+tfRoute.innerHTML = routes.map((r, k) => `<option value="${k}">${esc(r.buy_city)} → ${esc(r.sell_city)} (est. ${Math.round(r.route_min)} min)</option>`).join('');
+function showTf() {
+  tfNote.textContent = tf === 1 ? '' : `Your rides take ${tf.toFixed(2)}× the estimate; every time, the road danger and the plan now use that.`;
+}
+try { tf = +localStorage.getItem('albion-timefactor') || 1; } catch {}
+showTf();
+tfMin.addEventListener('change', () => {
+  const r = routes[+tfRoute.value], m = parseFloat(tfMin.value);
+  if (!r || !(m > 0)) return;
+  tf = Math.min(5, Math.max(0.2, m / r.route_min));
+  try { localStorage.setItem('albion-timefactor', String(tf)); } catch {}
+  showTf(); apply(current);
+});
+document.getElementById('tf-reset').addEventListener('click', () => {
+  tf = 1; tfMin.value = '';
+  try { localStorage.removeItem('albion-timefactor'); } catch {}
+  showTf(); apply(current);
+});
+
+// ---- live order books: one grouped request covers ~100 items in every market and quality
+const API = 'https://west.albion-online-data.com/api/v2/stats/';
+const LIMITS = [[60e3, 30], [300e3, 120]];   // shared with the market page, well under the API's 100/min, 300/5 min
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+async function slot() {
+  for (;;) {
+    const now = Date.now();
+    let ts = []; try { ts = JSON.parse(localStorage.getItem('aodp-calls') || '[]'); } catch {}
+    ts = ts.filter(t => now - t < 300e3);
+    let wait = 0; try { wait = Math.max(0, (+localStorage.getItem('aodp-block') || 0) - now); } catch {}
+    for (const [win, max] of LIMITS) { const w = ts.filter(t => now - t < win); if (w.length >= max) wait = Math.max(wait, w[0] + win - now + 50); }
+    if (!wait) { ts.push(now); store('aodp-calls', JSON.stringify(ts)); return; }
+    await sleep(Math.min(wait, 5000));
+  }
+}
+const utc = s => Date.parse(s.endsWith('Z') ? s : s + 'Z');
+function dropSuperseded(levels, better) {   // same rule as qc.py: older levels better than the newest look are gone
+  if (!levels.length) return levels;
+  const newest = Math.max(...levels.map(l => l.t)), cut = newest - 10 * 6e4;
+  const snap = levels.filter(l => l.t >= cut).map(l => l.price);
+  const edge = better(1, 2) ? Math.min(...snap) : Math.max(...snap);
+  return levels.filter(l => !(l.t < cut && better(l.price, edge)));
+}
+function cleanBook(city, b) {
+  let sell = city === 'Black Market' ? [] : (b.sell || []).map(l => ({...l, t: utc(l.updated_at)}));
+  let buy = (b.buy || []).map(l => ({...l, t: utc(l.updated_at)}));
+  sell = dropSuperseded(sell, (x, y) => x < y).sort((x, y) => x.price - y.price);
+  buy = dropSuperseded(buy, (x, y) => x > y).sort((x, y) => y.price - x.price);
+  while (sell.length && buy.length && buy[0].price >= sell[0].price) (sell[0].t >= buy[0].t ? buy : sell).shift();
+  return {sell, buy};
+}
+function walk(asks, bids, net) {             // arb.py walk_book, recording fills
+  asks = asks.map(l => ({...l})); bids = bids.map(l => ({...l}));
+  const fills = []; let i = 0, j = 0;
+  while (i < asks.length && j < bids.length) {
+    const a = asks[i], b = bids[j], m = b.price * net - a.price;
+    if (m <= 0) break;
+    const n = Math.min(a.amount, b.amount);
+    fills.push([n, a.price, Math.round(m * 10) / 10, b.price]);
+    a.amount -= n; b.amount -= n; if (!a.amount) i++; if (!b.amount) j++;
+  }
+  return fills;
+}
+function ladder(price, v, vol, trend) {      // arb.py listing_ladder
+  const total = Math.floor((v || 0) * 2);
+  if (total <= 1) return [{price, amount: 1}];
+  const chunk = Math.max(1, Math.ceil(total / 12)), out = [], imp = D.meta.impact ?? 1, share = M.fill_share ?? 0.5;
+  for (let done = 0; done < total;) {
+    const n = Math.min(chunk, total - done), mid = done + n / 2;
+    let lv = price * (1 - imp * vol * Math.sqrt(mid / v));
+    if (trend) lv *= Math.pow(1 + trend, mid / (share * v));
+    if (lv <= 0) break;
+    out.push({price: Math.round(lv), amount: n}); done += n;
+  }
+  return out;
+}
+function pAlive(ageH, travelMin, vol) {     // risk.py p_quote_alive
+  const a = vol || 0, h = Math.max(ageH, 0) + Math.max(travelMin || 0, 0) / 60;
+  const same = Math.exp(-h / ((M.quote_life_h ?? 12) / (1 + a / (M.activity_ref ?? 20))));
+  return same + (1 - same) * (a / (a + (M.liquid_ref ?? 200))) * Math.exp(-h / (M.level_life_h ?? 12));
+}
+const live = document.getElementById('live'), recheck = document.getElementById('recheck');
+async function recheckBooks() {
+  recheck.disabled = true; live.textContent = 'checking order books…';
+  const ids = [...new Set(rows.map(r => r.item_id))], books = {};
+  const locs = encodeURIComponent(['Thetford', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Fort Sterling', 'Caerleon', 'Brecilien', 'Black Market'].join(','));
+  const groups = []; let cur = [];
+  for (const id of ids) { if ((cur.join(',') + ',' + id).length > 2400) { groups.push(cur); cur = []; } cur.push(id); }
+  if (cur.length) groups.push(cur);
+  try {
+    for (const g of groups) {
+      await slot();
+      const res = await fetch(`${API}orderbook/${g.map(encodeURIComponent).join(',')}.json?locations=${locs}`);
+      if (res.status === 429) { store('aodp-block', String(Date.now() + 300e3)); throw new Error('the data site asked us to slow down; trying again in 5 minutes'); }
+      if (!res.ok) throw new Error('the data site answered ' + res.status);
+      for (const b of await res.json()) books[`${b.item_id}|${b.city}|${b.quality}`] = cleanBook(b.city, b);
+    }
+  } catch (e) { live.textContent = 'live check failed: ' + e.message; recheck.disabled = false; return; }
+  const now = Date.now(), maxAge = (D.meta.max_age ?? 4) * 36e5, tax = D.meta.fees?.tax ?? 0.08, setup = D.meta.fees?.setup ?? 0.025;
+  const fresh = ls => ls.filter(l => now - l.t <= maxAge);
+  let changed = 0, gone = 0;
+  for (const r of rows) {
+    const src = books[`${r.item_id}|${r.buy_city}|${r.quality}`], dst = books[`${r.item_id}|${r.sell_city}|${r.quality}`];
+    if (!src || !dst) continue;
+    const asks = fresh(src.sell);
+    let bids, net, sellAt;
+    if (r.kind === 'instant') {
+      bids = fresh(dst.buy); net = 1 - tax; sellAt = bids[0]?.price;
+    } else {
+      const top = fresh(dst.sell)[0]?.price ?? r.sell_price + 1;
+      const startP = Math.round(Math.min(top - 1, r.recent_price ? r.recent_price * (1 + (r.volatility ?? 0.1)) : Infinity));
+      bids = ladder(startP, r.daily_volume, r.volatility ?? 0.1, r.trend); net = 1 - tax - setup; sellAt = top - 1;
+    }
+    const fills = walk(asks, bids, net);
+    const before = JSON.stringify(r.fills);
+    r.fills = fills; r.dead = !fills.length;
+    if (asks[0]) { r.buy_price = asks[0].price; r.buy_age_h = (now - asks[0].t) / 36e5; }
+    if (sellAt) r.sell_price = sellAt;
+    if (fills.length) r.profit = fills[0][2];
+    if (r.kind === 'instant' && bids[0]) {
+      r.sell_age_h = (now - bids[0].t) / 36e5;
+      r.p_ok_base = pAlive(r.sell_age_h, (r.route_min ?? M.mists_minutes ?? 15) * tf, r.daily_volume);
+    }
+    if (JSON.stringify(fills) !== before) changed++;
+    if (r.dead) gone++;
+  }
+  live.textContent = `order books checked ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}`
+    + ` (${groups.length} request${groups.length > 1 ? 's' : ''}; ${changed} trades changed, ${gone} gone)`;
+  recheck.disabled = false;
+  apply(current);
+}
+recheck.addEventListener('click', recheckBooks);
+// Re-check every 5 minutes while the page is open and visible: 1-2 requests each time.
+setInterval(() => { if (document.visibilityState === 'visible') recheckBooks(); }, 5 * 60e3);
 apply(current = start);
+recheckBooks();
 if (/github\.io$/.test(location.hostname)) setTimeout(() => location.reload(), 30 * 60 * 1000);
 
 addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r => ({
   Item: label(r), Route: where(r), Kind: r.kind, Units: r.units, Cost: num(r.cost),
-  'If it works': num(r.profit_t), 'Deal there': pct(r.p_ok), 'Lose cargo': pct(r.p_die),
-  Expected: num(r.ev), 'Per minute': num(r.ev_min), Minutes: r.route_min == null ? 'mists' : Math.round(r.route_min),
+  'If it works': num(r.profit_t), 'Deal there': pct(r.p_ok), 'Lose cargo': pct(r.die),
+  Expected: num(r.ev), 'Per minute': num(r.ev_min), Minutes: r.mins == null ? 'mists' : Math.round(r.mins),
   Road: r.route_worst || '', 'Trend per day': r.trend == null ? '' : (r.trend * 100).toFixed(1) + '%',
   'Possible bait': r.bait ? 'yes' : ''}))));
 

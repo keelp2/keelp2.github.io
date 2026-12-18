@@ -906,6 +906,8 @@ def main(argv: list[str] | None = None) -> int:
                 "rows": len(rows), "freshness": fresh, "qc": dict(qc_stats),
                 "budget": a.plan_budget or a.budget, "max_budget": a.budget,
                 "command": cmd, "risk": a.risk, "model": asdict(model),
+                "fees": {"tax": fees.sales_tax, "setup": fees.setup_fee}, "max_age": a.max_age,
+                "impact": a.impact,
                 "assumptions": (f"Assumes {'no Premium (8%' if a.no_premium else 'Premium (4%'} sales tax), "
                                 f"travel speed {planner.speed:.1f} map units/s, buy orders last about "
                                 f"{a.quote_life:g} h untouched, and a {a.red_hazard:.0%}/min chance of "
