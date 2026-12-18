@@ -278,7 +278,8 @@ def fetch_history(host: str, pairs: list[tuple[str, str, int]], pause: float,
         q_ids = urllib.parse.quote(",".join(chunk), safe=",@")
         url = (f"{host}/api/v2/stats/history/{q_ids}.json"
                f"?locations={urllib.parse.quote(','.join(cities))}&time-scale={scale}"
-               + (f"&date={history_since(days)}" if days else ""))
+               # A `date` alone returns only the 30 days after it, so always give the end too.
+               + (f"&date={history_since(days)}&end_date={history_since(-1)}" if days else ""))
         print(f"  history ({len(chunk)} items, {len(cities)} cities)", file=sys.stderr)
         for series in json.loads(http_get(url)):
             out[(series["item_id"], series["location"], series["quality"])] = series.get("data", [])
@@ -1078,7 +1079,7 @@ def main(argv: list[str] | None = None) -> int:
                 + sorted(makers, key=lambda o: o.profit * min(1.0, o.roi / 0.1), reverse=True)[:2 * (a.depth // 2)])
         # Trading activity and usual prices in both cities feed the risk score.
         hist = fetch_history(host, [(o.item_id, c, o.quality) for o in pool
-                                    for c in (o.sell_city, o.buy_city)], a.pause, days=45)
+                                    for c in (o.sell_city, o.buy_city)], a.pause)  # the API's default: the last ~30 days
         now = datetime.now(timezone.utc).replace(tzinfo=None)
         for o in pool:
             pts = qc.clean_history(hist.get((o.item_id, o.sell_city, o.quality)) or [], now, qc_stats)
