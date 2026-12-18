@@ -34,5 +34,17 @@ class TestRankings(unittest.TestCase):
             self.assertEqual(len(json.load(open(p))["scans"]), 2)  # the Dec 15 scan aged out of 72 h
 
 
+class Universe(unittest.TestCase):
+    def test_history_restarts_when_routes_or_scoring_change(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "rankings.json")
+            report.record_ranking(p, [opp("a")], 10_000, {}, "2026-12-18T00:00:00Z", universe="risk=red")
+            report.record_ranking(p, [opp("a")], 10_000, {}, "2026-12-18T00:30:00Z", universe="risk=red")
+            self.assertEqual(len(report.record_ranking(p, [opp("a")], 10_000, {}, "2026-12-18T01:00:00Z",
+                                                       universe="risk=red")["scans"]), 3)
+            out = report.record_ranking(p, [opp("a")], 10_000, {}, "2026-12-18T01:30:00Z", universe="risk=safe")
+            self.assertEqual(len(out["scans"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

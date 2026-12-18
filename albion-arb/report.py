@@ -167,13 +167,21 @@ def at_budget(o, budget: float, model: dict) -> tuple[float, float] | None:
     return round(r["ce"]), round(r["ce"] / max(r["mins"], 1.0), 1)
 
 
+SCORE_VERSION = 3   # bump when the ranking formula changes, so old scans aren't compared with new ones
+
+
 def record_ranking(path: str, opps: list, budget: float, model: dict, when: str,
-                   keep_hours: float = 72, top: int = 40) -> dict:
+                   keep_hours: float = 72, top: int = 40, universe: str = "") -> dict:
     """Append this scan's top trades (at the page's starting budget) to a rolling file.
 
     rankings.json: {"budget": B, "scans": [{"t": iso, "top": [[key, value, value per minute], ...]}, ...],
     "names": {key: [item name, kind, buy city, sell city, quality]}}, newest scan last,
     trimmed to `keep_hours`. The page uses it to show how each trade's rank moved.
+
+    Scans are only comparable when they ranked the same set of trades the same way:
+    if `universe` (the route-risk setting and the scoring version) or the budget
+    changes, the history starts over rather than show trades "falling out" that were
+    only filtered out.
     """
     data = {"budget": budget, "scans": [], "names": {}}
     if os.path.exists(path):
@@ -182,6 +190,10 @@ def record_ranking(path: str, opps: list, budget: float, model: dict, when: str,
                 data = json.load(f)
         except (OSError, ValueError):
             pass
+    universe = f"{universe};score={SCORE_VERSION}"
+    if data.get("universe") != universe or data.get("budget") != budget:
+        data = {"budget": budget, "scans": [], "names": {}}
+    data["universe"] = universe
     scored = []
     for o in opps:
         v = at_budget(o, budget, model)
@@ -230,6 +242,7 @@ def write(path: str, opps: list, zones: dict[str, routing.Zone], meta: dict, cac
     status["trades"] = len(opps)
     if meta.get("budget"):
         record_ranking(os.path.join(os.path.dirname(os.path.abspath(path)), "rankings.json"),
-                       opps, meta["budget"], meta.get("model") or {}, meta["generated_iso"])
+                       opps, meta["budget"], meta.get("model") or {}, meta["generated_iso"],
+                       universe=f"risk={meta.get('risk', '')}")
     with open(os.path.join(os.path.dirname(os.path.abspath(path)), "status.json"), "w", encoding="utf-8") as f:
         json.dump(status, f, indent=1)
