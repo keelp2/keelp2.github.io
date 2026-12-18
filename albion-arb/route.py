@@ -74,6 +74,7 @@ class Zone:
     id: str
     name: str
     level: str
+    kind: str = ""
     market: tuple[float, float] | None = None
     exits: list[tuple[str, tuple[float, float], str]] = field(default_factory=list)
     # (target zone id, position of this exit, id of the matching exit over there)
@@ -86,6 +87,11 @@ class Route:
     end: str
     zones: list[Zone]
     seconds: float
+    zone_seconds: list[float] = field(default_factory=list)  # time spent in each zone
+
+    def minutes_in(self, level: str) -> float:
+        """Minutes spent in zones of this danger level."""
+        return sum(t for z, t in zip(self.zones, self.zone_seconds) if z.level == level) / 60
 
     @property
     def worst(self) -> str:
@@ -113,7 +119,7 @@ def parse_world(xml_text: str) -> dict[str, Zone]:
         level = zone_level(c.get("type") or "")
         if level is None:
             continue
-        z = Zone(c.get("id"), c.get("displayname") or c.get("id"), level)
+        z = Zone(c.get("id"), c.get("displayname") or c.get("id"), level, c.get("type") or "")
         exits = c.find("exits")
         for e in exits if exits is not None else []:
             p = _pos(e.get("pos", "0 0"))
@@ -138,7 +144,7 @@ def find_route(zones: dict[str, Zone], start: str, end: str, risk: str = "safe",
     if not a or not b or a not in zones or b not in zones:
         return None
     if a == b:
-        return Route(start, end, [zones[a]], 0.0)
+        return Route(start, end, [zones[a]], 0.0, [0.0])
     max_level = RISK_MODES[risk]
     # Never route *through* a city you did not ask for: they are slow detours,
     # and Caerleon/Brecilien would raise the risk.
@@ -153,23 +159,23 @@ def find_route(zones: dict[str, Zone], start: str, end: str, risk: str = "safe",
     origin = zones[a].market or (0.0, 0.0)
     goal = zones[b].market
     best: dict[tuple[str, tuple[float, float]], float] = {}
-    heap = [(0.0, a, origin, [a])]
+    heap = [(0.0, a, origin, [a], [])]
     while heap:
-        t, zid, here, path = heapq.heappop(heap)
+        t, zid, here, path, spent = heapq.heappop(heap)
         key = (zid, here)
         if key in best and best[key] <= t:
             continue
         best[key] = t
         if zid == b:
-            finish = t + (math.dist(here, goal) / speed if goal else 0.0)
-            return Route(start, end, [zones[i] for i in path], finish)
+            last = math.dist(here, goal) / speed if goal else 0.0
+            return Route(start, end, [zones[i] for i in path], t + last, spent + [last])
         for far_zone, exit_p, far_exit in zones[zid].exits:
             nxt = zones[far_zone]
             if not allowed(nxt) or far_zone in path:
                 continue
             arrive = nxt.exit_pos.get(far_exit, (0.0, 0.0))
-            cost = t + math.dist(here, exit_p) / speed + ZONE_CHANGE_S
-            heapq.heappush(heap, (cost, far_zone, arrive, path + [far_zone]))
+            leg = math.dist(here, exit_p) / speed + ZONE_CHANGE_S
+            heapq.heappush(heap, (t + leg, far_zone, arrive, path + [far_zone], spent + [leg]))
     return None
 
 

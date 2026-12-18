@@ -118,6 +118,32 @@ class Depth(unittest.TestCase):
         self.assertEqual(arb.walk_book(asks, bids, 0.96, budget=3000)[0], 3)
 
 
+class Limits(unittest.TestCase):
+    def test_limiter_waits_when_window_is_full(self):
+        import json, os, tempfile, time
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            lim = arb.RateLimiter(os.path.join(d, "rl.json"))
+            now = time.time()
+            # 80 calls in the last minute: the next one must wait for the oldest to age out.
+            with open(lim.path, "w") as f:
+                json.dump([now - 30 + i * 0.1 for i in range(80)], f)
+            slept = []
+            with mock.patch.object(arb.time, "sleep", side_effect=lambda s: slept.append(s) or
+                                   mock.patch.object(arb.time, "time", return_value=now + 100).start()):
+                lim.acquire()
+            mock.patch.stopall()
+            self.assertTrue(slept and 29 <= slept[0] <= 32)
+
+    def test_limiter_records_calls(self):
+        import json, os, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            lim = arb.RateLimiter(os.path.join(d, "rl.json"))
+            for _ in range(3):
+                lim.acquire()
+            self.assertEqual(len(json.load(open(lim.path))), 3)
+
+
 class Http(unittest.TestCase):
     def test_decodes_gzip_and_deflate(self):
         import gzip, zlib

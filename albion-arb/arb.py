@@ -125,17 +125,92 @@ def _retry_wait(e: urllib.error.HTTPError, fallback: float) -> float:
     return float(e.headers.get("Retry-After") or fallback)
 
 
+class RateLimiter:
+    """Keeps every run of this tool, together, under the API's limits.
+
+    The API allows 100 requests per minute and 300 per 5 minutes per IP, and
+    bans clients that keep going after a 429. We stay below both with a margin,
+    and remember recent request times in a shared file so that back-to-back or
+    parallel runs count against the same budget.
+    """
+
+    WINDOWS = ((60.0, 80), (300.0, 250))  # (seconds, max requests), ~20% under the limits
+
+    def __init__(self, state_path: str):
+        self.path = state_path
+
+    def _load(self, f) -> list[float]:
+        f.seek(0)
+        try:
+            return [float(t) for t in json.loads(f.read() or "[]")]
+        except ValueError:
+            return []
+
+    def acquire(self) -> None:
+        import fcntl
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path, "a+", encoding="utf-8") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            while True:
+                now = time.time()
+                stamps = [t for t in self._load(f) if now - t < 300]
+                wait = 0.0
+                for span, limit in self.WINDOWS:
+                    inside = sorted(t for t in stamps if now - t < span)
+                    if len(inside) >= limit:
+                        wait = max(wait, inside[len(inside) - limit] + span - now + 0.5)
+                if wait <= 0:
+                    stamps.append(now)
+                    f.seek(0)
+                    f.truncate()
+                    f.write(json.dumps(stamps))
+                    f.flush()
+                    return
+                print(f"  rate limit: pausing {wait:.0f}s", file=sys.stderr)
+                time.sleep(wait)
+
+    def honor_headers(self, headers) -> None:
+        """If the server says we're nearly out, wait for its reset."""
+        remaining, reset = headers.get("RateLimit-Remaining"), headers.get("RateLimit-Reset")
+        try:
+            if remaining is not None and int(remaining) <= 2 and reset:
+                value = float(reset)
+                wait = value - time.time() if value > 1e9 else value
+                if wait > 0:
+                    print(f"  server budget low, pausing {wait:.0f}s", file=sys.stderr)
+                    time.sleep(wait + 1)
+        except ValueError:
+            pass
+
+
+LIMITER = RateLimiter(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache", "ratelimit.json"))
+
+
 def http_get(url: str, retries: int = 4) -> str:
     # The Albion Data API throttles clients that do not accept compression
     # to 1 request per 5 minutes, so always ask for gzip.
     delay = 5.0
+    limited = "albion-online-data.com" in url
     for attempt in range(retries + 1):
         req = urllib.request.Request(url, headers={"User-Agent": UA,
                                                    "Accept-Encoding": "gzip, deflate"})
+        if limited:
+            LIMITER.acquire()
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
-                return _decode(r.read(), r.headers.get("Content-Encoding", ""))
+                body = _decode(r.read(), r.headers.get("Content-Encoding", ""))
+                if limited:
+                    LIMITER.honor_headers(r.headers)
+                return body
         except urllib.error.HTTPError as e:
+            if e.code == 429 and limited:
+                # Never retry early after a 429: repeat offenders get a 5-minute ban.
+                wait = _retry_wait(e, 60.0)
+                print(f"  HTTP 429, waiting {wait:.0f}s for the server's reset", file=sys.stderr)
+                time.sleep(wait)
+                if attempt < retries:
+                    continue
+                raise
             if e.code in (429, 500, 502, 503, 504) and attempt < retries:
                 wait = _retry_wait(e, delay) if e.code == 429 else delay
                 print(f"  HTTP {e.code}, waiting {wait:.0f}s", file=sys.stderr)
@@ -181,27 +256,40 @@ def fetch_prices(host: str, item_ids: list[str], locations: list[str],
     return rows
 
 
+def fetch_history(host: str, pairs: list[tuple[str, str, int]], pause: float) -> dict:
+    """Daily history (last 30 days) for each (item, city, quality): {key: [points]}.
+
+    One request covers a batch of items in all the cities involved.
+    """
+    items = sorted({i for i, _c, _q in pairs})
+    cities = sorted({c for _i, c, _q in pairs})
+    out: dict[tuple[str, str, int], list[dict]] = {}
+    for chunk in batches(items, max_chars=2500):
+        q_ids = urllib.parse.quote(",".join(chunk), safe=",@")
+        url = (f"{host}/api/v2/stats/history/{q_ids}.json"
+               f"?locations={urllib.parse.quote(','.join(cities))}&time-scale=24")
+        print(f"  history ({len(chunk)} items, {len(cities)} cities)", file=sys.stderr)
+        for series in json.loads(http_get(url)):
+            out[(series["item_id"], series["location"], series["quality"])] = series.get("data", [])
+        time.sleep(pause)
+    return out
+
+
+def summarize_history(points: list[dict], now: datetime, days: int = 7) -> tuple[float, float | None]:
+    """(average units sold per day over the last `days` days, median daily average price)."""
+    recent = [p for p in points if (now - parse_date(p["timestamp"])).days < days]
+    volume = sum(p["item_count"] for p in recent) / days
+    prices = sorted(p["avg_price"] for p in points if p.get("avg_price"))
+    usual = prices[len(prices) // 2] if prices else None
+    return volume, usual
+
+
 def fetch_daily_volume(host: str, pairs: list[tuple[str, str, int]], days: int,
                        pause: float) -> dict[tuple[str, str, int], float]:
     """Average items traded per day over the last `days` days, per (item, city, quality)."""
-    by_city: dict[str, set[str]] = {}
-    for item_id, city, _q in pairs:
-        by_city.setdefault(city, set()).add(item_id)
-    out: dict[tuple[str, str, int], float] = {}
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    for city, ids in by_city.items():
-        for chunk in batches(sorted(ids)):
-            q_ids = urllib.parse.quote(",".join(chunk), safe=",@")
-            url = (f"{host}/api/v2/stats/history/{q_ids}.json"
-                   f"?locations={urllib.parse.quote(city)}&time-scale=24")
-            print(f"  volume {city} ({len(chunk)} items)", file=sys.stderr)
-            for series in json.loads(http_get(url)):
-                recent = [p for p in series.get("data", [])
-                          if (now - parse_date(p["timestamp"])).days < days]
-                key = (series["item_id"], series["location"], series["quality"])
-                out[key] = sum(p["item_count"] for p in recent) / days
-            time.sleep(pause)
-    return out
+    hist = fetch_history(host, pairs, pause)
+    return {k: summarize_history(v, now, days)[0] for k, v in hist.items()}
 
 
 # --------------------------------------------------------------- analysis --
@@ -239,6 +327,15 @@ class Opportunity:
     route_zones: int | None = None     # zones crossed between the two cities
     route_worst: str | None = None     # most dangerous zone on the route
     per_min: float | None = None       # profit per minute of travel for one trip
+    fallback_net: float | None = None  # per unit, if the deal is gone: best other buy order, after tax
+    usual_price: float | None = None   # median daily price in the sell city (30-day history)
+    min_by_level: dict | None = None   # minutes on the road per zone colour
+    bait: bool = False                 # bid far above the usual price, for 1-2 units
+    p_ok: float | None = None          # chance the deal is there / the listing sells
+    p_die: float | None = None         # chance of losing the cargo on the road
+    ev: float | None = None            # risk-adjusted expected profit for the trip
+    ev_min: float | None = None        # ev per minute of travel
+    route_ids: list | None = None      # zone ids along the route, for the map
 
 
 def walk_book(asks: list[dict], bids: list[dict], net_factor: float, *,
@@ -351,6 +448,9 @@ def apply_routes(opps: list["Opportunity"], planner, keep_unrouted: bool = True)
         o.route_min = round(r.minutes, 1)
         o.route_zones = len(r.zones) - 2
         o.route_worst = r.worst
+        o.route_ids = [z.id for z in r.zones]
+        o.min_by_level = {lvl: round(r.minutes_in(lvl), 2) for lvl in ("yellow", "red", "black")
+                          if r.minutes_in(lvl) > 0}
         trip = o.depth_profit if o.depth_profit is not None else o.profit
         o.per_min = round(trip / max(r.minutes, 1.0), 1)
         out.append(o)
@@ -426,12 +526,58 @@ def find_opportunities(rows: list[dict], names: dict[str, str], fees: Fees, *,
                     profit = net - ask
                     roi = profit / ask
                     if profit >= min_profit and roi >= min_roi:
-                        opps.append(Opportunity(
+                        o = Opportunity(
                             kind, item_id, names.get(item_id, ""), q, src, ask, dst,
                             int(price), round(profit, 1), round(roi, 4),
-                            round(ask_age, 1), round(sell_age, 1), risky))
+                            round(ask_age, 1), round(sell_age, 1), risky)
+                        # Capped at the planned sale: a fallback can't beat the plan.
+                        o.fallback_net = min(net, fallback_bid(cities, src, dst, kind, now, max_age_h)
+                                             * (1 - fees.sales_tax))
+                        opps.append(o)
     opps.sort(key=lambda o: o.profit, reverse=True)
     return opps
+
+
+def fallback_bid(cities: dict[str, dict], src: str, dst: str, kind: str, now: datetime,
+                 max_age_h: float) -> float:
+    """Best fresh buy order you could realistically dump into if the plan falls through.
+
+    That is where you stand (the destination's buy order, for a listing trade;
+    for an instant trade that order is the one assumed gone) or back where you
+    bought. Never somewhere new, which would be a different, riskier trip.
+    """
+    best = 0.0
+    for name in (dst, src):
+        c = cities.get(name)
+        if c is None or name == BLACK_MARKET or (name == dst and kind == "instant"):
+            continue
+        h = age_hours(c.get("buy_price_max_date", EMPTY_DATE), now)
+        if h is not None and h <= max_age_h:
+            best = max(best, c.get("buy_price_max") or 0)
+    return best
+
+
+def apply_risk(opps: list["Opportunity"], model) -> None:
+    """Fill p_ok, p_die, ev and ev_min (see risk.py)."""
+    import risk as rk
+    for o in opps:
+        units = o.depth_units or 1
+        cost = o.depth_cost if o.depth_units else o.buy_price
+        profit = o.depth_profit if o.depth_units else o.profit
+        if o.kind == "instant":
+            travel = o.route_min if o.route_min is not None else model.mists_minutes
+            o.p_ok = rk.p_quote_alive(model, o.sell_age_h, travel, o.daily_volume)
+            o.bait = rk.looks_like_bait(model, o.sell_price, o.usual_price, o.depth_units)
+            if o.bait:
+                o.p_ok *= model.bait_penalty
+        else:
+            o.p_ok = rk.p_listing_sells(model, units, o.daily_volume)
+        minutes = o.min_by_level or ({"red": model.mists_minutes} if o.route_worst == "mists" else {})
+        o.p_die = rk.p_lose_cargo(model, minutes)
+        per_unit_fallback = o.fallback_net or model.salvage * o.buy_price
+        o.ev = round(rk.expected_value(o.p_ok, o.p_die, profit, cost, units * per_unit_fallback), 1)
+        mins = o.route_min if o.route_min is not None else model.mists_minutes
+        o.ev_min = round(o.ev / max(mins, 1.0), 1)
 
 
 # ------------------------------------------------------------------ output --
@@ -441,7 +587,8 @@ def print_table(opps: list[Opportunity], limit: int) -> None:
         return
     hdr = (f"{'kind':7} {'item':34} {'q':>1} {'buy in':13} {'price':>9} "
            f"{'sell in':13} {'price':>9} {'profit':>8} {'roi':>5} {'age h':>7} {'vol/d':>5} "
-           f"{'units':>5} {'total':>9} {'min':>4} {'route':>6} {'/min':>7}")
+           f"{'units':>5} {'total':>9} {'min':>4} {'route':>6} {'ok%':>4} {'die%':>4} "
+           f"{'ev':>9} {'ev/min':>7}")
     print(hdr)
     print("-" * len(hdr))
     for o in opps[:limit]:
@@ -451,14 +598,21 @@ def print_table(opps: list[Opportunity], limit: int) -> None:
         total = "" if o.depth_profit is None else f"{o.depth_profit:,.0f}"
         mins = "" if o.route_min is None else f"{o.route_min:.0f}"
         route = o.route_worst or ("risky" if o.risky else "")
-        per = "" if o.per_min is None else f"{o.per_min:,.0f}"
+        ok = "" if o.p_ok is None else f"{o.p_ok:.0%}" + ("b" if o.bait else "")
+        die = "" if o.p_die is None else f"{o.p_die:.0%}"
+        ev = "" if o.ev is None else f"{o.ev:,.0f}"
+        evm = "" if o.ev_min is None else f"{o.ev_min:,.0f}"
         print(f"{o.kind:7} {label:34} {o.quality:>1} {o.buy_city[:13]:13} {o.buy_price:>9,} "
               f"{o.sell_city[:13]:13} {o.sell_price:>9,} {o.profit:>8,.0f} "
               f"{o.roi:>5.0%} {o.buy_age_h:>3.0f}/{o.sell_age_h:<3.0f} {vol:>5} {units:>5} {total:>9} "
-              f"{mins:>4} {route:>6} {per:>7}")
+              f"{mins:>4} {route:>6} {ok:>4} {die:>4} {ev:>9} {evm:>7}")
     print("\nmin = estimated one-way travel time. route = most dangerous zone on the way "
           "(red/black: you can lose your cargo; mists: no fixed road).\n"
-          "/min = profit per minute of travel (whole order-book trip when --depth is used, else one unit).")
+          "ok% = chance the deal is still there (instant) or your listing sells in 48h (order); "
+          "b = looks like bait.\n"
+          "die% = chance of losing the cargo on the way. ev = risk-adjusted expected profit for the "
+          "trip; ev/min = per minute of travel.\n"
+          "Probabilities come from adjustable assumptions in risk.py, not measured facts.")
 
 
 def write_csv(opps: list[Opportunity], path: str) -> None:
@@ -493,8 +647,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--speed", type=float,
                    help="travel speed in map units/s (default: your calibrated speed from "
                         "`route.py --calibrate`, else a rough 6.5)")
-    p.add_argument("--sort", choices=["profit", "total", "per-min"], default=None,
-                   help="ranking: per-unit profit (default), total trip profit, or profit per minute")
+    p.add_argument("--sort", choices=["profit", "total", "per-min", "ev", "ev-min"], default=None,
+                   help="ranking (default: ev-min with --depth, else profit)")
+    p.add_argument("--quote-life", type=float, default=12.0,
+                   help="hours a buy order typically survives with no trading activity (default 12)")
+    p.add_argument("--red-hazard", type=float, default=0.01,
+                   help="chance per minute of losing cargo in red zones (default 0.01 = 1%%/min)")
+    p.add_argument("--black-hazard", type=float, default=0.03,
+                   help="chance per minute of losing cargo in black zones (default 0.03)")
     p.add_argument("--no-route", action="store_true", help="skip route planning (no map download)")
     p.add_argument("--kind", choices=["instant", "order", "both"], default="both")
     p.add_argument("--max-age", type=float, default=6, help="max hours since each price was seen (default 6)")
@@ -508,6 +668,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--budget", type=float, help="silver you can spend (caps cost and depth sizing)")
     p.add_argument("--top", type=int, default=40, help="rows to print (default 40)")
     p.add_argument("--csv", help="also write every match to this CSV file")
+    p.add_argument("--report", metavar="HTML", help="also write a page of the best trades, with a map")
     p.add_argument("--save-raw", help="save the raw price JSON here (for offline re-runs)")
     p.add_argument("--from-raw", help="analyse a saved raw price JSON instead of calling the API")
     p.add_argument("--pause", type=float, default=1.2, help="seconds between API calls (default 1.2; the API allows 300 per 5 min)")
@@ -560,24 +721,54 @@ def main(argv: list[str] | None = None) -> int:
             for o in opps:
                 o.unit_weight = routing.weight_of(weights, o.item_id)
 
+    import risk as rk
+    model = rk.RiskModel(quote_life_h=a.quote_life)
+    model.hazard["red"], model.hazard["black"] = a.red_hazard, a.black_hazard
+    apply_risk(opps, model)  # rough first pass on price data alone, to pick candidates
+
     if a.depth and opps and not a.from_raw:
-        ranked = opps
-        if a.sort == "per-min":
-            ranked = sorted(opps, key=lambda o: o.per_min or 0, reverse=True)
-        top = ranked[:a.depth]
+        pre = {"per-min": lambda o: o.per_min or 0, "ev-min": lambda o: o.ev_min or 0,
+               "ev": lambda o: o.ev or 0}.get(a.sort or "ev-min", lambda o: o.profit)
+        top = sorted(opps, key=pre, reverse=True)[:a.depth]
+        # Trading activity and usual prices in both cities feed the risk score.
+        hist = fetch_history(host, [(o.item_id, c, o.quality) for o in top
+                                    for c in (o.sell_city, o.buy_city)], a.pause)
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        for o in top:
+            pts = hist.get((o.item_id, o.sell_city, o.quality))
+            o.daily_volume, o.usual_price = summarize_history(pts, now) if pts else (0.0, None)
         books = fetch_orderbooks(host, top, a.pause)
         apply_depth(top, books, fees, a.max_age, budget=a.budget, carry=a.carry)
         opps = [o for o in top if o.depth_profit]
         if planner:
             opps = apply_routes(opps, planner)  # refresh per-minute with real trip sizes
-        a.sort = a.sort or "total"
+        apply_risk(opps, model)
+        a.sort = a.sort or "ev-min"
 
     key = {"profit": lambda o: o.profit,
            "total": lambda o: o.depth_profit or 0,
-           "per-min": lambda o: o.per_min or 0}[a.sort or "profit"]
+           "per-min": lambda o: o.per_min or 0,
+           "ev": lambda o: o.ev or 0,
+           "ev-min": lambda o: o.ev_min or 0}[a.sort or "profit"]
     opps.sort(key=key, reverse=True)
 
     print_table(opps, a.top)
+    if a.report:
+        if not planner:
+            print("--report needs routes; drop --no-route", file=sys.stderr)
+        else:
+            import report
+            cmd = "python3 arb.py " + " ".join(
+                x if x.replace("-", "").replace(".", "").replace("_", "").isalnum() else repr(x)
+                for x in (argv if argv is not None else sys.argv[1:]))
+            report.write(a.report, opps, planner.zones, {
+                "budget": a.budget, "command": cmd, "risk": a.risk,
+                "assumptions": (f"Assumes {'no Premium (8%' if a.no_premium else 'Premium (4%'} sales tax), "
+                                f"travel speed {planner.speed:.1f} map units/s, buy orders last about "
+                                f"{a.quote_life:g} h untouched, and a {a.red_hazard:.0%}/min chance of "
+                                f"losing cargo in red zones ({a.black_hazard:.0%} in black)."),
+            }, a.cache)
+            print(f"Wrote {a.report}", file=sys.stderr)
     if a.csv:
         write_csv(opps, a.csv)
         print(f"Wrote {len(opps)} rows to {a.csv}", file=sys.stderr)

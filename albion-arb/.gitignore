@@ -2,3 +2,4 @@
 __pycache__/
 *.csv
 raw*.json
+report/

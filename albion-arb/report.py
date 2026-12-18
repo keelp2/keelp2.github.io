@@ -1,0 +1,141 @@
+"""Build a self-contained HTML page of the best trades from a scan.
+
+    python3 arb.py --risk red --budget 63000 --depth 40 --report report/index.html
+
+The map is a schematic of the royal continent: zones laid out from how they
+connect (the game files give no world coordinates), so it is not to scale.
+"""
+from __future__ import annotations
+
+import html
+import json
+import os
+import random
+from dataclasses import asdict
+from datetime import datetime, timezone
+
+import route as routing
+
+MAP_LEVELS = {"blue", "yellow", "red"}
+
+
+def _map_zones(zones: dict[str, routing.Zone]) -> dict[str, routing.Zone]:
+    """Road zones of the royal continent (no outlands, mists, banks or market rooms)."""
+    keep = {}
+    for z in zones.values():
+        if z.level not in MAP_LEVELS or "NOFURNITURE" in z.kind or z.id.startswith("5"):
+            continue
+        keep[z.id] = z
+    # Only the zones you can actually walk to from Caerleon (drops islands of the graph).
+    start = routing.CITY_CLUSTERS["Caerleon"]
+    seen, stack = {start}, [start]
+    while stack:
+        for t, _, _ in keep[stack.pop()].exits:
+            if t in keep and t not in seen:
+                seen.add(t)
+                stack.append(t)
+    return {zid: z for zid, z in keep.items() if zid in seen}
+
+
+def layout(zones: dict[str, routing.Zone], cache_path: str | None = None,
+           iterations: int = 400, seed: int = 7) -> dict[str, tuple[float, float]]:
+    """Force-directed positions in [0, 1] for the royal continent, cached on disk."""
+    if cache_path and os.path.exists(cache_path):
+        with open(cache_path, encoding="utf-8") as f:
+            return {k: tuple(v) for k, v in json.load(f).items()}
+    import numpy as np
+
+    keep = _map_zones(zones)
+    ids = sorted(keep)
+    index = {z: i for i, z in enumerate(ids)}
+    edges = sorted({tuple(sorted((index[z.id], index[t]))) for z in keep.values()
+                    for t, _, _ in z.exits if t in index and t != z.id})
+    n = len(ids)
+    rng = random.Random(seed)
+    pos = np.array([[rng.random(), rng.random()] for _ in ids])
+    # Start the royal cities on a ring around Caerleon so the picture settles the right way up.
+    ring = ["Fort Sterling", "Lymhurst", "Bridgewatch", "Martlock", "Thetford"]
+    for name, cid in routing.CITY_CLUSTERS.items():
+        if cid in index and name in ring:
+            ang = 2 * np.pi * ring.index(name) / len(ring) - np.pi / 2
+            pos[index[cid]] = [0.5 + 0.4 * np.cos(ang), 0.5 + 0.4 * np.sin(ang)]
+    if routing.CITY_CLUSTERS["Caerleon"] in index:
+        pos[index[routing.CITY_CLUSTERS["Caerleon"]]] = [0.5, 0.5]
+    e = np.array(edges)
+    k = np.sqrt(1.0 / n)
+    temp = 0.1
+    for _ in range(iterations):
+        delta = pos[:, None, :] - pos[None, :, :]
+        dist = np.maximum(np.linalg.norm(delta, axis=2), 1e-4)
+        disp = (delta / dist[..., None] * (k * k / dist)[..., None]).sum(axis=1)
+        d = pos[e[:, 0]] - pos[e[:, 1]]
+        dl = np.maximum(np.linalg.norm(d, axis=1), 1e-4)
+        f = d / dl[:, None] * (dl * dl / k)[:, None]
+        np.add.at(disp, e[:, 0], -f)
+        np.add.at(disp, e[:, 1], f)
+        length = np.maximum(np.linalg.norm(disp, axis=1), 1e-9)
+        pos += disp / length[:, None] * np.minimum(length, temp)[:, None]
+        temp *= 0.99
+    pos -= pos.min(axis=0)
+    pos /= pos.max(axis=0)
+    out = {ids[i]: (round(float(pos[i, 0]), 4), round(float(pos[i, 1]), 4)) for i in range(n)}
+    if cache_path:
+        os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+        with open(cache_path, "w", encoding="utf-8") as f:
+            json.dump(out, f)
+    return out
+
+
+def map_data(zones: dict[str, routing.Zone], pos: dict[str, tuple[float, float]]) -> dict:
+    keep = {zid: z for zid, z in _map_zones(zones).items() if zid in pos}
+    nodes = [{"id": zid, "n": z.name, "l": z.level, "x": pos[zid][0], "y": pos[zid][1]}
+             for zid, z in keep.items()]
+    links = sorted({tuple(sorted((z.id, t))) for z in keep.values() for t, _, _ in z.exits
+                    if t in keep and t != z.id})
+    cities = {name: cid for name, cid in routing.CITY_CLUSTERS.items()
+              if cid in keep and name != "Black Market"}
+    return {"nodes": nodes, "links": [list(l) for l in links], "cities": cities}
+
+
+def plan(opps: list, budget: float | None, size: int = 5) -> list:
+    """Best trips by expected silver per minute, each one affordable on its own.
+
+    Trips run one after another and you sell before the next, so each only has
+    to fit the budget, not all of them together. One trip per item, and only
+    those with a positive expected profit and a known road.
+    """
+    chosen, seen = [], set()
+    for o in sorted(opps, key=lambda o: o.ev_min or 0, reverse=True):
+        cost = o.depth_cost or o.buy_price
+        key = (o.item_id, o.quality)
+        if (o.ev or 0) <= 0 or key in seen or o.route_min is None:
+            continue
+        if budget and cost > budget:
+            continue
+        chosen.append(o)
+        seen.add(key)
+        if len(chosen) == size:
+            break
+    return chosen
+
+
+def build(opps: list, zones: dict[str, routing.Zone], meta: dict, cache_dir: str) -> str:
+    pos = layout(zones, os.path.join(cache_dir, "layout.json"))
+    rows = [asdict(o) for o in opps[:80]]
+    trips = [opps.index(o) for o in plan(opps[:80], meta.get("budget"))]
+    data = {"rows": rows, "plan": trips, "map": map_data(zones, pos), "meta": meta}
+    blob = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "report_template.html"),
+              encoding="utf-8") as f:
+        page = f.read()
+    stamp = meta.get("generated", "")
+    return (page.replace("__DATA__", blob)
+                .replace("__STAMP__", html.escape(stamp)))
+
+
+def write(path: str, opps: list, zones: dict[str, routing.Zone], meta: dict, cache_dir: str) -> None:
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    meta = dict(meta)
+    meta.setdefault("generated", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(build(opps, zones, meta, cache_dir))

@@ -71,9 +71,30 @@ moment the zone finished loading to the moment you touched the exit. Your speed 
 - Listing (`order`) trades are dropped when the list price is far above the typical ask across
   cities or more than 2x the best real buy order, which filters out joke listings like 99,999,995.
 
+## Risk score
+
+With `--depth` the default sort is `ev-min`: expected silver per minute of riding after risk.
+
+- `ok%` is the chance the trade still works when you arrive. For instant trades it combines the chance
+  the same buy order is still there (`--quote-life`, hours) with how liquid the item is. For listings it
+  is the chance your order fills within 48 hours, from the 7-day volume.
+- `die%` is the chance of losing the cargo on the road, from minutes spent in red and black zones
+  (`--red-hazard`, `--black-hazard`, per minute). Brecilien trips through the mists count as red.
+- `ev` is the expected profit of the whole trip, counting a fallback sale (the best real buy order in the
+  sell or buy city) when the deal is gone. A `b` marks a likely bait buy order: far above the usual price
+  for only one or two units.
+- All of these are assumptions you can tune, not measured odds.
+
+## The page
+
+`--report report/index.html` writes a page with a map of the routes, the best trips that each fit
+your `--budget` (done one after another), and every scored trade in a table you can filter.
+
 ## Caveats
 
 - The best price is often for only one or two units. Use `--depth` and check in game before buying a lot.
 - Travel time is an estimate and ignores the trip back.
 - Qualities are matched exactly (a quality-1 sell order is only compared with quality-1 buy orders).
-- API limits: 100 requests per minute and 300 per 5 minutes. The script requests gzip and waits on HTTP 429.
+- API limits: 100 requests per minute and 300 per 5 minutes. The script stays under 80 per minute and 250 per
+  5 minutes, counted across runs in `.cache/ratelimit.json`; it requests gzip and, on HTTP 429, waits until
+  `RateLimit-Reset` before retrying.

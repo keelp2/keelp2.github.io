@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Albion trade routes</title>
+<meta name="claude:search" content="A report of the best buy-here, sell-there trades between Albion Online city markets, scored for risk. A schematic map of the royal continent shows each route, beside a short trip plan that fits a silver budget and a sortable table of every scored trade. Also called an arbitrage board or trade route planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf8,#141012);--ink:light-dark(#1c1917,#f1ece6);--soft:light-dark(#6b625b,#b3a89e);
+--band:light-dark(#7a1626,#4a0e18);--bandink:#fbf3ee;--gold:light-dark(#9a6b00,#e0b341);
+--panel:light-dark(#f1ede7,#1f191b);--line:light-dark(#ddd5cc,#3a3033);
+--blue:#3d84c6;--yellow:#d9a714;--red:#c63a2b;--black:#555;--good:light-dark(#1d7a46,#5cc489);--bad:light-dark(#b3261e,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Cinzel,Georgia,serif;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4.6vw,50px);max-width:24ch}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--band);color:var(--bandink)}
+header p{margin:10px 0 0;max-width:68ch;opacity:.92}
+.kick{font-size:14px;opacity:.85;margin:0 0 10px}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+#map{width:100%;height:auto;display:block;background:var(--panel);border-radius:14px}
+.mapnote{font-size:13px;color:var(--soft);margin:8px 0 0}
+.figs{display:flex;flex-wrap:wrap;gap:12px 32px;margin:0 0 20px}
+.fig b{display:block;font:700 clamp(24px,3vw,34px)/1.1 Cinzel,Georgia,serif;color:var(--gold)}
+.fig span{font-size:14px;color:var(--soft)}
+.trip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.trip:hover,.trip.on{background:var(--panel)}
+.trip .n{font:700 22px/1 Cinzel,Georgia,serif;color:var(--band);padding:2px 4px}
+:root[data-theme=dark] .trip .n{color:var(--gold)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .trip .n{color:var(--gold)}}
+.trip .what{font-weight:600}.trip .how{font-size:14px;color:var(--soft)}
+.trip .ev{font-weight:600;text-align:right;white-space:nowrap}
+.trip .ev small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--gold)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+select,input{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input{flex:1 1 220px}
+select:focus-visible,input:focus-visible,button:focus-visible,.trip:focus-visible,tr:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+th{font-weight:600;color:var(--soft);cursor:pointer;user-select:none}
+tbody tr{cursor:pointer}tbody tr:hover,tbody tr.on{background:var(--panel)}
+td .sub{display:block;font-size:13px;color:var(--soft)}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.tag{font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px;background:var(--bad);color:#fff;margin-left:6px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px}
+.notes p{margin:0 0 10px}
+pre{background:var(--panel);padding:12px 14px;border-radius:10px;overflow-x:auto;margin:8px 0}
+button{font:inherit;min-height:44px;padding:8px 16px;border-radius:10px;border:0;background:var(--band);color:var(--bandink);cursor:pointer}
+.alt{background:var(--panel)}
+footer{font-size:14px;color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <p class="kick">Albion Online, Americas markets · prices as of __STAMP__</p>
+  <h1 id="headline">Trade routes</h1>
+  <p id="lede"></p>
+</div></header>
+
+<section class="band"><div class="wrap hero">
+  <div>
+    <svg id="map" role="img" aria-label="Schematic map of the royal continent with trade routes"></svg>
+    <p class="mapnote"><span class="dot" style="background:var(--blue)"></span>safe city zone
+      <span class="dot" style="background:var(--yellow);margin-left:10px"></span>yellow
+      <span class="dot" style="background:var(--red);margin-left:10px"></span>red (you can lose cargo).
+      Schematic: zones are placed by how they connect, not to scale. Pick a trip to see its road.</p>
+  </div>
+  <div>
+    <div class="figs" id="figs"></div>
+    <h2 id="plan-title">Your trips, in order</h2>
+    <div id="plan"></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="all-title">Every scored trade</h2>
+  <div class="controls">
+    <select id="f-risk" aria-label="Route danger"><option value="all">Any route</option><option value="safe">Safe roads only</option></select>
+    <select id="f-kind" aria-label="Trade kind"><option value="all">Instant and listing</option><option value="instant">Instant (sell to a buy order)</option><option value="order">Listing (wait to sell)</option></select>
+    <input id="f-q" type="search" placeholder="Search item or city" aria-label="Search">
+  </div>
+  <div class="scroll"><table class="stack" id="list">
+    <thead><tr>
+      <th data-k="name">Item</th><th data-k="buy_city">Route</th><th data-k="depth_units">Units</th>
+      <th data-k="cost">Cost</th><th data-k="profit_t">If it works</th><th data-k="p_ok">Deal there</th>
+      <th data-k="p_die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ev_min">Per minute</th><th data-k="route_min">Minutes</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap notes">
+  <div>
+    <h2>How to read it</h2>
+    <p><b>If it works</b> is the profit after market tax when everything goes to plan.
+       <b>Expected</b> weighs that by the chance the deal is still there when you arrive,
+       the chance of losing your cargo on the road, and what you could sell for elsewhere if the deal is gone.</p>
+    <p><b>Possible bait</b> marks a buy order for one or two units far above the item's usual price, a classic trap for haulers.</p>
+    <p>Prices are crowdsourced by players, so check them in the market window before you buy.</p>
+  </div>
+  <div>
+    <h2>Refresh it</h2>
+    <p>The page is a snapshot. Run the scan again for fresh prices:</p>
+    <pre id="cmd"></pre>
+    <button id="copy" type="button">Copy command</button>
+    <p class="mapnote" id="assume"></p>
+  </div>
+</div></section>
+<footer class="band"><div class="wrap">Data: Albion Online Data Project (crowdsourced prices), ao-bin-dumps (map and item data). Risk numbers are model estimates, not facts.</div></footer>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const rows = D.rows.map((r, i) => ({...r, i,
+  cost: r.depth_units ? r.depth_cost : r.buy_price,
+  units: r.depth_units || 1,
+  profit_t: r.depth_units ? r.depth_profit : r.profit}));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => v == null ? '' : Math.round(v).toLocaleString('en-US');
+const pct = v => v == null ? '' : Math.round(v * 100) + '%';
+const lvlColor = {blue:'var(--blue)', yellow:'var(--yellow)', red:'var(--red)', black:'var(--black)', mists:'var(--black)'};
+const label = r => (r.name || r.item_id) + (r.quality > 1 ? ' (q' + r.quality + ')' : '');
+const where = r => r.buy_city + ' → ' + r.sell_city;
+let selected = null;
+
+// ---- headline and figures
+const plan = D.plan.map(i => rows[i]);
+const best = plan[0];
+const budget = D.meta.budget;
+document.getElementById('headline').textContent = best
+  ? `Carry ${label(best)} from ${best.buy_city} to ${best.sell_city}`
+  : 'No trade beats its risk right now';
+const used = Math.max(0, ...plan.map(r => r.cost));
+const evSum = plan.reduce((s, r) => s + r.ev, 0);
+const minSum = plan.reduce((s, r) => s + (r.route_min || 0), 0);
+document.getElementById('lede').textContent = best
+  ? `About ${num(best.ev)} silver expected on the first trip, after the chance the deal is gone or the road goes wrong. `
+    + `Below are the ${plan.length} best trips to do one after another; each fits your ${num(budget)} silver, `
+    + `since you sell before the next. Together about ${num(evSum)} expected silver.`
+  : 'Every trade in this snapshot loses money once risk is counted. Run the scan again later.';
+const figs = [
+  [num(evSum), 'expected silver, all trips'],
+  [num(used), 'biggest trip, of ' + num(budget)],
+  [Math.round(minSum) + ' min', 'riding, all trips one way'],
+  [rows.length, 'trades scored'],
+];
+document.getElementById('figs').innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+
+// ---- plan
+const maxEv = Math.max(1, ...plan.map(r => r.ev));
+document.getElementById('plan').innerHTML = plan.length ? plan.map((r, k) => `
+  <div class="trip" tabindex="0" data-i="${r.i}">
+    <div class="n">${k + 1}</div>
+    <div><div class="what">${esc(label(r))}${r.bait ? '<span class="tag">possible bait</span>' : ''}</div>
+      <div class="how">Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)},
+        ${r.kind === 'instant' ? 'sell to the buy order' : 'list'} in ${esc(r.sell_city)} at ${num(r.sell_price)}.
+        <span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
+        ${r.route_min == null ? 'mists' : Math.round(r.route_min) + ' min'}.</div>
+      <div class="bar"><i style="width:${Math.max(4, 100 * r.ev / maxEv)}%"></i></div></div>
+    <div class="ev">${num(r.ev)}<small>of ${num(r.profit_t)} · ${pct(r.p_ok)} odds</small></div>
+  </div>`).join('') : '<p>Nothing to do: no trade has a positive expected profit.</p>';
+
+// ---- map
+const svg = document.getElementById('map');
+const nodeById = Object.fromEntries(D.map.nodes.map(n => [n.id, n]));
+function routePoints(r, W, H, pad) {
+  return (r.route_ids || []).map(id => nodeById[id]).filter(Boolean)
+    .map(n => [pad + n.x * (W - 2 * pad), pad + n.y * (H - 2 * pad)]);
+}
+function drawMap() {
+  const W = svg.clientWidth || 600, H = Math.round(W * 0.78), pad = 28;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('height', H);
+  const P = n => [pad + n.x * (W - 2 * pad), pad + n.y * (H - 2 * pad)];
+  let out = '';
+  for (const [a, b] of D.map.links) {
+    const A = nodeById[a], B = nodeById[b]; if (!A || !B) continue;
+    const [x1, y1] = P(A), [x2, y2] = P(B);
+    out += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--line)" stroke-width="1.5"/>`;
+  }
+  const show = selected != null ? [rows[selected]] : plan;
+  show.forEach((r, k) => {
+    const pts = routePoints(r, W, H, pad); if (pts.length < 2) return;
+    const on = selected != null;
+    out += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--gold)"
+      stroke-width="${on ? 6 : 4}" stroke-linecap="round" stroke-linejoin="round" opacity="${on ? 1 : 0.85 - k * 0.1}"/>`;
+  });
+  for (const n of D.map.nodes) {
+    const [x, y] = P(n);
+    out += `<circle cx="${x}" cy="${y}" r="4.5" fill="${lvlColor[n.l]}"><title>${esc(n.n)} (${esc(n.l)})</title></circle>`;
+  }
+  for (const [name, id] of Object.entries(D.map.cities)) {
+    const n = nodeById[id]; if (!n) continue;
+    const [x, y] = P(n);
+    const anchor = n.x > 0.75 ? 'end' : n.x < 0.25 ? 'start' : 'middle';
+    out += `<circle cx="${x}" cy="${y}" r="9" fill="${name === 'Caerleon' ? 'var(--red)' : 'var(--blue)'}" stroke="var(--bg)" stroke-width="3"/>
+      <text x="${x}" y="${y - 15}" text-anchor="${anchor}" font-family="Cinzel,Georgia,serif" font-weight="700"
+        font-size="${W < 500 ? 13 : 16}" fill="var(--ink)" paint-order="stroke" stroke="var(--panel)" stroke-width="4">${esc(name)}</text>`;
+  }
+  svg.innerHTML = out;
+}
+const ro = new ResizeObserver(drawMap); ro.observe(svg);
+
+// ---- table
+let sortKey = 'ev_min', sortDir = -1;
+const fRisk = document.getElementById('f-risk'), fKind = document.getElementById('f-kind'), fQ = document.getElementById('f-q');
+function visible() {
+  const q = fQ.value.trim().toLowerCase();
+  return rows.filter(r =>
+    (fRisk.value === 'all' || ['blue', 'yellow'].includes(r.route_worst)) &&
+    (fKind.value === 'all' || r.kind === fKind.value) &&
+    (!q || (label(r) + ' ' + where(r)).toLowerCase().includes(q)))
+    .sort((a, b) => {
+      const x = a[sortKey], y = b[sortKey];
+      if (typeof x === 'string' || typeof y === 'string') return sortDir * String(x).localeCompare(String(y));
+      return sortDir * ((x ?? -Infinity) - (y ?? -Infinity));
+    });
+}
+function drawTable() {
+  document.querySelector('#list tbody').innerHTML = visible().map(r => `
+    <tr tabindex="0" data-i="${r.i}" class="${r.i === selected ? 'on' : ''}">
+      <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}<span class="sub">${r.kind === 'instant' ? 'sell to buy order' : 'list and wait'}</span></td>
+      <td>${esc(where(r))}<span class="sub"><span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')}</span></td>
+      <td>${r.units}</td><td>${num(r.cost)}</td><td>${num(r.profit_t)}</td>
+      <td>${pct(r.p_ok)}</td><td>${pct(r.p_die)}</td>
+      <td class="${r.ev >= 0 ? 'pos' : 'neg'}">${num(r.ev)}</td>
+      <td class="${r.ev_min >= 0 ? 'pos' : 'neg'}">${num(r.ev_min)}</td>
+      <td>${r.route_min == null ? 'mists' : Math.round(r.route_min)}</td>
+    </tr>`).join('');
+}
+function pick(i) {
+  selected = selected === i ? null : i;
+  document.querySelectorAll('[data-i]').forEach(el => el.classList.toggle('on', +el.dataset.i === selected));
+  drawMap();
+  if (selected != null) svg.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+document.addEventListener('click', e => { const el = e.target.closest('[data-i]'); if (el) pick(+el.dataset.i); });
+document.addEventListener('keydown', e => {
+  const el = e.target.closest?.('[data-i]');
+  if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(+el.dataset.i); }
+});
+document.querySelectorAll('th[data-k]').forEach(th => th.addEventListener('click', () => {
+  const k = th.dataset.k; sortDir = k === sortKey ? -sortDir : -1; sortKey = k; drawTable();
+}));
+[fRisk, fKind, fQ].forEach(el => el.addEventListener('input', drawTable));
+drawTable();
+
+addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r => ({
+  Item: label(r), Route: where(r), Kind: r.kind, Units: r.units, Cost: num(r.cost),
+  'If it works': num(r.profit_t), 'Deal there': pct(r.p_ok), 'Lose cargo': pct(r.p_die),
+  Expected: num(r.ev), 'Per minute': num(r.ev_min), Minutes: r.route_min == null ? 'mists' : Math.round(r.route_min),
+  Road: r.route_worst || '', 'Possible bait': r.bait ? 'yes' : ''}))));
+
+// ---- notes
+const cmd = D.meta.command || 'python3 arb.py --report report/index.html';
+document.getElementById('cmd').textContent = cmd;
+document.getElementById('copy').addEventListener('click', async e => {
+  try { await navigator.clipboard.writeText(cmd); e.target.textContent = 'Copied'; }
+  catch { e.target.textContent = 'Select the text to copy'; }
+});
+document.getElementById('assume').textContent = D.meta.assumptions || '';
+}
+</script>
+</body>
+</html>
