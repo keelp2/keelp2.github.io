@@ -219,6 +219,9 @@ details.fold:not([open])>summary::after{transform:rotate(-90deg)}
        for about 150 silver per kg carried, twice that between cities that aren't neighbours. When the fee is worth the time saved
        and the road it skips, the trip uses it: the fee comes off the profit and there is no cargo risk. Resources, journals and luxury goods cost more to move: each item's factor comes from
        the game's own item data (for example 4x for T5 ore, 8x for T6, more when enchanted). Check the fee in the planner before you pay: discounts change it.</p>
+    <p><b>Price spike</b> marks a trade whose sell price is more than 30% above the item's usual price in that city
+       (the median of its last ~30 days of sales). Sudden jumps, from a buy-out or one big buyer, often fall back before a listing sells.
+       The trip says what you'd make or lose if the price went back to normal.</p>
     <p><b>Possible bait</b> marks a buy order for one or two units far above the item's usual price, a classic trap for haulers.</p>
     <p>Prices are crowdsourced by players, so check them in the market window before you buy.</p>
   </details>
@@ -249,6 +252,8 @@ const ageTag = r => { const h = (Date.now() - seenT(r)) / 36e5;
   return `<span class="age ${h <= 1 ? 'ok' : 'old'}" title="Buy price seen ${ago(r.buy_t)} in ${esc(r.buy_city)}; sell price seen ${ago(r.sell_t)} in ${esc(r.sell_city)}">${h <= 1 ? 'seen ' + ago(seenT(r)) : 'check in game · ' + ago(seenT(r))}</span>`; };
 const depthTxt = d => d ? `sold on ${Math.round(d.days * 100)}% of days, typical day ${num(d.units)} units / ${num(d.silver)} silver${d.to ? ', sales data to ' + d.to : ''}` : 'no history';
 const deepTag = r => r.deep === true ? '' : `<span class="thin" title="Not a deep market. ${esc(r.buy_city)}: ${depthTxt(r.buy_depth)}. ${esc(r.sell_city)}: ${depthTxt(r.sell_depth)}.">${r.deep === false ? 'thin market' : 'depth unknown'}</span>`;
+const spikeTag = (r, short) => r.spike ? `<span class="tag" title="Sells at ${num(r.high || r.sell_price)}, ${Math.round(100 * ((r.high || r.sell_price) / r.usual_price - 1))}% above its usual ${num(r.usual_price)} in ${esc(r.sell_city)} (30-day median). Spikes often fall back.">${short ? 'spike' : 'price spike'}</span>` : '';
+const spikeText = r => !r.spike ? '' : ` <b class="neg">⚠ Price spike:</b> ${esc(r.sell_city)} usually pays about ${num(r.usual_price)} (30-day median), so this price is ${Math.round(100 * ((r.high || r.sell_price) / r.usual_price - 1))}% above normal. Spikes (a buy-out, or one big buyer) often fall back${toBids(r.kind) ? ', so check the buy order is still there before you buy' : ' before a listing sells'}. Back at the usual price this trip would ${r.at_usual >= 0 ? 'make about ' + num(r.at_usual) : '<b>lose about ' + num(-r.at_usual) + '</b>'}.`;
 const deepBox = document.getElementById('deep');
 try { deepBox.checked = localStorage.getItem('albion-deep') !== 'off'; } catch {}
 const shown = r => !deepBox.checked || r.deep === true;
@@ -329,6 +334,11 @@ function size(r, budget) {
     r.p_ok = expectedShare(perH * Math.max(0, H - wait), u);   // you list only once your buy order has filled
     r.exit_h = perH > 0 ? u / perH : null;
   }
+  // Price spike (risk.looks_like_spike): selling far above the 30-day usual price. Show what the
+  // trip makes if the price falls back to usual before you sell.
+  const sellAt = r.high || r.sell_price, fee = D.meta.fees || {};
+  r.spike = !!r.usual_price && sellAt > (M.spike_ratio ?? 1.3) * r.usual_price;
+  r.at_usual = r.usual_price ? u * r.usual_price * (1 - (fee.tax ?? 0.08) - (toBids(r.kind) ? 0 : (fee.setup ?? 0.025))) - r.cost : null;
   // If the deal falls through: dump into the fallback buy order; an unsold listing's setup fee is gone too.
   const fb = u * (r.fallback_net || (M.salvage ?? 0.5) * r.buy_price) - (toBids(r.kind) ? 0 : u * r.sell_price * (D.meta.fees?.setup ?? 0.025));
   const lockH = (isBid(r.kind) ? wait : 0) + (toBids(r.kind) ? 0 : (r.exit_h ?? H));
@@ -465,7 +475,7 @@ function drawTop(budget) {
   document.getElementById('plan').innerHTML = plan.length ? plan.map((r, k) => `
     <div class="trip" tabindex="0" data-i="${r.i}">
       <div class="n">${k + 1}</div>
-      <div><div class="what">${esc(label(r))} <a class="mkl" href="${mk(r)}">market</a>${r.bait ? '<span class="tag">possible bait</span>' : ''}${ageTag(r)}${deepTag(r)}</div>
+      <div><div class="what">${esc(label(r))} <a class="mkl" href="${mk(r)}">market</a>${r.bait ? '<span class="tag">possible bait</span>' : ''}${spikeTag(r)}${ageTag(r)}${deepTag(r)}</div>
         <div class="how">${isBid(r.kind) ? `Place a buy order for ${r.units} in ${esc(r.buy_city)} at ${num(r.order_price)} (1 above the best one; ${num(r.buy_price)} with the 2.5% fee), collect them, then`
             : `Buy ${r.units} in ${esc(r.buy_city)} at ${num(r.buy_price)}${r.units > 1 && r.cost > r.units * r.buy_price + 1 ? ' and up' : ''},`}
           ${toBids(r.kind) ? 'sell to the buy order' : 'list'} ${local(r) ? 'them right there' : 'in ' + esc(r.sell_city)} at ${num(r.high || r.sell_price)}${r.low && r.low < (r.high || r.sell_price) ? ' down to ' + num(r.low) : ''}${!toBids(r.kind) && r.high && r.high < r.sell_price - 1 ? ` (cheapest listing there is ${num(r.sell_price)}, but recent sales were lower)` : ''}.
@@ -474,7 +484,7 @@ function drawTop(budget) {
             ? `<b>Fast travel</b> with the Travel Planner: about ${num(r.tp_fee)} silver for ${num(r.kg || 0)} kg (already taken off the profit), instead of a ${Math.round(minsOf(r) ?? 0)}-min ${esc(r.route_worst || '')} ride.`
             : `<span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')} road,
           ${r.mins == null ? 'mists' : Math.round(r.mins) + ' min'}${r.kg ? `, ${num(r.kg)} kg` : ''}${r.tp_fee != null ? ` (fast travel would cost ${num(r.tp_fee)})` : ''}.`}
-          ${exitText(r)}</div>
+          ${exitText(r)}${spikeText(r)}</div>
         <div class="bar"><i style="width:${Math.max(4, 100 * r.ce / maxEv)}%"></i></div></div>
       <div class="ev">${num(r.ce)}<small>after risk · ${num(r.profit_t)} if it works · ${pct(r.p_ask * r.p_ok)} odds</small><a class="mkl" style="display:block;margin-top:4px" href="${logLink(r)}">Log this trip</a></div>
     </div>`).join('') : '<p>Nothing to do: no affordable trade is worth its risk' + (deepBox.checked ? ' between deep markets. Untick "Deep markets only" to see thinner ones (riskier: your listing may sit unsold).' : '.') + '</p>';
@@ -553,7 +563,7 @@ function drawTable() {
   moreBtn.textContent = `Show all ${all.length} trades`;
   document.querySelector('#list tbody').innerHTML = list.map(r => `
     <tr tabindex="0" data-i="${r.i}" class="${r.i === selected ? 'on' : ''}${r.fits ? '' : ' poor'}">
-      <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}${deepTag(r)}<span class="sub">${KIND[r.kind]} · <a href="${mk(r)}">market</a></span>${ageTag(r)}</td>
+      <td>${esc(label(r))}${r.bait ? '<span class="tag">bait?</span>' : ''}${spikeTag(r, true)}${deepTag(r)}<span class="sub">${KIND[r.kind]} · <a href="${mk(r)}">market</a></span>${ageTag(r)}</td>
       <td>${esc(where(r))}<span class="sub"><span class="dot" style="background:${lvlColor[r.route_worst] || 'var(--black)'}"></span>${esc(r.route_worst || '')}</span></td>
       <td>${r.units}${r.kg ? `<span class="sub">${num(r.kg)} kg</span>` : ''}</td><td>${num(r.cost)}${r.fits ? '' : `<span class="sub">${r.why}</span>`}</td><td>${num(r.profit_t)}</td>
       <td>${pct(r.p_ask * r.p_ok)}</td><td>${pct(r.die)}</td>
@@ -870,7 +880,7 @@ addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r
   Expected: num(r.ev), 'Worth after risk': num(r.ce), 'Worth per minute busy': num(r.ev_min), Minutes: r.mins == null ? 'mists' : Math.round(r.mins),
   Road: r.route_worst || '', 'Time to sell (h)': r.exit_h == null ? '' : Math.round(r.exit_h), 'Price swing': r.move ? Math.round(r.move * 100) + '%' : '',
   'Trend per day': r.trend == null ? '' : (r.trend * 100).toFixed(1) + '%',
-  'Possible bait': r.bait ? 'yes' : ''}))));
+  'Possible bait': r.bait ? 'yes' : '', 'Price spike': r.spike ? 'yes' : ''}))));
 
 // ---- notes
 const cmd = D.meta.command || 'python3 arb.py --report report/index.html';

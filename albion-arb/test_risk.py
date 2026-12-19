@@ -253,6 +253,15 @@ class ExpectedShare(unittest.TestCase):
         self.assertGreater(risk.expected_share(10, 5), risk.expected_share(10, 20))
 
 
+class PriceSpike(unittest.TestCase):
+    def test_spike_far_above_usual(self):
+        m = risk.RiskModel()
+        # Uncommon Cured Leather, Lymhurst Dec 2026: listed ~3,478 against a usual ~2,150.
+        self.assertTrue(risk.looks_like_spike(m, 3478, 2150))
+        self.assertFalse(risk.looks_like_spike(m, 2400, 2150))
+        self.assertFalse(risk.looks_like_spike(m, 3478, None))
+
+
 class BusyMinutes(unittest.TestCase):
     """Rank by minutes your silver is busy, not just your own minutes."""
 

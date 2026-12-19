@@ -43,6 +43,7 @@ class RiskModel:
     salvage: float = 0.5            # fallback value as a share of cost if no other buyer
     bait_ratio: float = 1.6         # bid this far above the usual price looks like bait
     bait_penalty: float = 0.5       # multiply p_ok by this when it does
+    spike_ratio: float = 1.3        # a sell price this far above the 30-day usual price is a spike that may fall back
     # The sell orders you plan to buy from can be gone too (someone bought them).
     ask_life_h: float = 12.0
     # Silver tied up in a trip or an unsold listing can't be used for the next
@@ -118,6 +119,12 @@ def p_listing_sells(model: RiskModel, units: int, daily_volume: float | None,
 def p_lose_cargo(model: RiskModel, minutes_by_level: dict[str, float]) -> float:
     exposure = sum(model.hazard.get(level, 0.0) * m for level, m in minutes_by_level.items())
     return 1.0 - math.exp(-exposure)
+
+
+def looks_like_spike(model: RiskModel, sell_price: float, usual_price: float | None) -> bool:
+    """The sell price is far above the item's usual (30-day median) price in that city:
+    often a short buy-out or demand spike that falls back before a listing sells."""
+    return bool(usual_price) and sell_price > model.spike_ratio * usual_price
 
 
 def looks_like_bait(model: RiskModel, bid: float, usual_price: float | None, units: int | None) -> bool:
