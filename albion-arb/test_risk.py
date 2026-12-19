@@ -251,3 +251,24 @@ class ExpectedShare(unittest.TestCase):
     def test_more_units_sell_a_smaller_share(self):
         import risk
         self.assertGreater(risk.expected_share(10, 5), risk.expected_share(10, 20))
+
+
+class BusyMinutes(unittest.TestCase):
+    """Rank by minutes your silver is busy, not just your own minutes."""
+
+    def test_all_your_silver_tied_up_counts_the_whole_wait(self):
+        self.assertAlmostEqual(risk.busy_minutes(3, 10, 160_000, 160_000), 3 + 600)
+
+    def test_a_small_trip_counts_only_its_share(self):
+        self.assertAlmostEqual(risk.busy_minutes(3, 10, 16_000, 160_000), 0.1 * 603)
+
+    def test_never_less_than_your_own_time(self):
+        self.assertEqual(risk.busy_minutes(10, 0.1, 1_000, 160_000), 10)
+
+    def test_quick_trip_beats_slow_one_for_similar_profit(self):
+        slow = risk.rank_value(22_500, risk.busy_minutes(3, 11, 163_000, 164_000), 3)    # buy order, ~11 h
+        quick = risk.rank_value(24_600, risk.busy_minutes(10, 0.7, 163_000, 164_000), 10)  # ride and list, ~1 h
+        self.assertGreater(quick, slow)
+
+    def test_a_loss_is_not_shrunk_by_waiting(self):
+        self.assertEqual(risk.rank_value(-600, 600, 3), -200)

@@ -184,7 +184,7 @@ details.fold:not([open])>summary::after{transform:rotate(-90deg)}
     <thead><tr>
       <th data-k="name">Item</th><th data-k="buy_city">Route</th><th data-k="depth_units">Units</th>
       <th data-k="cost">Cost</th><th data-k="profit_t">If it works</th><th data-k="p_ok" title="Chance you get in (the listings are still there / your buy order fills) and get out (the buy order is still there / your listing sells)">Deal works</th>
-      <th data-k="die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ce" title="What the trip is worth to you after every risk, given how much silver you have">Worth after risk</th><th data-k="ev_min">Worth per minute</th><th data-k="mins">Minutes</th><th data-k="exit_h">Time to sell</th><th data-k="move">Price swing</th><th data-k="trend">Trend</th>
+      <th data-k="die">Lose cargo</th><th data-k="ev">Expected</th><th data-k="ce" title="What the trip is worth to you after every risk, given how much silver you have">Worth after risk</th><th data-k="ev_min" title="Worth after risk for each minute the trip keeps you or your silver busy: the ranking">Worth per minute busy</th><th data-k="mins">Minutes</th><th data-k="exit_h">Time to sell</th><th data-k="move">Price swing</th><th data-k="trend">Trend</th>
     </tr></thead>
     <tbody></tbody>
   </table></div>
@@ -200,7 +200,10 @@ details.fold:not([open])>summary::after{transform:rotate(-90deg)}
        elsewhere if the deal is gone, and a 2%-a-day charge on silver tied up while you ride and wait to sell.</p>
     <p><b>Worth after risk</b> is what the trip is worth to you for sure, given your silver (the Kelly rule: log utility).
        It counts the price moving while a listing sells, and it heavily discounts trips where one bad outcome would
-       take a big part of your silver. Trades are ranked by this per minute of riding.</p>
+       take a big part of your silver. Trades are ranked by this per minute busy: the longer of your own time
+       (the ride, or placing and collecting orders) and the time your silver is tied up waiting for a buy order to fill
+       and a listing to sell, counted for the share of your silver the trip uses. With little silver, a trip that ties
+       all of it up for 10 hours ranks below one that frees it in an hour for a similar profit.</p>
     <p><b>Getting out.</b> Instant trades sell into buy orders that are there now, only as many units as those orders take.
        A listing waits for buyers: <b>Time to sell</b> is the expected wait for all its units at the share of that market's
        daily sales a listing usually catches, and <b>Price swing</b> is how far the price typically moves over the ride plus that wait.
@@ -331,15 +334,21 @@ function size(r, budget) {
   const lockH = (isBid(r.kind) ? wait : 0) + (toBids(r.kind) ? 0 : (r.exit_h ?? H));
   const swingH = toBids(r.kind) ? 0 : (isBid(r.kind) ? wait : 0) + Math.min(r.exit_h ?? H, H);   // the listing price is set only once you hold the goods
   [r.ev, r.ce] = score(budget, r.cost, r.profit_t, r.p_ok, r.p_ask, die, fb, mins, lockH, swingH, r.volatility, miss);
-  r.ev_min = r.ce / Math.max(mins, 1);
+  // Ranking: per minute busy (risk.busy_minutes): your active minutes, or the time your silver is tied up
+  // waiting to fill and sell, weighted by the share of your silver the trip uses, whichever is longer.
+  const busy = (m, c) => Math.max(m, Math.min(1, c / budget) * (m + 60 * lockH), 1);
+  const rankV = (ce, b, m) => ce >= 0 ? ce / b : ce / Math.max(m, 1);   // a loss is never shrunk by waiting longer
+  r.busy = busy(mins, r.cost);
+  r.ev_min = rankV(r.ce, r.busy, mins);
   // Fast travel (risk.teleport_fee): pay the Travel Planner, skip the road. Used when it ranks higher.
   r.travel = 'ride'; r.tp_fee = tpFee(r, u);
   if (r.tp_fee != null && r.cost + r.tp_fee > budget) r.tp_fee = null;   // the fee has to fit in your silver too
   if (r.tp_fee != null && tpBox.checked) {
     const tmin = M.teleport_minutes ?? 3;
     const [tev, tce] = score(budget, r.cost + r.tp_fee, r.profit_t - r.tp_fee, r.p_ok, r.p_ask, 0, fb - r.tp_fee, tmin, lockH, swingH, r.volatility, miss);
-    if (tce / Math.max(tmin, 1) > r.ev_min) {
-      r.travel = 'teleport'; r.ev = tev; r.ce = tce; r.ev_min = tce / Math.max(tmin, 1); r.mins = tmin; r.die = 0;
+    const tbusy = busy(tmin, r.cost + r.tp_fee);
+    if (rankV(tce, tbusy, tmin) > r.ev_min) {
+      r.travel = 'teleport'; r.ev = tev; r.ce = tce; r.busy = tbusy; r.ev_min = rankV(tce, tbusy, tmin); r.mins = tmin; r.die = 0;
     }
   }
   // How far the price usually moves while your silver is tied up (ride + time to sell), one standard deviation.
@@ -551,7 +560,7 @@ function drawTable() {
       <td class="${r.ev >= 0 ? 'pos' : 'neg'}">${num(r.ev)}</td>
       <td class="${r.ce >= 0 ? 'pos' : 'neg'}">${num(r.ce)}</td>
       <td class="${r.ev_min >= 0 ? 'pos' : 'neg'}">${num(r.ev_min)}</td>
-      <td>${r.mins == null ? 'mists' : Math.round(r.mins)}${r.travel === 'teleport' ? `<span class="sub">fast travel, ${num(r.tp_fee)} fee</span>` : ''}</td>
+      <td>${r.mins == null ? 'mists' : Math.round(r.mins)}${r.travel === 'teleport' ? `<span class="sub">fast travel, ${num(r.tp_fee)} fee</span>` : ''}${r.busy > (r.mins ?? 0) + 1 ? `<span class="sub">silver busy ~${hrs(r.busy / 60)}</span>` : ''}</td>
       <td>${isBid(r.kind) ? (r.fill_h == null ? 'fill ?' : 'fill ~' + hrs(r.fill_h)) + ', ' : ''}${toBids(r.kind) ? 'on arrival' : r.exit_h == null ? '?' : '~' + hrs(r.exit_h)}<span class="sub">${r.daily_volume ? num(r.daily_volume) + '/day' : 'no sales data'}</span></td>
       <td>${r.move ? '±' + Math.round(r.move * 100) + '%' : ''}</td>
       <td class="${(r.trend || 0) > 0.001 ? 'pos' : (r.trend || 0) < -0.001 ? 'neg' : ''}">${r.trend == null ? '' : (r.trend > 0 ? '+' : '') + (r.trend * 100).toFixed(1) + '%/d'}</td>
@@ -819,7 +828,7 @@ recheckBooks();
     <td>${esc(routeOf(k))}</td><td><b>#${rankIn(last, k).rank}</b>${move(k, s24 || s6)}</td>
     <td>${cell(s6, k)}</td><td>${cell(s24, k)}</td><td>${num(ev)}</td><td>${spark(k)}</td></tr>`).join('');
   const hrs = Math.round((nowT - T(scans[0])) / 36e5);
-  document.getElementById('moves-note').textContent = `Ranked by silver per minute of riding after every risk, at ${num(R.budget)} silver, as of each scan. `
+  document.getElementById('moves-note').textContent = `Ranked by silver after every risk per minute busy (your time, or your silver tied up), at ${num(R.budget)} silver, as of each scan. `
     + (scans.length > 1 ? `${scans.length} scans over the last ${hrs} h. ▲▼ is the change in rank since 24 hours ago (or the oldest scan we have).` : `This history restarted with the latest scan (the ranking or the routes changed), so moves show from the next scan on.`);
   // trades that were top 5 in the last 24 h but are not in the top 10 now
   const recent = scans.filter(s => T(s) >= nowT - 24 * 36e5), peak = {};
@@ -858,7 +867,7 @@ if (/github\.io$/.test(location.hostname)) setTimeout(() => location.reload(), 3
 addEventListener('claude:export', e => e.detail.setRows('#list', visible().map(r => ({
   Item: label(r), Route: where(r), Units: r.units, Cost: num(r.cost),
   'If it works': num(r.profit_t), 'Deal works': pct(r.p_ask * r.p_ok), Kind: KIND[r.kind], 'Lose cargo': pct(r.die),
-  Expected: num(r.ev), 'Worth after risk': num(r.ce), 'Worth per minute': num(r.ev_min), Minutes: r.mins == null ? 'mists' : Math.round(r.mins),
+  Expected: num(r.ev), 'Worth after risk': num(r.ce), 'Worth per minute busy': num(r.ev_min), Minutes: r.mins == null ? 'mists' : Math.round(r.mins),
   Road: r.route_worst || '', 'Time to sell (h)': r.exit_h == null ? '' : Math.round(r.exit_h), 'Price swing': r.move ? Math.round(r.move * 100) + '%' : '',
   'Trend per day': r.trend == null ? '' : (r.trend * 100).toFixed(1) + '%',
   'Possible bait': r.bait ? 'yes' : ''}))));

@@ -164,10 +164,10 @@ def at_budget(o, budget: float, model: dict) -> tuple[float, float] | None:
     import arb
     m = rk.RiskModel(**{k: v for k, v in model.items() if k in rk.RiskModel.__dataclass_fields__})
     r = arb.score_trade(o, m, budget, units, cost, profit)
-    return round(r["ce"]), round(r["ce"] / max(r["mins"], 1.0), 1)
+    return round(r["ce"]), round(rk.rank_value(r["ce"], r["busy"], r["mins"]), 1)
 
 
-SCORE_VERSION = 6   # bump when the ranking formula changes, so old scans aren't compared with new ones
+SCORE_VERSION = 7   # bump when the ranking formula changes, so old scans aren't compared with new ones
 
 
 def record_ranking(path: str, opps: list, budget: float, model: dict, when: str,

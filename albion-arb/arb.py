@@ -521,7 +521,7 @@ class Opportunity:
     p_ok: float | None = None          # chance the deal is there / the listing sells
     p_die: float | None = None         # chance of losing the cargo on the road
     ev: float | None = None            # risk-adjusted expected profit for the trip
-    ev_min: float | None = None        # risk-adjusted value (ce) per minute of riding: the ranking key
+    ev_min: float | None = None        # risk-adjusted value (ce) per minute busy (risk.busy_minutes): the ranking key
     ce: float | None = None            # risk-adjusted value: log-utility certainty equivalent
     p_ask: float | None = None         # chance the sell orders you buy from are still there
     exit_h: float | None = None        # expected hours to sell everything (0 = instant)
@@ -988,7 +988,8 @@ def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: floa
                       minutes=mins, lock_h=lock_h, swing_h=swing_h, volatility=o.volatility,
                       miss_loss=miss)
     out.update(p_ok=p_ok, p_ask=p_ask, ev=ev, ce=ce, mins=mins, travel="ride", tp_fee=None, p_die=p_die,
-               exit_h=rk.exit_hours(model, o.kind, units, o.daily_volume))
+               exit_h=rk.exit_hours(model, o.kind, units, o.daily_volume), lock_h=lock_h,
+               busy=rk.busy_minutes(mins, lock_h, cost, bankroll))
     # Fast travel instead: pay the Travel Planner, skip the road (no cargo risk, a few minutes).
     # The exit chances barely change (they were computed with the ride time, slightly conservative).
     fee = rk.teleport_fee(model, o.item_id, o.unit_weight, units, o.buy_city, o.sell_city, o.travel_factor)
@@ -1001,8 +1002,9 @@ def score_trade(o: "Opportunity", model, bankroll: float, units: int, cost: floa
                             p_ok=p_ok, p_ask=p_ask, p_die=0.0, fallback=fallback - fee, minutes=tmin,
                             lock_h=lock_h, swing_h=swing_h, volatility=o.volatility, miss_loss=miss)
         out["tp_fee"] = fee
-        if tce / max(tmin, 1.0) > ce / max(mins, 1.0):
-            out.update(ev=tev, ce=tce, mins=tmin, travel="teleport", p_die=0.0)
+        tbusy = rk.busy_minutes(tmin, lock_h, cost + fee, bankroll)
+        if rk.rank_value(tce, tbusy, tmin) > rk.rank_value(ce, out["busy"], mins):
+            out.update(ev=tev, ce=tce, mins=tmin, travel="teleport", p_die=0.0, busy=tbusy)
     return out
 
 
@@ -1010,7 +1012,7 @@ def apply_risk(opps: list["Opportunity"], model, bankroll: float | None = None) 
     """Fill p_ok, p_ask, p_die, ev, ce and ev_min (see score_trade and risk.score).
 
     ev is the plain expectation; ce the risk-adjusted (log-utility) value for a
-    bankroll of `bankroll` silver; ev_min = ce per minute of riding, the ranking key.
+    bankroll of `bankroll` silver; ev_min = ce per minute busy (risk.busy_minutes), the ranking key.
     """
     import risk as rk
     for o in opps:
@@ -1024,7 +1026,7 @@ def apply_risk(opps: list["Opportunity"], model, bankroll: float | None = None) 
         o.fill_h, o.p_fill, o.exit_h = r["fill_h"], r["p_fill"], r["exit_h"]
         o.travel, o.tp_fee = r["travel"], r["tp_fee"]
         o.ev, o.ce = round(r["ev"], 1), round(r["ce"], 1)
-        o.ev_min = round(r["ce"] / max(r["mins"], 1.0), 1)
+        o.ev_min = round(rk.rank_value(r["ce"], r["busy"], r["mins"]), 1)
 
 
 # ------------------------------------------------------------------ output --

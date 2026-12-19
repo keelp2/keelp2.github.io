@@ -187,6 +187,25 @@ def timing(model: RiskModel, kind: str, units: int, sell_volume: float | None,
     return lock, swing
 
 
+def busy_minutes(minutes: float, lock_h: float, cost: float, bankroll: float | None) -> float:
+    """Minutes a trip keeps you or your silver busy: the ranking divides by this.
+
+    At least your own active minutes (the ride, or placing and collecting orders).
+    But silver tied up waiting for a buy order to fill or a listing to sell can't be
+    used for anything else either: a trip that uses share s of your silver for H
+    hours costs s x H hours of your whole bankroll. With little silver that, not
+    your time, is what limits how much you can make in a day.
+    """
+    share = min(1.0, cost / bankroll) if bankroll else 1.0
+    return max(minutes, share * (minutes + 60 * lock_h), 1.0)
+
+
+def rank_value(ce: float, busy: float, minutes: float) -> float:
+    """The ranking key: worth after risk per minute busy. A losing trip is divided by
+    your active minutes only, so waiting longer never makes a loss look smaller."""
+    return ce / busy if ce >= 0 else ce / max(minutes, 1.0)
+
+
 def score(model: RiskModel, bankroll: float, *, kind: str, units: int, cost: float, profit: float,
           p_ok: float, p_ask: float, p_die: float, fallback: float, minutes: float,
           lock_h: float, swing_h: float, volatility: float | None, miss_loss: float = 0.0) -> tuple[float, float]:
