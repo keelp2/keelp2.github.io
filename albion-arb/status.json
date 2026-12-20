@@ -1,54 +1,54 @@
 {
- "generated": "2026-12-20 23:07 UTC",
- "generated_iso": "2026-12-20T23:07:10Z",
+ "generated": "2026-12-20 23:37 UTC",
+ "generated_iso": "2026-12-20T23:37:07Z",
  "rows": 174400,
  "freshness": {
   "Bridgewatch": {
-   "quotes": 3394,
-   "within_1h": 0.126,
-   "within_6h": 0.212,
-   "within_24h": 0.982,
-   "median_age_h": 11.3,
+   "quotes": 3412,
+   "within_1h": 0.079,
+   "within_6h": 0.231,
+   "within_24h": 0.993,
+   "median_age_h": 11.7,
    "newest_age_h": 0.11
   },
   "Fort Sterling": {
-   "quotes": 2139,
-   "within_1h": 0.151,
-   "within_6h": 0.476,
-   "within_24h": 1.0,
-   "median_age_h": 6.7,
-   "newest_age_h": 0.03
-  },
-  "Lymhurst": {
-   "quotes": 4439,
-   "within_1h": 0.037,
-   "within_6h": 0.24,
-   "within_24h": 0.998,
-   "median_age_h": 9.6,
-   "newest_age_h": 0.36
-  },
-  "Martlock": {
-   "quotes": 3372,
-   "within_1h": 0.01,
-   "within_6h": 0.248,
-   "within_24h": 0.997,
-   "median_age_h": 19.0,
+   "quotes": 2253,
+   "within_1h": 0.146,
+   "within_6h": 0.468,
+   "within_24h": 0.986,
+   "median_age_h": 6.4,
    "newest_age_h": 0.11
   },
+  "Lymhurst": {
+   "quotes": 4412,
+   "within_1h": 0.019,
+   "within_6h": 0.238,
+   "within_24h": 0.999,
+   "median_age_h": 10.1,
+   "newest_age_h": 0.03
+  },
+  "Martlock": {
+   "quotes": 3319,
+   "within_1h": 0.01,
+   "within_6h": 0.239,
+   "within_24h": 1.0,
+   "median_age_h": 19.5,
+   "newest_age_h": 0.36
+  },
   "Thetford": {
-   "quotes": 2642,
-   "within_1h": 0.003,
-   "within_6h": 0.206,
-   "within_24h": 0.952,
-   "median_age_h": 16.3,
-   "newest_age_h": 0.19
+   "quotes": 2498,
+   "within_1h": 0.007,
+   "within_6h": 0.216,
+   "within_24h": 1.0,
+   "median_age_h": 16.8,
+   "newest_age_h": 0.36
   }
  },
  "qc": {
-  "quote_crossed": 16,
-  "history_outlier": 24,
-  "book_superseded_level": 292,
-  "book_superseded_by_quote": 210
+  "quote_crossed": 15,
+  "history_outlier": 20,
+  "book_superseded_level": 284,
+  "book_superseded_by_quote": 215
  },
- "trades": 50
+ "trades": 49
 }
