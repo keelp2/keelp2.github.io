@@ -1,6 +1,6 @@
 # Data quality report
 
-Run 2026-12-21 19:25: 0 errors, 0 warnings, 43 passed.
+Run 2026-12-21 23:02: 0 errors, 0 warnings, 43 passed.
 
 | | Dataset | Check | Detail |
 |---|---|---|---|
@@ -8,8 +8,8 @@ Run 2026-12-21 19:25: 0 errors, 0 warnings, 43 passed.
 | ✅ | `app/conditions.json` | every recommendation has rating 0-5 and summary |  |
 | ✅ | `app/conditions.json` | no recommended depth deeper than the lake |  |
 | ✅ | `app/conditions.json` | NWS alerts checked this run | 1 active |
-| ✅ | `app/conditions.json` | generated within 30 h | 2026-12-21T15:23 |
-| ✅ | `app/conditions.json` | depth adjustment for water level within -6..+2 ft | -0.66 ft vs map pool 1452.9 |
+| ✅ | `app/conditions.json` | generated within 30 h | 2026-12-21T23:02 |
+| ✅ | `app/conditions.json` | depth adjustment for water level within -6..+2 ft | -0.68 ft vs map pool 1452.9 |
 | ✅ | `app/lake.json` | displayed lake/fish stats match raw sources | 4 facts, 58 survey values, creel rates |
 | ✅ | `derived/daily_conditions.csv` | no duplicate date |  |
 | ✅ | `derived/daily_conditions.csv` | water_temp_f in [32, 90] |  |
@@ -19,7 +19,7 @@ Run 2026-12-21 19:25: 0 errors, 0 warnings, 43 passed.
 | ✅ | `log/reservoir_level.csv` | no duplicate retrieved_local |  |
 | ✅ | `log/reservoir_level.csv` | head_elev_ft in [1440, 1460] |  |
 | ✅ | `log/reservoir_level.csv` | outflow_cfs in [0, 5000] |  |
-| ✅ | `log/reservoir_level.csv` | fresh (latest within 1 day, 6:00:00) | latest 2026-12-21 09:15 |
+| ✅ | `log/reservoir_level.csv` | fresh (latest within 1 day, 6:00:00) | latest 2026-12-21 16:15 |
 | ✅ | `log/reservoir_level.csv` | no level jump > 0.3 ft within 2 h |  |
 | ✅ | `log/reservoir_level.csv` | no gap > 8 h between readings |  |
 | ✅ | `log/weather_daily.csv` | no duplicate date |  |
