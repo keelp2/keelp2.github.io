@@ -1,55 +1,55 @@
 {
- "generated": "2026-12-22 18:31 UTC",
- "generated_iso": "2026-12-22T18:31:49Z",
+ "generated": "2026-12-22 19:01 UTC",
+ "generated_iso": "2026-12-22T19:01:57Z",
  "rows": 174400,
  "freshness": {
   "Bridgewatch": {
-   "quotes": 8145,
-   "within_1h": 0.005,
-   "within_6h": 0.194,
-   "within_24h": 1.0,
-   "median_age_h": 23.5,
-   "newest_age_h": 0.19
+   "quotes": 5813,
+   "within_1h": 0.447,
+   "within_6h": 0.673,
+   "within_24h": 0.956,
+   "median_age_h": 2.6,
+   "newest_age_h": 0.02
   },
   "Fort Sterling": {
-   "quotes": 3665,
-   "within_1h": 0.002,
-   "within_6h": 0.224,
-   "within_24h": 0.973,
-   "median_age_h": 16.4,
-   "newest_age_h": 0.35
+   "quotes": 3548,
+   "within_1h": 0.005,
+   "within_6h": 0.236,
+   "within_24h": 0.974,
+   "median_age_h": 16.7,
+   "newest_age_h": 0.27
   },
   "Lymhurst": {
-   "quotes": 4606,
-   "within_1h": 0.07,
-   "within_6h": 0.325,
-   "within_24h": 0.982,
-   "median_age_h": 14.9,
-   "newest_age_h": 0.19
+   "quotes": 4310,
+   "within_1h": 0.009,
+   "within_6h": 0.351,
+   "within_24h": 0.993,
+   "median_age_h": 14.4,
+   "newest_age_h": 0.27
   },
   "Martlock": {
-   "quotes": 3210,
-   "within_1h": 0.001,
-   "within_6h": 0.331,
-   "within_24h": 0.993,
-   "median_age_h": 14.9,
-   "newest_age_h": 0.44
+   "quotes": 3234,
+   "within_1h": 0.024,
+   "within_6h": 0.352,
+   "within_24h": 1.0,
+   "median_age_h": 15.3,
+   "newest_age_h": 0.19
   },
   "Thetford": {
-   "quotes": 5903,
-   "within_1h": 0.025,
-   "within_6h": 0.299,
-   "within_24h": 1.0,
-   "median_age_h": 7.6,
-   "newest_age_h": 0.19
+   "quotes": 5868,
+   "within_1h": 0.024,
+   "within_6h": 0.314,
+   "within_24h": 0.999,
+   "median_age_h": 8.1,
+   "newest_age_h": 0.11
   }
  },
  "qc": {
-  "quote_crossed": 27,
-  "history_outlier": 28,
-  "book_superseded_level": 704,
-  "book_superseded_by_quote": 14,
+  "quote_crossed": 22,
+  "history_outlier": 47,
+  "book_superseded_by_quote": 19,
+  "book_superseded_level": 632,
   "book_crossed_level": 6
  },
- "trades": 68
+ "trades": 69
 }
