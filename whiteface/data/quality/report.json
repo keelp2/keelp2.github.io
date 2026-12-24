@@ -1,5 +1,5 @@
 {
- "run": "2026-12-24T00:23",
+ "run": "2026-12-24T08:52",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
@@ -28,7 +28,7 @@
    "level": "OK",
    "dataset": "log/reservoir_level.csv",
    "check": "fresh (latest within 1 day, 6:00:00)",
-   "detail": "latest 2026-12-23 18:15"
+   "detail": "latest 2026-12-24 02:15"
   },
   {
    "level": "OK",
@@ -190,7 +190,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-12-24T00:23"
+   "detail": "2026-12-24T08:52"
   },
   {
    "level": "OK",
@@ -232,7 +232,7 @@
    "level": "OK",
    "dataset": "quality/source_refresh.json",
    "check": "monthly DNR / water-quality refresh ran",
-   "detail": "19 days ago"
+   "detail": "20 days ago"
   },
   {
    "level": "OK",
