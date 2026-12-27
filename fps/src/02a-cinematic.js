@@ -11,9 +11,12 @@ const cinOn = k => { const v = settings['cin_' + k]; if (v === 'on') return k !=
    - light shafts: the sky that is visible around buildings is smeared toward the sun on screen, so beams stream past rooflines */
 const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, projInv: { value: new THREE.Matrix4() }, viewInv: { value: new THREE.Matrix4() },
     camPos: { value: new THREE.Vector3() }, camQ: { value: new THREE.Matrix3() }, tanH: { value: 0.7 }, aspect: { value: 1.7 }, cNear: { value: 0.05 }, cFar: { value: 600 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunUv: { value: new THREE.Vector2(0.5, 0.5) }, sunVis: { value: 0 },
-    fogCol: { value: new THREE.Color(0xb8c4cc) }, sunCol: { value: new THREE.Color(0xfff0d0) }, density: { value: 0.014 }, falloff: { value: 0.09 }, base: { value: 0 }, shafts: { value: 1 }, fogOn: { value: 1 }, dbg: { value: 0 } },
+    fogCol: { value: new THREE.Color(0xb8c4cc) }, sunCol: { value: new THREE.Color(0xfff0d0) }, density: { value: 0.014 }, falloff: { value: 0.09 }, base: { value: 0 }, shafts: { value: 1 }, fogOn: { value: 1 }, dbg: { value: 0 },
+    tShadow: { value: null }, shadowM: { value: new THREE.Matrix4() }, volOn: { value: 0 }, volK: { value: 3 }, volJit: { value: 0 } }, defines: { VSTEPS: 16 },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform mat4 projInv, viewInv; uniform mat3 camQ; uniform float tanH, aspect, cNear, cFar; uniform vec3 camPos, sunDir, fogCol, sunCol; uniform vec2 sunUv; uniform float sunVis, density, falloff, base, shafts, fogOn, dbg; varying vec2 vUv;
+    #include <packing>
+    uniform sampler2D tShadow; uniform mat4 shadowM; uniform float volOn, volK, volJit;
     vec3 worldAt(vec2 uv, float d){ vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (viewInv * v).xyz; }
     void main(){ vec4 src = texture2D(tDiffuse, vUv); vec3 col = src.rgb; float d = texture2D(tDepth, vUv).x; bool sky = d > 0.99999;
       vec3 vr = vec3((vUv.x * 2.0 - 1.0) * tanH * aspect, (vUv.y * 2.0 - 1.0) * tanH, -1.0); /* view-space ray through this pixel */
@@ -25,6 +28,15 @@ const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, 
         float a = 1.0 - exp(-max(f, 0.0)); if (sky) a *= 0.35;
         float s = pow(max(dot(rd, sunDir), 0.0), 7.0); vec3 fc = mix(fogCol, sunCol * 1.25, s * 0.65);
         col = mix(col, fc, clamp(a, 0.0, 0.55)); if (dbg > 1.5) col = vec3(a, f * 0.2, fc.b); }
+      if (volOn > 0.5) { /* #314 volumetric light: march the view ray through the haze, testing each step against the sun's shadow map */
+        float L = min(dist, 70.0), sl = L / float(VSTEPS), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + volJit), acc = 0.0, od = 0.0;
+        for (int i = 0; i < VSTEPS; i++) { vec3 p = camPos + rd * (sl * (float(i) + j));
+          float dn = max(density * exp(-falloff * max(p.y - base, 0.0)), 0.0025);
+          vec4 sc = shadowM * vec4(p, 1.0); float lit = 1.0;
+          if (sc.x > 0.0 && sc.x < 1.0 && sc.y > 0.0 && sc.y < 1.0 && sc.z < 1.0) lit = step(sc.z - 0.0015, unpackRGBAToDepth(texture2D(tShadow, sc.xy)));
+          acc += lit * dn * exp(-od) * sl; od += dn * sl; }
+        float cs = dot(rd, sunDir), g = 0.6, ph = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cs, 1.5) * 0.0796;
+        col += sunCol * acc * (ph + 0.012) * volK; if (dbg > 2.5) col = vec3(acc * 4.0); }
       if (shafts > 0.5 && sunVis > 0.001) { /* screen-space light shafts: march toward the sun gathering visible sky */
         vec2 dlt = (sunUv - vUv) / 28.0; vec2 uv = vUv; float sum = 0.0, w = 1.0;
         for (int i = 0; i < 28; i++) { uv += dlt; float dd = texture2D(tDepth, clamp(uv, 0.0, 1.0)).x; sum += (dd > 0.99999 ? 1.0 : 0.0) * w * smoothstep(0.45, 0.0, distance(uv, sunUv)); w *= 0.95; } /* only sky near the sun glows */
@@ -34,7 +46,12 @@ const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, 
       gl_FragColor = vec4(col, src.a); }` };
 function cinAtmosPass(P, c) { /* wired in setupPost, right after the scene render so the depth it reads is this frame's */
   if (!P.ShaderPass) return null; c.renderTarget1.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight); c.renderTarget2.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
-  const sp = new P.ShaderPass(ATMOS), r0 = sp.render.bind(sp); sp.render = (renderer, wb, rb, dt, mask) => { sp.uniforms.tDepth.value = rb.depthTexture; r0(renderer, wb, rb, dt, mask); }; CIN.atmos = sp; return sp; }
+  ATMOS.defines.VSTEPS = ULTRA ? 28 : 16;
+  const sp = new P.ShaderPass(ATMOS), r0 = sp.render.bind(sp); sp.render = (renderer, wb, rb, dt, mask) => { sp.uniforms.tDepth.value = rb.depthTexture; volBind(sp.uniforms); r0(renderer, wb, rb, dt, mask); }; CIN.atmos = sp; return sp; }
+function volBind(U) { /* the shadow matrix is this frame's (the scene pass just rendered the shadow map) */
+  const sun = world && world.sun, on = !!(sun && sun.castShadow && shadowsOn && sun.shadow.map && settings.cin_vol !== 'off');
+  U.volOn.value = on ? 1 : 0; if (!on) return; U.tShadow.value = sun.shadow.map.texture; U.shadowM.value.copy(sun.shadow.matrix); U.volJit.value = Math.random();
+  const th = world.th || world.def.theme; U.volK.value = (th.stars ? 1.2 : 3.2) * (settings.weather === 'rain' ? 0.6 : 1); U.shafts.value = 0; }
 const _sunNdc = new V3();
 function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmos') && !!world; A.enabled = on; if (!on) return; const U = A.uniforms;
   camera.updateMatrixWorld(); U.camPos.value.copy(camera.position); U.camQ.value.setFromMatrix4(camera.matrixWorld); U.tanH.value = Math.tan(camera.fov * Math.PI / 360); U.aspect.value = camera.aspect; U.cNear.value = camera.near; U.cFar.value = camera.far;
