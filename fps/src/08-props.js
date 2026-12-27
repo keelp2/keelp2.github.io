@@ -290,6 +290,7 @@ function rippleNormal() { if (_rippleN) return _rippleN; const N = 256, h = new 
   g.putImageData(id, 0, 0); _rippleN = new THREE.CanvasTexture(c); _rippleN.wrapS = _rippleN.wrapT = THREE.RepeatWrapping; _rippleN.repeat.set(3, 3); return _rippleN; }
 function buildEnvironment(L, th, group, anim) {
   buildBackdrop(L, th, group);
+  if (L.backdrop === 'urban') try { buildCity(L, th, group); } catch (e) { console.warn('city backdrop failed', e); }
   const [x0, z0, x1, z1] = L.bounds;
   // detailed play-area ground with vertex-colour variation + soft darkening near walls
   const W = x1 - x0 + 8, D = z1 - z0 + 8, seg = TERR ? Math.min(settings.quality === 'low' ? 110 : settings.quality === 'medium' ? 150 : 220, Math.ceil(Math.max(x1 - x0, z1 - z0) / 0.8)) : L.big ? 128 : 64, gg = new THREE.PlaneGeometry(W, D, seg, seg); gg.rotateX(-Math.PI / 2); gg.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
@@ -382,7 +383,7 @@ const BACKDROPS = {
   desert: [{ d0: 0, d1: 340, h: [0, 0], c: [0xb08a5a, 0xbf9a68], hz: 0.1, f: 1, floor: true }, { d0: 0, d1: 100, h: [3, 12], c: [0xb48d5c, 0xcca674], hz: 0.04, f: 7, near: true }, { d0: 80, d1: 200, h: [22, 56], c: [0x9a6c44, 0xb8885a], hz: 0.16, f: 5, mesa: 0.72 }, { d0: 220, d1: 320, h: [55, 110], c: [0x957a68, 0xb59e88], hz: 0.36, f: 4 }],
   dusty: [{ d0: 0, d1: 340, h: [0, 0], c: [0xa88a64, 0xb89a74], hz: 0.1, f: 1, floor: true }, { d0: 0, d1: 100, h: [3, 11], c: [0xae9068, 0xc4a47e], hz: 0.08, f: 8, near: true }, { d0: 80, d1: 210, h: [18, 46], c: [0x96765a, 0xb09272], hz: 0.26, f: 6, mesa: 0.8 }, { d0: 230, d1: 320, h: [45, 95], c: [0x948472, 0xb0a08e], hz: 0.46, f: 4 }],
   alpine: [{ d0: 0, d1: 340, h: [0, 0], c: [0x40602c, 0x50703a], hz: 0.1, f: 1, floor: true }, { d0: 0, d1: 110, h: [5, 18], c: [0x3a5a28, 0x587a3a], hz: 0.1, f: 8, near: true, forest: true }, { d0: 90, d1: 210, h: [28, 62], c: [0x46623e, 0x647c58], hz: 0.2, f: 6 }, { d0: 230, d1: 330, h: [80, 150], c: [0x546c8a, 0x7a90ae], hz: 0.3, f: 5, snow: 0.64 }],
-  urban: [{ d0: 0, d1: 340, h: [0, 0], c: [0x5c5e5a, 0x6a6c66], hz: 0.1, f: 1, floor: true }, { d0: 110, d1: 230, h: [16, 40], c: [0x62665c, 0x7a7e72], hz: 0.32, f: 6 }, { d0: 240, d1: 330, h: [40, 85], c: [0x6e7076, 0x8c8e94], hz: 0.5, f: 4 }],
+  urban: [{ d0: 0, d1: 340, h: [0, 0], c: [0x5c5e5a, 0x6a6c66], hz: 0.1, f: 1, floor: true }], /* #321 the rest is a generated city (src/08f-city.js) */
   medi: [{ d0: 0, d1: 340, h: [0, 0], c: [0x6a6448, 0x787052], hz: 0.1, f: 1, floor: true }, { d0: 0, d1: 110, h: [6, 20], c: [0x56603a, 0x77804c], hz: 0.06, f: 8, near: true, forest: true }, { d0: 100, d1: 230, h: [30, 70], c: [0x8a7a5e, 0xb09c78], hz: 0.22, f: 6, mesa: 0.85 }, { d0: 240, d1: 335, h: [70, 130], c: [0x6a7c96, 0x93a4ba], hz: 0.4, f: 4 }],
   coast: [{ d0: 0, d1: 340, h: [0, 0], c: [0x3e4a54, 0x4a5660], hz: 0.1, f: 1, floor: true }, { d0: 190, d1: 290, h: [20, 60], c: [0x56504e, 0x726860], hz: 0.4, f: 5 }, { d0: 270, d1: 335, h: [50, 110], c: [0x66646e, 0x86808a], hz: 0.56, f: 3 }],
 };

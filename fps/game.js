@@ -1823,6 +1823,7 @@ function rippleNormal() { if (_rippleN) return _rippleN; const N = 256, h = new 
   g.putImageData(id, 0, 0); _rippleN = new THREE.CanvasTexture(c); _rippleN.wrapS = _rippleN.wrapT = THREE.RepeatWrapping; _rippleN.repeat.set(3, 3); return _rippleN; }
 function buildEnvironment(L, th, group, anim) {
   buildBackdrop(L, th, group);
+  if (L.backdrop === 'urban') try { buildCity(L, th, group); } catch (e) { console.warn('city backdrop failed', e); }
   const [x0, z0, x1, z1] = L.bounds;
   // detailed play-area ground with vertex-colour variation + soft darkening near walls
   const W = x1 - x0 + 8, D = z1 - z0 + 8, seg = TERR ? Math.min(settings.quality === 'low' ? 110 : settings.quality === 'medium' ? 150 : 220, Math.ceil(Math.max(x1 - x0, z1 - z0) / 0.8)) : L.big ? 128 : 64, gg = new THREE.PlaneGeometry(W, D, seg, seg); gg.rotateX(-Math.PI / 2); gg.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
@@ -1915,7 +1916,7 @@ const BACKDROPS = {
   desert: [{ d0: 0, d1: 340, h: [0, 0], c: [0xb08a5a, 0xbf9a68], hz: 0.1, f: 1, floor: true }, { d0: 0, d1: 100, h: [3, 12], c: [0xb48d5c, 0xcca674], hz: 0.04, f: 7, near: true }, { d0: 80, d1: 200, h: [22, 56], c: [0x9a6c44, 0xb8885a], hz: 0.16, f: 5, mesa: 0.72 }, { d0: 220, d1: 320, h: [55, 110], c: [0x957a68, 0xb59e88], hz: 0.36, f: 4 }],
   dusty: [{ d0: 0, d1: 340, h: [0, 0], c: [0xa88a64, 0xb89a74], hz: 0.1, f: 1, floor: true }, { d0: 0, d1: 100, h: [3, 11], c: [0xae9068, 0xc4a47e], hz: 0.08, f: 8, near: true }, { d0: 80, d1: 210, h: [18, 46], c: [0x96765a, 0xb09272], hz: 0.26, f: 6, mesa: 0.8 }, { d0: 230, d1: 320, h: [45, 95], c: [0x948472, 0xb0a08e], hz: 0.46, f: 4 }],
   alpine: [{ d0: 0, d1: 340, h: [0, 0], c: [0x40602c, 0x50703a], hz: 0.1, f: 1, floor: true }, { d0: 0, d1: 110, h: [5, 18], c: [0x3a5a28, 0x587a3a], hz: 0.1, f: 8, near: true, forest: true }, { d0: 90, d1: 210, h: [28, 62], c: [0x46623e, 0x647c58], hz: 0.2, f: 6 }, { d0: 230, d1: 330, h: [80, 150], c: [0x546c8a, 0x7a90ae], hz: 0.3, f: 5, snow: 0.64 }],
-  urban: [{ d0: 0, d1: 340, h: [0, 0], c: [0x5c5e5a, 0x6a6c66], hz: 0.1, f: 1, floor: true }, { d0: 110, d1: 230, h: [16, 40], c: [0x62665c, 0x7a7e72], hz: 0.32, f: 6 }, { d0: 240, d1: 330, h: [40, 85], c: [0x6e7076, 0x8c8e94], hz: 0.5, f: 4 }],
+  urban: [{ d0: 0, d1: 340, h: [0, 0], c: [0x5c5e5a, 0x6a6c66], hz: 0.1, f: 1, floor: true }], /* #321 the rest is a generated city (src/08f-city.js) */
   medi: [{ d0: 0, d1: 340, h: [0, 0], c: [0x6a6448, 0x787052], hz: 0.1, f: 1, floor: true }, { d0: 0, d1: 110, h: [6, 20], c: [0x56603a, 0x77804c], hz: 0.06, f: 8, near: true, forest: true }, { d0: 100, d1: 230, h: [30, 70], c: [0x8a7a5e, 0xb09c78], hz: 0.22, f: 6, mesa: 0.85 }, { d0: 240, d1: 335, h: [70, 130], c: [0x6a7c96, 0x93a4ba], hz: 0.4, f: 4 }],
   coast: [{ d0: 0, d1: 340, h: [0, 0], c: [0x3e4a54, 0x4a5660], hz: 0.1, f: 1, floor: true }, { d0: 190, d1: 290, h: [20, 60], c: [0x56504e, 0x726860], hz: 0.4, f: 5 }, { d0: 270, d1: 335, h: [50, 110], c: [0x66646e, 0x86808a], hz: 0.56, f: 3 }],
 };
@@ -3450,6 +3451,70 @@ function prefRender() {
   try { renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(PREF.rt); renderer.clear(); renderer.render(scene, vc); }
   finally { renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = au; PREF.hide.forEach((o, i) => { o.visible = vis[i]; }); }
   PREF_U.tRefl.value = PREF.rt.texture; PREF_U.uReflH.value = PREF.h = h; PREF_U.uReflOn.value = 1;
+}
+// ============================================================ #321 PROCEDURAL CITY — the skyline beyond urban maps
+/* Instead of grey hills, urban maps (CROSSROADS, LOCKSIDE) sit inside a generated city that runs to the horizon:
+   - a street grid of jittered avenues around the map, each block split into lots by recursive (BSP) subdivision;
+   - buildings massed from the lot: mid-rise blocks near the map, a denser downtown cluster in one direction with towers on
+     podiums and stepped setbacks; a share of tops broken off (the city has been fought over), rooftop plant and water tanks;
+   - four painted facade styles (concrete grid, glass curtain wall, punched brick, plaster) tiled per floor and bay in metres,
+     with randomly lit windows that glow on night maps;
+   - distance haze in the map's fog colour, so the far towers melt into the sky like the old backdrop did.
+   Outside the playable bounds and never collidable; one mesh per facade style (6 draw calls). */
+const CITYTEX = {};
+function cityFacade(style) {
+  if (CITYTEX[style]) return CITYTEX[style]; const W = 256, H = 256, c = document.createElement('canvas'), e = document.createElement('canvas'); c.width = e.width = W; c.height = e.height = H;
+  const g = c.getContext('2d'), ge = e.getContext('2d'), R = seeded(911 + style * 77); ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
+  /* the texture covers 4 bays x 4 floors: 3 m bays, 3.4 m floors */
+  const base = ['#9a968c', '#6f7c86', '#8a5a44', '#c8b89a'][style], glass = ['#2c3640', '#38505e', '#2a3038', '#3a4048'][style];
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},${R() * 0.05})`; g.fillRect(R() * W, R() * H, 2 + R() * 10, 2 + R() * 10); }
+  for (let fy = 0; fy < 4; fy++) for (let bx = 0; bx < 4; bx++) { const x = bx * 64, y = fy * 64;
+    let wx, wy, ww, wh; if (style === 0) { wx = 8; wy = 14; ww = 48; wh = 34; } else if (style === 1) { wx = 2; wy = 4; ww = 60; wh = 56; } else if (style === 2) { wx = 18; wy = 12; ww = 28; wh = 38; } else { wx = 14; wy = 16; ww = 36; wh = 32; }
+    const lit = R() < 0.32, dark = R() < 0.12; g.fillStyle = dark ? '#14181c' : glass; g.fillRect(x + wx, y + wy, ww, wh);
+    g.fillStyle = `rgba(255,255,255,${0.05 + R() * 0.12})`; g.fillRect(x + wx, y + wy, ww, wh * 0.4); /* sky reflection in the top of each pane */
+    if (style === 1) { g.fillStyle = 'rgba(20,24,28,0.8)'; g.fillRect(x, y + 60, 64, 4); g.fillRect(x + 31, y, 2, 64); } else { g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + wx, y + wy + wh, ww, 3); }
+    if (style === 2) { g.fillStyle = 'rgba(220,210,190,0.5)'; g.fillRect(x + wx - 2, y + wy + wh, ww + 4, 4); }
+    if (lit && !dark) { ge.fillStyle = `rgb(${200 + R() * 55 | 0},${160 + R() * 60 | 0},${90 + R() * 60 | 0})`; ge.fillRect(x + wx, y + wy, ww, wh); } }
+  const t = new THREE.CanvasTexture(c), te = new THREE.CanvasTexture(e); for (const x of [t, te]) { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; x.colorSpace = THREE.SRGBColorSpace; }
+  return CITYTEX[style] = { t, te }; }
+function cityHaze(mat, th) { /* fog-free material with its own aerial perspective toward the map's fog colour */
+  const hc = new THREE.Color(th.fog); mat.onBeforeCompile = sh => { sh.uniforms.uHaze = { value: hc };
+    sh.vertexShader = 'varying float vHz;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n{ vec4 wq = modelMatrix * vec4(transformed, 1.0); vHz = clamp((length(wq.xz - cameraPosition.xz) - 40.0) / 260.0, 0.0, 1.0); }');
+    sh.fragmentShader = 'uniform vec3 uHaze; varying float vHz;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, uHaze, pow(vHz, 0.8) * 0.72);\n#include <opaque_fragment>'); };
+  mat.customProgramCacheKey = () => 'cityhaze'; return mat; }
+function buildCity(L, th, group) {
+  const [x0, z0, x1, z1] = L.bounds, R = seeded(hashStr('city' + (L.backdropSeed || x1 * 7 + z1))), M = 14, OUT = 300, night = !!(th.stars || th.night);
+  const bx0 = x0 - M, bz0 = z0 - M, bx1 = x1 + M, bz1 = z1 + M, dt = R() * 6.283, dtx = Math.cos(dt), dtz = Math.sin(dt); /* downtown lies off one side */
+  const lines = (a, b) => { const out = []; for (let v = a - OUT; v < b + OUT; v += 38 + R() * 34) out.push(v); return out; };
+  const gx = lines(x0, x1), gz = lines(z0, z1), parts = [[], [], [], [], []]; /* per facade style: [x0,y0,z0,x1,y1,z1] */
+  const box = (st, a, y0, b, c, y1, d) => parts[st].push([a, y0, b, c, y1, d]);
+  const lot = (a, b, c, d) => { const w = c - a, h = d - b; if (Math.max(w, h) > 26 && R() < 0.9) { if (w > h) { const s = a + w * (0.35 + R() * 0.3); lot(a, b, s, d); lot(s, b, c, d); } else { const s = b + h * (0.35 + R() * 0.3); lot(a, b, c, s); lot(a, s, c, d); } return; }
+    const cx = (a + c) / 2, cz = (b + d) / 2, inside = cx > bx0 - 2 && cx < bx1 + 2 && cz > bz0 - 2 && cz < bz1 + 2; if (inside) return;
+    const ex = Math.max(bx0 - cx, cx - bx1, 0), ez = Math.max(bz0 - cz, cz - bz1, 0), dist = Math.hypot(ex, ez); if (dist > OUT || dist < 1) return;
+    const dn = Math.max(0, (cx - (x0 + x1) / 2) * dtx + (cz - (z0 + z1) / 2) * dtz) / OUT, down = Math.exp(-Math.pow(dn * 1.6 - 1.1, 2) * 3) * (dist > 60 ? 1 : 0.2); /* the downtown peak */
+    const i = 1.5, A = a + i, B = b + i, C = c - i, D = d - i; if (C - A < 6 || D - B < 6) return;
+    let H = (10 + R() * 18) * (0.8 + dist / OUT * 0.6) + down * (40 + R() * 100), st = down > 0.4 ? (R() < 0.6 ? 1 : 0) : [0, 2, 3, 2, 3][R() * 5 | 0];
+    H = Math.round(H / 3.4) * 3.4; const broken = R() < 0.14;
+    if (H > 45 && R() < 0.7) { const p = 6.8 + (R() * 3 | 0) * 3.4; box(st === 1 ? 0 : st, A, 0, B, C, p, D); const k = 0.18 + R() * 0.12, w = C - A, h = D - B; /* podium + tower with setbacks */
+      let ta = A + w * k, tb = B + h * k, tc = C - w * k, td = D - h * k, y = p, top = H * (broken ? 0.6 + R() * 0.25 : 1);
+      while (y < top - 1) { const seg = Math.min(top - y, Math.max(13.6, (top - p) * (0.4 + R() * 0.3))); box(st, ta, y, tb, tc, y + seg, td); y += seg; const s = R() < 0.5 ? 1.5 : 0; ta += s; tb += s; tc -= s; td -= s; if (tc - ta < 6 || td - tb < 6) break; }
+      if (!broken && R() < 0.5) box(4, (ta + tc) / 2 - 0.3, y, (tb + td) / 2 - 0.3, (ta + tc) / 2 + 0.3, y + 8 + R() * 12, (tb + td) / 2 + 0.3); /* antenna mast */ }
+    else { const top = broken ? H * (0.55 + R() * 0.3) : H; box(st, A, 0, B, C, top, D);
+      if (broken) { const nx = A + (C - A) * R() * 0.5; box(st, nx, top, B, Math.min(C, nx + (C - A) * 0.4), top + 3.4 * (1 + R() * 2 | 0), D); } /* a jagged stump left standing */
+      else for (let k = 0; k < 1 + R() * 3; k++) { const ux = lerp(A + 2, C - 4, R()), uz = lerp(B + 2, D - 4, R()); box(4, ux, top, uz, ux + 1.5 + R() * 2, top + 1 + R() * 1.6, uz + 1.5 + R() * 2); } } }; /* roof plant */
+  for (let i = 0; i + 1 < gx.length; i++) for (let j = 0; j + 1 < gz.length; j++) { const st = 6 + R() * 6; lot(gx[i] + st / 2, gz[j] + st / 2, gx[i + 1] - st / 2, gz[j + 1] - st / 2); }
+  const BAY = 12, FLR = 13.6; /* texture repeat: 4 bays (12 m) x 4 floors (13.6 m) */
+  parts.forEach((list, st) => { if (!list.length) return; const pos = [], nor = [], uv = [];
+    const quad = (p0, p1, p2, p3, n, u0, v0, u1, v1) => { pos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3); for (let k = 0; k < 6; k++) nor.push(...n); uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); };
+    for (const [a, y0, b, c, y1, d] of list) { const v0 = y0 / FLR, v1 = y1 / FLR;
+      quad([a, y0, d], [c, y0, d], [c, y1, d], [a, y1, d], [0, 0, 1], a / BAY, v0, c / BAY, v1); quad([c, y0, b], [a, y0, b], [a, y1, b], [c, y1, b], [0, 0, -1], c / BAY, v0, a / BAY, v1);
+      quad([c, y0, d], [c, y0, b], [c, y1, b], [c, y1, d], [1, 0, 0], d / BAY, v0, b / BAY, v1); quad([a, y0, b], [a, y0, d], [a, y1, d], [a, y1, b], [-1, 0, 0], b / BAY, v0, d / BAY, v1);
+      quad([a, y1, d], [c, y1, d], [c, y1, b], [a, y1, b], [0, 1, 0], 0, 0, 0, 0); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    let mat; if (st === 4) mat = new THREE.MeshLambertMaterial({ color: 0x6a6a66, fog: false });
+    else { const F = cityFacade(st); mat = new THREE.MeshLambertMaterial({ map: F.t, emissiveMap: F.te, emissive: night ? 0xffffff : 0x000000, emissiveIntensity: night ? 1.4 : 0, fog: false }); }
+    cityHaze(mat, th); const m = new THREE.Mesh(geo, mat); m.userData.noAO = true; m.frustumCulled = false; group.add(m); });
 }
 /* SALVAGE YARD layout: converted (voxelised to boxes, props re-placed with our own) from "LOWPOLY | FPS | TDM | GAME | MAP" by Space_One (ResoForge), CC-BY 4.0,
    https://sketchfab.com/3d-models/d41a19f699ea421a9aa32b407cb7537b - generated, do not edit by hand */
