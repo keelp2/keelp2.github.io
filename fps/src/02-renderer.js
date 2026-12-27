@@ -4,9 +4,19 @@ renderer.autoClear = false;
 renderer.shadowMap.type = HQ && settings.cin_softsh === 'off' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; /* #310 PCSS rides on PCF */
 if (GFX !== 'low') { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = HQ ? 1.05 : 1.15; }
 // materials: physically based (metal/roughness, normal maps, sky reflections) on High/Ultra, cheap Lambert/Phong below
+/* #317 physically plausible parameters: a surface is either metal (metalness 1, its albedo is its reflectance F0) or not (0, F0 4%).
+   Old values like 0.2-0.7 faked shine on glass and water (which really reflect by Fresnel) and darkened everything else. Glass and
+   water become clean dielectrics with a stronger environment reflection; dark 'metal' finishes (paint, parkerising) are dielectric;
+   bright ones become true metal. Values driven by a metalness map are left alone. */
+function pbrSane(p) {
+  const m = p.metalness; if (!(m > 0 && m < 1) || p.metalnessMap) return p;
+  const c = new THREE.Color(p.color !== undefined ? p.color : 0xffffff), L = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, r = p.roughness !== undefined ? p.roughness : 0.82;
+  if (r < 0.25 && (p.transparent || L < 0.4 || m < 0.5)) { p.metalness = 0; p.envMapIntensity = (p.envMapIntensity !== undefined ? p.envMapIntensity : 1) * 1.3; }
+  else p.metalness = m >= 0.5 && L >= 0.1 ? 1 : 0;
+  return p; }
 function MAT(p = {}) {
   p = Object.assign({}, p);
-  if (HQ) { if (p.roughness === undefined) p.roughness = 0.82; if (p.metalness === undefined) p.metalness = 0; return new THREE.MeshStandardMaterial(p); }
+  if (HQ) { if (p.roughness === undefined) p.roughness = 0.82; if (p.metalness === undefined) p.metalness = 0; pbrSane(p); return new THREE.MeshStandardMaterial(p); }
   for (const k of ['roughness', 'metalness', 'envMapIntensity', 'roughnessMap', 'metalnessMap']) delete p[k];
   if (GFX === 'low') { delete p.normalMap; delete p.normalScale; }
   return new THREE.MeshLambertMaterial(p);

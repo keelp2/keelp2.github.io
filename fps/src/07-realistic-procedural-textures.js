@@ -273,7 +273,9 @@ function matFor(key, theme) {
   if (ph && def.e === undefined && !def.local) { // photo material: real albedo + normal map, world-scaled UVs
     def.s = ph[1]; const mat = MAT({ map: photoTex(ph[0], 'diff'), normalMap: photoTex(ph[0], 'nor'), color: ph[2] !== undefined ? ph[2] : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.9, metalness: def.mt || 0, envMapIntensity: def.env !== undefined ? def.env : 0.6 });
     if (mat.normalScale) mat.normalScale.set(1, 1);
-    if (mat.isMeshStandardMaterial) mat.roughnessMap = roughMap(ph[0], mat.map); /* #307 */
+    { const arm = photoTex(ph[0], 'arm'); /* #317 the scan's own packed AO / roughness / metalness (Poly Haven ARM, CC0) */
+      mat.aoMap = arm; mat.aoMapIntensity = 0.85;
+      if (mat.isMeshStandardMaterial) { mat.roughnessMap = arm; mat.metalnessMap = arm; mat.roughness = def.r !== undefined ? Math.min(1, def.r / 0.9) : 1; mat.metalness = 1; } }
     surfaceFX(mat, { tile: SFX_ORGANIC.has(ph[0]), grime: def.grime !== 0 && key !== 'ground_', ground: key === 'ground_' });
     return { def, mat };
   }
