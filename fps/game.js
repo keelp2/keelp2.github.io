@@ -1230,6 +1230,7 @@ function matFor(key, theme) {
   if (ph && def.e === undefined && !def.local) { // photo material: real albedo + normal map, world-scaled UVs
     def.s = ph[1]; const mat = MAT({ map: photoTex(ph[0], 'diff'), normalMap: photoTex(ph[0], 'nor'), color: ph[2] !== undefined ? ph[2] : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.9, metalness: def.mt || 0, envMapIntensity: def.env !== undefined ? def.env : 0.6 });
     if (mat.normalScale) mat.normalScale.set(1, 1);
+    if (mat.isMeshStandardMaterial) mat.roughnessMap = roughMap(ph[0], mat.map); /* #307 */
     surfaceFX(mat, { tile: SFX_ORGANIC.has(ph[0]), grime: def.grime !== 0 && key !== 'ground_', ground: key === 'ground_' });
     return { def, mat };
   }
@@ -1238,6 +1239,7 @@ function matFor(key, theme) {
   const nrm = GFX !== 'low' && map && def.t !== 'leaves' && def.t !== 'mushcap' && def.nrm !== 0 ? getNormal(def.t) : null, ns = def.nrm !== undefined ? def.nrm : def.bump === 0 ? 0.55 : 1;
   const mat = MAT({ map, color: def.c !== undefined ? def.c : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.88, metalness: def.mt || 0, normalMap: nrm, envMapIntensity: def.env !== undefined ? def.env : 0.7 });
   if (nrm) mat.normalScale.set(ns, -ns);
+  if (mat.isMeshStandardMaterial && map && map.image && !def.local) mat.roughnessMap = roughMap('g:' + def.t, map.image); /* #307 */
   if (def.t !== 'leaves' && def.t !== 'mushcap' && !def.fogless && !def.local) surfaceFX(mat, { tile: SFX_ORGANIC.has(def.t), grime: def.grime !== 0 && !!def.t && key !== 'ground_', ground: key === 'ground_' });
   /* #306 Medium gets the same generated normal maps as High (was a luminance bump map) */
   return { def, mat };
@@ -1322,6 +1324,31 @@ function legacyGrime(mat) {
     sh.fragmentShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat gH = smoothstep(0.0, 1.6, vGW.y) * 0.75 + 0.25 * smoothstep(0.0, 0.25, vGW.y); float gV = 1.0 - abs(vGN.y);\ndiffuseColor.rgb *= mix(1.0, mix(0.55, 1.0, gH), gV * 0.8);');
   };
   mat.customProgramCacheKey = () => 'grime';
+}
+/* #307 ROUGHNESS MAPS — every PBR surface gets a real roughnessMap (green channel), derived from its own albedo: a high-pass of
+   luminance, so worn high points (brighter) read smoother and cavities, mortar and grime read rougher; contrast is per texture.
+   Built once per texture on a fixed 512² canvas (fixed size, because GPU storage is allocated at first upload); photo albedos
+   fill it in when their JPEG arrives. High/Ultra only (Medium's Lambert has no roughness). The #305 noise then modulates it. */
+const RGHC = {};
+function roughFromImage(img, cv) {
+  const N = cv.width, g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
+  const d = g.getImageData(0, 0, N, N), px = d.data, L = new Float32Array(N * N); let mean = 0;
+  for (let i = 0; i < N * N; i++) { L[i] = (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11) / 255; mean += L[i]; } mean /= N * N;
+  const B = new Float32Array(N * N), R = 6; /* box blur (separable, wrapping) → local mean for the high-pass */
+  const T = new Float32Array(N * N); for (let y = 0; y < N; y++) { let s = 0; for (let k = -R; k <= R; k++) s += L[y * N + ((k + N) % N)]; for (let x = 0; x < N; x++) { T[y * N + x] = s / (2 * R + 1); s += L[y * N + (x + R + 1) % N] - L[y * N + (x - R + N) % N]; } }
+  for (let x = 0; x < N; x++) { let s = 0; for (let k = -R; k <= R; k++) s += T[((k + N) % N) * N + x]; for (let y = 0; y < N; y++) { B[y * N + x] = s / (2 * R + 1); s += T[((y + R + 1) % N) * N + x] - T[((y - R + N) % N) * N + x]; } }
+  let v = 0; for (let i = 0; i < N * N; i++) v += (L[i] - B[i]) ** 2; const k = 0.11 / Math.max(Math.sqrt(v / (N * N)), 0.01); /* per-texture contrast: the same spread on smooth plaster as on rough rock */
+  for (let i = 0; i < N * N; i++) { const r = clamp(0.96 - (L[i] - B[i]) * k * 1.8 - (L[i] - mean) * 0.3, 0.4, 1.0) * 255; px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = r; px[i * 4 + 3] = 255; }
+  g.putImageData(d, 0, 0);
+}
+function roughMap(key, src) { /* src: a canvas (generated texture) or a THREE.Texture still loading (photo) */
+  if (!HQ || settings.cin_surf === 'off') return null; if (RGHC[key] !== undefined) return RGHC[key];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g0 = cv.getContext('2d', { willReadFrequently: true }); g0.fillStyle = '#dbdbdb'; g0.fillRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = Math.min(4, maxAniso);
+  const fill = img => { try { roughFromImage(img, cv); t.needsUpdate = true; } catch (e) {} };
+  if (src && src.getContext) fill(src);
+  else if (src && src.isTexture) { const tryFill = () => { const im = src.image; if (im && im.width && (im.complete === undefined || im.complete)) { fill(im); return true; } return false; }; if (!tryFill()) { let n = 0; const iv = setInterval(() => { if (tryFill() || ++n > 240) clearInterval(iv); }, 250); } }
+  return (RGHC[key] = t);
 }
 // ============================================================ PROPS (baked into a few merged meshes per map)
 const WHITE = new THREE.Color(1, 1, 1);

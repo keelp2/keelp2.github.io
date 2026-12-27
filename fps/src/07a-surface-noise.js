@@ -78,3 +78,28 @@ function legacyGrime(mat) {
   };
   mat.customProgramCacheKey = () => 'grime';
 }
+/* #307 ROUGHNESS MAPS — every PBR surface gets a real roughnessMap (green channel), derived from its own albedo: a high-pass of
+   luminance, so worn high points (brighter) read smoother and cavities, mortar and grime read rougher; contrast is per texture.
+   Built once per texture on a fixed 512² canvas (fixed size, because GPU storage is allocated at first upload); photo albedos
+   fill it in when their JPEG arrives. High/Ultra only (Medium's Lambert has no roughness). The #305 noise then modulates it. */
+const RGHC = {};
+function roughFromImage(img, cv) {
+  const N = cv.width, g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
+  const d = g.getImageData(0, 0, N, N), px = d.data, L = new Float32Array(N * N); let mean = 0;
+  for (let i = 0; i < N * N; i++) { L[i] = (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11) / 255; mean += L[i]; } mean /= N * N;
+  const B = new Float32Array(N * N), R = 6; /* box blur (separable, wrapping) → local mean for the high-pass */
+  const T = new Float32Array(N * N); for (let y = 0; y < N; y++) { let s = 0; for (let k = -R; k <= R; k++) s += L[y * N + ((k + N) % N)]; for (let x = 0; x < N; x++) { T[y * N + x] = s / (2 * R + 1); s += L[y * N + (x + R + 1) % N] - L[y * N + (x - R + N) % N]; } }
+  for (let x = 0; x < N; x++) { let s = 0; for (let k = -R; k <= R; k++) s += T[((k + N) % N) * N + x]; for (let y = 0; y < N; y++) { B[y * N + x] = s / (2 * R + 1); s += T[((y + R + 1) % N) * N + x] - T[((y - R + N) % N) * N + x]; } }
+  let v = 0; for (let i = 0; i < N * N; i++) v += (L[i] - B[i]) ** 2; const k = 0.11 / Math.max(Math.sqrt(v / (N * N)), 0.01); /* per-texture contrast: the same spread on smooth plaster as on rough rock */
+  for (let i = 0; i < N * N; i++) { const r = clamp(0.96 - (L[i] - B[i]) * k * 1.8 - (L[i] - mean) * 0.3, 0.4, 1.0) * 255; px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = r; px[i * 4 + 3] = 255; }
+  g.putImageData(d, 0, 0);
+}
+function roughMap(key, src) { /* src: a canvas (generated texture) or a THREE.Texture still loading (photo) */
+  if (!HQ || settings.cin_surf === 'off') return null; if (RGHC[key] !== undefined) return RGHC[key];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g0 = cv.getContext('2d', { willReadFrequently: true }); g0.fillStyle = '#dbdbdb'; g0.fillRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = Math.min(4, maxAniso);
+  const fill = img => { try { roughFromImage(img, cv); t.needsUpdate = true; } catch (e) {} };
+  if (src && src.getContext) fill(src);
+  else if (src && src.isTexture) { const tryFill = () => { const im = src.image; if (im && im.width && (im.complete === undefined || im.complete)) { fill(im); return true; } return false; }; if (!tryFill()) { let n = 0; const iv = setInterval(() => { if (tryFill() || ++n > 240) clearInterval(iv); }, 250); } }
+  return (RGHC[key] = t);
+}

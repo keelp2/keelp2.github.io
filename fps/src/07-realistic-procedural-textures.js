@@ -273,6 +273,7 @@ function matFor(key, theme) {
   if (ph && def.e === undefined && !def.local) { // photo material: real albedo + normal map, world-scaled UVs
     def.s = ph[1]; const mat = MAT({ map: photoTex(ph[0], 'diff'), normalMap: photoTex(ph[0], 'nor'), color: ph[2] !== undefined ? ph[2] : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.9, metalness: def.mt || 0, envMapIntensity: def.env !== undefined ? def.env : 0.6 });
     if (mat.normalScale) mat.normalScale.set(1, 1);
+    if (mat.isMeshStandardMaterial) mat.roughnessMap = roughMap(ph[0], mat.map); /* #307 */
     surfaceFX(mat, { tile: SFX_ORGANIC.has(ph[0]), grime: def.grime !== 0 && key !== 'ground_', ground: key === 'ground_' });
     return { def, mat };
   }
@@ -281,6 +282,7 @@ function matFor(key, theme) {
   const nrm = GFX !== 'low' && map && def.t !== 'leaves' && def.t !== 'mushcap' && def.nrm !== 0 ? getNormal(def.t) : null, ns = def.nrm !== undefined ? def.nrm : def.bump === 0 ? 0.55 : 1;
   const mat = MAT({ map, color: def.c !== undefined ? def.c : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.88, metalness: def.mt || 0, normalMap: nrm, envMapIntensity: def.env !== undefined ? def.env : 0.7 });
   if (nrm) mat.normalScale.set(ns, -ns);
+  if (mat.isMeshStandardMaterial && map && map.image && !def.local) mat.roughnessMap = roughMap('g:' + def.t, map.image); /* #307 */
   if (def.t !== 'leaves' && def.t !== 'mushcap' && !def.fogless && !def.local) surfaceFX(mat, { tile: SFX_ORGANIC.has(def.t), grime: def.grime !== 0 && !!def.t && key !== 'ground_', ground: key === 'ground_' });
   /* #306 Medium gets the same generated normal maps as High (was a luminance bump map) */
   return { def, mat };
