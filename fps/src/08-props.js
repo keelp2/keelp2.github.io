@@ -37,18 +37,47 @@ function gableGeo(w, d, h, oh = 0.35) { // ridge along x; w = length along x, d 
   g.computeVertexNormals(); return g;
 }
 const tint = (hex, v = 0.12) => { const c = new THREE.Color(hex); const k = 1 + (Math.random() - 0.5) * 2 * v; return c.multiplyScalar(k); };
-/* Broadleaf tree: tapered trunk with root flare, a few limbs, and canopy clusters — each a dark leafy core (no see-through holes)
-   wrapped in alpha-cut leaf cards facing every way, so the silhouette breaks up like real foliage and the light catches leaves */
-function canopyTree(p, s, leafHex) { const out = [], lc = tint(leafHex, 0.1), bark = tint(0x6a5a48, 0.1), H = 3.4 * s;
-  out.push(['bark', PG.trunk, M4(0, H / 2, 0, rand(-0.04, 0.04), rand(0, 6), rand(-0.04, 0.04), 0.26 * s, H, 0.26 * s), bark]);
-  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + rand(0, 1); out.push(['bark', PG.cone, M4(Math.cos(a) * 0.22 * s, 0.25 * s, Math.sin(a) * 0.22 * s, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6, 0.16 * s, 0.7 * s, 0.16 * s), bark]); } /* root flare */
-  const nc = 4 + Math.round(s), cl = [[0, H + 1.3 * s, 0, 1.5 * s]];
-  for (let i = 0; i < nc; i++) { const a = i / nc * 6.283 + rand(-0.35, 0.35), r = rand(1.0, 1.5) * s, y = H + rand(0.2, 1.1) * s; cl.push([Math.cos(a) * r, y, Math.sin(a) * r, rand(0.95, 1.25) * s]);
-    const tl = Math.atan2(r, y - H * 0.75), L = Math.hypot(r, y - H * 0.75); out.push(['bark', PG.cylT, M4(Math.cos(a) * r / 2, (H * 0.75 + y) / 2, Math.sin(a) * r / 2, Math.sin(a) * tl, 0, -Math.cos(a) * tl, 0.08 * s, L, 0.08 * s), bark]); }
-  for (const [cx, cy, cz, R] of cl) { out.push(['leaf', PG.blob, M4(cx, cy, cz, 0, rand(0, 3), 0, R * 0.7, R * 0.55, R * 0.7), tint(lc, 0.05).multiplyScalar(0.5)]);
-    const n = Math.round(9 + R * 3); for (let i = 0; i < n; i++) { const u = rand(0, 6.283), v = Math.acos(rand(-0.6, 1)), px = Math.sin(v) * Math.cos(u), py = Math.cos(v) * 0.75, pz = Math.sin(v) * Math.sin(u);
-      out.push(['foliage', PG.plane, M4(cx + px * R * 0.8, cy + py * R * 0.8, cz + pz * R * 0.8, rand(-0.9, 0.9), u, rand(-0.6, 0.6), R * rand(0.9, 1.3), R * rand(0.9, 1.3), 1), tint(lc, 0.12).multiplyScalar(py > 0.2 ? 1.08 : 0.9)]); } }
+/* #319 PROCEDURAL FOLIAGE — trees and bushes grown by a small branching grammar instead of a trunk plus leaf balls:
+   each axis ends in a bent, tapering limb; children sprout along it at a species angle, turned 137.5 degrees (phyllotaxis) from the
+   last, bend toward the light (phototropism) and droop with their own weight (gravitropism); radii follow da Vinci's rule (the
+   children's cross-sections add up to the parent's). Every twig tip carries a leaf cluster — a small dark core so the crown never
+   shows holes, wrapped in alpha-cut leaf cards facing every way — and the outer limbs carry a few more, so light breaks through
+   the crown in patches like a real tree. Species: oak (wide, open), bigtree (tall, layered), bush (many stems, no trunk),
+   deadtree (bare, twisted). */
+const _ty = new V3(0, 1, 0), _tq = new THREE.Quaternion(), LIMB5 = new THREE.CylinderGeometry(0.7, 1, 1, 5, 1, true), LIMB4 = new THREE.CylinderGeometry(0.7, 1, 1, 4, 1, true); /* open tubes: limbs never show their ends */
+const SPECIES = {
+  oak: { H: 2.6, lvl: 3, kids: [4, 2, 2], ang: [0.85, 0.7, 0.6], lenK: 0.72, up: 0.18, droop: 0.12, leaf: 1, trunkR: 0.24 },
+  bigtree: { H: 3.2, lvl: 3, kids: [5, 3, 2], ang: [0.75, 0.65, 0.55], lenK: 0.7, up: 0.25, droop: 0.08, leaf: 1, trunkR: 0.26 },
+  bush: { H: 0.25, lvl: 2, kids: [3, 2], ang: [0.9, 0.6], lenK: 0.75, up: 0.35, droop: 0.05, leaf: 0.55, trunkR: 0.05, stems: true },
+  dead: { H: 2.4, lvl: 3, kids: [4, 3, 2], ang: [0.9, 0.8, 0.7], lenK: 0.68, up: 0.05, droop: 0.2, leaf: 0, trunkR: 0.22 },
+};
+function growTree(sp, s, leafHex, barkHex) {
+  const S0 = SPECIES[sp], S = GFX === 'low' ? Object.assign({}, S0, { lvl: S0.lvl - 1 }) : S0, out = [], lc = tint(leafHex, 0.1), bark = tint(barkHex, 0.1); let phi = rand(0, 6.28);
+  const limb = (a, b, r) => { const d = new V3().subVectors(b, a), L = d.length(); if (L < 1e-3) return; _tq.setFromUnitVectors(_ty, d.divideScalar(L));
+    out.push(['bark', r > 0.12 ? PG.cylT : r > 0.035 ? LIMB5 : LIMB4, new THREE.Matrix4().compose(new V3().addVectors(a, b).multiplyScalar(0.5), _tq.clone(), new V3(r, L, r)), bark]); };
+  const cluster = (c, R) => { if (!S.leaf) return; out.push(['leaf', PG.blob0, M4(c.x, c.y, c.z, rand(0, 3), rand(0, 3), 0, R * 0.36, R * 0.3, R * 0.36), tint(lc, 0.05).multiplyScalar(0.5)]);
+    const n = Math.round(4 + R * 3.5); for (let i = 0; i < n; i++) { const u = rand(0, 6.283), v = Math.acos(rand(-0.5, 1)), px = Math.sin(v) * Math.cos(u), py = Math.cos(v) * 0.8, pz = Math.sin(v) * Math.sin(u);
+      out.push(['foliage', PG.plane, M4(c.x + px * R * 0.75, c.y + py * R * 0.75, c.z + pz * R * 0.75, rand(-0.9, 0.9), u, rand(-0.6, 0.6), R * rand(0.85, 1.25), R * rand(0.85, 1.25), 1), tint(lc, 0.12).multiplyScalar(py > 0.2 ? 1.08 : 0.88)]); } };
+  const grow = (p, dir, len, r, lvl) => {
+    const mid = p.clone().addScaledVector(dir, len * 0.5), d2 = dir.clone().addScaledVector(_ty, S.up * 0.5).addScaledVector(new V3(dir.x, 0, dir.z), S.droop * lvl * 0.5);
+    d2.add(new V3(rand(-0.15, 0.15), rand(-0.1, 0.1), rand(-0.15, 0.15))).normalize(); const end = mid.clone().addScaledVector(d2, len * 0.5); /* each limb bends once */
+    limb(p, mid, r); limb(mid, end, r * 0.8);
+    if (lvl >= S.lvl) { cluster(end, (0.7 + 0.25 * S.leaf) * s * S.leaf + 0.15); return; }
+    const n = S.kids[lvl], rk = r * 0.8 / Math.sqrt(n * 0.6 + 0.4);
+    for (let i = 0; i < n; i++) { phi += 2.39996; const t = lvl === 0 && !S.stems ? rand(0.55, 1) : rand(0.35, 1), o = t < 0.5 ? p.clone().lerp(mid, t * 2) : mid.clone().lerp(end, t * 2 - 1);
+      const base = t < 0.5 ? dir : d2, side = new V3(Math.cos(phi), 0, Math.sin(phi)), ang = S.ang[lvl] * rand(0.8, 1.2);
+      const cd = base.clone().multiplyScalar(Math.cos(ang)).addScaledVector(side.addScaledVector(base, -side.dot(base)).normalize(), Math.sin(ang)).addScaledVector(_ty, S.up).normalize();
+      grow(o, cd, len * S.lenK * rand(0.85, 1.1) * (lvl === 0 ? 1 : 1.05 - t * 0.3), rk, lvl + 1); }
+    if (S.leaf && lvl >= S.lvl - 1 && Math.random() < 0.5) cluster(end, 0.55 * s * S.leaf + 0.1); /* leaves along the outer limbs too */
+  };
+  if (S.stems) { for (let i = 0; i < 3; i++) { const a = rand(0, 6.28), d = new V3(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5).normalize(); grow(new V3(Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1), d, 0.55 * s, S.trunkR, 0); } return out; }
+  const H = S.H * s, top = new V3(rand(-0.12, 0.12) * s, H, rand(-0.12, 0.12) * s), R0 = S.trunkR * s;
+  limb(new V3(0, 0, 0), top, R0); for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + rand(0, 1); out.push(['bark', PG.cone, M4(Math.cos(a) * 0.22 * s, 0.25 * s, Math.sin(a) * 0.22 * s, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6, 0.16 * s, 0.7 * s, 0.16 * s), bark]); } /* root flare */
+  const n = S.kids[0]; for (let i = 0; i < n; i++) { phi += 2.39996; const y = H * rand(0.72, 1), ang = S.ang[0] * rand(0.8, 1.15), d = new V3(Math.cos(phi) * Math.sin(ang), Math.cos(ang), Math.sin(phi) * Math.sin(ang)).normalize();
+    grow(new V3(top.x * y / H, y, top.z * y / H), d, 1.5 * s * rand(0.85, 1.1), R0 * 0.55, 1); }
+  grow(top, new V3(rand(-0.1, 0.1), 1, rand(-0.1, 0.1)).normalize(), 1.1 * s, R0 * 0.6, 1); /* the leader */
   return out; }
+function canopyTree(p, s, leafHex) { return growTree(s > 1.5 ? 'bigtree' : 'oak', s > 1.5 ? s / 1.25 : s, leafHex, 0x6a5a48); }
 // Each template returns parts: [material key, geometry, local matrix, colour]
 const PROPT = {
   pine: p => { const h = rand(0.9, 1.15), out = [['bark', PG.trunk, M4(0, 3 * h, 0, 0, rand(0, 6), 0, 0.24, 6 * h, 0.24)]], lc = tint(p.leaf || 0x2f4a2c, 0.12);
@@ -57,10 +86,8 @@ const PROPT = {
     out.push(['foliage', PG.plane, M4(0, 5.9 * h, 0, 0, rand(0, 3), 0, 0.9, 1.4, 1), lc], ['foliage', PG.plane, M4(0, 5.9 * h, 0, 0, rand(0, 3) + 1.57, 0, 0.9, 1.4, 1), lc]); return out; },
   oak: p => canopyTree(p, 1, p.leaf || 0x4a6e33),
   bigtree: p => canopyTree(p, 2.3, p.leaf || 0x55703a),
-  deadtree: () => { const out = [['bark', PG.cylT, M4(0, 2, 0, rand(-0.1, 0.1), 0, rand(-0.1, 0.1), 0.25, 4, 0.25), tint(0x9a8a7a)]];
-    for (let i = 0; i < 4; i++) { const a = rand(0, 6.28), y = rand(2, 3.6); out.push(['bark', PG.cylT, M4(Math.cos(a) * 0.5, y + 0.4, Math.sin(a) * 0.5, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9, 0.08, rand(1, 1.8), 0.08), tint(0x9a8a7a)]); }
-    return out; },
-  bush: p => { const out = [], lc = tint(p.leaf || 0x3f6a2f, 0.15); for (let i = 0; i < 3; i++) { const s = rand(0.45, 0.8); out.push(['leaf', PG.blob, M4(rand(-0.5, 0.5), s * 0.6, rand(-0.5, 0.5), 0, rand(0, 3), 0, s, s * 0.8, s), tint(lc, 0.08)]); } return out; },
+  deadtree: () => growTree('dead', 1, 0, 0x9a8a7a), /* #319 */
+  bush: p => growTree('bush', rand(0.8, 1.15), p.leaf || 0x3f6a2f, 0x5a4a38), /* #319 */
   rock: p => { if (SCANROCK.ok && !p.proc) { const j = randi(0, 2), sy = p.sy || 0.6; return [['rockscan' + j, SCANROCK.g[j], M4(0, -0.12 * sy, 0, rand(-0.12, 0.12), rand(0, 6.28), rand(-0.12, 0.12), 1, sy / 0.6 * 0.95, 1), scanTint(p.c)]]; } /* photo-scanned boulders */
     return [['rock', pick(ROCKS), M4(0, (p.sy || 0.6) * 0.35, 0, rand(0, 3), rand(0, 3), 0, 1, p.sy || 0.6, 1), tint(p.c || 0xa09a90, 0.1)]]; },
   cliff: p => SCANROCK.ok ? [['rockscan3', SCANROCK.g[3], M4(0, -0.25, 0, -0.08, 0, 0, 1, p.sy || 1, 1), scanTint(p.c)]] : [['rock', pick(ROCKS), M4(0, 0.5, 0, 0, 0, 0, 1.6, 1.1, 0.5), tint(p.c || 0xa09a90, 0.1)]], /* a standing rock face (scan) */
