@@ -329,7 +329,7 @@ function nukeMushroom(t) {
     m.opacity = clamp(t / 0.4, 0, 1) * (q.kind === 'skirt' ? 0.6 : q.kind === 'ring' ? 0.55 : 1); }
   U.glow.position.set(0, H * 0.9, 0); U.glow.scale.setScalar(60 + 200 * heat); U.glow.material.opacity = 0.15 + 0.85 * heat; NUKE.mush.rotation.y += dt * 0.03;
   const k = clamp(t / 1.2, 0, 1) * (0.6 + 0.4 * heat); skyMat.uniforms.top.value.copy(NUKE.sky0[0]).lerp(new THREE.Color(0xb3471c), k); skyMat.uniforms.bottom.value.copy(NUKE.sky0[1]).lerp(new THREE.Color(0xffa255), k);
-  if (scene.fog && NUKE.sky0[2]) scene.fog.color.copy(NUKE.sky0[2]).lerp(new THREE.Color(0xc06a34), k); }
+  if (scene.fog && NUKE.sky0[2]) scene.fog.color.copy(NUKE.sky0[2]).lerp(new THREE.Color(0xc06a34), k); skyMat.uniforms.hdriK.value = (HDRI.k || 0) * (1 - k); /* #309 the photographed sky burns away into the nuke glow */ }
 function nukeCam() { /* after the blast: you're knocked down, and your view turns to the mushroom cloud */
   NUKE.camK = damp(NUKE.camK || 0, 1, 1.4, 1 / 60); const k = NUKE.camK, eye = camera.position.clone(); eye.y -= 0.7 * k; camera.position.copy(eye);
   const q0 = camera.quaternion.clone(); camera.lookAt(NUKE.gz.x, NUKE.gz.y + 55, NUKE.gz.z); const q1 = camera.quaternion.clone(); camera.quaternion.copy(q0).slerp(q1, k); camera.rotateZ(0.12 * k); }

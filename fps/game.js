@@ -3882,10 +3882,18 @@ function impactPuff(x, y, z, nx, ny, nz, k, near) { const c = PUFFCOL[k] || PUFF
   if (soft) spawnPuff(new V3(x, y + 0.05, z), new V3(nx * 0.3, 1.2, nz * 0.3), 0.18, 2.2, 0.9, c, 0.35); /* a kicked-up plume */ }
 // ============================================================ SKY
 const skyMat = new THREE.ShaderMaterial({
-  uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new V3(0, 1, 0) }, sunColor: { value: new THREE.Color() } },
+  uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new V3(0, 1, 0) }, sunColor: { value: new THREE.Color() },
+    hdri: { value: null }, hdriK: { value: 0 }, hdriRot: { value: 0 }, hdriExp: { value: 1 }, hdriTint: { value: new THREE.Color(1, 1, 1) } },
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform vec3 sunColor; varying vec3 vP;
+    uniform sampler2D hdri; uniform float hdriK, hdriRot, hdriExp; uniform vec3 hdriTint;
     void main(){ vec3 d = normalize(vP); float h = clamp(d.y*1.4+0.12,0.0,1.0); vec3 c = mix(bottom, top, pow(h,0.65));
+    if (hdriK > 0.0) { /* #309 photographed CC0 sky (Poly Haven HDRI, sun removed offline), turned so its sun sits where this map's sun is */
+      float ca = cos(hdriRot), sa = sin(hdriRot); vec3 r = vec3(ca * d.x - sa * d.z, d.y, sa * d.x + ca * d.z);
+      float u1 = atan(r.z, r.x) * 0.15915494 + 0.5, u2 = fract(u1 + 0.5) - 0.5; float uu = fwidth(u1) < fwidth(u2) + 1e-6 ? u1 : u2; /* no seam line where the panorama wraps */
+      vec3 hc = texture2D(hdri, vec2(uu, asin(clamp(r.y, -1.0, 1.0)) * 0.31830989 + 0.5)).rgb * hdriExp * hdriTint;
+      float hm = smoothstep(-0.02, 0.2, d.y); hc = mix(bottom, hc, hm); /* below the horizon it melts into this map's haze */
+      c = mix(c, hc, hdriK); }
     float s = max(dot(d, normalize(sunDir)),0.0); c += sunColor*(pow(s,600.0)*3.0 + pow(s,12.0)*0.25);
     gl_FragColor = vec4(c,1.0);
     #include <colorspace_fragment>
@@ -3893,6 +3901,21 @@ const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 16), skyMat); sky.frustumCulled = false; sky.renderOrder = -10; sky.userData.noAO = true; scene.add(sky);
+/* #309 HDRI SKIES: per weather, a real CC0 panorama (Poly Haven, Greg Zaal / Jarod Guest) baked offline to a 2K sun-free display
+   sky; az = its sun's azimuth. Day maps on Medium and up; night maps keep their star field. It also feeds the reflection
+   environment (makeEnvMap renders this same sky), so metal, glass and wet ground mirror the photographed clouds. */
+const HDRI = { clear: { f: 'sky_clear', az: 0.5967, exp: 1.0 }, rain: { f: 'sky_rain', az: 0.5139, exp: 0.95 }, dusk: { f: 'sky_dusk', az: 0.6274, exp: 1.05 } }, HDRC = {};
+const hdriOn = () => GFX !== 'low' && settings.cin_hdri !== 'off';
+function applyHdriSky(th) {
+  const U = skyMat.uniforms; U.hdriK.value = 0; HDRI.k = 0; if (!hdriOn() || th.night || th.stars) return;
+  const h = HDRI[settings.weather] || HDRI.clear, sd = U.sunDir.value; U.hdriRot.value = h.az - Math.atan2(sd.z, sd.x);
+  const top = new THREE.Color(th.skyTop), lum = Math.max(0.02, top.r * 0.2126 + top.g * 0.7152 + top.b * 0.0722); U.hdriTint.value.set(1, 1, 1).lerp(top.clone().multiplyScalar(0.5 / lum).addScalar(0.5), 0.22);
+  U.hdriExp.value = h.exp * (th.sun !== undefined ? clamp(0.75 + 0.25 * th.sun, 0.75, 1.15) : 1);
+  const w = world, done = t => { if (world !== w) return; U.hdri.value = t; U.hdriK.value = 1; HDRI.k = 1; makeEnvMap(th); };
+  if (HDRC[h.f] && HDRC[h.f].image) return done(HDRC[h.f]);
+  const t = (HDRC[h.f] = phLoader.load('tex/' + h.f + '.jpg', tt => done(tt), undefined, () => console.warn('sky failed', h.f)));
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(4, maxAniso);
+}
 let stars = null;
 function makeStars() {
   const n = 900, p = new Float32Array(n * 3);
@@ -7999,6 +8022,7 @@ function loadMap(i) { game.ksMarks = []; game.deathMarks = [];
   if (stars) { scene.remove(stars); stars = null; } if (th.stars) { stars = makeStars(); scene.add(stars); }
   world.group.add(new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemi * (HQ ? 0.55 : 1)));
   makeEnvMap(th); /* every tier: one cheap pre-filtered sky so metal, glass and the gun in your hands reflect the world */
+  applyHdriSky(th); /* #309: re-renders the env map once the photographed sky arrives */
   vmTheme(th);
   const sun = new THREE.DirectionalLight(th.sunLight, th.sun * (HQ ? 1.12 : 1)); world.sun = sun; world.sunDir = new V3(...th.shadowSun).normalize();
   const sd = new V3(...th.shadowSun).normalize(); sun.position.copy(sd).multiplyScalar(60); sun.target.position.set(0, 0, 0);
@@ -9958,7 +9982,7 @@ function nukeMushroom(t) {
     m.opacity = clamp(t / 0.4, 0, 1) * (q.kind === 'skirt' ? 0.6 : q.kind === 'ring' ? 0.55 : 1); }
   U.glow.position.set(0, H * 0.9, 0); U.glow.scale.setScalar(60 + 200 * heat); U.glow.material.opacity = 0.15 + 0.85 * heat; NUKE.mush.rotation.y += dt * 0.03;
   const k = clamp(t / 1.2, 0, 1) * (0.6 + 0.4 * heat); skyMat.uniforms.top.value.copy(NUKE.sky0[0]).lerp(new THREE.Color(0xb3471c), k); skyMat.uniforms.bottom.value.copy(NUKE.sky0[1]).lerp(new THREE.Color(0xffa255), k);
-  if (scene.fog && NUKE.sky0[2]) scene.fog.color.copy(NUKE.sky0[2]).lerp(new THREE.Color(0xc06a34), k); }
+  if (scene.fog && NUKE.sky0[2]) scene.fog.color.copy(NUKE.sky0[2]).lerp(new THREE.Color(0xc06a34), k); skyMat.uniforms.hdriK.value = (HDRI.k || 0) * (1 - k); /* #309 the photographed sky burns away into the nuke glow */ }
 function nukeCam() { /* after the blast: you're knocked down, and your view turns to the mushroom cloud */
   NUKE.camK = damp(NUKE.camK || 0, 1, 1.4, 1 / 60); const k = NUKE.camK, eye = camera.position.clone(); eye.y -= 0.7 * k; camera.position.copy(eye);
   const q0 = camera.quaternion.clone(); camera.lookAt(NUKE.gz.x, NUKE.gz.y + 55, NUKE.gz.z); const q1 = camera.quaternion.clone(); camera.quaternion.copy(q0).slerp(q1, k); camera.rotateZ(0.12 * k); }
@@ -13694,7 +13718,7 @@ function initUI() {
 (function settingsTabs() {
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
-    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
+    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'dlg', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsMul', 'adsToggle', 'sprintMode', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'shakeK', 'armsStyle', 'xhair', 'xcolor', 'hudSize', 'mmShape', 'mmNorth', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
@@ -13806,7 +13830,7 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
+for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'arms') { try { rebuildViewmodels(); } catch (e) {} } if (key === 'rres') { dynScale = 1; resize(); } if (key === 'hudSize') hudScale(); if (key === 'mmShape') document.body.classList.toggle('mmsq', settings.mmShape === 'square'); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };

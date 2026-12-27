@@ -1,9 +1,17 @@
 // ============================================================ SKY
 const skyMat = new THREE.ShaderMaterial({
-  uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new V3(0, 1, 0) }, sunColor: { value: new THREE.Color() } },
+  uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new V3(0, 1, 0) }, sunColor: { value: new THREE.Color() },
+    hdri: { value: null }, hdriK: { value: 0 }, hdriRot: { value: 0 }, hdriExp: { value: 1 }, hdriTint: { value: new THREE.Color(1, 1, 1) } },
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform vec3 sunColor; varying vec3 vP;
+    uniform sampler2D hdri; uniform float hdriK, hdriRot, hdriExp; uniform vec3 hdriTint;
     void main(){ vec3 d = normalize(vP); float h = clamp(d.y*1.4+0.12,0.0,1.0); vec3 c = mix(bottom, top, pow(h,0.65));
+    if (hdriK > 0.0) { /* #309 photographed CC0 sky (Poly Haven HDRI, sun removed offline), turned so its sun sits where this map's sun is */
+      float ca = cos(hdriRot), sa = sin(hdriRot); vec3 r = vec3(ca * d.x - sa * d.z, d.y, sa * d.x + ca * d.z);
+      float u1 = atan(r.z, r.x) * 0.15915494 + 0.5, u2 = fract(u1 + 0.5) - 0.5; float uu = fwidth(u1) < fwidth(u2) + 1e-6 ? u1 : u2; /* no seam line where the panorama wraps */
+      vec3 hc = texture2D(hdri, vec2(uu, asin(clamp(r.y, -1.0, 1.0)) * 0.31830989 + 0.5)).rgb * hdriExp * hdriTint;
+      float hm = smoothstep(-0.02, 0.2, d.y); hc = mix(bottom, hc, hm); /* below the horizon it melts into this map's haze */
+      c = mix(c, hc, hdriK); }
     float s = max(dot(d, normalize(sunDir)),0.0); c += sunColor*(pow(s,600.0)*3.0 + pow(s,12.0)*0.25);
     gl_FragColor = vec4(c,1.0);
     #include <colorspace_fragment>
@@ -11,6 +19,21 @@ const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 16), skyMat); sky.frustumCulled = false; sky.renderOrder = -10; sky.userData.noAO = true; scene.add(sky);
+/* #309 HDRI SKIES: per weather, a real CC0 panorama (Poly Haven, Greg Zaal / Jarod Guest) baked offline to a 2K sun-free display
+   sky; az = its sun's azimuth. Day maps on Medium and up; night maps keep their star field. It also feeds the reflection
+   environment (makeEnvMap renders this same sky), so metal, glass and wet ground mirror the photographed clouds. */
+const HDRI = { clear: { f: 'sky_clear', az: 0.5967, exp: 1.0 }, rain: { f: 'sky_rain', az: 0.5139, exp: 0.95 }, dusk: { f: 'sky_dusk', az: 0.6274, exp: 1.05 } }, HDRC = {};
+const hdriOn = () => GFX !== 'low' && settings.cin_hdri !== 'off';
+function applyHdriSky(th) {
+  const U = skyMat.uniforms; U.hdriK.value = 0; HDRI.k = 0; if (!hdriOn() || th.night || th.stars) return;
+  const h = HDRI[settings.weather] || HDRI.clear, sd = U.sunDir.value; U.hdriRot.value = h.az - Math.atan2(sd.z, sd.x);
+  const top = new THREE.Color(th.skyTop), lum = Math.max(0.02, top.r * 0.2126 + top.g * 0.7152 + top.b * 0.0722); U.hdriTint.value.set(1, 1, 1).lerp(top.clone().multiplyScalar(0.5 / lum).addScalar(0.5), 0.22);
+  U.hdriExp.value = h.exp * (th.sun !== undefined ? clamp(0.75 + 0.25 * th.sun, 0.75, 1.15) : 1);
+  const w = world, done = t => { if (world !== w) return; U.hdri.value = t; U.hdriK.value = 1; HDRI.k = 1; makeEnvMap(th); };
+  if (HDRC[h.f] && HDRC[h.f].image) return done(HDRC[h.f]);
+  const t = (HDRC[h.f] = phLoader.load('tex/' + h.f + '.jpg', tt => done(tt), undefined, () => console.warn('sky failed', h.f)));
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(4, maxAniso);
+}
 let stars = null;
 function makeStars() {
   const n = 900, p = new Float32Array(n * 3);

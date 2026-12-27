@@ -197,6 +197,7 @@ function loadMap(i) { game.ksMarks = []; game.deathMarks = [];
   if (stars) { scene.remove(stars); stars = null; } if (th.stars) { stars = makeStars(); scene.add(stars); }
   world.group.add(new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemi * (HQ ? 0.55 : 1)));
   makeEnvMap(th); /* every tier: one cheap pre-filtered sky so metal, glass and the gun in your hands reflect the world */
+  applyHdriSky(th); /* #309: re-renders the env map once the photographed sky arrives */
   vmTheme(th);
   const sun = new THREE.DirectionalLight(th.sunLight, th.sun * (HQ ? 1.12 : 1)); world.sun = sun; world.sunDir = new V3(...th.shadowSun).normalize();
   const sd = new V3(...th.shadowSun).normalize(); sun.position.copy(sd).multiplyScalar(60); sun.target.position.set(0, 0, 0);
