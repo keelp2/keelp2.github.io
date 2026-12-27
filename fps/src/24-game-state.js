@@ -273,6 +273,7 @@ function updateSunShadow() {
   const c = near ? camera.position : new V3(0, 0, 0), step = (2 * ext) / Q.sm * 4, cx = Math.round(c.x / step) * step, cz = Math.round(c.z / step) * step;
   if (ext !== world.shadowExt) { world.shadowExt = ext; Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext }); sun.shadow.camera.updateProjectionMatrix(); }
   sun.target.position.set(cx, 0, cz); sun.position.set(cx, 0, cz).addScaledVector(world.sunDir, 120); sun.target.updateMatrixWorld();
+  if (PCSS_ON) sun.shadow.radius = 100 + 0.03 * (sun.shadow.camera.far - sun.shadow.camera.near) / (2 * ext); /* #310 penumbra: 3 cm per metre of occluder height, in shadow-map uv */
 }
 function resetRun() {
   try { fieldReset(); } catch (e) {} try { crankReset(); } catch (e) {} try { gunshipReset(); } catch (e) {} try { bdroneReset(); } catch (e) {} try { vtolReset(); } catch (e) {} try { dsilReset(); } catch (e) {} try { shockReset(); } catch (e) {} try { swarmReset(); xbReset(); sturretReset(); wheelReset(); hkReset(); ssReset(); infilReset(); } catch (e) {} try { empReset(); } catch (e) {} try { finEnd(); } catch (e) {} try { decoyReset(); } catch (e) {} try { wpReset(); } catch (e) {} try { droneReset(); } catch (e) {} try { thermalReset(); } catch (e) {} try { vestReset(); } catch (e) {}
