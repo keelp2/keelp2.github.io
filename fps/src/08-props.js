@@ -316,7 +316,8 @@ function buildEnvironment(L, th, group, anim) {
     const rn = rippleNormal(), wc = new THREE.Color(th.water || 0x6a8a70).multiplyScalar(0.55);
     const wm = MAT({ color: wc, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.86, normalMap: HQ ? rn : null, envMapIntensity: 1.5, emissive: wc.clone().multiplyScalar(0.12) }); if (wm.normalScale) wm.normalScale.set(0.35, 0.35);
     prefMat(wm, { k: 1, dist: 0.09 }); /* #311 */
-    const wmesh = new THREE.Mesh(wg, wm); wmesh.receiveShadow = true; wmesh.userData.prefHide = true; group.add(wmesh); anim.water = HQ ? rn : wt; /* glossy, reflective water with scrolling ripple normals instead of a painted texture */
+    const WV = wavesOn() && wm.isMeshStandardMaterial; if (WV) waveMat(wm); /* #323 */
+    const wmesh = new THREE.Mesh(WV ? waveGeo(L.water) : wg, wm); wmesh.receiveShadow = true; wmesh.userData.prefHide = true; group.add(wmesh); anim.water = HQ ? rn : wt; /* glossy, reflective water with scrolling ripple normals instead of a painted texture */
     /* wet shore band (dark, fading outward) and a thin foam line at the waterline, round every pool / stretch of river */
     const bandT = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.08, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.12, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
     const bp = [], bu = [], W = 0.9; for (const [a, b, c, d, y = 0.03] of L.water) { const yy = y + 0.012, q = (x0, z0, x1, z1, x2, z2, x3, z3) => { bp.push(x0, yy, z0, x1, yy, z1, x2, yy, z2, x0, yy, z0, x2, yy, z2, x3, yy, z3); bu.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
@@ -368,7 +369,7 @@ function buildEnvironment(L, th, group, anim) {
 function updateEnvironment(dt) {
   if (!world || !world.anim) return; const A = world.anim, t = performance.now() / 1000;
   windU.value = t; windK.value = settings.weather === 'rain' ? 1.9 : settings.weather === 'dusk' ? 0.7 : 1; /* rain brings wind, dusk is still */
-  if (A.water) { A.water.offset.x = t * 0.015; A.water.offset.y = t * 0.01; }
+  if (A.water) { A.water.offset.x = t * 0.015; A.water.offset.y = t * 0.01; } WAVE.u.uWT.value = t;
   if (A.glow) { const c = A.glow.geo.attributes.color, b = A.glow.base; for (let i = 0; i < c.count; i++) { const f = 0.8 + 0.2 * Math.sin(t * 9 + i * 1.7) * Math.sin(t * 5.3 + i); c.array[i * 3] = b[i * 3] * f; c.array[i * 3 + 1] = b[i * 3 + 1] * f; c.array[i * 3 + 2] = b[i * 3 + 2] * f; } c.needsUpdate = true; }
   if (A.smoke) { const p = A.smoke.geo.attributes.position; A.smoke.seed.forEach((s, i) => { const k = ((t * 0.09 * s[4] + s[3] / 12) % 1); p.setXYZ(i, s[0] + Math.sin(k * 5 + s[3]) * k * 2.5 + k * 4, s[1] + k * 22, s[2] + Math.cos(k * 4 + s[3]) * k * 2); }); p.needsUpdate = true; }
   if (A.flames) A.flames.material.size = 0.4 + Math.sin(t * 13) * 0.05;

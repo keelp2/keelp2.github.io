@@ -1883,7 +1883,8 @@ function buildEnvironment(L, th, group, anim) {
     const rn = rippleNormal(), wc = new THREE.Color(th.water || 0x6a8a70).multiplyScalar(0.55);
     const wm = MAT({ color: wc, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.86, normalMap: HQ ? rn : null, envMapIntensity: 1.5, emissive: wc.clone().multiplyScalar(0.12) }); if (wm.normalScale) wm.normalScale.set(0.35, 0.35);
     prefMat(wm, { k: 1, dist: 0.09 }); /* #311 */
-    const wmesh = new THREE.Mesh(wg, wm); wmesh.receiveShadow = true; wmesh.userData.prefHide = true; group.add(wmesh); anim.water = HQ ? rn : wt; /* glossy, reflective water with scrolling ripple normals instead of a painted texture */
+    const WV = wavesOn() && wm.isMeshStandardMaterial; if (WV) waveMat(wm); /* #323 */
+    const wmesh = new THREE.Mesh(WV ? waveGeo(L.water) : wg, wm); wmesh.receiveShadow = true; wmesh.userData.prefHide = true; group.add(wmesh); anim.water = HQ ? rn : wt; /* glossy, reflective water with scrolling ripple normals instead of a painted texture */
     /* wet shore band (dark, fading outward) and a thin foam line at the waterline, round every pool / stretch of river */
     const bandT = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.08, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.12, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
     const bp = [], bu = [], W = 0.9; for (const [a, b, c, d, y = 0.03] of L.water) { const yy = y + 0.012, q = (x0, z0, x1, z1, x2, z2, x3, z3) => { bp.push(x0, yy, z0, x1, yy, z1, x2, yy, z2, x0, yy, z0, x2, yy, z2, x3, yy, z3); bu.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
@@ -1935,7 +1936,7 @@ function buildEnvironment(L, th, group, anim) {
 function updateEnvironment(dt) {
   if (!world || !world.anim) return; const A = world.anim, t = performance.now() / 1000;
   windU.value = t; windK.value = settings.weather === 'rain' ? 1.9 : settings.weather === 'dusk' ? 0.7 : 1; /* rain brings wind, dusk is still */
-  if (A.water) { A.water.offset.x = t * 0.015; A.water.offset.y = t * 0.01; }
+  if (A.water) { A.water.offset.x = t * 0.015; A.water.offset.y = t * 0.01; } WAVE.u.uWT.value = t;
   if (A.glow) { const c = A.glow.geo.attributes.color, b = A.glow.base; for (let i = 0; i < c.count; i++) { const f = 0.8 + 0.2 * Math.sin(t * 9 + i * 1.7) * Math.sin(t * 5.3 + i); c.array[i * 3] = b[i * 3] * f; c.array[i * 3 + 1] = b[i * 3 + 1] * f; c.array[i * 3 + 2] = b[i * 3 + 2] * f; } c.needsUpdate = true; }
   if (A.smoke) { const p = A.smoke.geo.attributes.position; A.smoke.seed.forEach((s, i) => { const k = ((t * 0.09 * s[4] + s[3] / 12) % 1); p.setXYZ(i, s[0] + Math.sin(k * 5 + s[3]) * k * 2.5 + k * 4, s[1] + k * 22, s[2] + Math.cos(k * 4 + s[3]) * k * 2); }); p.needsUpdate = true; }
   if (A.flames) A.flames.material.size = 0.4 + Math.sin(t * 13) * 0.05;
@@ -3550,6 +3551,60 @@ function buildCity(L, th, group) {
     else { const F = cityFacade(st); mat = new THREE.MeshLambertMaterial({ map: F.t, emissiveMap: F.te, emissive: night ? 0xffffff : 0x000000, emissiveIntensity: night ? 1.4 : 0, fog: false }); }
     cityHaze(mat, th); const m = new THREE.Mesh(geo, mat); m.userData.noAO = true; m.frustumCulled = false; group.add(m); });
 }
+// ============================================================ #323 WAVE SPECTRUM — moving water from a wind-wave spectrum
+/* Water (the SALT DOCKS harbour, LOCKSIDE canal, river, ponds and fountains) is a sum of Gerstner (trochoidal) waves drawn from a
+   Phillips spectrum instead of a flat sheet with a scrolling texture:
+   - 14 waves, wavelengths log-spaced across the spectrum, amplitude = sqrt(2 P(k) dk) with directional spreading (cos^2 about
+     the wind), deep-water dispersion w = sqrt(g k), so long swells roll slowly and short chop hurries;
+   - every body scales the spectrum to its size (a harbour gets ~0.5 m swell, a canal a few cm of chop, a fountain a shiver) and
+     calms toward its banks so waves never climb the quay walls;
+   - the water is tessellated so the vertices really move; waves too short for the grid only shade (per-pixel normals);
+   - foam where the trochoid crests pinch (Jacobian of the horizontal displacement drops), broken up by noise.
+   High/Ultra; Low/Medium keep the flat sheet. */
+const WAVE_N = 14, WAVE = { u: { uWT: { value: 0 }, uWD: { value: [] }, uWP: { value: [] } }, built: false };
+const wavesOn = () => HQ && settings.cin_waves !== 'off';
+function waveSpectrum() { if (WAVE.built) return; WAVE.built = true; const R = seeded(4242), g = 9.81, U = 7, Lp = U * U / g, wd = 0.6;
+  const lmin = 1.2, lmax = 42; let sumA2 = 0; const W = [];
+  for (let i = 0; i < WAVE_N; i++) { const f = (i + R() * 0.8) / WAVE_N, lam = lmin * Math.pow(lmax / lmin, f), k = 6.2832 / lam, dk = k * Math.log(lmax / lmin) / WAVE_N;
+    let th = wd + (R() - 0.5) * 2.2 * (0.35 + 0.65 * (1 - f)); /* short waves spread wider than the swell */
+    const cs = Math.cos(th - wd), P = Math.exp(-1 / Math.pow(k * Lp, 2)) / Math.pow(k, 4) * cs * cs * Math.exp(-k * k * 0.0004), A = Math.sqrt(2 * P * dk);
+    W.push({ dx: Math.cos(th), dz: Math.sin(th), k, A, w: Math.sqrt(g * k), ph: R() * 6.2832 }); sumA2 += A * A; }
+  const hs = 0.5, s = hs / (4 * Math.sqrt(sumA2 / 2)); /* normalise to a 0.5 m significant wave height at full scale */
+  for (const w of W) { w.A *= s; w.q = Math.min(1, 0.55 / (w.k * w.A * WAVE_N)); WAVE.u.uWD.value.push(new THREE.Vector4(w.dx, w.dz, w.k, w.A)); WAVE.u.uWP.value.push(new THREE.Vector4(w.w, w.ph, w.q, 0)); } }
+function waveGeo(list) { /* tessellated water with per-vertex (spectrum scale, amplitude incl. bank calm, grid cell) */
+  const pos = [], uv = [], aw = [], idx = [];
+  for (const [a, b, c, d, y = 0.03] of list) { const w = c - a, h = d - b, s = clamp(Math.min(w, h) / 60, 0.06, 1); let cell = clamp(s * 2.5, 0.25, 1.5); cell = Math.max(cell, Math.sqrt(w * h / 12000));
+    const nx = Math.max(1, Math.ceil(w / cell)), nz = Math.max(1, Math.ceil(h / cell)), base = pos.length / 3, calm = 0.6 + 6 * s;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = a + w * i / nx, z = b + h * j / nz, e = Math.min(x - a, c - x, z - b, d - z);
+      pos.push(x, y, z); uv.push(x / 4, z / 4); aw.push(s, 0.12 + 0.88 * smooth(0, calm, e), w / nx, 0); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const p = base + j * (nx + 1) + i; idx.push(p, p + nx + 1, p + 1, p + 1, p + nx + 1, p + nx + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aW', new THREE.Float32BufferAttribute(aw, 4));
+  g.setIndex(idx); g.computeVertexNormals(); return g; }
+const WAVE_GLSL = `
+uniform float uWT; uniform vec4 uWD[${WAVE_N}], uWP[${WAVE_N}];
+/* Gerstner sum at rest position p (world xz). s scales the spectrum, a the amplitude; minL drops waves shorter than the grid can carry */
+vec3 wvDisp(vec2 p, float s, float a, float minL) { vec3 o = vec3(0.0);
+  for (int i = 0; i < ${WAVE_N}; i++) { vec4 D = uWD[i], P = uWP[i]; float k = D.z / s, A = D.w * s * a, w = sqrt(9.81 * k), th = k * dot(D.xy, p) - w * uWT + P.y;
+    float f = smoothstep(minL * 2.0, minL * 4.0, 6.2832 / k); o.xz += P.z * A * D.xy * cos(th) * f; o.y += A * sin(th) * f; } return o; }
+vec4 wvNorm(vec2 p, float s, float a) { vec3 n = vec3(0.0, 1.0, 0.0); float J = 1.0;
+  for (int i = 0; i < ${WAVE_N}; i++) { vec4 D = uWD[i], P = uWP[i]; float k = D.z / s, A = D.w * s * a, w = sqrt(9.81 * k), th = k * dot(D.xy, p) - w * uWT + P.y, kA = k * A;
+    n.xz -= D.xy * kA * cos(th); n.y -= P.z * kA * sin(th); J -= P.z * kA * sin(th) * 1.0; } return vec4(normalize(n), J); }
+float wvNoise(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5), b = fract(sin(dot(i + vec2(1, 0), vec2(127.1, 311.7))) * 43758.5),
+  c = fract(sin(dot(i + vec2(0, 1), vec2(127.1, 311.7))) * 43758.5), d = fract(sin(dot(i + vec2(1, 1), vec2(127.1, 311.7))) * 43758.5); return mix(mix(a, b, u.x), mix(c, d, u.x), u.y); }`;
+function waveMat(mat) { waveSpectrum(); const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
+  mat.onBeforeCompile = (sh, r) => { if (prev) prev.call(mat, sh, r); Object.assign(sh.uniforms, WAVE.u);
+    sh.vertexShader = 'attribute vec4 aW; varying vec2 vWX; varying vec2 vWS;\n' + WAVE_GLSL + '\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ vec2 p0 = (modelMatrix * vec4(position, 1.0)).xz; objectNormal = wvNorm(p0, aW.x, aW.y).xyz; }')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec2 p0 = (modelMatrix * vec4(position, 1.0)).xz; vWX = p0; vWS = aW.xy; transformed += wvDisp(p0, aW.x, aW.y, aW.z); }');
+    sh.fragmentShader = 'varying vec2 vWX; varying vec2 vWS;\n' + WAVE_GLSL + '\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec4 wvN = wvNorm(vWX, vWS.x, vWS.y); float wvF = smoothstep(0.62, 0.2, wvN.w) * smoothstep(0.25, 0.75, wvNoise(vWX * 1.3 / vWS.x + uWT * 0.15) * 0.6 + wvNoise(vWX * 4.1 / vWS.x - uWT * 0.2) * 0.4);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.86), wvF * 0.9); diffuseColor.a = mix(diffuseColor.a, 1.0, wvF);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.7, wvF);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 nv = normalize((viewMatrix * vec4(wvN.xyz, 0.0)).xyz), ng = normalize(vNormal); normal = normalize(nv + (normal - ng) * 0.6); }`); /* the per-pixel wave slope, with the ripple map's fine detail on top */
+  };
+  mat.customProgramCacheKey = () => 'waves|' + key(); return mat; }
 /* SALVAGE YARD layout: converted (voxelised to boxes, props re-placed with our own) from "LOWPOLY | FPS | TDM | GAME | MAP" by Space_One (ResoForge), CC-BY 4.0,
    https://sketchfab.com/3d-models/d41a19f699ea421a9aa32b407cb7537b - generated, do not edit by hand */
 const SALVAGE = { mats: ["concrete", "bldg", "pillar", "orange", "steel", "grey", "wood", "barrier", "outer", "stair"],
@@ -14248,7 +14303,7 @@ function initUI() {
 (function settingsTabs() {
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
-    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'cin_refl', 'cin_sss', 'cin_softp', 'cin_vol', 'cin_mblur', 'cin_lut', 'cin_adapt', 'cin_gsim', 'cin_ssr', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
+    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'cin_refl', 'cin_sss', 'cin_softp', 'cin_vol', 'cin_mblur', 'cin_lut', 'cin_adapt', 'cin_gsim', 'cin_ssr', 'cin_waves', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'dlg', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsMul', 'adsToggle', 'sprintMode', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'shakeK', 'armsStyle', 'xhair', 'xcolor', 'hudSize', 'mmShape', 'mmNorth', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
@@ -14360,7 +14415,7 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['cin_refl', 'cin_refl', String], ['cin_sss', 'cin_sss', String], ['cin_softp', 'cin_softp', String], ['cin_vol', 'cin_vol', String], ['cin_mblur', 'cin_mblur', String], ['cin_lut', 'cin_lut', String], ['cin_adapt', 'cin_adapt', String], ['cin_gsim', 'cin_gsim', String], ['cin_ssr', 'cin_ssr', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
+for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['cin_refl', 'cin_refl', String], ['cin_sss', 'cin_sss', String], ['cin_softp', 'cin_softp', String], ['cin_vol', 'cin_vol', String], ['cin_mblur', 'cin_mblur', String], ['cin_lut', 'cin_lut', String], ['cin_adapt', 'cin_adapt', String], ['cin_gsim', 'cin_gsim', String], ['cin_ssr', 'cin_ssr', String], ['cin_waves', 'cin_waves', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'arms') { try { rebuildViewmodels(); } catch (e) {} } if (key === 'rres') { dynScale = 1; resize(); } if (key === 'hudSize') hudScale(); if (key === 'mmShape') document.body.classList.toggle('mmsq', settings.mmShape === 'square'); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
