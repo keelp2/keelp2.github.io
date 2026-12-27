@@ -12,16 +12,22 @@ const cinOn = k => { const v = settings['cin_' + k]; if (v === 'on') return k !=
 const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, projInv: { value: new THREE.Matrix4() }, viewInv: { value: new THREE.Matrix4() },
     camPos: { value: new THREE.Vector3() }, camQ: { value: new THREE.Matrix3() }, tanH: { value: 0.7 }, aspect: { value: 1.7 }, cNear: { value: 0.05 }, cFar: { value: 600 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunUv: { value: new THREE.Vector2(0.5, 0.5) }, sunVis: { value: 0 },
     fogCol: { value: new THREE.Color(0xb8c4cc) }, sunCol: { value: new THREE.Color(0xfff0d0) }, density: { value: 0.014 }, falloff: { value: 0.09 }, base: { value: 0 }, shafts: { value: 1 }, fogOn: { value: 1 }, dbg: { value: 0 },
-    tShadow: { value: null }, shadowM: { value: new THREE.Matrix4() }, volOn: { value: 0 }, volK: { value: 3 }, volJit: { value: 0 } }, defines: { VSTEPS: 16 },
+    tShadow: { value: null }, shadowM: { value: new THREE.Matrix4() }, volOn: { value: 0 }, volK: { value: 3 }, volJit: { value: 0 }, prevVP: { value: new THREE.Matrix4() }, mbK: { value: 0 } }, defines: { VSTEPS: 16, MBTAPS: 8 },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform mat4 projInv, viewInv; uniform mat3 camQ; uniform float tanH, aspect, cNear, cFar; uniform vec3 camPos, sunDir, fogCol, sunCol; uniform vec2 sunUv; uniform float sunVis, density, falloff, base, shafts, fogOn, dbg; varying vec2 vUv;
     #include <packing>
-    uniform sampler2D tShadow; uniform mat4 shadowM; uniform float volOn, volK, volJit;
+    uniform sampler2D tShadow; uniform mat4 shadowM; uniform float volOn, volK, volJit; uniform mat4 prevVP; uniform float mbK;
     vec3 worldAt(vec2 uv, float d){ vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (viewInv * v).xyz; }
     void main(){ vec4 src = texture2D(tDiffuse, vUv); vec3 col = src.rgb; float d = texture2D(tDepth, vUv).x; bool sky = d > 0.99999;
       vec3 vr = vec3((vUv.x * 2.0 - 1.0) * tanH * aspect, (vUv.y * 2.0 - 1.0) * tanH, -1.0); /* view-space ray through this pixel */
       float z = cNear * cFar / (cFar - d * (cFar - cNear)); /* linear depth along the view axis */
       vec3 rd = normalize(camQ * vr); float dist = sky ? 400.0 : z * length(vr); if (dist > 250.0) { sky = true; dist = 250.0; } /* the sky dome is a big sphere, not infinity */
+      if (mbK > 0.0 && z > 1.0) { /* #315 camera motion blur: reproject this pixel with last frame's camera and smear along the screen motion */
+        vec4 pc = prevVP * vec4(camPos + rd * (sky ? 2000.0 : dist), 1.0); vec2 vel = (vUv - (pc.xy / pc.w * 0.5 + 0.5)) * mbK; float vl = length(vel);
+        if (pc.w > 0.0 && vl > 0.0012 && vl < 0.3) { vel *= min(1.0, 0.03 / vl); vec3 acc = col; float ws = 1.0, jj = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + volJit * 1.7);
+          for (int i = 0; i < MBTAPS; i++) { vec2 u = clamp(vUv + vel * ((float(i) + jj) / float(MBTAPS) - 0.5), 0.0, 1.0); float dd = texture2D(tDepth, u).x, zz = cNear * cFar / (cFar - dd * (cFar - cNear));
+            float w = zz > 1.0 ? 1.0 : 0.0; acc += texture2D(tDiffuse, u).rgb * w; ws += w; } /* the gun in your hands never smears into the world */
+          col = acc / ws; } }
       if (fogOn > 0.5) { /* exponential height fog, integrated along the ray */
         float h0 = max(camPos.y - base, 0.0), dy = max(rd.y * dist, -h0 - 1.5), k = falloff, f; /* a ray can't sink below the ground: that would blow the integral up */
         f = abs(dy) < 0.01 ? density * dist * exp(-k * h0) : density * dist * exp(-k * h0) * (1.0 - exp(-k * dy)) / (k * dy);
@@ -46,14 +52,20 @@ const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, 
       gl_FragColor = vec4(col, src.a); }` };
 function cinAtmosPass(P, c) { /* wired in setupPost, right after the scene render so the depth it reads is this frame's */
   if (!P.ShaderPass) return null; c.renderTarget1.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight); c.renderTarget2.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
-  ATMOS.defines.VSTEPS = ULTRA ? 28 : 16;
-  const sp = new P.ShaderPass(ATMOS), r0 = sp.render.bind(sp); sp.render = (renderer, wb, rb, dt, mask) => { sp.uniforms.tDepth.value = rb.depthTexture; volBind(sp.uniforms); r0(renderer, wb, rb, dt, mask); }; CIN.atmos = sp; return sp; }
+  ATMOS.defines.VSTEPS = ULTRA ? 28 : 16; ATMOS.defines.MBTAPS = ULTRA ? 12 : 8;
+  const sp = new P.ShaderPass(ATMOS), r0 = sp.render.bind(sp); sp.render = (renderer, wb, rb, dt, mask) => { sp.uniforms.tDepth.value = rb.depthTexture; volBind(sp.uniforms); mbBind(sp.uniforms, dt); r0(renderer, wb, rb, dt, mask); }; CIN.atmos = sp; return sp; }
+const MB = { vp: new THREE.Matrix4(), has: false };
+const mbOn = () => HQ && settings.cin_mblur !== 'off' && !!world && game.state === 'play';
+function mbBind(U, dt) { /* last frame's view-projection, and a shutter normalised to 60 fps (half-open, like a 180-degree film shutter) */
+  const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  U.prevVP.value.copy(MB.has ? MB.vp : vp); U.mbK.value = mbOn() && MB.has && dt > 0 ? 0.5 * clamp(1 / 60 / dt, 0.25, 1.5) * (+settings.mblurAmt || 1) : 0; MB.vp.copy(vp); MB.has = true; }
 function volBind(U) { /* the shadow matrix is this frame's (the scene pass just rendered the shadow map) */
-  const sun = world && world.sun, on = !!(sun && sun.castShadow && shadowsOn && sun.shadow.map && settings.cin_vol !== 'off');
+  const sun = world && world.sun, on = !!(sun && sun.castShadow && shadowsOn && sun.shadow.map && settings.cin_vol !== 'off' && cinOn('atmos'));
   U.volOn.value = on ? 1 : 0; if (!on) return; U.tShadow.value = sun.shadow.map.texture; U.shadowM.value.copy(sun.shadow.matrix); U.volJit.value = Math.random();
   const th = world.th || world.def.theme; U.volK.value = (th.stars ? 1.2 : 3.2) * (settings.weather === 'rain' ? 0.6 : 1); U.shafts.value = 0; }
 const _sunNdc = new V3();
-function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmos') && !!world; A.enabled = on; if (!on) return; const U = A.uniforms;
+function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmos') && !!world, U = A.uniforms; A.enabled = on || mbOn(); U.fogOn.value = on ? 1 : 0; /* the pass also carries #315 motion blur */
+  if (!on) { U.shafts.value = 0; return; }
   camera.updateMatrixWorld(); U.camPos.value.copy(camera.position); U.camQ.value.setFromMatrix4(camera.matrixWorld); U.tanH.value = Math.tan(camera.fov * Math.PI / 360); U.aspect.value = camera.aspect; U.cNear.value = camera.near; U.cFar.value = camera.far;
   const sd = world.sunDir || new V3(0.4, 0.8, 0.3); U.sunDir.value.copy(sd);
   _sunNdc.copy(camera.position).addScaledVector(sd, 500).project(camera); const fwd = camera.getWorldDirection(new V3()).dot(sd);
