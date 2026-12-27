@@ -9,6 +9,9 @@
 const GPUP = { N: 2048, t: 0, sets: null, scene: new THREE.Scene(), pass: null, U: null, inPass: false };
 const GPUP_VS = `
 attribute vec3 aP, aV; attribute vec4 aT, aC, aX;
+#ifdef CURL
+${GSIM_NOISE}
+#endif
 uniform float uTime; varying vec2 vUv; varying vec4 vCol; varying float vZ, vR;
 #include <fog_pars_vertex>
 void main() {
@@ -16,6 +19,9 @@ void main() {
   if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float e = exp(-2.2 * age); vec3 vt = vec3(0.0, aX.x / 2.2, 0.0);
   vec3 p = aP + vt * age + (aV - vt) * (1.0 - e) / 2.2;            /* dv/dt = -2.2 v + buoy: exact */
+  #ifdef CURL
+  p += gsCurl(aP * 0.35 + vec3(0.0, age * 0.25, 0.0)) * min(age, 4.0) * 0.22 * (aX.y > 0.5 ? 0.3 : 1.0); /* #320 curl-noise swirl: smoke curls instead of drifting in straight lines */
+  #endif
   float s = aT.z * (1.0 + aT.w * sqrt(k)), r = aX.z + aX.w * age;
   float a = aC.a * min(1.0, k * 8.0) * (aX.x > 0.5 ? 1.0 - k * k : (1.0 - k) * (1.0 - k));
   vec3 c = aC.rgb; if (aX.y > 0.5) c *= vec3(1.0 - k * 0.5, 1.0 - k * 0.8, 1.0 - k); /* fire cools from yellow to deep red */
@@ -42,7 +48,7 @@ function gpupMake(add) {
   const A = { aP: at('aP', 3), aV: at('aV', 3), aT: at('aT', 4), aC: at('aC', 4), aX: at('aX', 4) };
   for (let i = 0; i < N; i++) A.aT.array[i * 4] = -1e9, A.aT.array[i * 4 + 1] = 1; /* every slot starts long dead */
   const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, tDepth: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uSoft: { value: 0 }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uTime: { value: 0 } }]),
-    vertexShader: GPUP_VS, fragmentShader: GPUP_FS, transparent: true, depthWrite: false, fog: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+    vertexShader: GPUP_VS, fragmentShader: GPUP_FS, defines: GFX !== 'low' ? { CURL: 1 } : {}, transparent: true, depthWrite: false, fog: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
   m.uniforms.map.value = softPuffTex();
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 3; scene.add(mesh);
   return { mesh, m, A, i: 0, dirty: false };

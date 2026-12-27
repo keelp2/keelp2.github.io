@@ -20,6 +20,7 @@
 11-world-state.js
 12-physics.js
 13-effects.js
+13b-gpu-sim.js
 13a-gpu-particles.js
 14-sky.js
 14a-night-sand.js
