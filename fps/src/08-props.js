@@ -359,19 +359,29 @@ const BACKDROPS = {
   medi: [{ d0: 0, d1: 340, h: [0, 0], c: [0x6a6448, 0x787052], hz: 0.1, f: 1, floor: true }, { d0: 0, d1: 110, h: [6, 20], c: [0x56603a, 0x77804c], hz: 0.06, f: 8, near: true, forest: true }, { d0: 100, d1: 230, h: [30, 70], c: [0x8a7a5e, 0xb09c78], hz: 0.22, f: 6, mesa: 0.85 }, { d0: 240, d1: 335, h: [70, 130], c: [0x6a7c96, 0x93a4ba], hz: 0.4, f: 4 }],
   coast: [{ d0: 0, d1: 340, h: [0, 0], c: [0x3e4a54, 0x4a5660], hz: 0.1, f: 1, floor: true }, { d0: 190, d1: 290, h: [20, 60], c: [0x56504e, 0x726860], hz: 0.4, f: 5 }, { d0: 270, d1: 335, h: [50, 110], c: [0x66646e, 0x86808a], hz: 0.56, f: 3 }],
 };
+/* #318 ridged multifractal (Musgrave): 1 - |gradient noise|, squared, each octave weighted by the one before, so crests are sharp,
+   ridges branch, and valleys stay smooth like eroded rock. Sampled in world XZ, so the ring of hills has no seam. */
+function ridgeNoise(seed) {
+  const R = seeded(seed), P = new Uint16Array(512), G = []; for (let i = 0; i < 256; i++) { P[i] = i; const a = R() * 6.2832; G.push([Math.cos(a), Math.sin(a)]); }
+  for (let i = 255; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = P[i]; P[i] = P[j]; P[j] = t; } for (let i = 0; i < 256; i++) P[i + 256] = P[i];
+  const n2 = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * xf * (xf * (xf * 6 - 15) + 10), v = yf * yf * yf * (yf * (yf * 6 - 15) + 10);
+    const g = (ix, iy, dx, dy) => { const q = G[P[(P[(xi + ix) & 255] + yi + iy) & 255]]; return q[0] * dx + q[1] * dy; };
+    const a = g(0, 0, xf, yf), b = g(1, 0, xf - 1, yf), c = g(0, 1, xf, yf - 1), d = g(1, 1, xf - 1, yf - 1); return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 1.41; };
+  return (x, y, oct = 6) => { let sum = 0, f = 1, amp = 0.5, w = 1, tot = 0; for (let k = 0; k < oct; k++) { let s = 1 - Math.abs(n2(x * f + k * 17.3, y * f - k * 9.1)); s *= s; s *= w; w = clamp(s * 2, 0, 1); sum += s * amp; tot += amp; f *= 2.03; amp *= 0.5; } return sum / tot; };
+}
 function buildBackdrop(L, th, group) {
   const preset = typeof L.backdrop === 'string' ? BACKDROPS[L.backdrop] : L.backdrop; if (!preset) return;
   const [x0, z0, x1, z1] = L.bounds, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hw = (x1 - x0) / 2 + 1, hd = (z1 - z0) / 2 + 1, haze = new THREE.Color(th.fog), R0 = seeded(hashStr(L.backdropSeed || String(hw * 7 + hd)));
   const edge = a => Math.min(hw / Math.max(1e-3, Math.abs(Math.cos(a))), hd / Math.max(1e-3, Math.abs(Math.sin(a)))); // distance to the map's rectangular edge
   const sun = new V3(...th.sunDir).normalize();
   preset.forEach((Ly, li) => {
-    const sa = 720, sr = Ly.near ? 14 : 9, ph = [...Array(6)].map(() => R0() * 6.28), am = [1, 0.55, 0.3, 0.18, 0.1, 0.06];
+    const sa = 720, sr = Ly.floor ? 9 : Ly.near ? 18 : 22, RN = ridgeNoise(hashStr((L.backdropSeed || String(hw * 7 + hd)) + li)), sc = Ly.near ? 34 : 26 + li * 22, ph = [...Array(6)].map(() => R0() * 6.28), am = [1, 0.55, 0.3, 0.18, 0.1, 0.06];
     const prof = a => { let n = 0, t = 0; for (let k = 0; k < 6; k++) { n += am[k] * Math.sin(a * Math.round(Ly.f * (k + 1) * (1 + k * 0.37)) + ph[k]); t += am[k]; } /* whole-number frequencies: no seam where the ring wraps */ n = 0.5 + 0.5 * n / t; return Math.pow(n, 1.6); };
     const pos = [], base = [], hzv = [], idx = [], lo = new THREE.Color(Ly.c[0]), hi = new THREE.Color(Ly.c[1]), snow = new THREE.Color(0xf2f5fa);
     for (let ia = 0; ia <= sa; ia++) { const a = ia / sa * Math.PI * 2, H = lerp(Ly.h[0], Ly.h[1], prof(a)), e0 = edge(a), dirx = Math.cos(a), dirz = Math.sin(a);
       for (let ir = 0; ir <= sr; ir++) { const t = ir / sr, r = e0 + lerp(Ly.near ? -1 : Ly.d0, Ly.d1, t) + (Ly.near ? 0 : Math.sin(a * 23 + li) * 2);
-        let y = H * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.12)), 0.85) * (0.92 + 0.08 * Math.sin(a * 61 + t * 9 + li * 3));
-        y *= 1 + (0.09 * (1 - Math.abs(Math.sin(a * 97 + li * 2.1 + t * 3))) - 0.07 * Math.pow(Math.abs(Math.sin(a * 211 + t * 7 + li)), 4)) * Math.sin(Math.PI * Math.min(1, t * 1.1)); /* ridges and erosion gullies running down every slope */
+        const env = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.12)), 0.85), X = cx + dirx * r, Z = cz + dirz * r, rid = Ly.floor ? 0 : RN(X / sc, Z / sc);
+        let y = H * env * (0.45 + 1.05 * rid); /* #318 the sine silhouette sets the range's rhythm; the ridged fractal carves the peaks, spurs and gullies */
         if (Ly.mesa) y = Math.min(y, H * Ly.mesa) / Ly.mesa * (Ly.mesa + (1 - Ly.mesa) * 0.25); // flat-topped mesas
         if (Ly.near) y = y * smooth(0.05, 0.4, t) + 0.3 + (L.edgeBerm || 0) * (1 - smooth(0, 0.3, t) * 0.4); // rises from the map's own ground (or berm) right at the boundary
         if (Ly.floor) y = 1.96 + (L.edgeBerm || 0) * 0.6; // ends up just under ground level
@@ -384,7 +394,9 @@ function buildBackdrop(L, th, group) {
     for (let ia = 0; ia < sa; ia++) for (let ir = 0; ir < sr; ir++) { const a = ia * (sr + 1) + ir, b = a + sr + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); } // counter-clockwise from above: faces up/inward
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     const N = g.attributes.normal, col = new Float32Array(base.length * 3), nv = new V3();
+    const rockC = new THREE.Color(L.backdrop === 'alpine' ? 0x6a6660 : L.backdrop === 'urban' || L.backdrop === 'coast' ? 0x5e5c5a : 0x8a7058), rk = new THREE.Color();
     for (let i = 0; i < base.length; i++) { nv.fromBufferAttribute(N, i); const sh = 0.56 + 0.62 * Math.max(0, nv.dot(sun)) + 0.1 * nv.y; // soft baked sun: no black backlit faces
+      if (!Ly.floor) { const steep = smooth(0.86, 0.6, nv.y); if (steep > 0) base[i].lerp(rk.copy(rockC).lerp(base[i], 0.35), steep * 0.8); } /* #318 bare rock on steep faces, soil/grass/snow only where it can lie */
       const c = base[i].clone().multiplyScalar(sh).lerp(haze, hzv[i]); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false })); m.userData.noAO = true; m.frustumCulled = false; group.add(m); // colours are authored as final (ACES would wash them out)
