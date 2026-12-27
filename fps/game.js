@@ -247,7 +247,7 @@ const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, 
     camPos: { value: new THREE.Vector3() }, camQ: { value: new THREE.Matrix3() }, tanH: { value: 0.7 }, aspect: { value: 1.7 }, cNear: { value: 0.05 }, cFar: { value: 600 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunUv: { value: new THREE.Vector2(0.5, 0.5) }, sunVis: { value: 0 },
     fogCol: { value: new THREE.Color(0xb8c4cc) }, sunCol: { value: new THREE.Color(0xfff0d0) }, density: { value: 0.014 }, falloff: { value: 0.09 }, base: { value: 0 }, shafts: { value: 1 }, fogOn: { value: 1 }, dbg: { value: 0 },
     tShadow: { value: null }, shadowM: { value: new THREE.Matrix4() }, volOn: { value: 0 }, volK: { value: 3 }, volJit: { value: 0 }, prevVP: { value: new THREE.Matrix4() }, mbK: { value: 0 },
-    ssrOn: { value: 0 }, ssrP: { value: new THREE.Matrix4() }, ssrPi: { value: new THREE.Matrix4() }, ssrPx: { value: new THREE.Vector2(1e-3, 1e-3) } }, defines: { VSTEPS: 16, MBTAPS: 8, SSTEPS: 24 },
+    ssrOn: { value: 0 }, ssrP: { value: new THREE.Matrix4() }, ssrPi: { value: new THREE.Matrix4() }, ssrPx: { value: new THREE.Vector2(1e-3, 1e-3) } }, defines: { VSTEPS: 16, MBTAPS: 8, SSTEPS: 24, RSTEPS: 40 },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform mat4 projInv, viewInv; uniform mat3 camQ; uniform float tanH, aspect, cNear, cFar; uniform vec3 camPos, sunDir, fogCol, sunCol; uniform vec2 sunUv; uniform float sunVis, density, falloff, base, shafts, fogOn, dbg; varying vec2 vUv;
     #include <packing>
@@ -292,24 +292,28 @@ const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, 
         float s = pow(max(dot(rd, sunDir), 0.0), 7.0); vec3 fc = mix(fogCol, sunCol * 1.25, s * 0.65);
         col = mix(col, fc, clamp(a, 0.0, 0.55)); if (dbg > 1.5) col = vec3(a, f * 0.2, fc.b); }
       if (volOn > 0.5) { /* #314 volumetric light: march the view ray through the haze, testing each step against the sun's shadow map */
+        vec4 c0 = shadowM * vec4(camPos + vec3(0.0, 0.2, 0.0), 1.0); float camLit = 1.0;  /* #326 standing in shade (indoors, an alley): beams read stronger, as your eyes would see them */
+        if (c0.x > 0.0 && c0.x < 1.0 && c0.y > 0.0 && c0.y < 1.0 && c0.z < 1.0) camLit = step(c0.z - 0.002, unpackRGBAToDepth(texture2D(tShadow, c0.xy)));
         float L = min(dist, 70.0), sl = L / float(VSTEPS), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + volJit), acc = 0.0, od = 0.0;
         for (int i = 0; i < VSTEPS; i++) { vec3 p = camPos + rd * (sl * (float(i) + j));
           float dn = max(density * exp(-falloff * max(p.y - base, 0.0)), 0.0025);
           vec4 sc = shadowM * vec4(p, 1.0); float lit = 1.0;
           if (sc.x > 0.0 && sc.x < 1.0 && sc.y > 0.0 && sc.y < 1.0 && sc.z < 1.0) lit = step(sc.z - 0.0015, unpackRGBAToDepth(texture2D(tShadow, sc.xy)));
           acc += lit * dn * exp(-od) * sl; od += dn * sl; }
-        float cs = dot(rd, sunDir), g = 0.6, ph = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cs, 1.5) * 0.0796;
-        col += sunCol * acc * (ph + 0.012) * volK; if (dbg > 2.5) col = vec3(acc * 4.0); }
-      if (shafts > 0.5 && sunVis > 0.001) { /* screen-space light shafts: march toward the sun gathering visible sky */
-        vec2 dlt = (sunUv - vUv) / 28.0; vec2 uv = vUv; float sum = 0.0, w = 1.0;
-        for (int i = 0; i < 28; i++) { uv += dlt; float dd = texture2D(tDepth, clamp(uv, 0.0, 1.0)).x; sum += (dd > 0.99999 ? 1.0 : 0.0) * w * smoothstep(0.45, 0.0, distance(uv, sunUv)); w *= 0.95; } /* only sky near the sun glows */
-        sum /= 15.0; float fall = 1.0 - smoothstep(0.0, 0.85, distance(vUv, sunUv));
-        col += sunCol * sum * fall * sunVis * 0.28; }
+        float cs = dot(rd, sunDir), g = 0.66, ph = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cs, 1.5) * 0.0796;
+        col += sunCol * acc * (ph + 0.012) * volK * mix(1.75, 1.0, camLit); if (dbg > 2.5) col = vec3(acc * 4.0); }
+      if (shafts > 0.0 && sunVis > 0.001) { /* #326 crepuscular rays: march toward the sun gathering the bright sky it lights, so clouds, roofs and trees cut the beams */
+        vec2 dv = sunUv - vUv, dlt = dv / float(RSTEPS); float jj = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + volJit * 1.3);
+        vec2 uv = vUv + dlt * jj; float sum = 0.0, w = 1.0, ws = 0.0;
+        for (int i = 0; i < RSTEPS; i++) { vec2 u = clamp(uv, 0.0, 1.0); float dd = texture2D(tDepth, u).x; float lum = dot(texture2D(tDiffuse, u).rgb, vec3(0.2126, 0.7152, 0.0722));
+          sum += (dd > 0.99999 ? 1.0 : 0.0) * smoothstep(0.5, 1.3, lum) * smoothstep(0.5, 0.0, distance(u, sunUv)) * w; ws += w; w *= 0.965; uv += dlt; }
+        sum /= ws; float fall = 1.0 - smoothstep(0.0, 0.9, length(dv * vec2(aspect, 1.0)) * 0.75);
+        col += sunCol * sum * fall * sunVis * 0.85 * shafts; }
       if (dbg > 0.5 && dbg < 1.5) col = vec3(pow(d, 64.0), sky ? 1.0 : 0.0, dist / 200.0);
       gl_FragColor = vec4(col, 1.0); }` };
 function cinAtmosPass(P, c) { /* wired in setupPost, right after the scene render so the depth it reads is this frame's */
   if (!P.ShaderPass) return null; c.renderTarget1.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight); c.renderTarget2.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
-  ATMOS.defines.VSTEPS = ULTRA ? 28 : 16; ATMOS.defines.MBTAPS = ULTRA ? 12 : 8; ATMOS.defines.SSTEPS = ULTRA ? 40 : 24;
+  ATMOS.defines.VSTEPS = ULTRA ? 28 : 16; ATMOS.defines.MBTAPS = ULTRA ? 12 : 8; ATMOS.defines.SSTEPS = ULTRA ? 40 : 24; ATMOS.defines.RSTEPS = ULTRA ? 64 : 40;
   const sp = new P.ShaderPass(ATMOS), r0 = sp.render.bind(sp); sp.render = (renderer, wb, rb, dt, mask) => { sp.uniforms.tDepth.value = rb.depthTexture; volBind(sp.uniforms); ssrBind(sp.uniforms, rb); mbBind(sp.uniforms, dt); r0(renderer, wb, rb, dt, mask); }; CIN.atmos = sp; return sp; }
 const ssrOn = () => SSR_ON && !!world && game.state !== 'menu';
 function ssrBind(U, rb) { const on = ssrOn(); U.ssrOn.value = on ? 1 : 0; if (!on) return; camera.updateMatrixWorld(); U.ssrP.value.copy(camera.projectionMatrix); U.ssrPi.value.copy(camera.projectionMatrixInverse); U.ssrPx.value.set(1 / rb.width, 1 / rb.height); }
@@ -321,7 +325,7 @@ function mbBind(U, dt) { /* last frame's view-projection, and a shutter normalis
 function volBind(U) { /* the shadow matrix is this frame's (the scene pass just rendered the shadow map) */
   const sun = world && world.sun, on = !!(sun && sun.castShadow && shadowsOn && sun.shadow.map && settings.cin_vol !== 'off' && cinOn('atmos'));
   U.volOn.value = on ? 1 : 0; if (!on) return; U.tShadow.value = sun.shadow.map.texture; U.shadowM.value.copy(sun.shadow.matrix); U.volJit.value = Math.random();
-  const th = world.th || world.def.theme; U.volK.value = (th.stars ? 1.2 : 3.2) * (settings.weather === 'rain' ? 0.6 : 1); U.shafts.value = 0; }
+  const th = world.th || world.def.theme; U.volK.value = (th.stars ? 1.2 : 3.2) * (settings.weather === 'rain' ? 0.6 : 1) * raysArt(); U.shafts.value *= 0.7; } /* #326 both: the volume for beams in the air around you, the screen rays for the sun itself */
 const _sunNdc = new V3();
 function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmos') && !!world, U = A.uniforms; A.enabled = on || mbOn() || ssrOn(); U.fogOn.value = on ? 1 : 0; /* the pass also carries #315 motion blur */
   if (!on) { U.shafts.value = 0; return; }
@@ -331,7 +335,10 @@ function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmo
   U.sunUv.value.set(_sunNdc.x * 0.5 + 0.5, _sunNdc.y * 0.5 + 0.5); U.sunVis.value = _sunNdc.z < 1 && fwd > 0 ? clamp(fwd * 1.4 - 0.25, 0, 1) * (1 - clamp((Math.abs(_sunNdc.x) + Math.abs(_sunNdc.y) - 1.2) / 0.8, 0, 1)) : 0;
   const th = world.th || world.def.theme; if (scene.fog) U.fogCol.value.copy(scene.fog.color); U.sunCol.value.setHex(th.sunLight || 0xfff0d0);
   U.density.value = th.hazeDensity || (th.stars ? 0.0035 : 0.0055); U.base.value = (world.L && world.L.groundY) || 0;
-  U.shafts.value = settings.cin_shafts === 'off' ? 0 : 1; }
+  U.shafts.value = settings.cin_shafts === 'off' ? 0 : raysArt(); }
+function raysArt() { /* #326 art direction: a low sun and dusk throw long strong rays, rain mutes them; maps can set th.rays */
+  const th = (world && (world.th || world.def.theme)) || {}, sd = world && world.sunDir, wx = settings.weather || 'clear';
+  return (th.rays !== undefined ? th.rays : 1) * (wx === 'rain' ? 0.4 : wx === 'dusk' ? 1.45 : 1) * (1 + 0.9 * clamp(1 - (sd ? sd.y : 0.7) * 1.6, 0, 1)); }
 
 /* Bounce lighting: once per map, render the level from a few points into a tiny cube map and project it onto spherical harmonics.
    The result is a light probe — an ambient term coloured by the actual walls, ground and sky around you (warm sand, cool concrete)
