@@ -202,7 +202,7 @@ function pipReticleMat() { if (PIP.ret) return PIP.ret; const c = document.creat
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return PIP.ret = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }); }
 function pipRender() { const w = WEAPONS[wst.cur]; if (!PIP.rt || !pipActive(w) || wst.ads < 0.05 || !world) return;
   const C = PIP.cam; C.position.copy(camera.position); C.quaternion.copy(camera.quaternion); C.fov = 2 * Math.atan(Math.tan(settings.fov * Math.PI / 360) / w.zoom) * 180 / Math.PI * 0.62; /* the eyepiece covers ~0.62 of the screen's height in view-model space, so its picture spans that share of a 3x view */ C.updateProjectionMatrix();
-  const was = renderer.getRenderTarget(); renderer.setRenderTarget(PIP.rt); renderer.clear(); renderer.render(scene, C); renderer.setRenderTarget(was); }
+  const was = renderer.getRenderTarget(); renderer.setRenderTarget(PIP.rt); renderer.clear(); gpupLend(scene, true); try { renderer.render(scene, C); } finally { gpupLend(scene, false); } renderer.setRenderTarget(was); }
 
 /* the gun and hands sit in the scene: their key light comes from the real sun (turned into view space, so it rakes across the gun as you
    turn), and when the sun is blocked from your eye — under a roof, behind a wall — it fades to shade, ~10 times a second */

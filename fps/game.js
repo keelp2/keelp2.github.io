@@ -154,7 +154,8 @@ function setupPost() {
   try {
     const c = new P.EffectComposer(renderer); c.setPixelRatio(renderer.getPixelRatio()); c.setSize(innerWidth, innerHeight);
     c.addPass(new P.RenderPass(scene, camera));
-    { const at = cinAtmosPass(P, c); if (at) c.addPass(at); } /* light shafts & height fog read this frame's depth, so they go straight after the scene */
+    { const at = cinAtmosPass(P, c); if (at) c.addPass(at); }
+    { const pp = gpupPass(); if (pp) c.addPass(pp); } /* #313 soft particles read the scene depth */ /* light shafts & height fog read this frame's depth, so they go straight after the scene */
     if (HQ && settings.cin_ao !== 'off') { const ao = new P.GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: ULTRA ? 16 : 8 }); /* #308 High gets GTAO too, at half the samples */ ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: ULTRA ? 16 : 8 }); ao.blendIntensity = 0.9; c.addPass(ao); }
     c.addPass(new P.UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), ULTRA ? 0.32 : 0.22, 0.45, 0.88));
     c.addPass(new P.OutputPass());
@@ -3991,12 +3992,8 @@ function flameTex() { if (_flameTex) return _flameTex; const c = document.create
   for (let i = 0; i < 9; i++) { const y = 16 + rand(-6, 6), L = rand(60, 124), gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(0.25, 'rgba(255,200,90,0.9)'); gr.addColorStop(1, 'rgba(255,110,20,0)');
     g.fillStyle = gr; g.beginPath(); g.moveTo(0, y - 4); g.quadraticCurveTo(L * 0.5, y - rand(1, 6), L, y + rand(-2, 2)); g.quadraticCurveTo(L * 0.5, y + rand(1, 6), 0, y + 4); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return _flameTex = t; }
-function spawnPuff(p, v, size, grow, life, col, op, add, buoy = 0.25) {
-  let o = puffs.find(x => !x.on); if (!o) { if (puffs.length >= 180) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuffTex(), transparent: true, depthWrite: false })); sp.renderOrder = 3; scene.add(sp); o = { sp }; puffs.push(o); }
-  o.on = true; o.t = 0; o.life = life; o.s0 = size; o.grow = grow; o.op = op; o.v = v.clone(); o.sp.visible = true; o.sp.position.copy(p); o.sp.material.color.setRGB(col[0], col[1], col[2]); o.sp.material.rotation = Math.random() * 6.28; o.spin = rand(-0.6, 0.6); o.fire = !!add; o.buoy = buoy;
-  const bl = add ? THREE.AdditiveBlending : THREE.NormalBlending; if (o.sp.material.blending !== bl) { o.sp.material.blending = bl; o.sp.material.needsUpdate = true; } o.c0 = col; }
-function updatePuffs(dt) { for (const o of puffs) if (o.on) { o.t += dt; const k = o.t / o.life; if (k >= 1) { o.on = false; o.sp.visible = false; continue; }
-  o.v.multiplyScalar(Math.exp(-dt * 2.2)); o.v.y += dt * o.buoy; o.sp.position.addScaledVector(o.v, dt); o.sp.scale.setScalar(o.s0 * (1 + o.grow * Math.sqrt(k))); o.sp.material.rotation += o.spin * dt; o.sp.material.opacity = o.op * Math.min(1, k * 8) * (o.buoy > 0.5 ? 1 - k * k : (1 - k) * (1 - k)); if (o.fire) o.sp.material.color.setRGB(o.c0[0] * (1 - k * 0.5), o.c0[1] * (1 - k * 0.8), o.c0[2] * (1 - k)); } } /* fire cools from yellow to deep red */
+function spawnPuff(p, v, size, grow, life, col, op, add, buoy = 0.25) { gpuPuff(p, v, size, grow, life, col, op, add, buoy); } /* #313 the puffs now live on the GPU (src/13a) */
+function updatePuffs(dt) { gpupTick(dt); }
 let _heat = 0, _heatT = 0;
 function muzzleSmoke(p, dir, kind, supp) { /* each shot leaves a wisp; holding the trigger thickens it */
   if (game.time - _heatT > 0.6) _heat = 0; _heatT = game.time; _heat = Math.min(12, _heat + 1); const n = kind === 'shotgun' ? 3 : 1, op = (supp ? 0.06 : 0.1) + _heat * 0.012;
@@ -4005,6 +4002,88 @@ const PUFFCOL = { metal: [0.6, 0.58, 0.55], wood: [0.62, 0.52, 0.4], grass: [0.5
 function impactPuff(x, y, z, nx, ny, nz, k, near) { const c = PUFFCOL[k] || PUFFCOL.concrete, soft = k === 'grass' || k === 'dirt' || k === 'sand';
   spawnPuff(new V3(x, y, z), new V3(nx * 0.9, ny * 0.9 + 0.15, nz * 0.9), soft ? 0.28 : 0.2, soft ? 3.5 : 2.6, soft ? 1.6 : 1.1, c, near ? 0.55 : 0.4);
   if (soft) spawnPuff(new V3(x, y + 0.05, z), new V3(nx * 0.3, 1.2, nz * 0.3), 0.18, 2.2, 0.9, c, 0.35); /* a kicked-up plume */ }
+// ============================================================ #313 GPU PARTICLES
+/* Smoke, dust, muzzle wisps and fire puffs move to the GPU: two instanced quads (alpha + additive) of 2048 slots each, written
+   once at spawn and animated entirely in the vertex shader from that spawn data (the same drag / buoyancy / growth / fade curves
+   the old sprites used, solved in closed form), so a firefight's worth of smoke is two draw calls instead of up to 180.
+   Soft particles: on High/Ultra they are drawn in their own pass straight after the scene, reading the scene depth, and fade
+   out where they meet walls, floors and bodies instead of slicing through them in hard lines; they also fade before they reach
+   the lens. Below High (or with Soft particles off) they draw in the scene with an ordinary depth test.
+   Settings → Graphics → Soft particles. */
+const GPUP = { N: 2048, t: 0, sets: null, scene: new THREE.Scene(), pass: null, U: null, inPass: false };
+const GPUP_VS = `
+attribute vec3 aP, aV; attribute vec4 aT, aC, aX;
+uniform float uTime; varying vec2 vUv; varying vec4 vCol; varying float vZ, vR;
+#include <fog_pars_vertex>
+void main() {
+  float age = uTime - aT.x, k = age / aT.y;
+  if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float e = exp(-2.2 * age); vec3 vt = vec3(0.0, aX.x / 2.2, 0.0);
+  vec3 p = aP + vt * age + (aV - vt) * (1.0 - e) / 2.2;            /* dv/dt = -2.2 v + buoy: exact */
+  float s = aT.z * (1.0 + aT.w * sqrt(k)), r = aX.z + aX.w * age;
+  float a = aC.a * min(1.0, k * 8.0) * (aX.x > 0.5 ? 1.0 - k * k : (1.0 - k) * (1.0 - k));
+  vec3 c = aC.rgb; if (aX.y > 0.5) c *= vec3(1.0 - k * 0.5, 1.0 - k * 0.8, 1.0 - k); /* fire cools from yellow to deep red */
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0); vec2 q = position.xy; mvPosition.xy += mat2(cos(r), sin(r), -sin(r), cos(r)) * q * s;
+  gl_Position = projectionMatrix * mvPosition; vUv = uv; vCol = vec4(c, a); vZ = -mvPosition.z; vR = s * 0.5;
+  #include <fog_vertex>
+}`;
+const GPUP_FS = `
+uniform sampler2D map, tDepth; uniform vec2 uRes; uniform float uSoft, uNear, uFar; varying vec2 vUv; varying vec4 vCol; varying float vZ, vR;
+#include <fog_pars_fragment>
+void main() {
+  vec4 tx = texture2D(map, vUv); float a = tx.a * vCol.a;
+  a *= clamp((vZ - uNear - 0.05) / max(0.4, vR), 0.0, 1.0);           /* never a wall of smoke stuck to the lens */
+  if (uSoft > 0.5) { float d = texture2D(tDepth, gl_FragCoord.xy / uRes).x, sz = uNear * uFar / (uFar - d * (uFar - uNear));
+    a *= clamp((sz - vZ) / max(0.15, vR * 0.6), 0.0, 1.0); }          /* soft: fade where the puff meets the scene */
+  if (a < 0.003) discard;
+  gl_FragColor = vec4(vCol.rgb * tx.rgb, a);
+  #include <fog_fragment>
+}`;
+function gpupMake(add) {
+  const N = GPUP.N, q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
+  g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = N;
+  const at = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
+  const A = { aP: at('aP', 3), aV: at('aV', 3), aT: at('aT', 4), aC: at('aC', 4), aX: at('aX', 4) };
+  for (let i = 0; i < N; i++) A.aT.array[i * 4] = -1e9, A.aT.array[i * 4 + 1] = 1; /* every slot starts long dead */
+  const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, tDepth: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uSoft: { value: 0 }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uTime: { value: 0 } }]),
+    vertexShader: GPUP_VS, fragmentShader: GPUP_FS, transparent: true, depthWrite: false, fog: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+  m.uniforms.map.value = softPuffTex();
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 3; scene.add(mesh);
+  return { mesh, m, A, i: 0, dirty: false };
+}
+function gpupInit() { if (!GPUP.sets) GPUP.sets = [gpupMake(false), gpupMake(true)]; return GPUP.sets; }
+function gpuPuff(p, v, size, grow, life, col, op, add, buoy) {
+  const S = gpupInit()[add ? 1 : 0], i = S.i, A = S.A; S.i = (i + 1) % GPUP.N; S.dirty = true;
+  A.aP.array.set([p.x, p.y, p.z], i * 3); A.aV.array.set([v.x, v.y, v.z], i * 3); A.aT.array.set([GPUP.t, life, size, grow], i * 4);
+  A.aC.array.set([col[0], col[1], col[2], op], i * 4); A.aX.array.set([buoy, add ? 1 : 0, Math.random() * 6.28, rand(-0.6, 0.6)], i * 4);
+}
+function gpupTick(dt) {
+  GPUP.t += dt; if (!GPUP.sets) return;
+  const soft = !!(GPUP.pass && composer && composer.passes.includes(GPUP.pass) && settings.cin_softp !== 'off'), home = soft ? GPUP.scene : scene;
+  GPUP.scene.fog = scene.fog;
+  for (const S of GPUP.sets) {
+    if (S.mesh.parent !== home) home.add(S.mesh);
+    S.m.uniforms.uTime.value = GPUP.t; if (!soft) { S.m.uniforms.uSoft.value = 0; S.m.depthTest = true; }
+    if (S.dirty) { for (const k in S.A) S.A[k].needsUpdate = true; S.dirty = false; }
+  }
+}
+/* the post pass (High/Ultra): after the scene (and the atmosphere pass, which leaves the scene depth on the other buffer) */
+function gpupPass() {
+  if (!HQ) return null;
+  return GPUP.pass = { enabled: true, needsSwap: false, clear: false, renderToScreen: false, setSize() {}, dispose() {},
+    render(r, wb, rb) {
+      if (!GPUP.sets || !GPUP.sets[0].mesh.parent || GPUP.sets[0].mesh.parent !== GPUP.scene) return;
+      const at = CIN.atmos && CIN.atmos.enabled ? CIN.atmos.uniforms.tDepth.value : null, own = !at || at === rb.depthTexture; /* no atmosphere pass this frame: the depth is on the buffer we draw into, so use a plain depth test */
+      for (const S of GPUP.sets) { const U = S.m.uniforms; U.tDepth.value = own ? null : at; U.uSoft.value = own ? 0 : 1; S.m.depthTest = own; U.uRes.value.set(rb.width, rb.height); U.uNear.value = camera.near; U.uFar.value = camera.far; }
+      const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rb); r.render(GPUP.scene, camera); r.autoClear = ac;
+    } };
+}
+/* sniper picture-in-picture scope renders the main scene: lend it the particles for that render (plain depth test) */
+function gpupLend(sc, on) {
+  if (!GPUP.sets || GPUP.sets[0].mesh.parent === scene) return;
+  for (const S of GPUP.sets) { if (on) { sc.add(S.mesh); S.m.uniforms.uSoft.value = 0; S.m.depthTest = true; } else GPUP.scene.add(S.mesh); }
+}
+if (window.__bpDebug) window.__bpPuff = (x, y, z, n) => { for (let i = 0; i < (n || 1); i++) spawnPuff(new V3(x + rand(-0.6, 0.6), y + rand(-0.2, 0.4), z + rand(-0.6, 0.6)), new V3(rand(-0.3, 0.3), rand(0, 0.3), rand(-0.3, 0.3)), 0.9, 1.5, 6, [0.8, 0.78, 0.75], 0.7, false, 0.1); }; /* test hook */
 // ============================================================ SKY
 const skyMat = new THREE.ShaderMaterial({
   uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new V3(0, 1, 0) }, sunColor: { value: new THREE.Color() },
@@ -9375,7 +9454,7 @@ function pipReticleMat() { if (PIP.ret) return PIP.ret; const c = document.creat
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return PIP.ret = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }); }
 function pipRender() { const w = WEAPONS[wst.cur]; if (!PIP.rt || !pipActive(w) || wst.ads < 0.05 || !world) return;
   const C = PIP.cam; C.position.copy(camera.position); C.quaternion.copy(camera.quaternion); C.fov = 2 * Math.atan(Math.tan(settings.fov * Math.PI / 360) / w.zoom) * 180 / Math.PI * 0.62; /* the eyepiece covers ~0.62 of the screen's height in view-model space, so its picture spans that share of a 3x view */ C.updateProjectionMatrix();
-  const was = renderer.getRenderTarget(); renderer.setRenderTarget(PIP.rt); renderer.clear(); renderer.render(scene, C); renderer.setRenderTarget(was); }
+  const was = renderer.getRenderTarget(); renderer.setRenderTarget(PIP.rt); renderer.clear(); gpupLend(scene, true); try { renderer.render(scene, C); } finally { gpupLend(scene, false); } renderer.setRenderTarget(was); }
 
 /* the gun and hands sit in the scene: their key light comes from the real sun (turned into view space, so it rakes across the gun as you
    turn), and when the sun is blocked from your eye — under a roof, behind a wall — it fades to shade, ~10 times a second */
@@ -13845,7 +13924,7 @@ function initUI() {
 (function settingsTabs() {
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
-    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'cin_refl', 'cin_sss', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
+    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'cin_refl', 'cin_sss', 'cin_softp', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'dlg', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsMul', 'adsToggle', 'sprintMode', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'shakeK', 'armsStyle', 'xhair', 'xcolor', 'hudSize', 'mmShape', 'mmNorth', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
@@ -13957,7 +14036,7 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['cin_refl', 'cin_refl', String], ['cin_sss', 'cin_sss', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
+for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['cin_refl', 'cin_refl', String], ['cin_sss', 'cin_sss', String], ['cin_softp', 'cin_softp', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'arms') { try { rebuildViewmodels(); } catch (e) {} } if (key === 'rres') { dynScale = 1; resize(); } if (key === 'hudSize') hudScale(); if (key === 'mmShape') document.body.classList.toggle('mmsq', settings.mmShape === 'square'); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };

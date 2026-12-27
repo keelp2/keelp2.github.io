@@ -196,12 +196,8 @@ function flameTex() { if (_flameTex) return _flameTex; const c = document.create
   for (let i = 0; i < 9; i++) { const y = 16 + rand(-6, 6), L = rand(60, 124), gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(0.25, 'rgba(255,200,90,0.9)'); gr.addColorStop(1, 'rgba(255,110,20,0)');
     g.fillStyle = gr; g.beginPath(); g.moveTo(0, y - 4); g.quadraticCurveTo(L * 0.5, y - rand(1, 6), L, y + rand(-2, 2)); g.quadraticCurveTo(L * 0.5, y + rand(1, 6), 0, y + 4); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return _flameTex = t; }
-function spawnPuff(p, v, size, grow, life, col, op, add, buoy = 0.25) {
-  let o = puffs.find(x => !x.on); if (!o) { if (puffs.length >= 180) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuffTex(), transparent: true, depthWrite: false })); sp.renderOrder = 3; scene.add(sp); o = { sp }; puffs.push(o); }
-  o.on = true; o.t = 0; o.life = life; o.s0 = size; o.grow = grow; o.op = op; o.v = v.clone(); o.sp.visible = true; o.sp.position.copy(p); o.sp.material.color.setRGB(col[0], col[1], col[2]); o.sp.material.rotation = Math.random() * 6.28; o.spin = rand(-0.6, 0.6); o.fire = !!add; o.buoy = buoy;
-  const bl = add ? THREE.AdditiveBlending : THREE.NormalBlending; if (o.sp.material.blending !== bl) { o.sp.material.blending = bl; o.sp.material.needsUpdate = true; } o.c0 = col; }
-function updatePuffs(dt) { for (const o of puffs) if (o.on) { o.t += dt; const k = o.t / o.life; if (k >= 1) { o.on = false; o.sp.visible = false; continue; }
-  o.v.multiplyScalar(Math.exp(-dt * 2.2)); o.v.y += dt * o.buoy; o.sp.position.addScaledVector(o.v, dt); o.sp.scale.setScalar(o.s0 * (1 + o.grow * Math.sqrt(k))); o.sp.material.rotation += o.spin * dt; o.sp.material.opacity = o.op * Math.min(1, k * 8) * (o.buoy > 0.5 ? 1 - k * k : (1 - k) * (1 - k)); if (o.fire) o.sp.material.color.setRGB(o.c0[0] * (1 - k * 0.5), o.c0[1] * (1 - k * 0.8), o.c0[2] * (1 - k)); } } /* fire cools from yellow to deep red */
+function spawnPuff(p, v, size, grow, life, col, op, add, buoy = 0.25) { gpuPuff(p, v, size, grow, life, col, op, add, buoy); } /* #313 the puffs now live on the GPU (src/13a) */
+function updatePuffs(dt) { gpupTick(dt); }
 let _heat = 0, _heatT = 0;
 function muzzleSmoke(p, dir, kind, supp) { /* each shot leaves a wisp; holding the trigger thickens it */
   if (game.time - _heatT > 0.6) _heat = 0; _heatT = game.time; _heat = Math.min(12, _heat + 1); const n = kind === 'shotgun' ? 3 : 1, op = (supp ? 0.06 : 0.1) + _heat * 0.012;
