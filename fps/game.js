@@ -1172,7 +1172,7 @@ function getTex(name) {
   const c = f(); const noRepeat = name === 'grassBlade' || name === 'foliage' || name === 'frond' || name === 'cloud' || name === 'puff';
   return (TEXC[name] = canvasTex(c, !noRepeat));
 }
-// tangent-space normal map derived from a texture's luminance (High/Ultra): gives bricks, stones and planks real relief
+// tangent-space normal map derived from a texture's luminance (Medium and up, #306): gives bricks, stones and planks real relief
 const NRMC = {};
 function getNormal(name, strength = 2.2) {
   const key = name + strength; if (NRMC[key] !== undefined) return NRMC[key];
@@ -1235,11 +1235,11 @@ function matFor(key, theme) {
   }
   if (def.e !== undefined) return { def, mat: new THREE.MeshBasicMaterial({ color: def.e, vertexColors: true }) };
   const map = def.t ? getTex(def.t) : null;
-  const nrm = HQ && map && def.t !== 'leaves' && def.t !== 'mushcap' && def.nrm !== 0 ? getNormal(def.t) : null, ns = def.nrm !== undefined ? def.nrm : def.bump === 0 ? 0.55 : 1;
+  const nrm = GFX !== 'low' && map && def.t !== 'leaves' && def.t !== 'mushcap' && def.nrm !== 0 ? getNormal(def.t) : null, ns = def.nrm !== undefined ? def.nrm : def.bump === 0 ? 0.55 : 1;
   const mat = MAT({ map, color: def.c !== undefined ? def.c : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.88, metalness: def.mt || 0, normalMap: nrm, envMapIntensity: def.env !== undefined ? def.env : 0.7 });
   if (nrm) mat.normalScale.set(ns, -ns);
   if (def.t !== 'leaves' && def.t !== 'mushcap' && !def.fogless && !def.local) surfaceFX(mat, { tile: SFX_ORGANIC.has(def.t), grime: def.grime !== 0 && !!def.t && key !== 'ground_', ground: key === 'ground_' });
-  if (!HQ && map && def.t !== 'leaves' && def.t !== 'mushcap' && settings.quality !== 'low' && def.bump !== 0) { mat.bumpMap = map; mat.bumpScale = def.bump !== undefined ? def.bump : 2.2; }
+  /* #306 Medium gets the same generated normal maps as High (was a luminance bump map) */
   return { def, mat };
 }
 
@@ -1296,6 +1296,16 @@ function surfaceFX(mat, o = {}) {
       diffuseColor.rgb *= mix(1.0, mix(0.55, 1.0, sfxG) * (1.0 - 0.16 * sfxS), sfxV * 0.85);` : ''}
       float sfxWet = uSfxWet * (${o.ground ? 'smoothstep(0.5, 0.62, sfxFbm(vSW * 0.33 + vec3(0.0, 4.0, 0.0))) * sfxUp + 0.35 * sfxUp' : '0.45 * sfxUp + 0.3 * sfxV'});
       diffuseColor.rgb *= mix(1.0, 0.62, clamp(sfxWet, 0.0, 1.0));`);
+    /* #306 detail normals: a two-octave noise height field turned into a normal perturbation from screen derivatives
+       (like three's bump mapping, but procedural and in world space), faded out past ~12 m so it never shimmers at distance */
+    fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {
+        float sfxHt = sfxN(vSW * 5.0) * 0.55 + sfxN(vSW * 17.0) * 0.45; float sfxK = 0.018 * (1.0 - smoothstep(5.0, 12.0, length(vViewPosition)));
+        vec3 sfxSX = dFdx(-vViewPosition), sfxSY = dFdy(-vViewPosition), sfxR1 = cross(sfxSY, normal), sfxR2 = cross(normal, sfxSX);
+        float sfxDet = dot(sfxSX, sfxR1) * faceDirection; vec2 sfxDH = vec2(dFdx(sfxHt), dFdy(sfxHt)) * sfxK;
+        vec3 sfxGrad = sign(sfxDet) * (sfxDH.x * sfxR1 + sfxDH.y * sfxR2), sfxNN = abs(sfxDet) * normal - sfxGrad; float sfxL = dot(sfxNN, sfxNN);
+        if (sfxK > 0.0 && sfxL > 1e-20 && sfxL < 1e20) normal = sfxNN * inversesqrt(sfxL); /* degenerate derivatives (helper pixels, edge-on) keep the plain normal: a NaN here blooms into a black screen */
+      }`);
     if (fs.includes('#include <roughnessmap_fragment>')) fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor * (0.8 + 0.42 * sfxM) * (0.94 + 0.12 * sfxD), 0.05, 1.0);
       roughnessFactor = mix(roughnessFactor, 0.07, clamp(sfxWet, 0.0, 1.0) * 0.9);`);

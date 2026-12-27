@@ -215,7 +215,7 @@ function getTex(name) {
   const c = f(); const noRepeat = name === 'grassBlade' || name === 'foliage' || name === 'frond' || name === 'cloud' || name === 'puff';
   return (TEXC[name] = canvasTex(c, !noRepeat));
 }
-// tangent-space normal map derived from a texture's luminance (High/Ultra): gives bricks, stones and planks real relief
+// tangent-space normal map derived from a texture's luminance (Medium and up, #306): gives bricks, stones and planks real relief
 const NRMC = {};
 function getNormal(name, strength = 2.2) {
   const key = name + strength; if (NRMC[key] !== undefined) return NRMC[key];
@@ -278,11 +278,11 @@ function matFor(key, theme) {
   }
   if (def.e !== undefined) return { def, mat: new THREE.MeshBasicMaterial({ color: def.e, vertexColors: true }) };
   const map = def.t ? getTex(def.t) : null;
-  const nrm = HQ && map && def.t !== 'leaves' && def.t !== 'mushcap' && def.nrm !== 0 ? getNormal(def.t) : null, ns = def.nrm !== undefined ? def.nrm : def.bump === 0 ? 0.55 : 1;
+  const nrm = GFX !== 'low' && map && def.t !== 'leaves' && def.t !== 'mushcap' && def.nrm !== 0 ? getNormal(def.t) : null, ns = def.nrm !== undefined ? def.nrm : def.bump === 0 ? 0.55 : 1;
   const mat = MAT({ map, color: def.c !== undefined ? def.c : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.88, metalness: def.mt || 0, normalMap: nrm, envMapIntensity: def.env !== undefined ? def.env : 0.7 });
   if (nrm) mat.normalScale.set(ns, -ns);
   if (def.t !== 'leaves' && def.t !== 'mushcap' && !def.fogless && !def.local) surfaceFX(mat, { tile: SFX_ORGANIC.has(def.t), grime: def.grime !== 0 && !!def.t && key !== 'ground_', ground: key === 'ground_' });
-  if (!HQ && map && def.t !== 'leaves' && def.t !== 'mushcap' && settings.quality !== 'low' && def.bump !== 0) { mat.bumpMap = map; mat.bumpScale = def.bump !== undefined ? def.bump : 2.2; }
+  /* #306 Medium gets the same generated normal maps as High (was a luminance bump map) */
   return { def, mat };
 }
 
