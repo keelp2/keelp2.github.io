@@ -255,6 +255,10 @@ class Enemy {
           const n = world.nav.nearestSafe(this.lastKnown.x - uz / l * 9 * side, this.lastKnown.y, this.lastKnown.z + ux / l * 9 * side, 4); if (n >= 0) { const [x, y, z] = world.nav.nodePos(n); this.investigate = new V3(x, y, z); this.state = 'flank'; }
         }
         let goal = this.investigate || (t ? this.lastKnown : null);
+        /* #299 objective first: a bot sent to a flag / bomb site / zone by its mode keeps pushing it while it sees nobody, instead of
+           chasing every distant gunshot or a stale last-known position across the map; a fight right next to it still pulls it in */
+        if (goal && this.bot && this.roam && this.roamObj && !this.visible && this.pos.distanceTo(goal) > 10) { if (this.pos.distanceTo(goal) > 18) this.investigate = null; goal = null; }
+        const roam0 = this.roam;
         if (!goal && this.bot) { // roam
           if ((!this.roam || this.pos.distanceTo(this.roam) < 2) && this.role === 'support' && Math.random() < 0.75) { // move with a teammate, a few bodies back and off to one side
             const mates = [...(isAlly(this, PLAYER_T) && player.alive ? [PLAYER_T] : []), ...enemies.filter(o => o !== this && !o.dead && isAlly(this, o) && o.role !== 'support')];
@@ -278,6 +282,7 @@ class Enemy {
               if (this.roam && this.roam.distanceTo(this.pos) < 2) this.roam = null; else if (this.roam) this.roamPost = false; }
             if (!this.roamPost && !(this.roam && this.roam.distanceTo(this.pos) >= 2)) { let n = world.nav.randomNode(); if (Math.random() < 0.35) for (let q = 0; q < 24; q++) { const m = world.nav.randomNode(); if (m >= 0 && world.nav.nodeH[m] > Math.max(2.2, n >= 0 ? world.nav.nodeH[n] : 0)) n = m; } // humans like high ground
             if (n >= 0) { const [x, y, z] = world.nav.nodePos(n); this.roam = new V3(x, y, z); } } } }
+          if (this.roam !== roam0) this.roamObj = 0; /* its own wandering, not an objective */
           goal = this.holdT > 0 && this.roam && this.pos.distanceTo(this.roam) < 2.5 ? null : this.roam;
         }
         if (goal) {
@@ -466,3 +471,5 @@ function reskinStandIns() { const swap = o => { if (!o || o.troop || !o._mk || !
     if (o.W && o.W.id && typeof setCharWeapon === 'function') try { setCharWeapon(o, o.W.id); } catch (e) {} };
   for (const e of enemies) swap(e); for (const r of remoteList) swap(r); }
 addEventListener('bp-troops', () => { try { if (world) reskinStandIns(); } catch (e) { console.warn('reskin failed', e); } });
+/* #299 any roam goal set from outside the bot's own wandering (by a game mode's steering) counts as an objective goal */
+Object.defineProperty(Enemy.prototype, 'roam', { configurable: true, get() { return this._roam; }, set(v) { this._roam = v; this.roamObj = v && game.mode === 'botdm' ? 1 : 0; } });

@@ -5655,6 +5655,10 @@ class Enemy {
           const n = world.nav.nearestSafe(this.lastKnown.x - uz / l * 9 * side, this.lastKnown.y, this.lastKnown.z + ux / l * 9 * side, 4); if (n >= 0) { const [x, y, z] = world.nav.nodePos(n); this.investigate = new V3(x, y, z); this.state = 'flank'; }
         }
         let goal = this.investigate || (t ? this.lastKnown : null);
+        /* #299 objective first: a bot sent to a flag / bomb site / zone by its mode keeps pushing it while it sees nobody, instead of
+           chasing every distant gunshot or a stale last-known position across the map; a fight right next to it still pulls it in */
+        if (goal && this.bot && this.roam && this.roamObj && !this.visible && this.pos.distanceTo(goal) > 10) { if (this.pos.distanceTo(goal) > 18) this.investigate = null; goal = null; }
+        const roam0 = this.roam;
         if (!goal && this.bot) { // roam
           if ((!this.roam || this.pos.distanceTo(this.roam) < 2) && this.role === 'support' && Math.random() < 0.75) { // move with a teammate, a few bodies back and off to one side
             const mates = [...(isAlly(this, PLAYER_T) && player.alive ? [PLAYER_T] : []), ...enemies.filter(o => o !== this && !o.dead && isAlly(this, o) && o.role !== 'support')];
@@ -5678,6 +5682,7 @@ class Enemy {
               if (this.roam && this.roam.distanceTo(this.pos) < 2) this.roam = null; else if (this.roam) this.roamPost = false; }
             if (!this.roamPost && !(this.roam && this.roam.distanceTo(this.pos) >= 2)) { let n = world.nav.randomNode(); if (Math.random() < 0.35) for (let q = 0; q < 24; q++) { const m = world.nav.randomNode(); if (m >= 0 && world.nav.nodeH[m] > Math.max(2.2, n >= 0 ? world.nav.nodeH[n] : 0)) n = m; } // humans like high ground
             if (n >= 0) { const [x, y, z] = world.nav.nodePos(n); this.roam = new V3(x, y, z); } } } }
+          if (this.roam !== roam0) this.roamObj = 0; /* its own wandering, not an objective */
           goal = this.holdT > 0 && this.roam && this.pos.distanceTo(this.roam) < 2.5 ? null : this.roam;
         }
         if (goal) {
@@ -5866,6 +5871,8 @@ function reskinStandIns() { const swap = o => { if (!o || o.troop || !o._mk || !
     if (o.W && o.W.id && typeof setCharWeapon === 'function') try { setCharWeapon(o, o.W.id); } catch (e) {} };
   for (const e of enemies) swap(e); for (const r of remoteList) swap(r); }
 addEventListener('bp-troops', () => { try { if (world) reskinStandIns(); } catch (e) { console.warn('reskin failed', e); } });
+/* #299 any roam goal set from outside the bot's own wandering (by a game mode's steering) counts as an objective goal */
+Object.defineProperty(Enemy.prototype, 'roam', { configurable: true, get() { return this._roam; }, set(v) { this._roam = v; this.roamObj = v && game.mode === 'botdm' ? 1 : 0; } });
 // ============================================================ BOT DEATHMATCH
 const BD = { stats: [], limit: 20, time: 480, matchT: 0, respawn: [], lastAttacker: null };
 function botProfile(i) {
@@ -5983,6 +5990,7 @@ function botPlayerDie() {
 }
 function checkBotEnd() { if (BD.mode === 'gun' || BD.mode === 'inf' || BD.mode === 'oitc' || BD.mode === 'demo' || BD.mode === 'jugg' || BD.mode === 'prop') return; /* gun game ends on the knife kill */ if (BD.teams) { for (const t of [0, 1]) if (BD.teamKills[t] >= BD.limit) endBotMatch((t ? 'The Republican Guard' : 'The Coalition') + ' reached ' + BD.limit + (BD.mode === 'sd' || BD.mode === 'gf' || BD.mode === 'ctl' ? ' rounds' : BD.mode === 'dom' ? ' points' : BD.mode === 'up' || BD.mode === 'blitz' ? ' points' : BD.mode === 'ko' ? ' HVT kills' : BD.mode === 'grind' ? ' banked tags' : BD.mode === 'kc' ? ' confirmed kills' : ' kills')); return; } const top = BD.stats.reduce((a, b) => (b.kills > a.kills ? b : a)); if (top.kills >= BD.limit) endBotMatch(top.name + ' reached the kill limit'); }
 function updateBotMatch(dt) {
+  if (BD.ending) return; /* #299 the result is in: no more flag ticks, captures or respawns while the outro and PLAY OF THE GAME run (Domination kept scoring past the limit) */
   BD.matchT -= dt; infTick(); if (BD.matchT <= 0) return endBotMatch(BD.mode === 'inf' ? 'The survivors held out' : BD.mode === 'demo' ? (DM.att === 0 ? 'Out of time · the sites held' : 'The sites held') : 'Time limit reached'); objTick(dt);
   for (let i = BD.respawn.length - 1; i >= 0; i--) { BD.respawn[i].t -= dt; if (BD.respawn[i].t <= 0 && !(BD.mode === 'hq' && hqHeld(BD.respawn[i].st.team))) { spawnBot(BD.respawn[i].st); BD.respawn.splice(i, 1); } }
   if (!player.alive && (BD.mode === 'sd' || BD.mode === 'gf' || BD.mode === 'prop' || BD.mode === 'pr' || BD.mode === 'cyber' || BD.mode === 'rein' || (BD.mode === 'ctl' && game.ctlOut))) game.deadT = (game.deadT || 0) + dt;
@@ -6581,6 +6589,7 @@ function ctfWpts(add) { const C = OBJ.ctf; if (!C || !ctfOn()) return; const [ow
   else add('ctff1', foe.pos.x, foe.pos.y + (foe.carrier ? 1.6 : 2.9), foe.pos.z, foe.carrier ? 'ESCORT' : 'TAKE', '#ff5a5a', 0);
   if (!ctfHome(own)) add('ctff0', own.pos.x, own.pos.y + (own.carrier ? 1.6 : 2.9), own.pos.z, own.carrier ? 'KILL' : 'RETURN', '#3fa7ff', 0); else if (foe.carrier !== 'me') add('ctff0', own.home.x, own.home.y + 2.9, own.home.z, 'DEFEND', '#3fa7ff', 2); }
 function ctfRadar(zone) { const C = OBJ.ctf; if (!C || !ctfOn()) return; for (const F of C.flags) zone(F.pos.x, F.pos.z, F.carrier ? 1.2 : 2, F.team === 0 ? '#3fa7ff' : '#ff5a5a', F.team === 0 ? 'F' : 'E', 0, '#fff'); }
+if (window.__bpDebug) window.__bpDbgBots = () => { const C = OBJ.ctf; return { flags: C ? C.flags.map(F => [+F.pos.x.toFixed(1), +F.pos.z.toFixed(1)]) : null, bots: enemies.filter(e => e.bot).map(e => ({ t: e.team, r: e.ctfRole, st: e.state, dead: e.dead, p: [+e.pos.x.toFixed(1), +e.pos.z.toFixed(1)], roam: e.roam ? [+e.roam.x.toFixed(1), +e.roam.z.toFixed(1)] : null, inv: !!e.investigate, tgt: !!e.target, vis: !!e.visible })) }; };
 // ---- TEAM DEFENDER (MW3): the first kill of the match drops a flag. Grab it and your team scores double for every kill while you
 //      carry it. The carrier shows on everyone's radar; when they die the flag drops where they fell for anyone to grab.
 const tdefOn = () => !MP.active && game.mode === 'botdm' && BD.mode === 'tdef';
@@ -7295,6 +7304,14 @@ function blHud(h) { if (!blOn() || !BL.portals.length) return; const P = BL.port
   const html = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px;white-space:nowrap">${P.shut > 0 ? 'ENEMY PORTAL CLOSED · ' + Math.ceil(P.shut) : 'ENEMY PORTAL OPEN'}</span> <span class="of sd${D.shut > 0 ? '' : ' con'}" style="width:auto;padding:0 10px;border-radius:8px;white-space:nowrap">${D.shut > 0 ? 'OUR PORTAL CLOSED · ' + Math.ceil(D.shut) : 'DEFEND OUR PORTAL'}</span>`; if (h._h !== html) { h._h = html; h.innerHTML = html; } }
 function blWpts(add) { if (!blOn() || !BL.portals.length) return; const P = BL.portals[1], D = BL.portals[0]; add('blp', P.x, P.y + 3, P.z, P.shut > 0 ? 'CLOSED ' + Math.ceil(P.shut) : 'SCORE', P.shut > 0 ? '#9aa4ae' : '#ff7a7a', 1.6); add('bld', D.x, D.y + 3, D.z, 'DEFEND', '#7ac4ff', 1.6); }
 function blRadar(zone) { if (!blOn()) return; for (const P of BL.portals) zone(P.x, P.z, 1.8, P.t === 0 ? '#3fa7ff' : '#ff5a5a', P.t === 0 ? 'D' : 'S', 0, '#fff'); }
+if (window.__bpDebug) window.__bpMode = { /* #299 mode review harness */
+  start: (mode, bots, time) => { settings.botMode = mode; settings.bots = bots || 7; if (time !== undefined) settings.botTime = time; startBotMatch(); },
+  state: () => { const num = o => { const r = {}; if (!o) return r; for (const k in o) { const v = o[k]; if (typeof v === 'number' && isFinite(v)) r[k] = +v.toFixed(2); else if (typeof v === 'boolean') r[k] = v; else if (Array.isArray(v) && v.length < 6 && v.every(x => typeof x === 'number')) r[k] = v.map(x => +x.toFixed(1)); } return r; };
+    const m = BD.mode, x = { ctl: CT, pr: PR, cyber: CY, rein: RE, demo: DM, tdef: TD, ko: KO, hpot: HPOT, grind: GR }[m];
+    let objx = num(x); if (m === 'dom') objx = { owners: OBJ.flags.map(f => f.owner), cap: OBJ.flags.map(f => +(f.cap || f.prog || 0).toFixed(2)) }; if ((m === 'hp' || m === 'hq' || m === 'dz') && OBJ.hp) objx = num(OBJ.hp);
+    if (m === 'ctf' && OBJ.ctf) objx = { caps: OBJ.ctf.caps, carriers: OBJ.ctf.flags.map(f => !!f.carrier), home: OBJ.ctf.flags.map(f => !!f.home) }; if ((m === 'sd' || m === 'sr') && OBJ.sd) objx = Object.assign(num(OBJ.sd), { bomb: !!OBJ.sd.bomb, plants: OBJ.sd.dbgPlants || 0 }); if (m === 'cyber') objx.bomb = !!CY.bomb; if (m === 'demo') objx.down = DM.sites.map(s => !!s.down);
+    if (m === 'up' && UP.ball) objx = { carrier: !!UP.ball.car };
+    return { st: game.state, mode: m, t: +BD.matchT.toFixed(1), tk: BD.teamKills ? BD.teamKills.slice() : null, outro: !!game.outro, ending: !!BD.ending, potg: !!game.potg, fkc: !!game.finalKC, top: BD.stats && BD.stats.length ? BD.stats.map(s => [s.kills || 0, s.lives === undefined ? null : s.lives, s.gg === undefined ? (s.ggi === undefined ? null : s.ggi) : s.gg, s.jk || 0]).sort((a, b) => b[0] - a[0]).slice(0, 3) : null, alive: player.alive, bots: enemies.filter(e => !e.dead).length, obj: objx, msg: ($('mpTitle') && $('mpTitle').textContent) || '' }; } };
 const SLIDE_ON = false; /* #201 sliding taken out; flip to bring it back */
 // ============================================================ PLAYER
 const player = {
@@ -14351,6 +14368,7 @@ function frameStep(now) {
   sfx.listen(camera);
   updateSunShadow(); if (!composer && window.BP_POST) setupPost();
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
+  if (window.__bpFast && !menuFrame) return; /* test hook: simulate without drawing (fast-forward) */
   if (!menuFrame) pipRender();
   if (!menuFrame) { cinDustTick(dt); weatherTick(dt); }
   if (!menuFrame) try { prefRender(); } catch (e) { PREF_U.uReflOn.value = 0; } /* #311 mirrored scene for water and puddles */
@@ -14364,6 +14382,8 @@ function frameStep(now) {
 }
 const prof = { js: 0, render: 0, n: 0 }; let menuTick = 0;
 
+
+if (window.__bpDebug) window.__bpFF = (sec) => { window.__bpFast = 1; const n = Math.round(sec / 0.05); for (let i = 0; i < n; i++) { try { frameStep(last + 50); } catch (e) { console.error('ff', e && e.message); } } window.__bpFast = 0; }; /* #299 mode review: play N game-seconds headless */
 // ============================================================ MENU UI
 function renderBest() {
   let b = 0; try { b = +localStorage.getItem('bp_best_' + settings.map + '_' + settings.difficulty) || 0; } catch (e) {}

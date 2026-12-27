@@ -62,6 +62,7 @@ function frameStep(now) {
   sfx.listen(camera);
   updateSunShadow(); if (!composer && window.BP_POST) setupPost();
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
+  if (window.__bpFast && !menuFrame) return; /* test hook: simulate without drawing (fast-forward) */
   if (!menuFrame) pipRender();
   if (!menuFrame) { cinDustTick(dt); weatherTick(dt); }
   if (!menuFrame) try { prefRender(); } catch (e) { PREF_U.uReflOn.value = 0; } /* #311 mirrored scene for water and puddles */
@@ -75,3 +76,5 @@ function frameStep(now) {
 }
 const prof = { js: 0, render: 0, n: 0 }; let menuTick = 0;
 
+
+if (window.__bpDebug) window.__bpFF = (sec) => { window.__bpFast = 1; const n = Math.round(sec / 0.05); for (let i = 0; i < n; i++) { try { frameStep(last + 50); } catch (e) { console.error('ff', e && e.message); } } window.__bpFast = 0; }; /* #299 mode review: play N game-seconds headless */
