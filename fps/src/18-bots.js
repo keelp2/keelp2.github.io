@@ -472,4 +472,4 @@ function reskinStandIns() { const swap = o => { if (!o || o.troop || !o._mk || !
   for (const e of enemies) swap(e); for (const r of remoteList) swap(r); }
 addEventListener('bp-troops', () => { try { if (world) reskinStandIns(); } catch (e) { console.warn('reskin failed', e); } });
 /* #299 any roam goal set from outside the bot's own wandering (by a game mode's steering) counts as an objective goal */
-Object.defineProperty(Enemy.prototype, 'roam', { configurable: true, get() { return this._roam; }, set(v) { this._roam = v; this.roamObj = v && game.mode === 'botdm' ? 1 : 0; } });
+Object.defineProperty(Enemy.prototype, 'roam', { configurable: true, get() { return this._roam; }, set(v) { this._roam = v; this.roamObj = v && (game.mode === 'botdm' || (MP.active && MP.isHost)) ? 1 : 0; } });

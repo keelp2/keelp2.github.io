@@ -9,9 +9,9 @@ const MODE = process.env.MODE || 'tdm', PORT = +(process.env.PORT || 8970), BOTS
   for (const p of [H, C]) { await p.goto('http://127.0.0.1:' + PORT + '/index.html'); await p.waitForFunction(() => window.__bp, null, { timeout: 240000 }); }
   const code = await H.evaluate(async ([mode, bots]) => { const M = __bp.mpLab(); M.hostLobby(false, bots); await new Promise(r => setTimeout(r, 800)); const MP = M.MP; const v = mode; MP.obj = ['kc', 'dom', 'sd', 'hp', 'hq', 'gun', 'inf'].includes(v) ? v : null; MP.mode = v === 'gun' ? 'ffa' : MP.obj ? 'tdm' : v; MP.map = 11; MP.limit = 30; if (bots) { MP.botN = bots; } return MP.code; }, [MODE, BOTS]);
   await C.evaluate(async code => { __bp.mpLab().joinLobby(code); }, code);
-  await H.waitForFunction(() => Object.keys(__bp.mpLab().MP.players).length >= 2, null, { timeout: 60000 });
+  await H.waitForFunction(() => { const MP = __bp.mpLab().MP; return Object.keys(MP.players).some(k => k !== MP.myId && !MP.players[k].bot); }, null, { timeout: 120000 }); /* wait for the human client, not just bots */
   await H.evaluate(() => __bp.mpLab().hostStartMatch());
-  for (const p of [H, C]) await p.waitForFunction(() => __bp.game.state === 'play' && !document.getElementById('loading').classList.contains('on'), null, { timeout: 600000 });
+  for (const p of [H, C]) await p.waitForFunction(() => __bp.game.state === 'play' && !document.getElementById('loading').classList.contains('on'), null, { timeout: 600000, polling: 1000 });
   await H.waitForTimeout(8000);
   const st = async p => p.evaluate(() => { const M = __bp.mpLab(), MP = M.MP; return { me: MP.myId && MP.myId.slice(0, 6), mode: MP.mode, obj: MP.obj, team: (MP.players[MP.myId] || {}).team, remotes: M.remoteList().length, rpos: M.remoteList().map(r => r.pos.toArray().map(v => +v.toFixed(1)).join(',')).join(' | '), ts: MP.teamScore, hud: (document.getElementById('objhud') || {}).textContent, top: document.getElementById('leftl').textContent + ' ' + document.getElementById('left').textContent + ' / ' + document.getElementById('scorel').textContent + ' ' + document.getElementById('score').textContent, alive: __bp.player.alive, gun: M.WEAPONS[M.wst.cur].id }; });
   console.log('MODE', MODE, 'H', JSON.stringify(await st(H))); console.log('MODE', MODE, 'C', JSON.stringify(await st(C)));
