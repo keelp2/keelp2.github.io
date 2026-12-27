@@ -266,21 +266,14 @@ const MATDEF = {
   acunit: { c: 0xd0d0c8, mt: 0.3, r: 0.5 }, sign: { t: 'signAtlas', local: 1, atlas: 4, r: 0.55, nrm: 0, grime: 0, bump: 0 }, poster: { t: 'posterAtlas', local: 1, atlas: 4, r: 0.95, nrm: 0, grime: 0, bump: 0 }, fuel: { c: 0xc8c8c0, mt: 0.3, r: 0.45 }, forklift: { c: 0xe0a020, mt: 0.2, r: 0.5 }, tire: { c: 0x161616, r: 0.95 }, carglass: { c: 0x1c242c, mt: 0.3, r: 0.12, env: 1.4 }, burnt: { c: 0x2a2725, r: 0.95 }, red: { c: 0x9a2a2a }, white: { c: 0xf0ece4 },
   plasterA: { t: 'plaster', c: 0xecd6b0, s: 3, nrm: 0.4 }, plasterB: { t: 'plaster', c: 0xdcb88e, s: 3, nrm: 0.4 }, sandstone: { t: 'castle', c: 0xdcc49a, s: 3 }, palmleaf: { t: 'leaves', vc: true },
 };
-// ground-contact grime on vertical surfaces: dirt and damp near the ground, the way real walls weather
-function addGrime(mat) {
-  mat.onBeforeCompile = sh => {
-    sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(position, 1.0)).xyz; vGN = normalize(mat3(modelMatrix) * normal);');
-    sh.fragmentShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat gH = smoothstep(0.0, 1.6, vGW.y) * 0.75 + 0.25 * smoothstep(0.0, 0.25, vGW.y); float gV = 1.0 - abs(vGN.y);\ndiffuseColor.rgb *= mix(1.0, mix(0.55, 1.0, gH), gV * 0.8);');
-  };
-  mat.customProgramCacheKey = () => 'grime';
-}
+// ground-contact grime, macro variation, anti-tiling and wet weather: surfaceFX() in 07a-surface-noise.js (#305)
 function matFor(key, theme) {
   const def = Object.assign({}, MATDEF[key] || {}, (theme.mats || {})[key] || {});
   const ph = USE_PHOTO && (def.photo || PHOTO[key]);
   if (ph && def.e === undefined && !def.local) { // photo material: real albedo + normal map, world-scaled UVs
     def.s = ph[1]; const mat = MAT({ map: photoTex(ph[0], 'diff'), normalMap: photoTex(ph[0], 'nor'), color: ph[2] !== undefined ? ph[2] : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.9, metalness: def.mt || 0, envMapIntensity: def.env !== undefined ? def.env : 0.6 });
     if (mat.normalScale) mat.normalScale.set(1, 1);
-    if (def.e === undefined && def.grime !== 0 && key !== 'ground_') addGrime(mat);
+    surfaceFX(mat, { tile: SFX_ORGANIC.has(ph[0]), grime: def.grime !== 0 && key !== 'ground_', ground: key === 'ground_' });
     return { def, mat };
   }
   if (def.e !== undefined) return { def, mat: new THREE.MeshBasicMaterial({ color: def.e, vertexColors: true }) };
@@ -288,7 +281,7 @@ function matFor(key, theme) {
   const nrm = HQ && map && def.t !== 'leaves' && def.t !== 'mushcap' && def.nrm !== 0 ? getNormal(def.t) : null, ns = def.nrm !== undefined ? def.nrm : def.bump === 0 ? 0.55 : 1;
   const mat = MAT({ map, color: def.c !== undefined ? def.c : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.88, metalness: def.mt || 0, normalMap: nrm, envMapIntensity: def.env !== undefined ? def.env : 0.7 });
   if (nrm) mat.normalScale.set(ns, -ns);
-  if (GFX !== 'low' && def.e === undefined && def.grime !== 0 && def.t && def.t !== 'leaves' && !def.fogless && key !== 'ground_') addGrime(mat);
+  if (def.t !== 'leaves' && def.t !== 'mushcap' && !def.fogless && !def.local) surfaceFX(mat, { tile: SFX_ORGANIC.has(def.t), grime: def.grime !== 0 && !!def.t && key !== 'ground_', ground: key === 'ground_' });
   if (!HQ && map && def.t !== 'leaves' && def.t !== 'mushcap' && settings.quality !== 'low' && def.bump !== 0) { mat.bumpMap = map; mat.bumpScale = def.bump !== undefined ? def.bump : 2.2; }
   return { def, mat };
 }

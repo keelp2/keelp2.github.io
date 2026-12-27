@@ -1223,21 +1223,14 @@ const MATDEF = {
   acunit: { c: 0xd0d0c8, mt: 0.3, r: 0.5 }, sign: { t: 'signAtlas', local: 1, atlas: 4, r: 0.55, nrm: 0, grime: 0, bump: 0 }, poster: { t: 'posterAtlas', local: 1, atlas: 4, r: 0.95, nrm: 0, grime: 0, bump: 0 }, fuel: { c: 0xc8c8c0, mt: 0.3, r: 0.45 }, forklift: { c: 0xe0a020, mt: 0.2, r: 0.5 }, tire: { c: 0x161616, r: 0.95 }, carglass: { c: 0x1c242c, mt: 0.3, r: 0.12, env: 1.4 }, burnt: { c: 0x2a2725, r: 0.95 }, red: { c: 0x9a2a2a }, white: { c: 0xf0ece4 },
   plasterA: { t: 'plaster', c: 0xecd6b0, s: 3, nrm: 0.4 }, plasterB: { t: 'plaster', c: 0xdcb88e, s: 3, nrm: 0.4 }, sandstone: { t: 'castle', c: 0xdcc49a, s: 3 }, palmleaf: { t: 'leaves', vc: true },
 };
-// ground-contact grime on vertical surfaces: dirt and damp near the ground, the way real walls weather
-function addGrime(mat) {
-  mat.onBeforeCompile = sh => {
-    sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(position, 1.0)).xyz; vGN = normalize(mat3(modelMatrix) * normal);');
-    sh.fragmentShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat gH = smoothstep(0.0, 1.6, vGW.y) * 0.75 + 0.25 * smoothstep(0.0, 0.25, vGW.y); float gV = 1.0 - abs(vGN.y);\ndiffuseColor.rgb *= mix(1.0, mix(0.55, 1.0, gH), gV * 0.8);');
-  };
-  mat.customProgramCacheKey = () => 'grime';
-}
+// ground-contact grime, macro variation, anti-tiling and wet weather: surfaceFX() in 07a-surface-noise.js (#305)
 function matFor(key, theme) {
   const def = Object.assign({}, MATDEF[key] || {}, (theme.mats || {})[key] || {});
   const ph = USE_PHOTO && (def.photo || PHOTO[key]);
   if (ph && def.e === undefined && !def.local) { // photo material: real albedo + normal map, world-scaled UVs
     def.s = ph[1]; const mat = MAT({ map: photoTex(ph[0], 'diff'), normalMap: photoTex(ph[0], 'nor'), color: ph[2] !== undefined ? ph[2] : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.9, metalness: def.mt || 0, envMapIntensity: def.env !== undefined ? def.env : 0.6 });
     if (mat.normalScale) mat.normalScale.set(1, 1);
-    if (def.e === undefined && def.grime !== 0 && key !== 'ground_') addGrime(mat);
+    surfaceFX(mat, { tile: SFX_ORGANIC.has(ph[0]), grime: def.grime !== 0 && key !== 'ground_', ground: key === 'ground_' });
     return { def, mat };
   }
   if (def.e !== undefined) return { def, mat: new THREE.MeshBasicMaterial({ color: def.e, vertexColors: true }) };
@@ -1245,11 +1238,81 @@ function matFor(key, theme) {
   const nrm = HQ && map && def.t !== 'leaves' && def.t !== 'mushcap' && def.nrm !== 0 ? getNormal(def.t) : null, ns = def.nrm !== undefined ? def.nrm : def.bump === 0 ? 0.55 : 1;
   const mat = MAT({ map, color: def.c !== undefined ? def.c : 0xffffff, vertexColors: true, fog: !def.fogless, roughness: def.r !== undefined ? def.r : 0.88, metalness: def.mt || 0, normalMap: nrm, envMapIntensity: def.env !== undefined ? def.env : 0.7 });
   if (nrm) mat.normalScale.set(ns, -ns);
-  if (GFX !== 'low' && def.e === undefined && def.grime !== 0 && def.t && def.t !== 'leaves' && !def.fogless && key !== 'ground_') addGrime(mat);
+  if (def.t !== 'leaves' && def.t !== 'mushcap' && !def.fogless && !def.local) surfaceFX(mat, { tile: SFX_ORGANIC.has(def.t), grime: def.grime !== 0 && !!def.t && key !== 'ground_', ground: key === 'ground_' });
   if (!HQ && map && def.t !== 'leaves' && def.t !== 'mushcap' && settings.quality !== 'low' && def.bump !== 0) { mat.bumpMap = map; mat.bumpScale = def.bump !== undefined ? def.bump : 2.2; }
   return { def, mat };
 }
 
+// ============================================================ #305 PROCEDURAL SURFACE NOISE
+/* A shared GPU noise library (hashed value noise, FBM, Worley cells) and the world-surface shader that uses it. Every world
+   material from matFor() gets, in world space so it never repeats with the texture:
+   - anti-tiling: organic textures (plaster, concrete, rock, dirt, asphalt, sand, grass) are sampled twice, the second copy
+     rotated and rescaled, and the two are blended by a ~4 m noise field, so the repeat that shows at distance disappears;
+   - macro variation: a ~9 m FBM tints and darkens patches, and a fine noise breaks up flat colour;
+   - weathering on walls: ground damp that rises unevenly (noise-broken edge) and faint vertical rain streaks;
+   - roughness variation (PBR tiers): the same fields push roughness up and down, so highlights break across one wall;
+   - wet weather: in the rain, upward surfaces get puddle patches (dark, mirror-smooth) and walls darken.
+   Settings → Graphics → Surface variation (Auto = Medium and up). Applies when a map loads. */
+const SFX_GLSL = `
+float sfxH(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float sfxN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(sfxH(i), sfxH(i + vec3(1.0, 0.0, 0.0)), f.x), mix(sfxH(i + vec3(0.0, 1.0, 0.0)), sfxH(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(sfxH(i + vec3(0.0, 0.0, 1.0)), sfxH(i + vec3(1.0, 0.0, 1.0)), f.x), mix(sfxH(i + vec3(0.0, 1.0, 1.0)), sfxH(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }
+float sfxFbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++) { s += a * sfxN(p); p = p * 2.03 + vec3(17.1, 3.7, 9.2); a *= 0.5; } return s / 0.875; }
+float sfxWorley(vec3 p) { vec3 i = floor(p), f = fract(p); float d = 8.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 o = vec3(float(x), float(y), float(z)), c = i + o;
+    vec3 r = o + vec3(sfxH(c), sfxH(c + 31.7), sfxH(c + 57.3)) - f; d = min(d, dot(r, r)); }
+  return sqrt(d); }
+`;
+const SFX_U = { uSfxWet: { get value() { return settings.weather === 'rain' ? 1 : 0; } } };
+const SFX_ORGANIC = new Set(['plaster', 'concrete', 'castle', 'cliff', 'rock', 'dirt', 'dirtroad', 'asphalt', 'sand', 'grass', 'grassMud', 'mud', 'snowGround', 'gravel', 'burlap', 'hesco',
+  'peeling_painted_wall', 'painted_plaster_wall', 'blue_plaster_weathered', 'damaged_plaster', 'cliff_side', 'chipped_concrete', 'stony_dirt_path', 'asphalt_02', 'dry_ground_01', 'sparse_grass', 'old_stone_wall', 'stone_wall']);
+const sfxOn = () => GFX !== 'low' && settings.cin_surf !== 'off';
+/* o: { tile: blend a rotated second sample (organic textures only), grime: wall weathering, ground: puddles + no streaks } */
+function surfaceFX(mat, o = {}) {
+  if (!sfxOn()) { if (o.grime) legacyGrime(mat); return mat; }
+  const tile = !!(o.tile && mat.map), key = 'sfx' + (tile ? 't' : '') + (o.grime ? 'g' : '') + (o.ground ? 'w' : '');
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uSfxWet = SFX_U.uSfxWet;
+    sh.vertexShader = 'varying vec3 vSW; varying vec3 vSN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 sfxP = vec4(transformed, 1.0); vec3 sfxNo = objectNormal;
+      #ifdef USE_INSTANCING
+        sfxP = instanceMatrix * sfxP; sfxNo = mat3(instanceMatrix) * sfxNo;
+      #endif
+      vSW = (modelMatrix * sfxP).xyz; vSN = normalize(mat3(modelMatrix) * sfxNo);`);
+    let fs = 'uniform float uSfxWet; varying vec3 vSW; varying vec3 vSN;\n' + SFX_GLSL + sh.fragmentShader;
+    if (tile) fs = fs.replace('#include <map_fragment>', `#ifdef USE_MAP
+      float sfxB = smoothstep(0.32, 0.68, sfxN(vSW * 0.24 + vec3(3.1, 7.7, 1.3)));
+      vec2 sfxUv = mat2(0.8253, -0.5646, 0.5646, 0.8253) * vMapUv * 0.87 + vec2(0.413, 0.271);
+      vec4 sampledDiffuseColor = mix(texture2D(map, vMapUv), texture2D(map, sfxUv), sfxB);
+      diffuseColor *= sampledDiffuseColor;
+      #endif`);
+    fs = fs.replace('#include <color_fragment>', `#include <color_fragment>
+      float sfxM = sfxFbm(vSW * 0.11), sfxD = sfxN(vSW * 1.7), sfxUp = clamp(vSN.y, 0.0, 1.0), sfxV = 1.0 - abs(vSN.y);
+      diffuseColor.rgb *= (0.86 + 0.26 * sfxM) * (0.96 + 0.08 * sfxD);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(1.03, 1.0, 0.95), smoothstep(0.55, 0.8, sfxM) * 0.6);
+      ${o.grime ? `float sfxG = smoothstep(0.0, 1.3 + 0.9 * sfxM, vSW.y) * 0.75 + 0.25 * smoothstep(0.0, 0.25, vSW.y);
+      float sfxS = smoothstep(0.55, 0.85, sfxN(vec3(vSW.x * 2.6, vSW.y * 0.12, vSW.z * 2.6))) * smoothstep(0.4, 2.5, vSW.y);
+      diffuseColor.rgb *= mix(1.0, mix(0.55, 1.0, sfxG) * (1.0 - 0.16 * sfxS), sfxV * 0.85);` : ''}
+      float sfxWet = uSfxWet * (${o.ground ? 'smoothstep(0.5, 0.62, sfxFbm(vSW * 0.33 + vec3(0.0, 4.0, 0.0))) * sfxUp + 0.35 * sfxUp' : '0.45 * sfxUp + 0.3 * sfxV'});
+      diffuseColor.rgb *= mix(1.0, 0.62, clamp(sfxWet, 0.0, 1.0));`);
+    if (fs.includes('#include <roughnessmap_fragment>')) fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor * (0.8 + 0.42 * sfxM) * (0.94 + 0.12 * sfxD), 0.05, 1.0);
+      roughnessFactor = mix(roughnessFactor, 0.07, clamp(sfxWet, 0.0, 1.0) * 0.9);`);
+    sh.fragmentShader = fs;
+  };
+  mat.customProgramCacheKey = () => key;
+  return mat;
+}
+/* Low tier (or the switch off): the old cheap ground-contact grime, no noise */
+function legacyGrime(mat) {
+  if (GFX === 'low') return;
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(position, 1.0)).xyz; vGN = normalize(mat3(modelMatrix) * normal);');
+    sh.fragmentShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat gH = smoothstep(0.0, 1.6, vGW.y) * 0.75 + 0.25 * smoothstep(0.0, 0.25, vGW.y); float gV = 1.0 - abs(vGN.y);\ndiffuseColor.rgb *= mix(1.0, mix(0.55, 1.0, gH), gV * 0.8);');
+  };
+  mat.customProgramCacheKey = () => 'grime';
+}
 // ============================================================ PROPS (baked into a few merged meshes per map)
 const WHITE = new THREE.Color(1, 1, 1);
 const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V3(sx, sy, sz));
@@ -13556,7 +13619,7 @@ function initUI() {
 (function settingsTabs() {
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
-    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
+    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'dlg', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsMul', 'adsToggle', 'sprintMode', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'shakeK', 'armsStyle', 'xhair', 'xcolor', 'hudSize', 'mmShape', 'mmNorth', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
@@ -13668,7 +13731,7 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
+for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'arms') { try { rebuildViewmodels(); } catch (e) {} } if (key === 'rres') { dynScale = 1; resize(); } if (key === 'hudSize') hudScale(); if (key === 'mmShape') document.body.classList.toggle('mmsq', settings.mmShape === 'square'); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
