@@ -547,6 +547,7 @@ function updateSmokes(dt) {
     s.pts.material.opacity = Math.min(s.opMax || 0.95, s.age * 1.2) * Math.min(1, s.t / (s.gas ? 1.5 : 2.5));
     if (s.t <= 0) { fx.remove(s.pts); s.pts.geometry.dispose(); s.pts.material.dispose(); smokes.splice(i, 1); }
   }
+  try { vaporSync(dt); } catch (e) { console.warn(e); } /* #324 ray-marched volumes */
 }
 function smokeBlocked(ax, ay, az, bx, by, bz) { // does a sight line pass through dense smoke?
   for (const s of smokes) { if (s.gas || s.age < 0.6 || s.t < 1.5) continue; const cx = s.x, cy = s.y + 1.6, cz = s.z, dx = bx - ax, dy = by - ay, dz = bz - az, L2 = dx * dx + dy * dy + dz * dz || 1;

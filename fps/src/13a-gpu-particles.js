@@ -74,14 +74,16 @@ function gpupPass() {
   if (!HQ) return null;
   return GPUP.pass = { enabled: true, needsSwap: false, clear: false, renderToScreen: false, setSize() {}, dispose() {},
     render(r, wb, rb) {
-      if (!GPUP.sets || !GPUP.sets[0].mesh.parent || GPUP.sets[0].mesh.parent !== GPUP.scene) return;
+      const pOk = !!(GPUP.sets && GPUP.sets[0].mesh.parent === GPUP.scene); if (!pOk && !(typeof VAPOR !== 'undefined' && VAPOR.meshes.size)) return;
       const at = CIN.atmos && CIN.atmos.enabled ? CIN.atmos.uniforms.tDepth.value : null, own = !at || at === rb.depthTexture; /* no atmosphere pass this frame: the depth is on the buffer we draw into, so use a plain depth test */
-      for (const S of GPUP.sets) { const U = S.m.uniforms; U.tDepth.value = own ? null : at; U.uSoft.value = own ? 0 : 1; S.m.depthTest = own; U.uRes.value.set(rb.width, rb.height); U.uNear.value = camera.near; U.uFar.value = camera.far; }
+      try { vaporBind(own ? null : at, rb); } catch (e) {} /* #324 */
+      if (pOk) for (const S of GPUP.sets) { const U = S.m.uniforms; U.tDepth.value = own ? null : at; U.uSoft.value = own ? 0 : 1; S.m.depthTest = own; U.uRes.value.set(rb.width, rb.height); U.uNear.value = camera.near; U.uFar.value = camera.far; }
       const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rb); r.render(GPUP.scene, camera); r.autoClear = ac;
     } };
 }
 /* sniper picture-in-picture scope renders the main scene: lend it the particles for that render (plain depth test) */
 function gpupLend(sc, on) {
+  try { for (const [sm] of VAPOR.meshes) if (sm.pts) sm.pts.visible = !!on; } catch (e) {} /* #324 the scope's render has no volumes: show the sprite clouds there */
   if (!GPUP.sets || GPUP.sets[0].mesh.parent === scene) return;
   for (const S of GPUP.sets) { if (on) { sc.add(S.mesh); S.m.uniforms.uSoft.value = 0; S.m.depthTest = true; } else GPUP.scene.add(S.mesh); }
 }
