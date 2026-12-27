@@ -117,9 +117,10 @@ let composer = null, postFailed = false;
 /* Cinematic colour grade (modern-shooter look): gentle filmic contrast, teal shadows / warm highlights, a touch more saturation,
    soft vignette and fine animated film grain. Runs after tone mapping, so it shapes the final image like a colourist's LUT would. */
 const GRADE = { uniforms: { tDiffuse: { value: null }, time: { value: 0 }, amount: { value: 1 }, lift: { value: new THREE.Vector3() }, gamma: { value: new THREE.Vector3(1, 1, 1) }, gain: { value: new THREE.Vector3(1, 1, 1) },
-    sat: { value: 1.1 }, con: { value: 0.12 }, shT: { value: new THREE.Vector3(-0.012, 0.006, 0.02) }, hiT: { value: new THREE.Vector3(0.03, 0.012, -0.022) }, vig: { value: 0.55 }, grain: { value: 0.028 } },
+    tLut: { value: null }, lutAmt: { value: 0 }, sat: { value: 1.1 }, con: { value: 0.12 }, shT: { value: new THREE.Vector3(-0.012, 0.006, 0.02) }, hiT: { value: new THREE.Vector3(0.03, 0.012, -0.022) }, vig: { value: 0.55 }, grain: { value: 0.028 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float time, amount, sat, con, vig, grain; uniform vec3 lift, gamma, gain, shT, hiT; varying vec2 vUv;
+  fragmentShader: `precision highp sampler3D; uniform sampler3D tLut; uniform float lutAmt;
+    uniform sampler2D tDiffuse; uniform float time, amount, sat, con, vig, grain; uniform vec3 lift, gamma, gain, shT, hiT; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb, o = c;
       c = pow(max(c * gain + lift * (1.0 - c), 0.0), 1.0 / gamma);         /* lift / gamma / gain (ASC-CDL style) */
@@ -127,6 +128,7 @@ const GRADE = { uniforms: { tDiffuse: { value: null }, time: { value: 0 }, amoun
       c = mix(vec3(l), c, sat);                                              /* saturation */
       c = c + (c - 0.5) * con * (1.0 - abs(c - 0.5) * 1.6);                  /* soft S-curve contrast */
       c += shT * (1.0 - smoothstep(0.0, 0.5, l)) + hiT * smoothstep(0.45, 1.0, l); /* split tone */
+      if (lutAmt > 0.0) { vec3 lc = clamp(c, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0; c = mix(c, texture(tLut, lc).rgb, lutAmt); } /* #316 per-mood film LUT */
       vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * vig;                        /* vignette */
       c += (h(vUv * vec2(1931.0, 1097.0) + fract(time)) - 0.5) * grain;      /* film grain */
       gl_FragColor = vec4(mix(o, clamp(c, 0.0, 1.0), amount), 1.0); }` };
@@ -144,8 +146,43 @@ const GRADES = {
   rain: [[0.014, 0.018, 0.026], [0.98, 1, 1.03], [0.94, 0.97, 1.0], 0.72, 0.1, [-0.01, 0.004, 0.024], [0, 0.006, 0.012], 0.7, 0.03],
   dusk: [[0.006, 0, 0.026], [1.03, 0.98, 0.98], [1.1, 0.98, 0.86], 1.08, 0.18, [-0.022, -0.006, 0.04], [0.06, 0.016, -0.03], 0.75, 0.032],
 };
+/* #316 3D LUTs: one 32^3 film look per mood, generated here (hue-selective moves a flat lift/gamma/gain can't do), sampled at the end
+   of the grade. warm: teal-and-orange — skin and sand richer, greens pulled to olive, blues to teal. dusk: reds/magentas deeper, blues
+   to violet. overcast: drained greens and reds, cool mids. night: slightly drained, with a blue lift in the shadows (colours keep their hue). */
+const LUTS = {};
+function lutBuild(mood) {
+  if (LUTS[mood]) return LUTS[mood]; const N = 32, d = new Uint8Array(N * N * N * 4), c = new THREE.Color(), hsl = {};
+  const bump = (h, ctr, w) => { let x = Math.abs(h - ctr); x = Math.min(x, 1 - x); return Math.max(0, 1 - x / w); };
+  for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) {
+    c.setRGB(r / (N - 1), g / (N - 1), b / (N - 1), THREE.LinearSRGBColorSpace); c.getHSL(hsl, THREE.LinearSRGBColorSpace);
+    let { h, s, l } = hsl; const org = bump(h, 0.08, 0.08), grn = bump(h, 0.3, 0.12), blu = bump(h, 0.58, 0.12), mag = bump(h, 0.9, 0.1);
+    if (mood === 'warm') { s *= 1 + 0.12 * org - 0.18 * grn + 0.06 * blu; h += -0.035 * grn + 0.025 * bump(h, 0.62, 0.1) - 0.02 * bump(h, 0.53, 0.06); }
+    else if (mood === 'dusk') { s *= 1 + 0.15 * mag + 0.1 * org - 0.12 * grn; h += 0.03 * blu - 0.02 * grn; }
+    else if (mood === 'overcast') { s *= 1 - 0.22 * grn - 0.15 * org - 0.1 * mag; h += -0.02 * grn; }
+    else if (mood === 'night') { s *= 0.92 - 0.12 * (1 - l); }
+    c.setHSL(((h % 1) + 1) % 1, Math.min(1, s), l, THREE.LinearSRGBColorSpace);
+    if (mood === 'night') { c.r *= 0.92; c.b = Math.min(1, c.b * 1.06 + 0.012 * (1 - l)); }
+    const i = (r + g * N + b * N * N) * 4; d[i] = Math.round(c.r * 255); d[i + 1] = Math.round(c.g * 255); d[i + 2] = Math.round(c.b * 255); d[i + 3] = 255; }
+  const t = new THREE.Data3DTexture(d, N, N, N); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+  return LUTS[mood] = t; }
+function lutMood() { const th = world && (world.th || world.def.theme) || {}, wx = settings.weather || 'clear', nm = world && world.def ? world.def.name : '';
+  if (th.stars || th.night) return 'night'; if (wx === 'rain' || nm === 'CROSSROADS' || nm === 'SALVAGE YARD') return 'overcast'; if (wx === 'dusk' || nm === 'FREIGHT YARD' || nm === 'REFINERY') return 'dusk'; return 'warm'; }
+/* #316 eye adaptation: every 12 frames shrink the graded image to 16x16, read it back (tiny), and ease tone-mapping exposure toward a
+   mid-grey log-average — dark interiors open up over a second or two, and stepping out into desert sun briefly blows out then settles. */
+const EXPO = { rt: null, q: null, n: 0, buf: new Uint8Array(16 * 16 * 4), k: 1, tgt: 1, base: renderer.toneMappingExposure };
+function expoTick(tex, dt) {
+  if (game.state === 'paused' || game.state === 'dying') return; /* hold the eye while paused */
+  if (settings.cin_adapt === 'off' || !world || game.state !== 'play') { EXPO.k += (1 - EXPO.k) * Math.min(1, dt * 2); renderer.toneMappingExposure = EXPO.base * EXPO.k; return; }
+  if (++EXPO.n % 12 === 0) try {
+    if (!EXPO.rt) { EXPO.rt = new THREE.WebGLRenderTarget(16, 16); EXPO.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ gl_FragColor = texture2D(t, u); }', depthTest: false })); EXPO.q.frustumCulled = false; EXPO.s = new THREE.Scene(); EXPO.s.add(EXPO.q); EXPO.c = new THREE.Camera(); }
+    EXPO.q.material.uniforms.t.value = tex; const was = renderer.getRenderTarget(); renderer.setRenderTarget(EXPO.rt); renderer.render(EXPO.s, EXPO.c); renderer.readRenderTargetPixels(EXPO.rt, 0, 0, 16, 16, EXPO.buf); renderer.setRenderTarget(was);
+    let sl = 0, sw = 0; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const i = (y * 16 + x) * 4, L = (0.2126 * EXPO.buf[i] + 0.7152 * EXPO.buf[i + 1] + 0.0722 * EXPO.buf[i + 2]) / 255, w = 1.2 - Math.hypot(x - 7.5, y - 7.5) / 12; sl += Math.log(0.02 + L) * w; sw += w; }
+    const avg = Math.exp(sl / sw) - 0.02; EXPO.tgt = clamp(EXPO.tgt * Math.pow(0.44 / Math.max(0.05, avg), 0.35), 0.82, 1.4);
+  } catch (e) { settings.cin_adapt = 'off'; }
+  const up = EXPO.tgt > EXPO.k; EXPO.k += (EXPO.tgt - EXPO.k) * Math.min(1, dt * (up ? 0.9 : 1.8)); renderer.toneMappingExposure = EXPO.base * EXPO.k; }
 function gradeTick(g) { /* pick the grade for this map + weather + setting; cheap: only re-applies when something changed */
-  const mode = settings.grade || 'map', wx = settings.weather || 'clear', nm = world && world.def ? world.def.name : '', key = mode + '|' + wx + '|' + nm; if (g.key === key) return; g.key = key;
+  const mode = settings.grade || 'map', wx = settings.weather || 'clear', nm = world && world.def ? world.def.name : '', key = mode + '|' + wx + '|' + nm + '|' + settings.cin_lut; if (g.key === key) return; g.key = key;
+  g.uniforms.lutAmt.value = mode === 'off' || settings.cin_lut === 'off' ? 0 : 0.8; if (g.uniforms.lutAmt.value) g.uniforms.tLut.value = lutBuild(lutMood());
   const U = g.uniforms; if (mode === 'off') { U.amount.value = 0; return; } U.amount.value = 1;
   const base = mode === 'neutral' ? GRADES.neutral : GRADES[nm] || GRADES.neutral, W = mode === 'map' && GRADES[wx], P = base.map((v, i) => !W ? v : Array.isArray(v) ? v.map((x, j) => (x + W[i][j]) / 2) : (v + W[i]) / 2);
   const v3 = (u, a) => u.value.set(a[0], a[1], a[2]); v3(U.lift, P[0]); v3(U.gamma, P[1]); v3(U.gain, P[2]); U.sat.value = P[3]; U.con.value = P[4]; v3(U.shT, P[5]); v3(U.hiT, P[6]); U.vig.value = P[7]; U.grain.value = P[8]; }
@@ -159,7 +196,7 @@ function setupPost() {
     if (HQ && settings.cin_ao !== 'off') { const ao = new P.GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: ULTRA ? 16 : 8 }); /* #308 High gets GTAO too, at half the samples */ ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: ULTRA ? 16 : 8 }); ao.blendIntensity = 0.9; c.addPass(ao); }
     c.addPass(new P.UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), ULTRA ? 0.32 : 0.22, 0.45, 0.88));
     c.addPass(new P.OutputPass());
-    if (P.ShaderPass) { const gr = new P.ShaderPass(GRADE); c.addPass(gr); c.grade = gr; } /* cinematic grade, in display space */
+    if (P.ShaderPass) { const gr = new P.ShaderPass(GRADE); c.addPass(gr); c.grade = gr; const r0 = gr.render.bind(gr); gr.render = (r, wb, rb, dt, m) => { r0(r, wb, rb, dt, m); try { expoTick(rb.texture, dt || 0.016); } catch (e) {} }; } /* cinematic grade, in display space */
     c.addPass(new P.SMAAPass(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()));
     composer = c;
   } catch (e) { console.warn('post-processing unavailable', e); postFailed = true; composer = null; }
@@ -13953,7 +13990,7 @@ function initUI() {
 (function settingsTabs() {
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
-    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'cin_refl', 'cin_sss', 'cin_softp', 'cin_vol', 'cin_mblur', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
+    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'cin_refl', 'cin_sss', 'cin_softp', 'cin_vol', 'cin_mblur', 'cin_lut', 'cin_adapt', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'dlg', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsMul', 'adsToggle', 'sprintMode', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'shakeK', 'armsStyle', 'xhair', 'xcolor', 'hudSize', 'mmShape', 'mmNorth', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
@@ -14065,7 +14102,7 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['cin_refl', 'cin_refl', String], ['cin_sss', 'cin_sss', String], ['cin_softp', 'cin_softp', String], ['cin_vol', 'cin_vol', String], ['cin_mblur', 'cin_mblur', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
+for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['cin_refl', 'cin_refl', String], ['cin_sss', 'cin_sss', String], ['cin_softp', 'cin_softp', String], ['cin_vol', 'cin_vol', String], ['cin_mblur', 'cin_mblur', String], ['cin_lut', 'cin_lut', String], ['cin_adapt', 'cin_adapt', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'arms') { try { rebuildViewmodels(); } catch (e) {} } if (key === 'rres') { dynScale = 1; resize(); } if (key === 'hudSize') hudScale(); if (key === 'mmShape') document.body.classList.toggle('mmsq', settings.mmShape === 'square'); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
