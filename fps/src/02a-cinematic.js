@@ -12,11 +12,33 @@ const cinOn = k => { const v = settings['cin_' + k]; if (v === 'on') return k !=
 const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, projInv: { value: new THREE.Matrix4() }, viewInv: { value: new THREE.Matrix4() },
     camPos: { value: new THREE.Vector3() }, camQ: { value: new THREE.Matrix3() }, tanH: { value: 0.7 }, aspect: { value: 1.7 }, cNear: { value: 0.05 }, cFar: { value: 600 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunUv: { value: new THREE.Vector2(0.5, 0.5) }, sunVis: { value: 0 },
     fogCol: { value: new THREE.Color(0xb8c4cc) }, sunCol: { value: new THREE.Color(0xfff0d0) }, density: { value: 0.014 }, falloff: { value: 0.09 }, base: { value: 0 }, shafts: { value: 1 }, fogOn: { value: 1 }, dbg: { value: 0 },
-    tShadow: { value: null }, shadowM: { value: new THREE.Matrix4() }, volOn: { value: 0 }, volK: { value: 3 }, volJit: { value: 0 }, prevVP: { value: new THREE.Matrix4() }, mbK: { value: 0 } }, defines: { VSTEPS: 16, MBTAPS: 8 },
+    tShadow: { value: null }, shadowM: { value: new THREE.Matrix4() }, volOn: { value: 0 }, volK: { value: 3 }, volJit: { value: 0 }, prevVP: { value: new THREE.Matrix4() }, mbK: { value: 0 },
+    ssrOn: { value: 0 }, ssrP: { value: new THREE.Matrix4() }, ssrPi: { value: new THREE.Matrix4() }, ssrPx: { value: new THREE.Vector2(1e-3, 1e-3) } }, defines: { VSTEPS: 16, MBTAPS: 8, SSTEPS: 24 },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform mat4 projInv, viewInv; uniform mat3 camQ; uniform float tanH, aspect, cNear, cFar; uniform vec3 camPos, sunDir, fogCol, sunCol; uniform vec2 sunUv; uniform float sunVis, density, falloff, base, shafts, fogOn, dbg; varying vec2 vUv;
     #include <packing>
     uniform sampler2D tShadow; uniform mat4 shadowM; uniform float volOn, volK, volJit; uniform mat4 prevVP; uniform float mbK;
+    uniform float ssrOn; uniform mat4 ssrP, ssrPi; uniform vec2 ssrPx;
+    vec3 vpos(vec2 uv){ float d = texture2D(tDepth, uv).x; vec4 v = ssrPi * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
+    vec3 ssr(vec3 col, float gl){ /* #322 trace the mirrored ray through the depth buffer */
+      vec3 P = vpos(vUv), Pr = vpos(vUv + vec2(ssrPx.x, 0.0)), Pl = vpos(vUv - vec2(ssrPx.x, 0.0)), Pu = vpos(vUv + vec2(0.0, ssrPx.y)), Pd = vpos(vUv - vec2(0.0, ssrPx.y));
+      float pz = -P.z; if (pz < 1.2 || pz > 140.0) return col;   /* never the gun in your hands; far pixels are too small to matter */
+      vec3 dx = abs(Pr.z - P.z) < abs(P.z - Pl.z) ? Pr - P : P - Pl, dy = abs(Pu.z - P.z) < abs(P.z - Pd.z) ? Pu - P : P - Pd; /* the flatter side, so edges don't smear */
+      vec3 N = normalize(cross(dx, dy)), V = normalize(P), R = reflect(V, N); float NoV = clamp(dot(N, -V), 0.0, 1.0);
+      float F = 0.18 + 0.82 * pow(1.0 - NoV, 5.0), k = gl * F * (1.0 - smoothstep(0.15, 0.55, R.z)); if (k < 0.01) return col; /* rays back toward the lens have nothing on screen to hit */
+      float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + volJit * 1.7);
+      float st = 0.08 + pz * 0.03, t = st * (0.5 + jit), tp = 0.0; vec2 huv = vec2(-1.0); float hit = 0.0, fi = 0.0;
+      for (int i = 0; i < SSTEPS; i++) { vec3 q = P + R * t; vec4 c = ssrP * vec4(q, 1.0); vec2 uv = c.xy / c.w * 0.5 + 0.5;
+        if (c.w <= 0.0 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+        float sz = -vpos(uv).z, qz = -q.z, th = max(0.25, st * 2.5);
+        if (qz > sz + 0.02 && qz < sz + th) { float a = tp, b = t; /* behind a surface: bisect to the crossing */
+          for (int j = 0; j < 5; j++) { float m = 0.5 * (a + b); vec3 qm = P + R * m; vec4 cm = ssrP * vec4(qm, 1.0); vec2 um = cm.xy / cm.w * 0.5 + 0.5; if (-qm.z > -vpos(um).z) b = m; else a = m; uv = um; }
+          if (texture2D(tDepth, uv).x < 0.99999 && -vpos(uv).z > 1.2) { huv = uv; hit = 1.0; fi = float(i); } break; }
+        tp = t; st *= 1.12; t += st; }
+      if (hit < 0.5) return col;
+      vec2 e = smoothstep(vec2(0.0), vec2(0.08), huv) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - huv); /* fade toward the screen edges, where rays run out of picture */
+      float conf = e.x * e.y * (1.0 - fi / float(SSTEPS)) * (1.0 - smoothstep(60.0, 140.0, pz));
+      return mix(col, texture2D(tDiffuse, huv).rgb, clamp(k * conf, 0.0, 0.92)); }
     vec3 worldAt(vec2 uv, float d){ vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (viewInv * v).xyz; }
     void main(){ vec4 src = texture2D(tDiffuse, vUv); vec3 col = src.rgb; float d = texture2D(tDepth, vUv).x; bool sky = d > 0.99999;
       vec3 vr = vec3((vUv.x * 2.0 - 1.0) * tanH * aspect, (vUv.y * 2.0 - 1.0) * tanH, -1.0); /* view-space ray through this pixel */
@@ -28,6 +50,7 @@ const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, 
           for (int i = 0; i < MBTAPS; i++) { vec2 u = clamp(vUv + vel * ((float(i) + jj) / float(MBTAPS) - 0.5), 0.0, 1.0); float dd = texture2D(tDepth, u).x, zz = cNear * cFar / (cFar - dd * (cFar - cNear));
             float w = zz > 1.0 ? 1.0 : 0.0; acc += texture2D(tDiffuse, u).rgb * w; ws += w; } /* the gun in your hands never smears into the world */
           col = acc / ws; } }
+      if (ssrOn > 0.5 && !sky && src.a < 0.98) col = ssr(col, 1.0 - src.a); /* #322 glossy, metal and wet surfaces reflect what's on screen */
       if (fogOn > 0.5) { /* exponential height fog, integrated along the ray */
         float h0 = max(camPos.y - base, 0.0), dy = max(rd.y * dist, -h0 - 1.5), k = falloff, f; /* a ray can't sink below the ground: that would blow the integral up */
         f = abs(dy) < 0.01 ? density * dist * exp(-k * h0) : density * dist * exp(-k * h0) * (1.0 - exp(-k * dy)) / (k * dy);
@@ -49,11 +72,13 @@ const ATMOS = { uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, 
         sum /= 15.0; float fall = 1.0 - smoothstep(0.0, 0.85, distance(vUv, sunUv));
         col += sunCol * sum * fall * sunVis * 0.28; }
       if (dbg > 0.5 && dbg < 1.5) col = vec3(pow(d, 64.0), sky ? 1.0 : 0.0, dist / 200.0);
-      gl_FragColor = vec4(col, src.a); }` };
+      gl_FragColor = vec4(col, 1.0); }` };
 function cinAtmosPass(P, c) { /* wired in setupPost, right after the scene render so the depth it reads is this frame's */
   if (!P.ShaderPass) return null; c.renderTarget1.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight); c.renderTarget2.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
-  ATMOS.defines.VSTEPS = ULTRA ? 28 : 16; ATMOS.defines.MBTAPS = ULTRA ? 12 : 8;
-  const sp = new P.ShaderPass(ATMOS), r0 = sp.render.bind(sp); sp.render = (renderer, wb, rb, dt, mask) => { sp.uniforms.tDepth.value = rb.depthTexture; volBind(sp.uniforms); mbBind(sp.uniforms, dt); r0(renderer, wb, rb, dt, mask); }; CIN.atmos = sp; return sp; }
+  ATMOS.defines.VSTEPS = ULTRA ? 28 : 16; ATMOS.defines.MBTAPS = ULTRA ? 12 : 8; ATMOS.defines.SSTEPS = ULTRA ? 40 : 24;
+  const sp = new P.ShaderPass(ATMOS), r0 = sp.render.bind(sp); sp.render = (renderer, wb, rb, dt, mask) => { sp.uniforms.tDepth.value = rb.depthTexture; volBind(sp.uniforms); ssrBind(sp.uniforms, rb); mbBind(sp.uniforms, dt); r0(renderer, wb, rb, dt, mask); }; CIN.atmos = sp; return sp; }
+const ssrOn = () => SSR_ON && !!world && game.state !== 'menu';
+function ssrBind(U, rb) { const on = ssrOn(); U.ssrOn.value = on ? 1 : 0; if (!on) return; camera.updateMatrixWorld(); U.ssrP.value.copy(camera.projectionMatrix); U.ssrPi.value.copy(camera.projectionMatrixInverse); U.ssrPx.value.set(1 / rb.width, 1 / rb.height); }
 const MB = { vp: new THREE.Matrix4(), has: false };
 const mbOn = () => HQ && settings.cin_mblur !== 'off' && !!world && game.state === 'play';
 function mbBind(U, dt) { /* last frame's view-projection, and a shutter normalised to 60 fps (half-open, like a 180-degree film shutter) */
@@ -64,7 +89,7 @@ function volBind(U) { /* the shadow matrix is this frame's (the scene pass just 
   U.volOn.value = on ? 1 : 0; if (!on) return; U.tShadow.value = sun.shadow.map.texture; U.shadowM.value.copy(sun.shadow.matrix); U.volJit.value = Math.random();
   const th = world.th || world.def.theme; U.volK.value = (th.stars ? 1.2 : 3.2) * (settings.weather === 'rain' ? 0.6 : 1); U.shafts.value = 0; }
 const _sunNdc = new V3();
-function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmos') && !!world, U = A.uniforms; A.enabled = on || mbOn(); U.fogOn.value = on ? 1 : 0; /* the pass also carries #315 motion blur */
+function cinTick() { const A = CIN.atmos; if (!A) return; const on = cinOn('atmos') && !!world, U = A.uniforms; A.enabled = on || mbOn() || ssrOn(); U.fogOn.value = on ? 1 : 0; /* the pass also carries #315 motion blur */
   if (!on) { U.shafts.value = 0; return; }
   camera.updateMatrixWorld(); U.camPos.value.copy(camera.position); U.camQ.value.setFromMatrix4(camera.matrixWorld); U.tanH.value = Math.tan(camera.fov * Math.PI / 360); U.aspect.value = camera.aspect; U.cNear.value = camera.near; U.cFar.value = camera.far;
   const sd = world.sunDir || new V3(0.4, 0.8, 0.3); U.sunDir.value.copy(sd);

@@ -26,6 +26,15 @@ function MAT(p = {}) {
    goes soft at the far end of a long building's shadow, like real sunlight. Poisson taps rotated per pixel (no banding).
    Switched on per light by shadow.radius >= 100 (radius - 100 = penumbra uv per unit of shadow depth, set each frame from the
    shadow camera size by updateSunShadow), so every other shadow keeps three's normal PCF. Settings → Graphics → Soft shadows. */
+/* #322 screen-space reflections: opaque PBR surfaces write how glossy they are (from roughness, metalness and wetness) into the
+   scene buffer's spare alpha channel, which the atmosphere pass reads to decide where to trace reflections. Only when drawing into
+   the game's render target (no tone mapping there), so the menu preview's transparent canvas keeps its real alpha. */
+const SSR_ON = HQ && settings.cin_ssr !== 'off';
+if (SSR_ON) THREE.ShaderChunk.opaque_fragment += `
+#if defined( STANDARD ) && defined( OPAQUE ) && ! defined( TONE_MAPPING )
+gl_FragColor.a = 1.0 - ( 1.0 - smoothstep( 0.07, 0.58, material.roughness ) ) * mix( 0.6, 1.0, metalnessFactor );
+#endif
+`;
 const PCSS_ON = HQ && settings.cin_softsh !== 'off';
 if (PCSS_ON) try {
   const C = THREE.ShaderChunk; let s = C.shadowmap_pars_fragment; const g = s.indexOf('float getShadow(');
