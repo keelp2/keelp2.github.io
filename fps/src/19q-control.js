@@ -25,7 +25,7 @@ function ctlAlive(t) { return (t === 0 && player.alive ? 1 : 0) + enemies.filter
 function ctlEnd(win, why) { if (CT.endT > 0) return; CT.wins[win]++; BD.teamKills = CT.wins.slice(); CT.endT = 4; showMsg(win === 0 ? 'ROUND WON' : 'ROUND LOST', why, 3.5); sfx.play(win === 0 ? 'levelup' : 'wave'); }
 function ctlCount(st) { let a = 0, d = 0; const att = CT.att; const inZ = (p) => Math.hypot(p.x - st.x, p.z - st.z) < CTL_R && Math.abs(p.y - st.y) < 3;
   if (player.alive && inZ(player.pos)) { if (att === 0) a++; else d++; } for (const e of enemies) if (!e.dead && e.team >= 0 && inZ(e.pos)) { if (e.team === att) a++; else d++; } return [a, d]; }
-function ctlTick(dt) { if (!ctlOn()) return; BD.matchT = Math.max(0, CT.roundT) + 1.5;
+function ctlTick(dt) { if (!ctlOn()) return; BD.matchT = Math.max(0.06, CT.roundT);
   if (CT.endT > 0) { CT.endT -= dt; if (CT.endT <= 0) { if (CT.wins[0] >= BD.limit || CT.wins[1] >= BD.limit) { BD.matchT = 1e9; return endBotMatch((CT.wins[0] >= BD.limit ? 'The Coalition' : 'The Republican Guard') + ' won ' + BD.limit + ' rounds'); } CT.att = 1 - CT.att; ctlRound(false); } return; }
   const att = CT.att, def = 1 - att; let onPoint = false;
   for (const st of CT.zones) { if (st.taken) continue; const [a, d] = ctlCount(st); st.a = a; st.d = d; st.contested = a > 0 && d > 0;

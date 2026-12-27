@@ -21,7 +21,7 @@ function gfRoundEnd(win, why) { const G = OBJ.gf; if (G.endT > 0) return; if (wi
   showMsg(win < 0 ? 'ROUND DRAW' : win === 0 ? 'ROUND WON' : 'ROUND LOST', why, 3.5); sfx.play(win === 0 ? 'levelup' : 'wave'); }
 function gfAlive(t) { return (t === 0 && player.alive ? 1 : 0) + enemies.filter(e => !e.dead && e.team === t).length; }
 function gfHpFrac(t) { let s = t === 0 && player.alive ? player.hp / player.maxHp : 0; for (const e of enemies) if (!e.dead && e.team === t) s += e.hp / e.maxHp; return s; }
-function gfTick(dt) { const G = OBJ.gf; if (!G) return;
+function gfTick(dt) { const G = OBJ.gf; if (!G) return; BD.matchT = Math.max(0.06, G.roundT); /* #299 Gunfight is first to 6 rounds: TIME is the round clock, no match clock cutting a round off */
   if (G.endT > 0) { G.endT -= dt; if (G.endT <= 0) { if (G.wins[0] >= BD.limit || G.wins[1] >= BD.limit) checkBotEnd(); else gfNextRound(); } return; }
   const a0 = gfAlive(0), a1 = gfAlive(1); if (!a1) return gfRoundEnd(0, 'Enemy team eliminated'); if (!a0) return gfRoundEnd(1, 'Your team was eliminated');
   G.roundT -= dt;
@@ -37,7 +37,7 @@ function gfTick(dt) { const G = OBJ.gf; if (!G) return;
     if ((G.steerT -= dt) <= 0) { G.steerT = 0.8; for (const e of enemies) if (!e.dead) objGo(e, objSpot(F.p.x, 0, F.p.z, 0, 2), 6); } /* everyone rushes the flag */
     if (G.roundT <= 0) { const h0 = gfHpFrac(0), h1 = gfHpFrac(1); return h0 > h1 + 0.01 ? gfRoundEnd(0, 'More health left at the end of overtime') : h1 > h0 + 0.01 ? gfRoundEnd(1, 'The enemy had more health left') : gfRoundEnd(-1, 'Dead even'); } } }
 function gfHud() { const h = $('objhud'), G = OBJ.gf; if (!h || !G) return; const m = Math.max(0, Math.ceil(G.roundT)), tm = Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
-  const pip = (t, n) => Array.from({ length: 2 }, (_, i) => `<i style="display:inline-block;width:9px;height:9px;margin:0 2px;border-radius:50%;background:${i < n ? (t ? '#ff6a5a' : '#6ab0ff') : 'rgba(255,255,255,.2)'}"></i>`).join('');
+  const pip = (t, n) => Array.from({ length: 2 }, (_, i) => `<i style="position:static;display:inline-block;width:9px;height:9px;margin:0 2px;border-radius:50%;background:${i < n ? (t ? '#ff6a5a' : '#6ab0ff') : 'rgba(255,255,255,.2)'}"></i>`).join('');
   const cap = G.ot && G.cap > 0 ? `<em class="sdp">${G.capTeam === 0 ? 'CAPTURING' : 'ENEMY CAPTURING'} <i style="width:${Math.round(G.cap * 100)}%"></i></em>` : G.ot ? '<em class="sdp">OVERTIME · TAKE THE FLAG</em>' : '';
-  const html = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px">${pip(0, gfAlive(0))}</span><span class="of sd" style="color:#7ac4ff">R${G.round}</span><span class="of sd${G.ot ? ' con' : ''}" style="width:62px;border-radius:8px">${tm}</span><span class="of sd" style="width:auto;padding:0 10px;border-radius:8px">${pip(1, gfAlive(1))}</span>` + cap;
+  const html = `<span class="of sd" style="width:auto;padding:0 10px;border-radius:8px;display:inline-flex;flex-direction:row;align-items:center">${pip(0, gfAlive(0))}</span><span class="of sd" style="color:#7ac4ff">R${G.round}</span><span class="of sd${G.ot ? ' con' : ''}" style="width:62px;border-radius:8px">${tm}</span><span class="of sd" style="width:auto;padding:0 10px;border-radius:8px;display:inline-flex;flex-direction:row;align-items:center">${pip(1, gfAlive(1))}</span>` + cap;
   if (h._h !== html) { h._h = html; h.innerHTML = html; } }
