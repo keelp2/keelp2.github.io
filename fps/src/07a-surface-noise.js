@@ -73,9 +73,13 @@ function surfaceFX(mat, o = {}) {
     if (fs.includes('#include <roughnessmap_fragment>')) fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor * (0.8 + 0.42 * sfxM) * (0.94 + 0.12 * sfxD), 0.05, 1.0);
       roughnessFactor = mix(roughnessFactor, 0.07, clamp(sfxWet, 0.0, 1.0) * 0.9);`);
+    if (o.ground && prefOn()) { Object.assign(sh.uniforms, PREF_U); fs = fs.replace('uniform float uSfxWet;', 'uniform float uSfxWet;\n' + PREF_GLSL).replace('#include <opaque_fragment>', `
+      { float pv = prefValid(vSW) * clamp(sfxWet * 1.4 - 0.35, 0.0, 1.0); if (pv > 0.0) { float F = prefFresnel(vSW); /* #311 wet patches mirror the street */
+        outgoingLight = mix(outgoingLight, prefSample(vSW, inverseTransformDirection(normal, viewMatrix), 0.025), pv * (0.15 + 0.85 * F) * 0.85); } }
+      #include <opaque_fragment>`); }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => key;
+  mat.customProgramCacheKey = () => key + (o.ground && prefOn() ? 'r' : '');
   return mat;
 }
 /* Low tier (or the switch off): the old cheap ground-contact grime, no noise */

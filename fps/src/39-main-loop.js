@@ -64,6 +64,7 @@ function frameStep(now) {
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
   if (!menuFrame) pipRender();
   if (!menuFrame) { cinDustTick(dt); weatherTick(dt); }
+  if (!menuFrame) try { prefRender(); } catch (e) { PREF_U.uReflOn.value = 0; } /* #311 mirrored scene for water and puddles */
   if (composer && !menuFrame) { cinTick(); if (composer.grade) { composer.grade.uniforms.time.value = (game.time * 7.13) % 1; gradeTick(composer.grade); } composer.render(dt); renderer.setRenderTarget(null); }
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;

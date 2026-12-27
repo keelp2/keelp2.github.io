@@ -64,8 +64,8 @@ function groundDetail(L, group) {
   const geo = new THREE.PlaneGeometry(1, 1);
   for (const k in lists) { const D = GD_KIND[k] || {}, puddle = k === 'puddle';
     const mat = MAT({ map: puddle ? null : T[k], alphaMap: puddle ? T.puddle : null, color: puddle ? 0x2a2b2c : 0xffffff, roughness: puddle ? 0.14 : D.r, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    if (puddle) { mat.opacity = 0.62; mat.envMapIntensity = 0.6; } else mat.envMapIntensity = 0.3; /* dull grime, never a sky-blue sheen */
-    const im = new THREE.InstancedMesh(geo, mat, lists[k].length); lists[k].forEach((M, j) => im.setMatrixAt(j, M)); im.receiveShadow = true; im.renderOrder = 1; im.frustumCulled = false; im.userData.gd = k; group.add(im); }
+    if (puddle) { mat.opacity = 0.62; mat.envMapIntensity = 0.6; prefMat(mat, { k: 1, dist: 0.02 }); } else mat.envMapIntensity = 0.3; /* #311 puddles mirror the street */ /* dull grime, never a sky-blue sheen */
+    const im = new THREE.InstancedMesh(geo, mat, lists[k].length); lists[k].forEach((M, j) => im.setMatrixAt(j, M)); im.receiveShadow = true; im.renderOrder = 1; im.frustumCulled = false; im.userData.gd = k; if (k === 'puddle') im.userData.prefHide = true; group.add(im); }
   GD.last = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
 }
 // Contact shadows: a soft dark footprint under every free-standing object on the ground (crates, barrels, sandbags, walls' bases),

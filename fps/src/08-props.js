@@ -286,7 +286,8 @@ function buildEnvironment(L, th, group, anim) {
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); wg.computeVertexNormals();
     const rn = rippleNormal(), wc = new THREE.Color(th.water || 0x6a8a70).multiplyScalar(0.55);
     const wm = MAT({ color: wc, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.86, normalMap: HQ ? rn : null, envMapIntensity: 1.5, emissive: wc.clone().multiplyScalar(0.12) }); if (wm.normalScale) wm.normalScale.set(0.35, 0.35);
-    const wmesh = new THREE.Mesh(wg, wm); wmesh.receiveShadow = true; group.add(wmesh); anim.water = HQ ? rn : wt; /* glossy, reflective water with scrolling ripple normals instead of a painted texture */
+    prefMat(wm, { k: 1, dist: 0.09 }); /* #311 */
+    const wmesh = new THREE.Mesh(wg, wm); wmesh.receiveShadow = true; wmesh.userData.prefHide = true; group.add(wmesh); anim.water = HQ ? rn : wt; /* glossy, reflective water with scrolling ripple normals instead of a painted texture */
     /* wet shore band (dark, fading outward) and a thin foam line at the waterline, round every pool / stretch of river */
     const bandT = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.08, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.12, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
     const bp = [], bu = [], W = 0.9; for (const [a, b, c, d, y = 0.03] of L.water) { const yy = y + 0.012, q = (x0, z0, x1, z1, x2, z2, x3, z3) => { bp.push(x0, yy, z0, x1, yy, z1, x2, yy, z2, x0, yy, z0, x2, yy, z2, x3, yy, z3); bu.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };

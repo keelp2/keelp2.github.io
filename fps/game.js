@@ -1347,9 +1347,13 @@ function surfaceFX(mat, o = {}) {
     if (fs.includes('#include <roughnessmap_fragment>')) fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor * (0.8 + 0.42 * sfxM) * (0.94 + 0.12 * sfxD), 0.05, 1.0);
       roughnessFactor = mix(roughnessFactor, 0.07, clamp(sfxWet, 0.0, 1.0) * 0.9);`);
+    if (o.ground && prefOn()) { Object.assign(sh.uniforms, PREF_U); fs = fs.replace('uniform float uSfxWet;', 'uniform float uSfxWet;\n' + PREF_GLSL).replace('#include <opaque_fragment>', `
+      { float pv = prefValid(vSW) * clamp(sfxWet * 1.4 - 0.35, 0.0, 1.0); if (pv > 0.0) { float F = prefFresnel(vSW); /* #311 wet patches mirror the street */
+        outgoingLight = mix(outgoingLight, prefSample(vSW, inverseTransformDirection(normal, viewMatrix), 0.025), pv * (0.15 + 0.85 * F) * 0.85); } }
+      #include <opaque_fragment>`); }
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => key;
+  mat.customProgramCacheKey = () => key + (o.ground && prefOn() ? 'r' : '');
   return mat;
 }
 /* Low tier (or the switch off): the old cheap ground-contact grime, no noise */
@@ -1702,7 +1706,8 @@ function buildEnvironment(L, th, group, anim) {
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); wg.computeVertexNormals();
     const rn = rippleNormal(), wc = new THREE.Color(th.water || 0x6a8a70).multiplyScalar(0.55);
     const wm = MAT({ color: wc, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.86, normalMap: HQ ? rn : null, envMapIntensity: 1.5, emissive: wc.clone().multiplyScalar(0.12) }); if (wm.normalScale) wm.normalScale.set(0.35, 0.35);
-    const wmesh = new THREE.Mesh(wg, wm); wmesh.receiveShadow = true; group.add(wmesh); anim.water = HQ ? rn : wt; /* glossy, reflective water with scrolling ripple normals instead of a painted texture */
+    prefMat(wm, { k: 1, dist: 0.09 }); /* #311 */
+    const wmesh = new THREE.Mesh(wg, wm); wmesh.receiveShadow = true; wmesh.userData.prefHide = true; group.add(wmesh); anim.water = HQ ? rn : wt; /* glossy, reflective water with scrolling ripple normals instead of a painted texture */
     /* wet shore band (dark, fading outward) and a thin foam line at the waterline, round every pool / stretch of river */
     const bandT = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.08, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.12, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
     const bp = [], bu = [], W = 0.9; for (const [a, b, c, d, y = 0.03] of L.water) { const yy = y + 0.012, q = (x0, z0, x1, z1, x2, z2, x3, z3) => { bp.push(x0, yy, z0, x1, yy, z1, x2, yy, z2, x0, yy, z0, x2, yy, z2, x3, yy, z3); bu.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); };
@@ -3216,8 +3221,8 @@ function groundDetail(L, group) {
   const geo = new THREE.PlaneGeometry(1, 1);
   for (const k in lists) { const D = GD_KIND[k] || {}, puddle = k === 'puddle';
     const mat = MAT({ map: puddle ? null : T[k], alphaMap: puddle ? T.puddle : null, color: puddle ? 0x2a2b2c : 0xffffff, roughness: puddle ? 0.14 : D.r, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    if (puddle) { mat.opacity = 0.62; mat.envMapIntensity = 0.6; } else mat.envMapIntensity = 0.3; /* dull grime, never a sky-blue sheen */
-    const im = new THREE.InstancedMesh(geo, mat, lists[k].length); lists[k].forEach((M, j) => im.setMatrixAt(j, M)); im.receiveShadow = true; im.renderOrder = 1; im.frustumCulled = false; im.userData.gd = k; group.add(im); }
+    if (puddle) { mat.opacity = 0.62; mat.envMapIntensity = 0.6; prefMat(mat, { k: 1, dist: 0.02 }); } else mat.envMapIntensity = 0.3; /* #311 puddles mirror the street */ /* dull grime, never a sky-blue sheen */
+    const im = new THREE.InstancedMesh(geo, mat, lists[k].length); lists[k].forEach((M, j) => im.setMatrixAt(j, M)); im.receiveShadow = true; im.renderOrder = 1; im.frustumCulled = false; im.userData.gd = k; if (k === 'puddle') im.userData.prefHide = true; group.add(im); }
   GD.last = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
 }
 // Contact shadows: a soft dark footprint under every free-standing object on the ground (crates, barrels, sandbags, walls' bases),
@@ -3234,6 +3239,64 @@ function contactShadows(L, group) {
     const pad = Math.min(0.55, 0.18 + h * 0.12); p.set(cx, gy + 0.02, cz); sc.set((w + pad * 2) / 1, (d + pad * 2) / 1, 1); m4.compose(p, q, sc); mats.push(m4.clone()); if (mats.length > 1500) break; }
   if (!mats.length) return; const mat = new THREE.MeshBasicMaterial({ map: contactShadowTex(), color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, mats.length); mats.forEach((M, j) => im.setMatrixAt(j, M)); im.frustumCulled = false; im.renderOrder = 1; im.userData.cs = 1; group.add(im); GD.cs = mats.length;
+}
+// ============================================================ #311 PLANAR REFLECTIONS
+/* Real mirrored reflections on High/Ultra. Each frame one horizontal plane is chosen — the nearest stretch of water within 70 m,
+   or (in the rain) the ground the puddles lie on — and the scene is rendered from a camera mirrored through it into a reduced-
+   resolution target, with an oblique near plane (Lengyel) so nothing under the plane leaks in. Water, rain puddles and the wet
+   patches of the #305 ground shader sample it projectively, rippled by their normals and weighted by Fresnel, so you see the
+   buildings, the sky and other players upside down in them. Below High (or switched off) they keep the cube-map sky reflection.
+   High renders it every other frame at half resolution, Ultra every frame at 0.6. Settings → Graphics → Reflections. */
+const prefOn = () => HQ && settings.cin_refl !== 'off';
+const PREF_U = { tRefl: { value: null }, mRefl: { value: new THREE.Matrix4() }, uReflH: { value: 0 }, uReflOn: { value: 0 } };
+const PREF = { rt: null, cam: new THREE.PerspectiveCamera(), n: 0, hide: [], hideW: null, plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4() };
+const PREF_GLSL = `
+uniform sampler2D tRefl; uniform mat4 mRefl; uniform float uReflH, uReflOn;
+vec3 prefSample(vec3 wp, vec3 wn, float dist) { vec4 c = mRefl * vec4(wp.x + wn.x * dist, uReflH, wp.z + wn.z * dist, 1.0); return texture2DProj(tRefl, c).rgb; }
+float prefFresnel(vec3 wp) { float ct = clamp(normalize(cameraPosition - wp).y, 0.0, 1.0); return 0.04 + 0.96 * pow(1.0 - ct, 5.0); }
+float prefValid(vec3 wp) { return uReflOn * (1.0 - smoothstep(0.03, 0.12, abs(wp.y - uReflH))); }
+`;
+/* water and puddle materials: mix the mirrored scene over their lit colour. o.k = strength, o.dist = ripple distortion (m) */
+function prefMat(mat, o = {}) {
+  if (!prefOn() || !mat) return mat; const k = o.k !== undefined ? o.k : 1, dist = o.dist !== undefined ? o.dist : 0.05;
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, PREF_U);
+    sh.vertexShader = 'varying vec3 vPW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 pwP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\npwP = instanceMatrix * pwP;\n#endif\nvPW = (modelMatrix * pwP).xyz;');
+    sh.fragmentShader = 'varying vec3 vPW;\n' + PREF_GLSL + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      { float pv = prefValid(vPW); if (pv > 0.0) { vec3 wn = inverseTransformDirection(normal, viewMatrix); float F = prefFresnel(vPW);
+        outgoingLight = mix(outgoingLight, prefSample(vPW, wn, ${dist.toFixed(3)}), pv * clamp(${k.toFixed(3)} * (0.25 + 0.75 * F) * 1.15, 0.0, 0.95)); } }
+      #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'pref' + k + ':' + dist;
+  return mat;
+}
+function prefPickPlane() {
+  if (!world || !world.L) return null; const c = camera.position; let best = null, bd = 70;
+  for (const [a, b, cc, d, y = 0.03] of world.L.water || []) { const dx = Math.max(a - c.x, 0, c.x - cc), dz = Math.max(b - c.z, 0, c.z - d), dd = Math.hypot(dx, dz); if (dd < bd && c.y > y + 0.2) { bd = dd; best = y; } }
+  if (best !== null) return best;
+  if (settings.weather === 'rain' && settings.cin_surf !== 'off') { const g = TH(c.x, c.z) + 0.02; if (c.y > g + 0.2) return g; }
+  return null;
+}
+function prefRender() {
+  PREF_U.uReflOn.value = 0; if (!prefOn() || !world || game.state === 'menu') return;
+  const h = prefPickPlane(); if (h === null) return;
+  if (++PREF.n % (ULTRA ? 1 : 2) && PREF.h === h && PREF_U.tRefl.value) { PREF_U.uReflOn.value = 1; return; } /* High: reuse last frame's mirror */
+  const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), f = ULTRA ? 0.6 : 0.5, w = Math.max(64, sz.x * f | 0), hh = Math.max(64, sz.y * f | 0);
+  if (!PREF.rt) PREF.rt = new THREE.WebGLRenderTarget(w, hh, { type: THREE.HalfFloatType, samples: 0 }); else if (PREF.rt.width !== w || PREF.rt.height !== hh) PREF.rt.setSize(w, hh);
+  if (PREF.hideW !== world) { PREF.hideW = world; PREF.hide = []; world.group.traverse(o => { if (o.userData && o.userData.prefHide) PREF.hide.push(o); }); }
+  const N = new V3(0, 1, 0), P0 = new V3(camera.position.x, h, camera.position.z), cw = new V3().setFromMatrixPosition(camera.matrixWorld), R = new THREE.Matrix4().extractRotation(camera.matrixWorld);
+  const view = P0.clone().sub(cw); if (view.dot(N) > 0) return; view.reflect(N).negate().add(P0);
+  const look = new V3(0, 0, -1).applyMatrix4(R).add(cw), tgt = P0.clone().sub(look).reflect(N).negate().add(P0), vc = PREF.cam;
+  vc.position.copy(view); vc.up.set(0, 1, 0).applyMatrix4(R).reflect(N); vc.lookAt(tgt); vc.far = camera.far; vc.near = camera.near; vc.updateMatrixWorld(); vc.projectionMatrix.copy(camera.projectionMatrix);
+  PREF_U.mRefl.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
+  PREF.plane.setFromNormalAndCoplanarPoint(N, P0).applyMatrix4(vc.matrixWorldInverse); const cp = PREF.clip.set(PREF.plane.normal.x, PREF.plane.normal.y, PREF.plane.normal.z, PREF.plane.constant), e = vc.projectionMatrix.elements, q = PREF.q;
+  q.x = (Math.sign(cp.x) + e[8]) / e[0]; q.y = (Math.sign(cp.y) + e[9]) / e[5]; q.z = -1; q.w = (1 + e[10]) / e[14]; cp.multiplyScalar(2 / cp.dot(q));
+  e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1 - 0.003; e[14] = cp.w;
+  const was = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, vis = PREF.hide.map(o => o.visible);
+  for (const o of PREF.hide) o.visible = false;
+  try { renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(PREF.rt); renderer.clear(); renderer.render(scene, vc); }
+  finally { renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = au; PREF.hide.forEach((o, i) => { o.visible = vis[i]; }); }
+  PREF_U.tRefl.value = PREF.rt.texture; PREF_U.uReflH.value = PREF.h = h; PREF_U.uReflOn.value = 1;
 }
 /* SALVAGE YARD layout: converted (voxelised to boxes, props re-placed with our own) from "LOWPOLY | FPS | TDM | GAME | MAP" by Space_One (ResoForge), CC-BY 4.0,
    https://sketchfab.com/3d-models/d41a19f699ea421a9aa32b407cb7537b - generated, do not edit by hand */
@@ -13664,6 +13727,7 @@ function frameStep(now) {
   if (menuFrame && menuTick === 1) { if (game.state === 'menu') updatePreview(dt * 2); prof.render += performance.now() - tB; return; } // menu: world and preview take turns
   if (!menuFrame) pipRender();
   if (!menuFrame) { cinDustTick(dt); weatherTick(dt); }
+  if (!menuFrame) try { prefRender(); } catch (e) { PREF_U.uReflOn.value = 0; } /* #311 mirrored scene for water and puddles */
   if (composer && !menuFrame) { cinTick(); if (composer.grade) { composer.grade.uniforms.time.value = (game.time * 7.13) % 1; gradeTick(composer.grade); } composer.render(dt); renderer.setRenderTarget(null); }
   else { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera); } // no post-processing behind the menu
   prof.js += tB - tA; prof.n++;
@@ -13746,7 +13810,7 @@ function initUI() {
 (function settingsTabs() {
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
-    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
+    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'cin_refl', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'dlg', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsMul', 'adsToggle', 'sprintMode', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'shakeK', 'armsStyle', 'xhair', 'xcolor', 'hudSize', 'mmShape', 'mmNorth', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
@@ -13858,7 +13922,7 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
+for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['cin_refl', 'cin_refl', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'arms') { try { rebuildViewmodels(); } catch (e) {} } if (key === 'rres') { dynScale = 1; resize(); } if (key === 'hudSize') hudScale(); if (key === 'mmShape') document.body.classList.toggle('mmsq', settings.mmShape === 'square'); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };
