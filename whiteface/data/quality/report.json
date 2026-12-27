@@ -1,5 +1,5 @@
 {
- "run": "2026-12-27T18:53",
+ "run": "2026-12-27T23:54",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
@@ -28,7 +28,7 @@
    "level": "OK",
    "dataset": "log/reservoir_level.csv",
    "check": "fresh (latest within 1 day, 6:00:00)",
-   "detail": "latest 2026-12-27 12:15"
+   "detail": "latest 2026-12-27 17:15"
   },
   {
    "level": "OK",
@@ -190,7 +190,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-12-27T18:53"
+   "detail": "2026-12-27T23:54"
   },
   {
    "level": "OK",
