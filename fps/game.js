@@ -128,7 +128,7 @@ function setupPost() {
     const c = new P.EffectComposer(renderer); c.setPixelRatio(renderer.getPixelRatio()); c.setSize(innerWidth, innerHeight);
     c.addPass(new P.RenderPass(scene, camera));
     { const at = cinAtmosPass(P, c); if (at) c.addPass(at); } /* light shafts & height fog read this frame's depth, so they go straight after the scene */
-    if (ULTRA) { const ao = new P.GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 16 }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 }); ao.blendIntensity = 0.9; c.addPass(ao); }
+    if (HQ && settings.cin_ao !== 'off') { const ao = new P.GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: ULTRA ? 16 : 8 }); /* #308 High gets GTAO too, at half the samples */ ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: ULTRA ? 16 : 8 }); ao.blendIntensity = 0.9; c.addPass(ao); }
     c.addPass(new P.UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), ULTRA ? 0.32 : 0.22, 0.45, 0.88));
     c.addPass(new P.OutputPass());
     if (P.ShaderPass) { const gr = new P.ShaderPass(GRADE); c.addPass(gr); c.grade = gr; } /* cinematic grade, in display space */
@@ -1273,9 +1273,10 @@ const sfxOn = () => GFX !== 'low' && settings.cin_surf !== 'off';
 /* o: { tile: blend a rotated second sample (organic textures only), grime: wall weathering, ground: puddles + no streaks } */
 function surfaceFX(mat, o = {}) {
   if (!sfxOn()) { if (o.grime) legacyGrime(mat); return mat; }
-  const tile = !!(o.tile && mat.map), key = 'sfx' + (tile ? 't' : '') + (o.grime ? 'g' : '') + (o.ground ? 'w' : '');
+  const tile = !!(o.tile && mat.map), key = 'sfx' + (aoOn() ? 'a' : '') + (tile ? 't' : '') + (o.grime ? 'g' : '') + (o.ground ? 'w' : '');
   mat.onBeforeCompile = sh => {
     sh.uniforms.uSfxWet = SFX_U.uSfxWet;
+    if (aoOn()) Object.assign(sh.uniforms, AO_U);
     sh.vertexShader = 'varying vec3 vSW; varying vec3 vSN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 sfxP = vec4(transformed, 1.0); vec3 sfxNo = objectNormal;
       #ifdef USE_INSTANCING
@@ -1283,6 +1284,14 @@ function surfaceFX(mat, o = {}) {
       #endif
       vSW = (modelMatrix * sfxP).xyz; vSN = normalize(mat3(modelMatrix) * sfxNo);`);
     let fs = 'uniform float uSfxWet; varying vec3 vSW; varying vec3 vSN;\n' + SFX_GLSL + sh.fragmentShader;
+    if (aoOn()) fs = fs.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      { vec2 sfxAU = (vSW.xz - uAOo) / uAOs; vec4 sfxAT = texture2D(uSfxAO, sfxAU); float sfxAbove = vSW.y - (uAOy.x + sfxAT.g * uAOy.y);
+        float sfxAO = mix(1.0, sfxAT.r, (1.0 - smoothstep(0.08, 1.4, sfxAbove)) * step(0.0, sfxAU.x) * step(sfxAU.x, 1.0) * step(0.0, sfxAU.y) * step(sfxAU.y, 1.0));
+        reflectedLight.indirectDiffuse *= sfxAO; reflectedLight.directDiffuse *= mix(1.0, sfxAO, 0.4);
+        #if defined(STANDARD)
+          reflectedLight.indirectSpecular *= sfxAO;
+        #endif
+      }`).replace('uniform float uSfxWet;', 'uniform float uSfxWet; uniform sampler2D uSfxAO; uniform vec2 uAOo, uAOs, uAOy;');
     if (tile) fs = fs.replace('#include <map_fragment>', `#ifdef USE_MAP
       float sfxB = smoothstep(0.32, 0.68, sfxN(vSW * 0.24 + vec3(3.1, 7.7, 1.3)));
       vec2 sfxUv = mat2(0.8253, -0.5646, 0.5646, 0.8253) * vMapUv * 0.87 + vec2(0.413, 0.271);
@@ -1349,6 +1358,34 @@ function roughMap(key, src) { /* src: a canvas (generated texture) or a THREE.Te
   if (src && src.getContext) fill(src);
   else if (src && src.isTexture) { const tryFill = () => { const im = src.image; if (im && im.width && (im.complete === undefined || im.complete)) { fill(im); return true; } return false; }; if (!tryFill()) { let n = 0; const iv = setInterval(() => { if (tryFill() || ++n > 240) clearInterval(iv); }, 250); } }
   return (RGHC[key] = t);
+}
+/* #308 AMBIENT OCCLUSION — a baked, per-map ground AO field at every tier from Medium up: the map's solid boxes are rasterised
+   into a height field (0.4 m cells), and every cell gets horizon-based AO — 8 directions, marching out 4.5 m, occlusion = mean
+   sine of the highest horizon. Stored with the ground height under it (G), so the shader applies it to ground and to the foot of
+   every wall/prop (faded out ~1.4 m above the ground) but never to roofs or upper floors. It darkens indirect light fully and
+   direct light partly, so alley floors, wall bases, doorways and corners sit in soft contact shadow. GTAO adds screen-space AO
+   on High (8 samples) and Ultra (16). Settings → Graphics → Ambient occlusion. */
+const AO_U = { uSfxAO: { value: null }, uAOo: { value: new THREE.Vector2() }, uAOs: { value: new THREE.Vector2(1, 1) }, uAOy: { value: new THREE.Vector2(0, 1) } };
+const aoOn = () => GFX !== 'low' && settings.cin_ao !== 'off';
+{ const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.fillStyle = '#ff0000'; g.fillRect(0, 0, 1, 1); AO_U.uSfxAO.value = new THREE.CanvasTexture(c); }
+function bakeGroundAO(L) {
+  if (!aoOn()) return; const t0 = performance.now();
+  const [bx0, bz0, bx1, bz1] = L.bounds, cs = 0.4, nx = Math.min(1024, Math.ceil((bx1 - bx0) / cs) + 1), nz = Math.min(1024, Math.ceil((bz1 - bz0) / cs) + 1), sx = (bx1 - bx0) / (nx - 1), sz = (bz1 - bz0) / (nz - 1);
+  const H = new Float32Array(nx * nz), G = new Float32Array(nx * nz); let gMin = 1e9, gMax = -1e9;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const g = TH(bx0 + i * sx, bz0 + j * sz); G[j * nx + i] = H[j * nx + i] = g; if (g < gMin) gMin = g; if (g > gMax) gMax = g; }
+  for (const b of L.boxes) { if (b.terrain || b.y1 - b.y0 < 0.25) continue; const i0 = Math.max(0, Math.ceil((b.x0 - bx0) / sx)), i1 = Math.min(nx - 1, Math.floor((b.x1 - bx0) / sx)), j0 = Math.max(0, Math.ceil((b.z0 - bz0) / sz)), j1 = Math.min(nz - 1, Math.floor((b.z1 - bz0) / sz));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * nx + i; if (b.y0 < G[k] + 0.6 && b.y1 > H[k]) H[k] = b.y1; } } /* only boxes that stand on the ground occlude it */
+  const DX = [1, -1, 0, 0, 0.7071, 0.7071, -0.7071, -0.7071], DZ = [0, 0, 1, -1, 0.7071, -0.7071, 0.7071, -0.7071], ST = [0.4, 0.8, 1.2, 1.7, 2.3, 3.0, 3.7, 4.5];
+  const cv = document.createElement('canvas'); cv.width = nx; cv.height = nz; const ctx = cv.getContext('2d'), im = ctx.createImageData(nx, nz), px = im.data, yr = Math.max(gMax - gMin, 0.01);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i, h0 = G[k]; let occ = 0;
+    if (H[k] > h0 + 0.3) occ = 0.0; /* inside a solid footprint: never seen from the ground */
+    else { for (let d = 0; d < 8; d++) { let best = 0; for (const s of ST) { const ii = Math.round(i + DX[d] * s / sx), jj = Math.round(j + DZ[d] * s / sz); if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) break; const dh = H[jj * nx + ii] - h0; if (dh > 0.05) { const sn = dh / Math.hypot(dh, s); if (sn > best) best = sn; } } occ += best; } occ /= 8; }
+    const ao = clamp(1 - occ * 0.95, 0.18, 1); px[k * 4] = ao * 255; px[k * 4 + 1] = (h0 - gMin) / yr * 255; px[k * 4 + 2] = 0; px[k * 4 + 3] = 255; }
+  ctx.putImageData(im, 0, 0); ctx.filter = 'blur(1px)'; ctx.drawImage(cv, 0, 0); /* soften the 0.4 m cells */
+  const old = AO_U.uSfxAO.value; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = false;
+  AO_U.uSfxAO.value = t; if (old && old.image && old.image.width > 1) old.dispose();
+  AO_U.uAOo.value.set(bx0, bz0); AO_U.uAOs.value.set(sx * (nx - 1), sz * (nz - 1)); AO_U.uAOy.value.set(gMin, yr);
+  if (window.__bpDebug) console.log('ground AO', nx + 'x' + nz, Math.round(performance.now() - t0) + ' ms');
 }
 // ============================================================ PROPS (baked into a few merged meshes per map)
 const WHITE = new THREE.Color(1, 1, 1);
@@ -7980,6 +8017,7 @@ function loadMap(i) { game.ksMarks = []; game.deathMarks = [];
   coverPass(L, def.name);
   buildTerrain(L, def.name);
   try { const n = laneCover(L, i); if (window.__bpDebug) console.log('cover pass', MAPS[i].name, n); } catch (e) { console.warn('cover pass failed', e); } /* before windows/nav: these are real cover */
+  try { bakeGroundAO(L); } catch (e) { console.warn('ground AO bake failed', e); } /* #308 */
   buildWindows(L); // before the nav grid: bots must know intact glass and boards block a window
   world.nav = new Nav(L.boxes, L.bounds, L.links);
   for (let pass = 0; pass < 3 && L.rstairs && L.rstairs.length; pass++) { // rooftop stairs must lead somewhere you can actually get to and off
@@ -13656,7 +13694,7 @@ function initUI() {
 (function settingsTabs() {
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
-    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
+    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'dlg', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsMul', 'adsToggle', 'sprintMode', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'shakeK', 'armsStyle', 'xhair', 'xcolor', 'hudSize', 'mmShape', 'mmNorth', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
@@ -13768,7 +13806,7 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
+for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'arms') { try { rebuildViewmodels(); } catch (e) {} } if (key === 'rres') { dynScale = 1; resize(); } if (key === 'hudSize') hudScale(); if (key === 'mmShape') document.body.classList.toggle('mmsq', settings.mmShape === 'square'); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };

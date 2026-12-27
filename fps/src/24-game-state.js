@@ -215,6 +215,7 @@ function loadMap(i) { game.ksMarks = []; game.deathMarks = [];
   coverPass(L, def.name);
   buildTerrain(L, def.name);
   try { const n = laneCover(L, i); if (window.__bpDebug) console.log('cover pass', MAPS[i].name, n); } catch (e) { console.warn('cover pass failed', e); } /* before windows/nav: these are real cover */
+  try { bakeGroundAO(L); } catch (e) { console.warn('ground AO bake failed', e); } /* #308 */
   buildWindows(L); // before the nav grid: bots must know intact glass and boards block a window
   world.nav = new Nav(L.boxes, L.bounds, L.links);
   for (let pass = 0; pass < 3 && L.rstairs && L.rstairs.length; pass++) { // rooftop stairs must lead somewhere you can actually get to and off
