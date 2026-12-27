@@ -159,6 +159,7 @@ function setupPost() {
     { const pp = gpupPass(); if (pp) c.addPass(pp); } /* #313 soft particles read the scene depth */ /* light shafts & height fog read this frame's depth, so they go straight after the scene */
     if (HQ && settings.cin_ao !== 'off') { const ao = new P.GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: ULTRA ? 16 : 8 }); /* #308 High gets GTAO too, at half the samples */ ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: ULTRA ? 16 : 8 }); ao.blendIntensity = 0.9; c.addPass(ao); }
     c.addPass(new P.UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), ULTRA ? 0.32 : 0.22, 0.45, 0.88));
+    { const an = anamPass(); if (an) c.addPass(an); } /* #327 anamorphic streaks on the HDR image, before tone mapping */
     c.addPass(new P.OutputPass());
     if (P.ShaderPass) { const gr = new P.ShaderPass(GRADE); c.addPass(gr); c.grade = gr; const r0 = gr.render.bind(gr); gr.render = (r, wb, rb, dt, m) => { r0(r, wb, rb, dt, m); try { expoTick(rb.texture, dt || 0.016); } catch (e) {} }; } /* cinematic grade, in display space */
     c.addPass(new P.SMAAPass(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()));

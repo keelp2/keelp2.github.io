@@ -3,6 +3,7 @@
 01b-keynames.js
 02-renderer.js
 02a-cinematic.js
+02b-anamorphic.js
 03-textures.js
 04-audio.js
 05-music.js
