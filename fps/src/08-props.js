@@ -245,6 +245,7 @@ function buildScenery(L, th, group) {
       mat.customProgramCacheKey = () => (pk || '') + 'wind'; }
     if (mk === 'mountain' || mk === 'snow') mat.vertexColors = true;
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'props:' + mk; if (mk === 'grassBlade' || mk === 'flower') mesh.userData.noAO = true;
+    if (mk === 'foliage' || mk === 'frond') sssFX(mat, { tint: 0xc8ff70, wrap: 0.7, wk: 0.5, tk: 0.7, p: 3 }); else if (mk === 'grassBlade') sssFX(mat, { tint: 0xd8ff80, wrap: 0.6, wk: 0.3, tk: 0.6, p: 3 }); /* #312 */
     if (mk === 'foliage' || mk === 'frond') mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: 0.5 }); /* leaf-shaped shadows, not squares */
     mesh.castShadow = !['grassBlade', 'flower', 'mountain', 'snow', 'glass', 'lampglow'].includes(mk); mesh.receiveShadow = !['mountain', 'snow'].includes(mk);
     if (mk === 'mountain' || mk === 'snow') mesh.renderOrder = -2;

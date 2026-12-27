@@ -1269,6 +1269,7 @@ function matFor(key, theme) {
   if (mat.isMeshStandardMaterial && map && map.image && !def.local) mat.roughnessMap = roughMap('g:' + def.t, map.image); /* #307 */
   if (def.t !== 'leaves' && def.t !== 'mushcap' && !def.fogless && !def.local) surfaceFX(mat, { tile: SFX_ORGANIC.has(def.t), grime: def.grime !== 0 && !!def.t && key !== 'ground_', ground: key === 'ground_' });
   /* #306 Medium gets the same generated normal maps as High (was a luminance bump map) */
+  if (def.t === 'leaves') sssFX(mat, { tint: 0xc8ff70, wrap: 0.6, wk: 0.5, tk: 0.55, p: 3 }); /* #312 leaves glow when back-lit */
   return { def, mat };
 }
 
@@ -1417,6 +1418,39 @@ function bakeGroundAO(L) {
   AO_U.uSfxAO.value = t; if (old && old.image && old.image.width > 1) old.dispose();
   AO_U.uAOo.value.set(bx0, bz0); AO_U.uAOs.value.set(sx * (nx - 1), sz * (nz - 1)); AO_U.uAOy.value.set(gMin, yr);
   if (window.__bpDebug) console.log('ground AO', nx + 'x' + nz, Math.round(performance.now() - t0) + ' ms');
+}
+// ============================================================ #312 SUBSURFACE SCATTERING
+/* Cheap, convincing subsurface light for thin or fleshy things, Medium and up. Two terms are added to the sun's diffuse light:
+   - wrap: light that soaks past the shadow terminator, tinted by the scatter colour (skin goes warm red at the shading edge
+     instead of a hard grey line; leaves stay green rather than black on their dark side);
+   - transmission: light coming *through* the surface when you look towards the sun from behind it, so canopies and grass glow
+     when back-lit and a soldier's ears / fingers pick up a red rim against the light.
+   The sun colour and direction come from the map's sun each frame. Settings → Graphics → Subsurface scattering. */
+const SSS_SUN = new THREE.Color(), SSS_DIR = new THREE.Vector3(0, 1, 0);
+const SSS_U = {
+  uSssL: { get value() { if (world && world.sunDir) SSS_DIR.copy(world.sunDir).normalize(); return SSS_DIR; } },
+  uSssC: { get value() { const s = world && world.sun; if (s) SSS_SUN.copy(s.color).multiplyScalar(s.intensity); else SSS_SUN.setRGB(0, 0, 0); return SSS_SUN; } },
+};
+const sssOn = () => GFX !== 'low' && settings.cin_sss !== 'off';
+/* o.tint: scatter colour (multiplies the albedo), o.wrap: how far light wraps (0..1), o.wk / o.tk: wrap / transmission strength, o.p: transmission focus */
+function sssFX(mat, o = {}) {
+  if (!sssOn() || !mat || mat.isMeshBasicMaterial) return mat;
+  const t = new THREE.Color(o.tint !== undefined ? o.tint : 0xffffff), f = v => v.toFixed(3);
+  const W = f(o.wrap !== undefined ? o.wrap : 0.5), WK = f(o.wk !== undefined ? o.wk : 0.6), TK = f(o.tk !== undefined ? o.tk : 0.4), P = f(o.p || 4);
+  const ob = mat.onBeforeCompile, ok = mat.customProgramCacheKey && mat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : null;
+  mat.onBeforeCompile = (sh, r) => {
+    if (ob) ob.call(mat, sh, r);
+    Object.assign(sh.uniforms, SSS_U);
+    sh.fragmentShader = 'uniform vec3 uSssL, uSssC;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      { vec3 sL = normalize((viewMatrix * vec4(uSssL, 0.0)).xyz); float nl = dot(geometryNormal, sL);
+        float sw = max(0.0, (nl + ${W}) / (1.0 + ${W})) - max(0.0, nl);
+        float st = pow(clamp(dot(geometryViewDir, -sL), 0.0, 1.0), ${P}) * clamp(0.5 - nl * 0.5, 0.0, 1.0);
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(${f(t.r)}, ${f(t.g)}, ${f(t.b)}) * uSssC * RECIPROCAL_PI * (sw * ${WK} + st * ${TK}); }`);
+  };
+  const key = 'sss' + W + WK + TK + P + t.getHex();
+  mat.customProgramCacheKey = () => (ok ? ok() : '') + key;
+  mat.needsUpdate = true;
+  return mat;
 }
 // ============================================================ PROPS (baked into a few merged meshes per map)
 const WHITE = new THREE.Color(1, 1, 1);
@@ -1665,6 +1699,7 @@ function buildScenery(L, th, group) {
       mat.customProgramCacheKey = () => (pk || '') + 'wind'; }
     if (mk === 'mountain' || mk === 'snow') mat.vertexColors = true;
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'props:' + mk; if (mk === 'grassBlade' || mk === 'flower') mesh.userData.noAO = true;
+    if (mk === 'foliage' || mk === 'frond') sssFX(mat, { tint: 0xc8ff70, wrap: 0.7, wk: 0.5, tk: 0.7, p: 3 }); else if (mk === 'grassBlade') sssFX(mat, { tint: 0xd8ff80, wrap: 0.6, wk: 0.3, tk: 0.6, p: 3 }); /* #312 */
     if (mk === 'foliage' || mk === 'frond') mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: 0.5 }); /* leaf-shaped shadows, not squares */
     mesh.castShadow = !['grassBlade', 'flower', 'mountain', 'snow', 'glass', 'lampglow'].includes(mk); mesh.receiveShadow = !['mountain', 'snow'].includes(mk);
     if (mk === 'mountain' || mk === 'snow') mesh.renderOrder = -2;
@@ -4499,7 +4534,7 @@ function troopKit(o, tid, f) {
 // faint red bleed in the shadows that stands in for subsurface scattering. One shared clone per source material.
 const SKINMAT = new Map();
 function troopSkin(m) { if (SKINMAT.has(m)) return SKINMAT.get(m); const k = m.clone(); k.color = new THREE.Color(0xf2d6c4); if (k.roughness !== undefined) { k.roughness = 0.62; k.envMapIntensity = 0.45; }
-  if (k.emissive) { k.emissive = new THREE.Color(0x2a0c06); k.emissiveIntensity = 0.35; } SKINMAT.set(m, k); return k; }
+  if (k.emissive) { k.emissive = new THREE.Color(0x2a0c06); k.emissiveIntensity = sssOn() ? 0.15 : 0.35; } sssFX(k, { tint: 0xff5a38, wrap: 0.55, wk: 0.7, tk: 0.25, p: 6 }); /* #312 real scatter replaces most of the flat red glow */ SKINMAT.set(m, k); return k; }
 // Eyes: tiny saccades on the rig's eye bones, so they never stare dead-ahead like a doll (no eyelids in the rig, so no blink: squashing the eyeball showed the socket)
 function eyeTick(o, dt) { const L = o.bones.LeftEye, R = o.bones.RightEye; if (!L || !R) return; const E = o._eye || (o._eye = { l: L.quaternion.clone(), r: R.quaternion.clone(), t: 0, b: rand(1, 4), yaw: 0, pit: 0, ty: 0, tp: 0, q: new THREE.Quaternion(), e: new THREE.Euler() });
   E.t -= dt; if (E.t <= 0) { E.t = rand(0.4, 2.4); E.ty = rand(-0.18, 0.18); E.tp = rand(-0.08, 0.06); } E.yaw = damp(E.yaw, E.ty, 30, dt); E.pit = damp(E.pit, E.tp, 30, dt);
@@ -13810,7 +13845,7 @@ function initUI() {
 (function settingsTabs() {
   const sg = document.querySelector('.sgroups'); if (!sg || sg.classList.contains('tabbed')) return;
   const TABS = [
-    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'cin_refl', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
+    ['GRAPHICS', ['quality', 'rres', 'bright', 'cin_atmos', 'cin_shafts', 'cin_bounce', 'cin_props', 'grade', 'cin_ground', 'cin_surf', 'cin_ao', 'cin_hdri', 'cin_softsh', 'cin_refl', 'cin_sss', 'weather', 'cin_light', 'pip', 'fullscreen', 'showFps']],
     ['AUDIO', ['vol', 'dlg', 'mus', 'ambience', 'hmSound', 'announcer', 'subs', 'voices']],
     ['CONTROLS', ['sens', 'adsMul', 'adsToggle', 'sprintMode', 'invertY', 'aimAssist', 'padSens', 'padCurve', 'padDz', 'rumble']],
     ['GAMEPLAY & HUD', ['fov', 'wfov', 'shakeK', 'armsStyle', 'xhair', 'xcolor', 'hudSize', 'mmShape', 'mmNorth', 'cblind', 'dmgNums', 'blood', 'inspect', 'intro', 'unlockAll', 'presence']]];
@@ -13922,7 +13957,7 @@ initUI(); initMpUI(); initDmgNumbers(); initPreview(); applyMapThumbs();
 try { for (const m of MAPS) { localStorage.removeItem('bp_mthumb_' + m.name); localStorage.removeItem('bp_mthumb2_' + m.name); } } catch (e) {} applyMapThumbs(); // old captured thumbnails are no longer used
 addEventListener('bp-assets', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); });
 addEventListener('bp-troops', () => { makeThumbs(); PV.mode = 'char'; buildPreview(); if (typeof avatar !== 'undefined' && avatar) { avatar.cls = null; } });
-for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['cin_refl', 'cin_refl', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
+for (const [id, key, conv] of [['hudSize', 'hudSize', String], ['rres', 'rres', String], ['mmShape', 'mmShape', String], ['mmNorth', 'mmNorth', v => v === '1'], ['sprintMode', 'sprintMode', String], ['xhair', 'xhair', String], ['xcolor', 'xcolor', String], ['wfov', 'wfov', String], ['shakeK', 'shakeK', String], ['padDz', 'padDz', String], ['padCurve', 'padCurve', String], ['invertY', 'invertY', v => v === '1'], ['adsToggle', 'adsToggle', v => v === '1'], ['armsStyle', 'arms', String], ['ambience', 'ambience', v => v === '1'], ['voices', 'voices', v => v === '1'], ['announcer', 'announcer', v => v === '1'], ['subs', 'subs', v => v === '1'], ['presence', 'presence', v => v === '1'], ['unlockAll', 'unlockAll', v => v === '1'], ['aimAssist', 'aimAssist', String], ['blood', 'blood', v => v === '1'], ['fullscreen', 'fullscreen', v => v === '1'], ['intro', 'intro', v => v === '1'], ['rumble', 'rumble', v => v === '1'], ['dmgNums', 'dmgNums', v => v === '1'], ['showFps', 'showFps', v => v === '1'], ['cin_atmos', 'cin_atmos', String], ['cin_shafts', 'cin_shafts', String], ['cin_bounce', 'cin_bounce', String], ['cin_props', 'cin_props', String], ['cin_ground', 'cin_ground', String], ['cin_surf', 'cin_surf', String], ['cin_ao', 'cin_ao', String], ['cin_hdri', 'cin_hdri', String], ['cin_softsh', 'cin_softsh', String], ['cin_refl', 'cin_refl', String], ['cin_sss', 'cin_sss', String], ['grade', 'grade', String], ['cin_light', 'cin_light', String], ['hmSound', 'hmSound', String], ['inspect', 'inspect', String], ['pip', 'pip', String], ['weather', 'weather', String]]) {
   const el = $(id); if (!el) continue; const cur = settings[key]; el.value = typeof cur === 'boolean' ? (cur ? '1' : '0') : (cur || el.value); el.onchange = () => { settings[key] = conv(el.value); saveSettings(); if (key === 'unlockAll' && $('loadout')) renderLoadout($('loadout')); if (key === 'arms') { try { rebuildViewmodels(); } catch (e) {} } if (key === 'rres') { dynScale = 1; resize(); } if (key === 'hudSize') hudScale(); if (key === 'mmShape') document.body.classList.toggle('mmsq', settings.mmShape === 'square'); if (key === 'cin_bounce') cinBounce(); if (key === 'cin_light') cinLight(); if (key === 'cin_props') { dpropLoad(); if (world && game.state === 'menu') setTimeout(() => loadMap(settings.map), 1500); } if (key === 'hmSound') { sfx.init(); if (sfx.ctx) loadHitmarker(sfx.ctx, true); } if (key === 'presence') { if (settings.presence === false) presenceStop(); else presenceStart(); } };
 }
 const firstTouch = () => { sfx.init(); setTimeout(() => { if (game.state === 'menu') music.play('title'); }, 100); /* no music once a match is on */ removeEventListener('pointerdown', firstTouch); removeEventListener('keydown', firstTouch); };

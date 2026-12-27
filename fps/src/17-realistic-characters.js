@@ -213,7 +213,7 @@ function troopKit(o, tid, f) {
 // faint red bleed in the shadows that stands in for subsurface scattering. One shared clone per source material.
 const SKINMAT = new Map();
 function troopSkin(m) { if (SKINMAT.has(m)) return SKINMAT.get(m); const k = m.clone(); k.color = new THREE.Color(0xf2d6c4); if (k.roughness !== undefined) { k.roughness = 0.62; k.envMapIntensity = 0.45; }
-  if (k.emissive) { k.emissive = new THREE.Color(0x2a0c06); k.emissiveIntensity = 0.35; } SKINMAT.set(m, k); return k; }
+  if (k.emissive) { k.emissive = new THREE.Color(0x2a0c06); k.emissiveIntensity = sssOn() ? 0.15 : 0.35; } sssFX(k, { tint: 0xff5a38, wrap: 0.55, wk: 0.7, tk: 0.25, p: 6 }); /* #312 real scatter replaces most of the flat red glow */ SKINMAT.set(m, k); return k; }
 // Eyes: tiny saccades on the rig's eye bones, so they never stare dead-ahead like a doll (no eyelids in the rig, so no blink: squashing the eyeball showed the socket)
 function eyeTick(o, dt) { const L = o.bones.LeftEye, R = o.bones.RightEye; if (!L || !R) return; const E = o._eye || (o._eye = { l: L.quaternion.clone(), r: R.quaternion.clone(), t: 0, b: rand(1, 4), yaw: 0, pit: 0, ty: 0, tp: 0, q: new THREE.Quaternion(), e: new THREE.Euler() });
   E.t -= dt; if (E.t <= 0) { E.t = rand(0.4, 2.4); E.ty = rand(-0.18, 0.18); E.tp = rand(-0.08, 0.06); } E.yaw = damp(E.yaw, E.ty, 30, dt); E.pit = damp(E.pit, E.tp, 30, dt);

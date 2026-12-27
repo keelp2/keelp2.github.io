@@ -9,6 +9,7 @@
 06-level-builder.js
 07-realistic-procedural-textures.js
 07a-surface-noise.js
+07b-sss.js
 08-props.js
 08a-detail-props.js
 08b-ground-detail.js

@@ -285,6 +285,7 @@ function matFor(key, theme) {
   if (mat.isMeshStandardMaterial && map && map.image && !def.local) mat.roughnessMap = roughMap('g:' + def.t, map.image); /* #307 */
   if (def.t !== 'leaves' && def.t !== 'mushcap' && !def.fogless && !def.local) surfaceFX(mat, { tile: SFX_ORGANIC.has(def.t), grime: def.grime !== 0 && !!def.t && key !== 'ground_', ground: key === 'ground_' });
   /* #306 Medium gets the same generated normal maps as High (was a luminance bump map) */
+  if (def.t === 'leaves') sssFX(mat, { tint: 0xc8ff70, wrap: 0.6, wk: 0.5, tk: 0.55, p: 3 }); /* #312 leaves glow when back-lit */
   return { def, mat };
 }
 
