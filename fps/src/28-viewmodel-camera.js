@@ -44,7 +44,7 @@ function updateCamera(dt) {
   const base = settings.fov + (P.sprinting ? (P.tacT > 0 ? 10 : 6) : 0) + (P.sliding ? 8 : 0) + (wst.lock ? 7 : 0) + (P.abFx && P.abFx.k === 'dash' && P.abFx.t > 0 ? 14 * P.abFx.t / P.abFx.t0 : 0) + (P.stimT > 0 ? 2 : 0); /* dash surges the view; adrenaline widens it a touch */ // melee lunge surges the view forward
   const fovT = 2 * Math.atan(Math.tan(base * Math.PI / 360) / zoom) * 180 / Math.PI;
   camera.fov = damp(camera.fov, fovT, 14, dt); camera.updateProjectionMatrix();
-  sky.position.copy(camera.position); if (stars) stars.position.copy(camera.position);
+  sky.position.copy(camera.position); if (stars) stars.position.copy(camera.position); skyMat.uniforms.cloudT.value += 1 / 60; /* #325 clouds drift */
   // viewmodel
   const hip = w.hip, ap = w.adsPos, a = wst.ads;
   /* inertia: the gun is a mass on a spring — it lags a turn, overshoots a little and settles (heavier guns lag more) */
