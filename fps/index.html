@@ -49,7 +49,7 @@ body.cb #hud{filter:url(#cbf)}
 #feed .fh{color:#ff6b5a;font-size:16px}
 @keyframes feedIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
 #hud.asprop #ammo,#hud.asprop #slots,#hud.asprop #streak,#hud.buying #cash,#hud.buying #ammo,#hud.buying #slots{visibility:hidden}
-#hud.paused #msg,#hud.paused #hint,#hud.paused #feed,#hud.paused #protcue,#hud.paused #xh{visibility:hidden}#msg{position:absolute;top:24%;left:0;right:0;text-align:center;opacity:0;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+#hud.paused,#hud.paused *{visibility:hidden!important}/* #189 pass 6: nothing of the HUD (ammo, streaks, minimap, waypoints) shows through or crowds the pause panel */#msg{position:absolute;top:24%;left:0;right:0;text-align:center;opacity:0;text-shadow:0 2px 12px rgba(0,0,0,.8)}
 #msg h2{margin:0;font-size:52px;letter-spacing:.12em;font-weight:800}
 #msg p{margin:4px 0 0;font-size:16px;color:#ffd3b0;letter-spacing:.1em}
 #streak{position:absolute;top:36%;left:0;right:0;text-align:center;font-size:24px;font-weight:800;color:var(--acc);letter-spacing:.15em;opacity:0;text-shadow:0 2px 10px #000}
@@ -256,7 +256,7 @@ img.thumb.tall{height:110px;object-fit:cover}
 .mtabs button{background:none;border:0;border-bottom:3px solid transparent;padding:0 18px;font-weight:800;letter-spacing:.2em;font-size:14px;color:var(--mut);transition:.15s}
 .mtabs button:hover{color:#fff}.mtabs button.on{color:#fff;border-bottom-color:var(--acc);background:linear-gradient(0deg,rgba(255,122,26,.16),transparent)}
 .mplayer{text-align:right;line-height:1.2;min-width:150px;max-width:240px;flex-shrink:0}.mplayer b{display:block;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mplayer b .ptag{font-size:.8em;letter-spacing:.04em}.mplayer small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mplayer small{color:#ffb27a;font-size:11px;letter-spacing:.14em}
-.mbody{flex:1;overflow:auto;padding:26px 40px}
+.mbody{flex:1;overflow:auto;padding:26px 40px 34px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent)}/* #189 pass 6: long tabs fade into the footer instead of being sliced by it */
 .mtab{display:none}@media (max-width:900px){.mtop .logo{font-size:17px!important;letter-spacing:.04em!important}.mtabs{gap:0}.mtabs button{padding:0 6px!important;font-size:10.5px!important;letter-spacing:.05em!important}#onlinechip{font-size:0!important;padding:0 8px!important}#onlinechip b{font-size:11px}.mplayer{display:none!important}} /* #206 all six tabs fit at 800 px */.mtab.on{display:block;animation:tabIn .22s ease-out}
 @keyframes tabIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .playgrid{display:grid;grid-template-columns:400px minmax(0,1fr);gap:34px;max-width:1500px}
@@ -462,6 +462,10 @@ body.mmsq #hud #radar,body.mmsq #radar{border-radius:6px}.accth{margin:26px 0 10
 #top,#objhud,#radar,#abil,#hp,#ammo,#invp,#feed,#fuhud,#kstrack,#cash{zoom:var(--hs,1)} /* #282 the HUD scales with the screen like CoD (and a HUD size option): at 1080p it sat at 576p pixel sizes */
 #loading .ldinfo{max-width:min(760px,calc(100vw - 428px))} @media (max-width:900px){#loading .ldinfo{max-width:calc(100vw - 96px)}} /* #280 the map blurb ran under the loadout card below ~1240 px */
 @media (max-width:1240px){.mfoot .crlong,.mfoot .hdrag{display:none}} /* #277 footer stays one line */ /* #276 the top nav fits at laptop widths: CAREER, SETTINGS and CONTROLS were clipped under the online chip at 1024 px */
+.mbody{padding-bottom:30px!important}
+.mapinfo b{font-size:clamp(20px,3vw,34px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mapinfo em{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}.mileg var{font-style:normal;white-space:nowrap;display:inline-block;margin-right:10px}/* #189 pass 6 */
+#hud.sbopen>*:not(#invp):not(#mpsb):not(#top):not(#hit){opacity:.08!important;transition:opacity .12s}#invp.cod{background:rgba(8,10,14,.9)}/* #189 pass 6: the Tab scoreboard is not read through the kill feed, streaks and ammo */
+@media (max-width:900px){.milay{width:30%!important;max-width:120px;height:auto!important;object-fit:contain;align-self:center}.mapinfo b{letter-spacing:.04em;font-size:clamp(18px,2.9vw,26px)}.mapinfo em{letter-spacing:.06em;white-space:normal}}
 </style>
 </head>
 <body>
@@ -655,7 +659,7 @@ body.mmsq #hud #radar,body.mmsq #radar{border-radius:6px}.accth{margin:26px 0 10
 <script src="three.min.js"></script>
 <script src="peerjs.min.js?v=1.5.4"></script>
 <script src="cloud-config.js?v=2"></script>
-<script src="game.js?v=1798413290"></script>
+<script src="game.js?v=1798470943"></script>
 <script type="module" src="lib/assets.js?v=202611301300"></script>
 <script type="module" src="lib/post.js?v=202611301100"></script>
 </body>
