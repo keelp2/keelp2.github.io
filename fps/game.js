@@ -13355,6 +13355,7 @@ function scoreTable(rows) {
 }
 function pingHtml(id, hostId) {
   if (id === hostId) return '<span class="pg g">host</span>';
+  if (MP.players[id] && MP.players[id].bot) return '<span class="pg">—</span>'; /* #189 pass 7: a bot has no ping; "…" read as still connecting */
   const p = MP.players[id] ? MP.players[id].ping | 0 : 0; if (!p) return '<span class="pg">…</span>';
   return `<span class="pg ${p < 80 ? 'g' : p < 160 ? 'y' : 'r'}">${p} ms</span>`;
 }
@@ -13396,7 +13397,7 @@ function renderLobby() {
   $('mpCodeTxt').textContent = MP.code;
   const ids = Object.keys(MP.players), hostId = MP.isHost ? MP.myId : MP.hostId;
   $('mpCount').textContent = ids.length;
-  $('mpPlayers').innerHTML = ids.map(id => { const p = MP.players[id]; return `<div class="pl"><i style="background:#${new THREE.Color(MP.mode === 'tdm' && p.team >= 0 ? TEAMC[p.team] : PCOLORS[p.color % PCOLORS.length]).getHexString()}"></i><b>${esc(p.name)}${p.tag ? `<em class="ptag">#${p.tag}</em>` : ''}</b><span>${esc(CLASSES[p.cls] ? CLASSES[p.cls].name : '')}</span>${p.bot ? '<em class="botb">BOT</em>' : ''}<span class="png">${pingHtml(id, hostId)}</span>${id === hostId ? '<em>HOST</em>' : ''}${id === MP.myId ? '<em class="you">YOU</em>' : ''}</div>`; }).join('');
+  $('mpPlayers').innerHTML = ids.map(id => { const p = MP.players[id]; return `<div class="pl"><i style="background:#${new THREE.Color(MP.mode === 'tdm' && p.team >= 0 ? TEAMC[p.team] : PCOLORS[p.color % PCOLORS.length]).getHexString()}"></i><b>${esc(p.name)}${p.tag ? `<em class="ptag">#${p.tag}</em>` : ''}</b><span>${esc(CLASSES[p.cls] ? CLASSES[p.cls].name : '')}</span>${p.bot ? '<em class="botb">BOT</em>' : ''}<span class="png">${(id === hostId ? '' : pingHtml(id, hostId))}</span>${id === hostId ? '<em>HOST</em>' : ''}${id === MP.myId ? '<em class="you">YOU</em>' : ''}</div>`; }).join('');
   $('mpHostCtl').style.display = MP.isHost ? 'grid' : 'none';
   const MN = { ffa: 'FREE-FOR-ALL', tdm: 'TEAM DEATHMATCH', surv: 'SURVIVAL CO-OP' }[MP.mode || 'ffa'];
   $('mpInfo').textContent = MP.mode === 'surv' ? `${MN} · ${MAPS[MP.map].name} · hold out together` : `${MN} · ${MAPS[MP.map].name} · ${MP.mode === 'tdm' ? 'team ' : ''}first to ${MP.limit} kills · ${Math.round(MP.time / 60)} min`;
