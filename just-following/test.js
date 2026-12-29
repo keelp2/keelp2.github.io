@@ -63,7 +63,8 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
       <a id="reel" href="/reel/Clicked/">reel</a><a id="tab" href="/pal/reels/">tab</a>
       <article id="solo">${follow}</article><article id="more">more</article>`);
     if (url.pathname.startsWith('/stories/')) {
-      body = shell(`<div id="player">${url.pathname.split('/')[2]}</div><button id="close" aria-label="Close">x</button>
+      body = shell(`<div id="player">${url.pathname.split('/')[2]}</div>
+        <a id="owner" href="/${url.pathname.split('/')[2]}/">owner</a><img alt="Story" src="/pic.png" style="display:block;height:60vh;width:50px"><button id="close" aria-label="Close">x</button>
         <button id="next" onclick="leave('/')">next</button>`);
     }
     if (bounceReels && url.pathname.startsWith('/reels/')) {
@@ -210,8 +211,8 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
   });
   const watching = (name) => page.waitForFunction((n) => document.querySelector('#player')?.textContent === n, name);
-  const pause = () => page.waitForTimeout(800); // longer than a story that bounced
-  const row = async () => { await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(750); };
+  const pause = async () => { await page.locator('#jf-curtain').waitFor({ state: 'detached' }); await page.waitForTimeout(800); }; // longer than a story that bounced
+  const row = async () => { await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(950); };
   await test('stories play one person after the next, with no page load', async () => {
     await open('/?variant=following'); await row();
     const loads = pageLoads;
@@ -230,6 +231,38 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.locator('#jf-row a').first().click(); await page.locator('#close').waitFor(); await pause(); await page.waitForTimeout(600);
     await page.evaluate(() => history.back()); await at('/?variant=following'); await row();
     assert.equal(pageLoads, loads);
+  });
+  await test('a story ending in the DMs goes on to the next person, or to the feed', async () => {
+    await open('/?variant=following'); await row();
+    await page.locator('#jf-row a').first().click(); await pause(); await page.waitForTimeout(800);
+    await page.evaluate(() => leave('/direct/inbox/')); await at('/stories/more_new/'); await pause();
+    await page.evaluate(() => { for (const b of document.querySelectorAll('#close')) b.onclick = () => leave('/direct/inbox/'); });
+    await page.click('#close'); await at('/?variant=following'); await row();
+  });
+  await test('tapping the person in a story goes to their profile and stays there', async () => {
+    await page.locator('#jf-row a').first().click(); await pause();
+    await page.evaluate(() => { document.querySelector('#owner').onclick = (e) => { e.preventDefault(); leave(e.target.pathname); }; });
+    const to = await page.evaluate(() => document.querySelector('#owner').pathname);
+    await page.click('#owner'); await page.waitForTimeout(700); assert.equal(page.url(), IG + to);
+    await open('/?variant=following'); await row();
+  });
+  await test('while a story loads, nothing underneath can be tapped', async () => {
+    await page.evaluate(() => {
+      window.stray = 0;
+      for (const t of ['click', 'touchend', 'pointerup']) document.addEventListener(t, (e) => { if (!e.target.closest('#jf-row')) window.stray++; });
+      window.realFetch = window.fetch; window.fetch = async (...a) => { await new Promise((r) => setTimeout(r, 1500)); return realFetch(...a); };
+    });
+    await page.locator('#jf-row a').first().click();
+    for (let i = 0; i < 5; i++) { await page.mouse.click(1200, 30 + i * 100); await page.waitForTimeout(150); }
+    assert.equal(await page.evaluate(() => window.stray), 0);
+    await page.locator('#jf-curtain button').click(); await at('/?variant=following');
+    await open('/?variant=following'); await row();
+  });
+  await test('row is moved out from under a fixed header', async () => {
+    await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<header id="hd" style="position:fixed;top:0;left:0;right:0;height:70px;background:#eee">DM</header>'));
+    await page.waitForTimeout(500);
+    assert(await page.evaluate(() => document.querySelector('#jf-row').getBoundingClientRect().top >= 70));
+    await open('/?variant=following'); await row();
   });
   await test('a story that bounces straight back does not race through everyone', async () => {
     await page.evaluate(() => { new MutationObserver((_, o) => {

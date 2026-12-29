@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      2.0.0
+// @version      2.1.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -23,7 +23,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.0.0';
+  const VERSION = '2.1.0';
   const FEED = '/?variant=following';
   const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
@@ -49,6 +49,7 @@
   for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) {
     addEventListener(type, (e) => {
       checkPage(); // a story may have closed since we last looked
+      if (curtain.contains(e.target)) return;
       const now = Date.now();
       if (now >= shieldAll && !(now < shieldClicks && /click$/.test(type))) return;
       if (e.cancelable) e.preventDefault();
@@ -103,6 +104,17 @@
     #jf-row .jf-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #jf-row .jf-seen .jf-name { opacity: .6; }
     #jf-row #jf-pill { position: static; flex: none; align-self: center; }
+    #jf-curtain {
+      position: fixed; inset: 0; z-index: 2147483647; background: #000; color: #fff; touch-action: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      font: 14px -apple-system, system-ui, sans-serif; user-select: none; -webkit-user-select: none;
+    }
+    #jf-curtain img { width: 72px; height: 72px; border-radius: 50%; animation: jf-pulse 1.2s ease-in-out infinite; }
+    #jf-curtain button {
+      position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: 8px; width: 44px; height: 44px;
+      border: 0; background: none; color: inherit; font-size: 20px;
+    }
+    @keyframes jf-pulse { 50% { opacity: .45; } }
     :is(#jf-pill, #jf-stories)[hidden] { display: none; }
   `;
   root.append(style);
@@ -191,6 +203,27 @@
   let tidied = false;
   let historyLength = history.length;
 
+  // Recent page changes, kept in this tab only. Opening instagram.com/#jf-log
+  // shows them, so a screenshot can explain an odd jump.
+  const LOG_KEY = 'jf-log';
+  function log(entry) {
+    try {
+      const lines = JSON.parse(sessionStorage.getItem(LOG_KEY) || '[]').slice(-24);
+      lines.push(`${new Date().toTimeString().slice(0, 8)} ${entry}`);
+      sessionStorage.setItem(LOG_KEY, JSON.stringify(lines));
+    } catch { /* fine */ }
+  }
+  if (location.hash === '#jf-log') {
+    let lines = [];
+    try { lines = JSON.parse(sessionStorage.getItem(LOG_KEY) || '[]'); } catch { /* empty */ }
+    const pre = document.createElement('pre');
+    pre.id = 'jf-log';
+    pre.style.cssText = 'position:fixed;inset:0;z-index:2147483647;margin:0;padding:60px 12px;background:#fff;color:#000;font:11px/1.5 monospace;white-space:pre-wrap;overflow:auto';
+    pre.textContent = [`Just Following ${VERSION}`, ...lines].join('\n');
+    root.append(pre);
+    return;
+  }
+
   let lastUrl = '';
   function checkPage() {
     if (location.href === lastUrl) return;
@@ -199,6 +232,7 @@
     const grew = history.length > historyLength;
     historyLength = history.length;
     const back = wentBack;
+    log(`${location.pathname}${location.search}${back ? ' (back)' : ''}${grew ? ' +' : ''} press ${Date.now() - press.at}ms${press.close ? ' close' : ''}${press.to ? ` ${press.to}` : ''}${playing >= 0 ? ` story ${playing}${onScreen ? '' : ' loading'}` : ''}`);
     wentBack = false;
     if (location.href === `${location.origin}/`) {
       if (grew) tidied = false;
@@ -553,23 +587,81 @@
   // Opened from here, Instagram plays one person and then returns to the home
   // page. When that happens because the story ended, move on to the next person.
 
+  // Until a story is really on screen, cover the page. Otherwise the feed and
+  // its header stay tappable underneath: a like or the DM button is one
+  // impatient tap away.
+  const curtain = document.createElement('div');
+  curtain.id = 'jf-curtain';
+  const curtainFace = document.createElement('img');
+  curtainFace.alt = '';
+  const curtainName = document.createElement('span');
+  const curtainClose = document.createElement('button');
+  curtainClose.textContent = '✕';
+  curtainClose.setAttribute('aria-label', 'Close');
+  curtain.append(curtainFace, curtainName, curtainClose);
+  for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'touchmove']) {
+    curtain.addEventListener(type, (e) => e.stopPropagation());
+  }
+  curtainClose.addEventListener('click', () => {
+    playing = -1;
+    dropCurtain();
+    go(FEED, true);
+  });
+  let curtainTimer = 0;
+
+  function raiseCurtain(p) {
+    onScreen = false;
+    curtainFace.src = p.picture;
+    curtainName.textContent = p.name;
+    root.append(curtain);
+    const since = Date.now();
+    clearInterval(curtainTimer);
+    curtainTimer = setInterval(() => {
+      checkPage();
+      const waited = Date.now() - since;
+      if (waited > 8000 || (waited > 200 && storyShowing(p.name, waited > 3000))) dropCurtain();
+    }, 100);
+  }
+
+  function dropCurtain() {
+    clearInterval(curtainTimer);
+    if (!curtain.isConnected) return;
+    curtain.remove();
+    onScreen = true;
+    startedAt = Date.now();
+    shield(300);
+  }
+
+  // Is this person's story what the page now shows?
+  function storyShowing(name, anyName) {
+    if (!location.pathname.startsWith(`/stories/${name}`)) return false;
+    const visible = (el) => el.getClientRects().length > 0 && !curtain.contains(el) && !row.contains(el);
+    if ([...document.querySelectorAll('article')].some(visible)) return false; // still the feed
+    const player = [...document.querySelectorAll('video, img, canvas')].some((el) => visible(el) && el.clientHeight > innerHeight * 0.4) ||
+      [...document.querySelectorAll('button, [role="button"]')].some((el) => visible(el) && text(el) === 'view story');
+    return player && (anyName || [...document.querySelectorAll('a[href], img[alt]')].some((el) => visible(el) &&
+      (el.getAttribute('href') === `/${name}/` || (el.getAttribute('alt') || '').startsWith(name))));
+  }
+
   let queue = [];
   let playing = -1; // position in queue, or -1
   let startedAt = 0;
-  let press = { at: 0, close: false };
+  let onScreen = false; // the current story has actually appeared
+  let press = { at: 0, close: false, to: '' };
   let pressY = 0;
   addEventListener('pointerdown', (e) => { pressY = e.clientY; }, true);
   addEventListener('pointerup', (e) => {
     const button = e.target.closest?.('button, [role="button"], a, svg');
     const close = !!button && (/^close$/i.test(button.getAttribute('aria-label') || '') || !!button.querySelector('[aria-label="Close" i]'));
-    press = { at: Date.now(), close: close || e.clientY - pressY > 80 };
+    const link = e.target.closest?.('a[href]');
+    press = { at: Date.now(), close: close || e.clientY - pressY > 80, to: link?.origin === location.origin ? link.pathname : '' };
   }, true);
-  addEventListener('keydown', (e) => { press = { at: Date.now(), close: e.key === 'Escape' }; }, true);
+  addEventListener('keydown', (e) => { press = { at: Date.now(), close: e.key === 'Escape', to: '' }; }, true);
 
   function playStory(p) {
     queue = [...people];
     playing = queue.indexOf(p);
-    startedAt = Date.now();
+    raiseCurtain(p);
     go(`/stories/${p.name}/`);
   }
 
@@ -591,23 +683,29 @@
       }
       return false;
     }
-    const justPressed = Date.now() - press.at < 1200;
-    const closed = location.pathname !== '/' || (justPressed ? press.close : back) ||
-      Date.now() - startedAt < 700; // bounced straight out: don't race through everyone
+    const justPressed = Date.now() - press.at < 1500;
+    // Leaving for a page the user tapped a link to (say, the person's profile).
+    const chosen = justPressed && press.to !== '' && press.to === location.pathname && location.pathname !== '/';
+    const closed = chosen || (justPressed ? press.close : back) ||
+      !onScreen || Date.now() - startedAt < 700; // bounced straight out: don't race through everyone
     if (!closed) markSeen(queue[playing]);
     if (!closed && queue[playing + 1]) {
       playing++;
-      startedAt = Date.now();
       shield(400);
+      raiseCurtain(queue[playing]);
       go(`/stories/${queue[playing].name}/`, true);
       return true;
     }
     playing = -1;
-    shield();
+    dropCurtain();
+    shield(800);
     try { sessionStorage.removeItem(GUARD_KEY); } catch { /* storage blocked */ } // going to the feed now is expected
     drawRow();
     setTimeout(() => loadStories(true), 1500); // pick up what Instagram now counts as seen
-    return false;
+    if (chosen || location.pathname === '/') return false;
+    // Instagram went somewhere nobody asked for, such as the DMs visited earlier.
+    go(FEED, true);
+    return true;
   }
 
   // The spot just above the list of posts, in the same column. Placed outside
@@ -640,11 +738,33 @@
     return list.matches('main, body') ? posts[0].matches('article') ? posts[0] : null : null;
   }
 
+  // If Instagram's fixed header covers the top of the row, move the row down:
+  // the header's DM button must not sit on top of a story circle.
+  function clearHeader() {
+    if (scrollY > 2 || !row.clientHeight || curtain.isConnected) return;
+    const { top, bottom } = row.getBoundingClientRect();
+    let covered = 0;
+    for (const x of [0.1, 0.5, 0.9]) {
+      for (let el = document.elementFromPoint(innerWidth * x, top + 4); el && el !== root; el = el.parentElement) {
+        if (el === row) break;
+        if (!['fixed', 'sticky'].includes(getComputedStyle(el).position)) continue;
+        const edge = el.getBoundingClientRect().bottom;
+        if (edge < bottom + 60) covered = Math.max(covered, edge - top); // a header, not a full-screen layer
+        break;
+      }
+    }
+    if (covered > 0) {
+      row.style.marginTop = `${(parseFloat(row.style.marginTop) || 0) + Math.ceil(covered)}px`;
+      shield(350);
+    }
+  }
+
   function updateRow() {
     const onFeed = location.pathname === '/' && !storiesMode && root.dataset.jfPage === 'ok';
     const native = [...document.querySelectorAll('main [aria-label^="Story by" i], main a[href^="/stories/"]')]
       .some((n) => !row.contains(n) && !n.closest('article') && n.getClientRects().length);
     if (!onFeed || native) { row.remove(); return native; }
+    if (row.isConnected) clearHeader();
     if (row.isConnected && storiesState !== 'failed' && (storiesState !== 'ready' || people.length)) return true;
     if (row.isConnected) { row.remove(); shield(350); return storiesState !== 'failed'; }
     if (!feedSince) {
@@ -659,6 +779,7 @@
     if (storiesState === 'idle') loadStories();
     if (storiesState === 'failed') return false;
     if (storiesState === 'ready' && !people.length) return true;
+    row.style.marginTop = '';
     place.before(row); // right away, at full height, so posts don't jump when the list arrives
     shield(350);
     return true;

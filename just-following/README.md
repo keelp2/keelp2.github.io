@@ -47,6 +47,10 @@ over when a story closes are kept from reaching the post underneath. The tests c
   shows a Follow button on it.
 - Instagram changes its site often, so filters may need updating.
 
+## If something jumps around
+
+In the same tab, open `instagram.com/#jf-log`. It lists the last page changes, kept in that tab only.
+
 ## Test
 
 `node just-following/test.js` runs the extension in Chromium against a stand-in page.
