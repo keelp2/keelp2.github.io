@@ -139,6 +139,14 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.click('#jf-stories'); await page.getByText('Back to feed').click();
     await at('/?variant=following'); assert(await shown('friend'));
   });
+  await test('stories button does not depend on page markup, but skips login', async () => {
+    await open('/?variant=following');
+    await page.evaluate(() => { document.querySelector('main').outerHTML = '<div>new layout</div>'; });
+    await page.waitForTimeout(200); assert(await shown('jf-stories'));
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<input type="password">'));
+    await page.locator('#jf-stories').waitFor({ state: 'hidden' });
+    await open('/pal/'); assert(!await shown('jf-stories'));
+  });
   await test('no redirect loop if Instagram drops the feed', async () => {
     await tap();
     stripVariant = true; homeLoads = 0;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.2.1
+// @version      1.2.2
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -278,7 +278,8 @@
     pill.hidden = !message;
     const label = storiesMode ? 'Back to feed' : 'Stories';
     if (storiesButton.textContent !== label) storiesButton.textContent = label;
-    storiesButton.hidden = !storiesMode && !(main?.querySelector('article') && !hasStories(main));
+    // Always offered on the feed, whatever its markup, unless this is the login page.
+    storiesButton.hidden = location.pathname !== '/' || !!document.querySelector('input[type="password"]');
     if (!pill.isConnected && document.body) root.append(pill, storiesButton);
   }
 

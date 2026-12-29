@@ -8,7 +8,7 @@ top of instagram.com in your browser, using your normal login.
 - The Reels tab is gone and the search tab only finds accounts.
 - A reel opens as a single post, with no swiping to the next one.
 - "Switch to app" prompts are dismissed.
-- If the Following feed has no stories row, a **Stories** button opens Instagram's own row.
+- A **Stories** button on the feed opens Instagram's own stories row.
 - DMs, profiles, likes and comments are untouched.
 
 A small "3 posts hidden · show" button lets you check what was removed.
