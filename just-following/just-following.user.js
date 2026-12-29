@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.4.0
+// @version      1.5.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -16,10 +16,15 @@
 // already in the browser: the list once per feed load, and each person's as you
 // watch. Nothing is sent anywhere else. Watching here does not tell Instagram,
 // so what you have seen is remembered in this browser only.
+//
+// Safety rule: this script never likes, reacts, follows, comments or sends.
+// Every request is a read, and the only thing it ever presses is the "Not now"
+// on a "Switch to app" prompt. Taps meant for our own screens are kept from
+// reaching the page underneath (see shield).
 (() => {
   'use strict';
 
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   const FEED = '/?variant=following';
   const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
@@ -34,6 +39,23 @@
   const LOADERS = '[role="progressbar"], [data-visualcompletion="loading-state"], svg[aria-label^="Loading"]';
 
   const root = document.documentElement;
+
+  // ---- Stray taps ----
+  // When something of ours closes or the feed shifts, a tap already under way
+  // (or the second half of a double tap) could land on a post and like it.
+  // For a moment afterwards, such taps are swallowed.
+  let shieldAll = 0;
+  let shieldClicks = 0;
+  const shield = (ms = 600) => { shieldAll = Math.max(shieldAll, Date.now() + ms); };
+  for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) {
+    addEventListener(type, (e) => {
+      const now = Date.now();
+      if (now >= shieldAll && !(now < shieldClicks && /click$/.test(type))) return;
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation();
+    }, { capture: true, passive: false });
+  }
+  const startUrl = location.href;
   let feedUnavailable = false;
   // Instagram's Following feed can lack the stories row, which lives on its
   // normal home page. This mode shows that page with only the row visible.
@@ -59,7 +81,7 @@
       font: 500 12px system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .72);
     }
     #jf-row {
-      display: flex; gap: 14px; box-sizing: border-box; width: 100%; max-width: 100vw; padding: 10px 14px;
+      display: flex; gap: 14px; box-sizing: border-box; min-height: 109px; width: 100%; max-width: 100vw; padding: 10px 14px;
       overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
       border-bottom: 1px solid rgba(128, 128, 128, .25);
     }
@@ -99,6 +121,11 @@
     #jf-viewer .jf-who img { width: 32px; height: 32px; border-radius: 50%; }
     #jf-viewer .jf-who span { opacity: .7; }
     #jf-viewer button { width: 44px; height: 44px; border: 0; padding: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+    #jf-viewer .jf-react {
+      position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); transform: translateX(-50%);
+      width: auto; height: 40px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 99px;
+      background: rgba(0, 0, 0, .45); font-size: 14px; white-space: nowrap;
+    }
     #jf-viewer .jf-note { position: absolute; top: 50%; left: 0; right: 0; text-align: center; pointer-events: none; }
     :is(#jf-pill, #jf-stories)[hidden] { display: none; }
   `;
@@ -123,24 +150,21 @@
 
   function destination() {
     const path = location.pathname;
-    if (path === '/' && new URLSearchParams(location.search).get('variant') !== 'following') return FEED;
+    if (path === '/' && !tidied && new URLSearchParams(location.search).get('variant') !== 'following') return FEED;
     if (/^\/reels\/?$/.test(path)) return FEED;
     // Hashtag, place, keyword and people-suggestion pages: back to plain account search.
     if (/^\/explore\/(?!search\/?$)[^/]/.test(path)) return '/explore/';
     // A profile's Reels tab becomes the profile.
     const profile = path.match(/^\/([\w.]+)\/reels\/?$/);
-    return profile ? `/${profile[1]}/` : singlePost(path);
+    return profile ? `/${profile[1]}/` : null;
   }
 
-  // A single reel opens as a plain post, without the endless reel scroller.
-  function singlePost(path) {
-    const reel = path.match(/^\/(?:[\w.]+\/)?reels?\/([\w-]+)\/?$/);
-    return reel ? `/p/${reel[1]}/` : null;
-  }
+  // Single reels open where they are, with scrolling locked (see lockReel).
+  const isReel = (path) => /^\/(?:[\w.]+\/)?reels?\/[\w-]+\/?$/.test(path);
 
   // Never redirect to the same place twice in quick succession: if Instagram
   // bounces us back, looping forever is worse than showing its page.
-  function redirect(to, keepHistory = false) {
+  function redirect(to) {
     try {
       const [last, at] = JSON.parse(sessionStorage.getItem(GUARD_KEY) || '["",0]');
       if (last === to && Date.now() - at < GUARD_MS) return false;
@@ -148,8 +172,7 @@
     } catch {
       return false;
     }
-    if (keepHistory) location.assign(to);
-    else location.replace(to);
+    location.replace(to);
     return true;
   }
 
@@ -160,10 +183,42 @@
     }, { capture: true, passive: true });
   }
 
+  // Addresses visited within this page load, so Home can step back to the feed
+  // instead of reloading. Null when we can't be sure of the count.
+  let trail = null;
+  let trailLength = 0;
+  let steppedBack = false;
+  let popped = false;
+  addEventListener('popstate', () => { popped = true; }, true);
+  function trackHistory() {
+    const grew = history.length - trailLength;
+    trailLength = history.length;
+    if (popped) {
+      const at = trail ? trail.lastIndexOf(location.href, trail.length - 2) : -1;
+      trail = at >= 0 ? trail.slice(0, at + 1) : null;
+      steppedBack = true;
+    } else if (trail && grew === 1 && !steppedBack) trail.push(location.href);
+    else if (trail && grew === 0 && !steppedBack) trail[trail.length - 1] = location.href;
+    else trail = null;
+    if (!trail && isFeed()) { trail = [location.href]; steppedBack = popped; }
+    popped = false;
+    return grew;
+  }
+
+  // Instagram may tidy "?variant=following" out of the address while still
+  // showing that feed. Reloading would only repeat that, so remember it.
+  const FEED_URL = location.origin + FEED;
+  let tidied = false;
+  const isFeed = () => location.href === FEED_URL || (tidied && location.pathname === '/');
+
   let lastUrl = '';
   function checkPage() {
     if (location.href === lastUrl) return;
+    const before = lastUrl || startUrl;
     lastUrl = location.href;
+    if (before === FEED_URL && location.href === location.origin + '/' && !popped && history.length === (trailLength || history.length)) tidied = true;
+    const grew = trackHistory();
+    if (tidied && location.pathname === '/' && grew > 0 && before !== lastUrl && trailLength > 1 && !location.search) tidied = false;
     if (location.pathname !== '/') storiesMode = false; // closing a story returns to the feed
     const to = storiesMode ? null : destination();
     const leaving = to !== null && redirect(to);
@@ -173,7 +228,7 @@
       : storiesMode ? 'stories'
       : path.startsWith('/explore/') ? 'explore'
       : /^\/reels\/?$/.test(path) ? 'reels-tab'
-      : singlePost(path) ? 'reel' : 'ok';
+      : isReel(path) ? 'reel' : 'ok';
   }
 
   // ---- Reels never scroll to the next one ----
@@ -224,6 +279,7 @@
     if (e.type === 'keydown' && !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', ' '].includes(e.key)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (e.type === 'touchmove') shieldClicks = Date.now() + 400; // a blocked swipe is not a tap
   }
   for (const type of ['touchmove', 'wheel', 'keydown']) {
     addEventListener(type, lockReel, { capture: true, passive: false });
@@ -235,11 +291,6 @@
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const link = e.target.closest?.('a[href]');
     if (!link || link.origin !== location.origin) return;
-    const post = singlePost(link.pathname);
-    if (post && redirect(post, true)) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }
     if (link.getAttribute('href') !== '/' || feedUnavailable) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -258,8 +309,10 @@
     const here = nav?.currentEntry?.index ?? -1;
     const feed = here < 0 ? null : nav.entries().slice(0, here).reverse()
       .find((n) => n.sameDocument && n.url === location.origin + FEED);
-    if (!feed) { location.assign(FEED); return; }
-    history.go(feed.index - here);
+    const known = trail ? trail.findLastIndex((url) => url === FEED_URL || (tidied && url === `${location.origin}/`)) : -1;
+    const steps = feed ? feed.index - here : known >= 0 ? known - (trail.length - 1) : 0;
+    if (!steps) { location.assign(FEED); return; }
+    history.go(steps);
     setTimeout(() => { if (location.pathname !== '/') location.assign(FEED); }, 1000);
   }
 
@@ -356,7 +409,6 @@
 
   // ---- Stories row ----
 
-  const STORY_KEY = 'jf-opened-story';
   const row = document.createElement('div');
   row.id = 'jf-row';
   let storiesState = 'idle'; // idle, loading, ready or failed
@@ -373,7 +425,9 @@
     }
     const csrf = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
     const reply = await fetch(location.origin + path, {
+      method: 'GET',
       credentials: 'include',
+      signal: AbortSignal.timeout(12000),
       headers: { 'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest', ...(csrf && { 'X-CSRFToken': csrf[1] }) },
     });
     if (!reply.ok) throw new Error(`refused ${reply.status}`);
@@ -389,7 +443,7 @@
       people = tray
         .filter((t) => /^[\w.]+$/.test(t.user?.username || '') && /^https:/.test(t.user.profile_pic_url || ''))
         .map((t) => ({
-          id: String(t.id ?? t.user.pk),
+          id: String(t.user.pk_id || t.user.id || t.id || t.user.pk),
           name: t.user.username,
           picture: t.user.profile_pic_url,
           seenAt: t.seen || 0,
@@ -476,6 +530,10 @@
   shut.textContent = '✕';
   shut.setAttribute('aria-label', 'Close');
   const note = make('div', 'jf-note');
+  // Deliberately a way out to Instagram's own controls: reacting there is a
+  // separate, visible step that can't happen by mis-tapping here.
+  const react = make('button', 'jf-react');
+  react.textContent = 'Reply or react in Instagram ›';
 
   const itemsOf = new Map(); // reel id -> promise of its items
   let queue = [];
@@ -487,11 +545,26 @@
   let paused = false;
   let ready = false;
 
+  // Instagram has two ways to read one person's story; use whichever answers.
+  async function readStory(id) {
+    let problem;
+    try {
+      const data = await askInstagram(`/api/v1/feed/reels_media/?reel_ids=${encodeURIComponent(id)}`);
+      const reel = data.reels?.[id] || data.reels_media?.find((r) => String(r.id) === id);
+      if (reel?.items?.length) return reel.items;
+      problem = 'empty';
+    } catch (error) { problem = error.message; }
+    try {
+      const { reel } = await askInstagram(`/api/v1/feed/user/${encodeURIComponent(id)}/story/`);
+      if (reel?.items?.length) return reel.items;
+      throw new Error('empty');
+    } catch (error) { throw new Error(`${problem}, ${error.message}`); }
+  }
+
   function loadItems(p) {
     if (!itemsOf.has(p.id)) {
-      const request = askInstagram(`/api/v1/feed/reels_media/?reel_ids=${encodeURIComponent(p.id)}`).then((data) => {
-        const reel = data.reels?.[p.id] || data.reels_media?.find((r) => String(r.id) === p.id);
-        const list = (reel?.items || []).map((i) => ({
+      const request = readStory(p.id).then((found) => {
+        const list = (found || []).map((i) => ({
           at: i.taken_at || 0,
           photo: i.image_versions2?.candidates?.[0]?.url,
           video: i.video_versions?.[0]?.url,
@@ -505,10 +578,7 @@
     return itemsOf.get(p.id);
   }
 
-  function openInInstagram(p) {
-    try { sessionStorage.setItem(STORY_KEY, String(Date.now())); } catch { /* asks to confirm instead */ }
-    location.assign(`/stories/${p.name}/`);
-  }
+  const openInInstagram = (p) => location.assign(`/stories/${p.name}/`);
 
   function openViewer(p) {
     queue = [...people];
@@ -520,6 +590,8 @@
   }
 
   function closeViewer() {
+    if (!viewer.isConnected) return;
+    shield();
     ticket++;
     video.pause();
     video.removeAttribute('src');
@@ -530,12 +602,13 @@
   }
 
   async function showPerson(index, fromEnd = false) {
-    if (index < 0) index = 0;
+    if (index < 0) return showItem(0);
     if (index >= queue.length) return closeViewer();
     const p = queue[person = index];
     const mine = ++ticket;
     ready = false;
     items = [];
+    item = 0;
     video.pause();
     photo.hidden = video.hidden = true;
     bars.replaceChildren();
@@ -548,8 +621,9 @@
     let list;
     try {
       list = await loadItems(p);
-    } catch {
-      if (mine === ticket) { closeViewer(); openInInstagram(p); }
+    } catch (error) {
+      // Say so and stay put; the user can move on or open it in Instagram.
+      if (mine === ticket) note.textContent = `Couldn’t load this story (${VERSION}: ${error.message})`;
       return;
     }
     if (mine !== ticket) return;
@@ -647,7 +721,7 @@
   // swipe down to close.
   let press = null;
   viewer.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.jf-head')) return;
+    if (e.target.closest('.jf-head, .jf-react')) return;
     press = { x: e.clientX, y: e.clientY, at: Date.now() };
     pause(true);
   });
@@ -662,6 +736,10 @@
     else if (Date.now() - at < 300) showItem(item + (e.clientX < innerWidth * 0.3 ? -1 : 1));
   });
   viewer.addEventListener('pointercancel', () => { press = null; pause(false); });
+  // No follow-up click from taps on the story itself.
+  viewer.addEventListener('touchend', (e) => {
+    if (!e.target.closest('.jf-head, .jf-react') && e.cancelable) e.preventDefault();
+  }, { passive: false });
   viewer.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   shut.addEventListener('click', closeViewer);
   sound.addEventListener('click', () => {
@@ -669,6 +747,7 @@
     drawSound();
     video.play().catch(() => {});
   });
+  react.addEventListener('click', () => openInInstagram(queue[person]));
   who.addEventListener('click', (e) => { e.preventDefault(); openInInstagram(queue[person]); });
   addEventListener('keydown', (e) => {
     if (!viewer.isConnected) return;
@@ -680,20 +759,6 @@
     e.stopImmediatePropagation();
   }, true);
   document.addEventListener('visibilitychange', () => { if (viewer.isConnected) pause(document.hidden); });
-
-  // Opening a story by address makes Instagram ask "View story?". The tap on
-  // the row already answered that, so answer it once, for that tap only.
-  function confirmStory() {
-    if (!location.pathname.startsWith('/stories/')) return;
-    try {
-      const opened = Number(sessionStorage.getItem(STORY_KEY));
-      if (!opened) return;
-      const button = [...document.querySelectorAll('button, [role="button"]')].find((b) => text(b) === 'view story');
-      if (!button && Date.now() - opened < 20000) return;
-      sessionStorage.removeItem(STORY_KEY);
-      button?.click();
-    } catch { /* storage blocked */ }
-  }
 
   // The spot just above the list of posts, in the same column. Placed outside
   // the list itself, whose children Instagram recycles while scrolling.
@@ -730,7 +795,8 @@
     const native = [...document.querySelectorAll('main [aria-label^="Story by" i], main a[href^="/stories/"]')]
       .some((n) => !row.contains(n) && !n.closest('article') && n.getClientRects().length);
     if (!onFeed || native) { row.remove(); return native; }
-    if (row.isConnected) return true;
+    if (row.isConnected && storiesState !== 'failed' && (storiesState !== 'ready' || people.length)) return true;
+    if (row.isConnected) { row.remove(); shield(350); return storiesState !== 'failed'; }
     if (!feedSince) {
       feedSince = Date.now();
       setTimeout(scan, 2600); // for placeForRow's second choice
@@ -741,8 +807,10 @@
       return Date.now() - feedSince < 2500;
     }
     if (storiesState === 'idle') loadStories();
-    if (storiesState !== 'ready' || !row.childElementCount) return storiesState !== 'failed';
-    place.before(row);
+    if (storiesState === 'failed') return false;
+    if (storiesState === 'ready' && !people.length) return true;
+    place.before(row); // right away, at full height, so posts don't jump when the list arrives
+    shield(350);
     return true;
   }
   // Coming back with the Back button: refresh which stories have been seen.
@@ -752,7 +820,6 @@
 
   function scan() {
     checkPage();
-    confirmStory();
     freezeViewers();
     const rowHandled = updateRow();
     document.querySelector('meta[name="apple-itunes-app"]')?.remove(); // Safari's own app banner

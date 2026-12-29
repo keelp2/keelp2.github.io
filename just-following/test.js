@@ -25,6 +25,8 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   const CLIP = 'https://www.instagram.com/clip.webm';
   const T = Math.floor(Date.now() / 1000) - 3600;
   let stripVariant = false;
+  let tidyVariant = false;
+  const writes = [];
   let bounceReels = false;
   let trayWorks = true;
   let mediaWorks = false;
@@ -46,6 +48,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   let homeLoads = 0;
   await ctx.route('https://www.instagram.com/**', (route) => {
     const url = new URL(route.request().url());
+    if (route.request().method() !== 'GET') writes.push(url.href);
     if (url.pathname === '/pic.png') return route.fulfill({ contentType: 'image/png', body: png });
     if (url.pathname === '/clip.webm') return route.fulfill({ contentType: 'video/webm', body: clip });
     if (url.pathname.includes('reels_media')) {
@@ -63,17 +66,19 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
       <div id="tile"><img alt="A reel" width="50" height="50"></div>
       <a id="reel" href="/reel/Clicked/">reel</a><a id="tab" href="/pal/reels/">tab</a>
       <article id="solo">${follow}</article><article id="more">more</article>`);
-    if (bounceReels && url.pathname.startsWith('/p/')) {
-      body += `<div style="height:5000px"></div><script>history.replaceState(null, "", "/reels/Bounce/")</script>`;
+    if (bounceReels && url.pathname.startsWith('/reels/')) {
+      body += `<div style="height:5000px"></div>`;
     }
     if (url.pathname === '/') {
       homeLoads++;
       body = url.search ? home : home.replace('>stories<', '><a id="story" href="/stories/friend/1/">friend</a><span>Suggested for you</span><');
-      if (stripVariant) body += '<script>history.replaceState(null, "", "/")</script>';
+      if (stripVariant && url.search) body = '<script>location.replace("/")</script>';
+      if (tidyVariant && url.search) body += '<script>history.replaceState(null, "", "/")</script>';
     }
     return route.fulfill({ contentType: 'text/html', body });
   });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
   const IG = 'https://www.instagram.com';
   const open = (path) => page.goto(IG + path).catch(() => {}); // redirects abort the first load
   const shown = (id) => page.locator('#' + id).isVisible();
@@ -91,6 +96,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   });
   await test('pill reveals and re-hides', async () => {
     assert.equal(await page.textContent('#jf-pill'), '3 posts hidden · show');
+    await page.waitForTimeout(500); // taps right after the feed shifts are ignored on purpose
     await page.click('#jf-pill'); assert(await shown('stranger'));
     await page.click('#jf-pill'); assert(!await shown('stranger'));
   });
@@ -113,14 +119,15 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     for (const id of ['tag', 'advert', 'tile', 'reel', 'spin', 'sentinel']) assert(!await shown(id), id);
     await open('/explore/tags/cats/'); await at('/explore/');
   });
-  await test('reels tab blocked, single reel opens as a post', async () => {
+  await test('reels tab blocked', async () => {
     await tap();
     await open('/reels/'); await at('/?variant=following');
-    await open('/reels/XyZ_1-a/'); await at('/p/XyZ_1-a/');
+   
   });
-  await test('tapping a reel opens one post with nothing after it', async () => {
+  await test('a reel opens in place; a post has nothing after it', async () => {
     await open('/pal/'); assert(!await shown('tab'));
-    await page.click('#reel'); await at('/p/Clicked/');
+    await page.click('#reel'); await at('/reel/Clicked/');
+    await open('/p/abc/');
     await page.locator('#more').waitFor({ state: 'hidden' });
     assert(await shown('solo'));
     await open('/pal/reels/'); await at('/pal/');
@@ -182,7 +189,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   });
   await test('stories row sits above the posts, new before seen', async () => {
     await open('/?variant=following');
-    await page.locator('#jf-row a').first().waitFor();
+    await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
     assert.deepEqual(await page.locator('#jf-row .jf-name').allTextContents(), ['new.one', 'more_new', 'watched']);
     assert.deepEqual(await page.locator('#jf-row .jf-seen').count(), 1);
     assert(await page.evaluate(() => document.querySelector('#jf-row').getBoundingClientRect().bottom <=
@@ -195,12 +202,12 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.evaluate(() => { document.querySelector('main').innerHTML = '<section>unfamiliar</section>'; });
     await page.locator('#jf-row a').first().waitFor({ timeout: 5000 });
     assert(!await shown('jf-stories'));
-    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
   });
   await test('story viewer: tap through people without a page load', async () => {
     mediaWorks = true;
     await open('/?variant=following');
-    await page.locator('#jf-row a').first().waitFor();
+    await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
     const loads = pageLoads;
     const now = () => page.evaluate(() => [document.querySelector('#jf-viewer b')?.textContent,
       [...document.querySelectorAll('.jf-bars > i > i')].filter((b) => b.style.width === '100%').length]);
@@ -219,7 +226,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await right(); assert(!await page.locator('#jf-viewer').count(), 'closes after the last');
     assert.equal(await page.locator('#jf-row .jf-seen').count(), 3, 'all marked seen');
     assert.equal(pageLoads, loads);
-    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
     assert.equal(await page.locator('#jf-row .jf-seen').count(), 3, 'remembered');
     await page.locator('#jf-row a').first().click(); await settle();
     await page.mouse.move(600, 200); await page.mouse.down(); await page.mouse.move(610, 400); await page.mouse.up(); await settle();
@@ -228,7 +235,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     mediaWorks = false;
   });
   await test('home returns to the feed in memory, then to the top', async () => {
-    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
     const loads = pageLoads;
     await page.evaluate(() => { history.pushState(null, '', '/pal/'); });
     await page.waitForTimeout(300);
@@ -236,21 +243,21 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.evaluate(() => { document.body.style.height = '5000px'; document.querySelector('nav').style.cssText = 'position:fixed;top:0'; scrollTo(0, 900); });
     await page.click('#home'); await page.waitForFunction(() => scrollY === 0);
     assert.equal(pageLoads, loads);
-    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
   });
-  await test('without viewer access, tapping a story opens it without the extra question', async () => {
-    await page.locator('#jf-row a').first().click(); await at('/stories/new.one/');
-    const ask = () => page.evaluate(() => document.body.insertAdjacentHTML('beforeend',
-      '<button onclick="document.body.dataset.viewed = 1 + +(document.body.dataset.viewed || 0)">View story</button>'));
-    await ask(); await page.waitForTimeout(200); await ask(); await page.waitForTimeout(200);
-    assert.equal(await page.evaluate(() => document.body.dataset.viewed), '1');
-    await tap(); await page.evaluate(() => history.pushState(null, '', '/'));
-    await at('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+  await test('a story that fails to load says so, without leaving the page', async () => {
+    const loads = pageLoads;
+    await page.locator('#jf-row a').first().click();
+    await page.getByText('Couldn’t load this story').waitFor();
+    await page.mouse.click(1000, 400); await page.waitForTimeout(200);
+    assert.equal(await page.textContent('#jf-viewer b'), 'more_new', 'can still move on');
+    assert.equal(pageLoads, loads);
+    await page.locator('.jf-react').click(); await at('/stories/more_new/');
     trayWorks = false; // from here on, exercise the fallback button
   });
   await test('stories button opens just the stories row, then back to the feed', async () => {
     await open('/?variant=following');
-    await page.click('#jf-stories'); await at('/#jf-stories');
+    await page.locator('#jf-stories').waitFor(); await page.waitForTimeout(400); await page.click('#jf-stories'); await at('/#jf-stories');
     await page.locator('html[data-jf-page="stories"]').waitFor();
     assert(await shown('story')); assert(!await shown('friend')); assert(!await shown('stranger'));
     // Instagram tidying the address must not end the mode.
@@ -259,7 +266,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.evaluate(() => history.pushState(null, '', '/stories/friend/1/')); await page.waitForTimeout(600);
     await tap(); await page.evaluate(() => history.pushState(null, '', '/'));
     await at('/?variant=following');
-    await page.click('#jf-stories'); await page.getByText('Back to feed').click();
+    await page.locator('#jf-stories').waitFor(); await page.waitForTimeout(400); await page.click('#jf-stories'); await page.getByText('Back to feed').click();
     await at('/?variant=following'); assert(await shown('friend'));
   });
   await test('stories button does not depend on page markup, but skips login', async () => {
@@ -271,14 +278,56 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.locator('#jf-stories').waitFor({ state: 'hidden' });
     await open('/pal/'); assert(!await shown('jf-stories'));
   });
+  await test('address tidied by Instagram: no reload, and Home still works', async () => {
+    tidyVariant = true;
+    await open('/?variant=following'); await page.waitForTimeout(600);
+    const loads = pageLoads;
+    await page.evaluate(() => history.pushState(null, '', '/pal/')); await page.waitForTimeout(400);
+    await page.evaluate(() => history.back()); await page.waitForTimeout(600);
+    assert.equal(pageLoads, loads); assert(await shown('friend'));
+    tidyVariant = false;
+  });
   await test('no redirect loop if Instagram drops the feed', async () => {
     await tap();
     stripVariant = true; homeLoads = 0;
     await open('/');
     await page.getByText('Following feed unavailable').waitFor();
     await page.waitForTimeout(1500);
-    assert(homeLoads <= 2, `loaded ${homeLoads} times`);
+    assert(homeLoads <= 4, `loaded ${homeLoads} times`);
     assert(await shown('friend')); assert(!await shown('stranger'));
+  });
+  await test('taps never reach the post underneath, on a touch screen', async () => {
+    stripVariant = false; trayWorks = mediaWorks = true;
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
+    // Cover the whole screen, under the viewer, with something that "likes" on any tap.
+    await page.evaluate(() => {
+      window.likes = 0;
+      const like = document.createElement('button');
+      like.style.cssText = 'position:fixed;inset:200px 0 0 0;opacity:.1';
+      for (const t of ['click', 'dblclick', 'touchend', 'pointerup', 'mouseup']) like.addEventListener(t, () => window.likes++);
+      document.querySelector('main').append(like);
+    });
+    const likes = () => page.evaluate(() => window.likes);
+    const touch = async (x, y) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const begin = async () => { await page.locator('#jf-row a').last().click(); await page.waitForTimeout(700); };
+    await begin();
+    for (let i = 0; i < 12 && await page.locator('#jf-viewer').count(); i++) await touch(1000, 400);
+    assert(!await page.locator('#jf-viewer').count());
+    await touch(1000, 400); await touch(1000, 400); // an impatient double tap just after it closes
+    assert.equal(await likes(), 0, 'story taps liked a post');
+    await page.waitForTimeout(800); await touch(1000, 400); await page.waitForTimeout(100);
+    assert(await likes() > 0, 'a deliberate tap afterwards still works');
+  });
+  await test('nothing was ever sent to Instagram, only read', async () => {
+    assert.deepEqual(writes, []);
+    const source = require('node:fs').readFileSync(`${__dirname}/just-following.user.js`, 'utf8');
+    assert.equal(source.match(/\.click\(|MouseEvent\(/g).length, 1, 'only the "Not now" press');
+    assert.equal(source.match(/fetch\(/g).length, 1); assert.match(source, /method: 'GET'/);
   });
   await ctx.close();
 })().catch((e) => { console.error(e); process.exit(1); });

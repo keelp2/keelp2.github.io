@@ -6,11 +6,11 @@ top of instagram.com in your browser, using your normal login.
 - Home always opens Instagram's own chronological Following feed.
 - Ads, suggested posts and "Suggested for you" lists are hidden.
 - The Reels tab is gone and the search tab only finds accounts.
-- A reel opens as a single post, with no swiping to the next one.
+- A reel can be watched but not swiped to the next one.
 - "Switch to app" prompts are dismissed.
 - Stories sit in a row above the feed: new ones first with a colored ring, seen ones grey.
   They play over the feed: tap right or left to move, swipe sideways to change person, hold to
-  pause, swipe down to close. Tap the name to open the story in Instagram itself.
+  pause, swipe down to close. **Reply or react in Instagram** opens the story in Instagram itself.
 - Watching this way doesn't tell Instagram: friends won't see you in their viewer list, and
   other devices will still show the story as new.
 - If the stories list can't be loaded, a **Stories** button opens Instagram's own row instead.
@@ -35,6 +35,11 @@ turned off, so it opens in Safari where the script runs.
 
 It cannot change the Instagram phone app, so delete that app or turn off its
 "open links" setting to stay in the browser.
+
+## Safety
+
+The script never likes, reacts, follows, comments or sends anything. It only reads, and stray taps
+from its own screens are kept from reaching posts underneath. The tests check both.
 
 ## Limits
 
