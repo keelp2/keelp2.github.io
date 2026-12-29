@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      3.1.0
+// @version      3.2.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -26,7 +26,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '3.1.0';
+  const VERSION = '3.2.0';
   const FEED = '/?variant=following';
   const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
@@ -55,7 +55,20 @@
   let clicksBlockedUntil = 0; // after a blocked swipe
   const shield = (ms = 600) => { shieldUntil = Math.max(shieldUntil, Date.now() + ms); };
 
-  let verdict = 'pass'; // for the tap in progress: pass, drop or ask
+  let down = { x: 0, y: 0 };
+  // Instagram forgives 40px of movement in a double tap; anything longer is a swipe.
+  const isTap = (e) => {
+    const { clientX, clientY } = e.changedTouches?.[0] || e;
+    return Math.hypot(clientX - down.x, clientY - down.y) < 45;
+  };
+  let swipingUntil = 0; // sideways, as through a post's photos
+  addEventListener('touchmove', (e) => {
+    const { clientX, clientY } = e.touches[0];
+    const [dx, dy] = [Math.abs(clientX - down.x), Math.abs(clientY - down.y)];
+    if (dx > 8 && dx > dy) swipingUntil = Date.now() + 350;
+  }, { capture: true, passive: true });
+
+  let verdict = 'pass'; // for the touch in progress: pass, drop, ask, or second (of a possible double tap)
   let lastTap = { at: 0, x: 0, y: 0 };
   let asked = { control: null, at: 0 };
 
@@ -76,8 +89,7 @@
     const inStory = location.pathname.startsWith('/stories/');
     const control = controlAt(e.target);
     const again = now - lastTap.at < 600 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 60;
-    lastTap = { at: now, x: e.clientX, y: e.clientY };
-    if (!control) return again && !inStory ? 'drop' : 'pass'; // no double-tap-to-like
+    if (!control) return again && !inStory ? 'second' : 'pass'; // no double-tap-to-like
     if (control.matches('input, textarea, select, [contenteditable="true"]')) return 'pass';
     const label = labelOf(control);
     const notifies = inStory
@@ -116,7 +128,11 @@
         return;
       }
       if (type === 'pointerdown' || (type === 'click' && e.detail === 0)) verdict = judge(e);
-      const drop = verdict !== 'pass' || Date.now() < shieldUntil ||
+      if (type === 'pointerdown') down = { x: e.clientX, y: e.clientY };
+      if (type === 'pointerup' && isTap(e)) lastTap = { at: Date.now(), x: e.clientX, y: e.clientY };
+      // It may still turn out to be a swipe, so only its end is stopped, and only if it was a tap.
+      const blocked = verdict === 'second' ? !/start$|down$/.test(type) && isTap(e) : verdict !== 'pass';
+      const drop = blocked || Date.now() < shieldUntil ||
         (Date.now() < clicksBlockedUntil && /click$/.test(type));
       if (!drop) return;
       // Leave the start of a touch cancellable by scrolling; stop everything a tap turns into.
@@ -129,7 +145,7 @@
         const label = control ? labelOf(control) : '';
         hint(label && label.length < 24 ? `Tap again to ${label.toLowerCase()}` : 'Tap again to confirm');
       }
-    }, { capture: true, passive: false });
+    }, { capture: true, passive: type === 'touchstart' }); // never holds up the start of a scroll
   }
   for (const type of ['touchmove', 'pointermove', 'touchcancel', 'pointercancel']) {
     addEventListener(type, (e) => { if (isOurs(e.target)) e.stopImmediatePropagation(); }, { capture: true, passive: true });
@@ -160,6 +176,14 @@
     html:not([data-jf-reveal]) [data-jf-hidden] { display: none !important; }
     html[data-jf-page="leaving"] main { visibility: hidden !important; }
     a[href$="/reels/"] { display: none !important; }
+    /* Its slot in the bottom bar too, so the other tabs spread out evenly. */
+    div:has(> a[href="/reels/"]):not(:has(a:not([href="/reels/"]))) { display: none !important; }
+    /* Holding or tapping things shouldn't bring up Safari's menus, grey flashes or selections. */
+    @media (pointer: coarse) {
+      img, video, button, [role="button"], a[href^="/"] {
+        -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+      }
+    }
     [data-jf-frozen] { overflow-y: hidden !important; }
     html[data-jf-page="reels-tab"] main { display: none !important; }
     html[data-jf-page="reel"], html[data-jf-page="reel"] body { overflow: hidden !important; }
@@ -187,7 +211,6 @@
     #jf-row .jf-ring { transition: transform .15s ease-out; }
     #jf-row a:active .jf-ring { transform: scale(.92); }
     #jf-row:empty { background: radial-gradient(circle at 34px 34px, rgba(128, 128, 128, .2) 29px, transparent 30px) 12px 10px / 82px 100px repeat-x; }
-    a, button, [role="button"] { touch-action: manipulation; }
     #jf-row .jf-ring { position: relative; display: block; width: 68px; height: 68px; margin-bottom: 4px; }
     #jf-row .jf-ring::before {
       content: ""; position: absolute; inset: 0; border-radius: 50%;
@@ -1152,7 +1175,12 @@
     }
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; scan(); });
+    const run = () => {
+      if (Date.now() < swipingUntil) { setTimeout(run, 100); return; } // keep out of the way of a swipe
+      queued = false;
+      scan();
+    };
+    requestAnimationFrame(run);
   }).observe(root, { childList: true, subtree: true, characterData: true });
   new MutationObserver((changes) => {
     if (playing >= 0 && changes.some(({ target }) => !isOurs(target))) movedAt = Date.now();

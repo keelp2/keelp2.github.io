@@ -124,6 +124,12 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await open('/pal/'); assert(await shown('solo')); assert(await shown('grid'));
     await page.click('#home'); await at('/?variant=following');
   });
+  await test('removing the Reels tab leaves no hole in the bottom bar', async () => {
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `<div id="tabs" style="position:fixed;bottom:0;width:400px;display:flex">${
+      ['/', '/reels/', '/direct/inbox/', '/pal/'].map((h) => `<div style="flex:1 1 auto"><a href="${h}">x</a><i></i></div>`).join('')}</div>`));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#tabs > div')].map((d) => Math.round(d.getBoundingClientRect().width))), [133, 0, 133, 133]);
+    await page.evaluate(() => document.querySelector('#tabs').remove());
+  });
   await test('explore keeps search but loses the grid', async () => {
     await open('/explore/');
     await page.locator('#grid').waitFor({ state: 'hidden' });
@@ -435,6 +441,27 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await touch(520, 320); assert.deepEqual(await did(), [], 'a double tap on the heart is still one gesture');
     await page.waitForTimeout(500); await touch(520, 320); assert.deepEqual(await did(), ['like'], 'deliberate second tap');
     await touch(620, 320); assert.deepEqual(await did(), ['comment'], 'other buttons work first time');
+  });
+  await test('quick swipes through the photos of a post all get through', async () => {
+    const cdp = await ctx.newCDPSession(page);
+    const swipe = async (moves) => {
+      const send = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === null ? [] : [{ x, y: 350 }] });
+      await send('touchStart', 300);
+      for (const x of moves) await send('touchMove', x);
+      await send('touchEnd', null);
+    };
+    await page.evaluate(() => {
+      window.seen = [];
+      const photo = document.querySelector('#photo');
+      photo.style.touchAction = 'pan-y';
+      for (const type of ['touchstart', 'touchend']) photo.addEventListener(type, () => seen.push(type[5]));
+    });
+    await page.waitForTimeout(700);
+    for (let i = 0; i < 4; i++) { await swipe([260, 200, 140]); await page.waitForTimeout(80); }
+    assert.equal(await page.evaluate(() => window.seen.splice(0).join('')), 'sesesese');
+    await swipe([]); await page.waitForTimeout(80); await swipe([260, 200, 140]); // a tap, then a swipe
+    assert.equal(await page.evaluate(() => window.seen.splice(0).join('')), 'sese');
+    await page.evaluate(() => { window.did = []; });
   });
   await test('in a story, reactions and polls need a second tap; moving on does not', async () => {
     await page.locator('#jf-row a').first().click(); await pause();
