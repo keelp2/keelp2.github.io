@@ -90,7 +90,9 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   const shown = (id) => page.locator('#' + id).isVisible();
   const at = (path) => page.waitForURL(IG + path);
   const tap = () => page.keyboard.press('Shift'); // a real interaction, unlike goto()
-  const test = async (name, fn) => { await fn(); console.log('ok -', name); };
+  const test = async (name, fn) => {
+    try { await fn(); console.log('ok -', name); } catch (e) { process.exitCode = 1; console.log('FAIL -', name, '\n  ', e.stack.split('\n').filter((l) => /rror|test\.js|===?|^\s*[+-] /.test(l)).slice(0, 5).join('\n   ')); }
+  };
 
   await test('home becomes the Following feed', async () => {
     await open('/'); await at('/?variant=following');
@@ -176,7 +178,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
       assert(!await swipe('msg'), 'chat scrolls again');
     }
   });
-  await test('switch-to-app prompts are dismissed or hidden, other dialogs kept', async () => {
+  await test('switch-to-app prompts are hidden without pressing anything, other dialogs kept', async () => {
     await open('/pal/');
     await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `
       <div role="dialog" id="d1"><h2>Instagram is better on the app</h2><button>Switch to app</button>
@@ -186,7 +188,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.locator('#d1').waitFor({ state: 'hidden' });
     await page.locator('#d2').waitFor({ state: 'hidden' });
     assert(await shown('d3'));
-    assert.deepEqual(await page.evaluate(() => [document.body.dataset.no, document.body.dataset.wrong]), ['1', undefined]);
+    assert.deepEqual(await page.evaluate(() => [document.body.dataset.no, document.body.dataset.wrong]), [undefined, undefined]);
     await page.evaluate(() => document.querySelector('#d3').remove());
   });
   await test('in-page navigation to home is caught', async () => {
@@ -255,7 +257,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.locator('#jf-row a').first().click();
     for (let i = 0; i < 5; i++) { await page.mouse.click(1200, 30 + i * 100); await page.waitForTimeout(150); }
     assert.equal(await page.evaluate(() => window.stray), 0);
-    await page.locator('#jf-curtain button').click(); await at('/?variant=following');
+    await page.locator('#jf-curtain [aria-label="Close"]').click(); await at('/?variant=following');
     await open('/?variant=following'); await row();
   });
   await test('row is moved out from under a fixed header', async () => {
@@ -265,8 +267,8 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await open('/?variant=following'); await row();
   });
   await test('a story that bounces straight back does not race through everyone', async () => {
-    await page.evaluate(() => { new MutationObserver((_, o) => {
-      if (document.querySelector('#player')) { o.disconnect(); leave('/'); }
+    await page.evaluate(() => { new MutationObserver(() => {
+      if (document.querySelector('#player')) leave('/');
     }).observe(document.querySelector('main'), { childList: true }); });
     await page.locator('#jf-row a').first().click();
     await at('/?variant=following'); await page.waitForTimeout(500);
@@ -282,11 +284,15 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.click('#home'); await page.waitForFunction(() => scrollY === 0);
     assert.equal(pageLoads, loads);
   });
-  await test('if Instagram ignores the move, the page is loaded the ordinary way', async () => {
+  await test('if a story will not open, it says so and offers a way on', async () => {
     const loads = pageLoads;
     await page.evaluate(() => removeEventListener('popstate', show));
     await page.locator('#jf-row a').first().click();
-    await page.locator('#player').waitFor({ timeout: 9000 }); assert.equal(pageLoads, loads + 1);
+    await page.getByText('This story didn’t open.').waitFor({ timeout: 10000 });
+    assert.equal(pageLoads, loads);
+    assert(await page.getByText('Next person').isVisible());
+    await page.getByText('Try with a page load').click();
+    await page.locator('#player').waitFor(); assert.equal(pageLoads, loads + 1);
     trayWorks = false; // from here on, exercise the fallback button
   });
   await test('stories button opens just the stories row, then back to the feed', async () => {
@@ -368,10 +374,72 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.waitForTimeout(1200); await touch(); await page.waitForTimeout(100);
     assert(await page.evaluate(() => window.likes) > 0, 'a deliberate tap afterwards still works');
   });
+  await test('double tap never likes; Like and Follow need a second, deliberate tap', async () => {
+    await open('/?variant=following'); await row();
+    // Built like Instagram's own: photos count two touches, hearts act on click.
+    await page.evaluate(() => {
+      window.did = [];
+      document.querySelector('#friend').insertAdjacentHTML('beforeend', `
+        <div role="button" id="photo" style="position:fixed;left:0;top:200px;width:400px;height:350px;background:#ccc"><img alt="x" style="height:300px"></div>
+        <button id="heart" style="position:fixed;left:500px;top:300px;width:40px;height:40px"><svg aria-label="Like" width="24" height="24"></svg></button>
+        <button id="reply" style="position:fixed;left:600px;top:300px;width:40px;height:40px"><svg aria-label="Comment" width="24" height="24"></svg></button>`);
+      let n = 0, last = 0;
+      document.querySelector('#photo').addEventListener('touchend', () => { n = Date.now() - last < 400 ? n + 1 : 1; last = Date.now(); if (n === 2) did.push('double'); });
+      document.querySelector('#photo').addEventListener('dblclick', () => did.push('double'));
+      document.querySelector('#heart').addEventListener('click', () => did.push('like'));
+      document.querySelector('#reply').addEventListener('click', () => did.push('comment'));
+    });
+    const cdp = await ctx.newCDPSession(page);
+    const touch = async (x, y) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(60);
+    };
+    const did = () => page.evaluate(() => window.did.splice(0));
+    await page.waitForTimeout(500);
+    for (let i = 0; i < 4; i++) await touch(200, 350);
+    assert.deepEqual(await did(), [], 'double tap');
+    await touch(520, 320); assert.deepEqual(await did(), [], 'one tap on the heart');
+    assert.equal(await page.textContent('#jf-hint'), 'Tap again to like');
+    await touch(520, 320); assert.deepEqual(await did(), [], 'a double tap on the heart is still one gesture');
+    await page.waitForTimeout(500); await touch(520, 320); assert.deepEqual(await did(), ['like'], 'deliberate second tap');
+    await touch(620, 320); assert.deepEqual(await did(), ['comment'], 'other buttons work first time');
+  });
+  await test('in a story, reactions and polls need a second tap; moving on does not', async () => {
+    await page.locator('#jf-row a').first().click(); await pause();
+    await page.evaluate(() => {
+      window.did = [];
+      document.querySelector('main').insertAdjacentHTML('beforeend', `<div style="position:fixed;right:0;top:100px;background:#fff">
+        <button id="emoji">😂</button><button id="poll">Yes</button><button id="mute" aria-label="Mute">m</button></div>
+        <button id="zone" style="position:fixed;left:300px;top:100px;width:100px;height:500px"></button>`);
+      for (const id of ['emoji', 'poll', 'mute', 'zone']) document.getElementById(id).addEventListener('click', () => did.push(id));
+    });
+    for (const id of ['emoji', 'poll', 'mute', 'zone', 'zone']) await page.click('#' + id);
+    assert.deepEqual(await page.evaluate(() => window.did), ['mute', 'zone', 'zone']);
+    await open('/?variant=following'); await row();
+  });
+  await test('Instagram wandering into the DMs is undone; going there on purpose is not', async () => {
+    await page.evaluate(() => leave('/direct/inbox/')); await at('/?variant=following'); await row();
+    await page.evaluate(() => {
+      document.querySelector('nav').insertAdjacentHTML('beforeend', '<a id="dm" href="/direct/inbox/"><svg aria-label="Messenger" width="20" height="20"></svg></a>');
+      document.querySelector('#dm').addEventListener('click', (e) => { e.preventDefault(); setTimeout(() => leave('/direct/inbox/'), 1500); });
+    });
+    await page.click('#dm'); await page.waitForTimeout(2200);
+    assert.equal(new URL(page.url()).pathname, '/direct/inbox/');
+  });
+  await test('a story whose predecessor closes late, into the DMs, still opens', async () => {
+    await open('/?variant=following'); await row();
+    await page.locator('#jf-row a').first().click(); await pause(); await page.waitForTimeout(800);
+    await page.evaluate(() => { leave('/'); setTimeout(() => leave('/direct/inbox/'), 150); });
+    await at('/stories/more_new/'); await pause();
+    await page.evaluate(() => { document.querySelector('#close').onclick = () => leave('/'); });
+    assert.equal(await page.textContent('#player'), 'more_new'); assert.equal(new URL(page.url()).pathname, '/stories/more_new/');
+    await page.click('#close'); await at('/?variant=following'); await row();
+  });
   await test('nothing was ever sent to Instagram, only read', async () => {
     assert.deepEqual(writes, []);
     const source = require('node:fs').readFileSync(`${__dirname}/just-following.user.js`, 'utf8');
-    assert.equal(source.match(/\.click\(|MouseEvent\(/g).length, 1, 'only the "Not now" press');
+    assert.equal(source.match(/\.click\(|MouseEvent\(|TouchEvent\(|\.submit\(|sendBeacon|XMLHttpRequest\(/), null, 'never presses or sends anything');
     assert.equal(source.match(/fetch\(/g).length, 1); assert.match(source, /method: 'GET'/);
   });
   await ctx.close();

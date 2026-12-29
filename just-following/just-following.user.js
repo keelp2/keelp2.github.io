@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      2.1.0
+// @version      3.0.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -16,14 +16,17 @@
 // already in the browser. Nothing is sent anywhere else. Stories themselves play
 // in Instagram's own player, so views, likes and replies are Instagram's.
 //
-// Safety rule: this script never likes, reacts, follows, comments or sends.
-// Its every request is a read, and the only thing it ever presses is the "Not now"
-// on a "Switch to app" prompt. Taps left over when a story closes are kept
-// from reaching the post underneath (see shield).
+// Safety rules:
+// 1. This script never likes, reacts, follows, comments, sends or presses
+//    anything. Its every request is a read.
+// 2. Every tap goes through one gate (see "The gate"), which drops taps left
+//    over from something that just closed, turns off double-tap-to-like, and
+//    asks for a second tap on anything another person would be notified about.
+
 (() => {
   'use strict';
 
-  const VERSION = '2.1.0';
+  const VERSION = '3.0.0';
   const FEED = '/?variant=following';
   const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
@@ -33,29 +36,119 @@
   const PANEL_LABELS = new Set(['suggested for you', 'suggested posts', 'suggested reels', 'reels']);
   const APP_LABELS = new Set(['switch to app', 'switch to the app', 'open app', 'open the app', 'open in app',
     'use app', 'use the app', 'get app', 'get the app', 'open instagram', 'open in instagram', 'continue in app']);
-  const DISMISS_LABELS = new Set(['not now', 'close', 'dismiss', 'cancel', 'continue on web', 'stay on web']);
 
   const LOADERS = '[role="progressbar"], [data-visualcompletion="loading-state"], svg[aria-label^="Loading"]';
 
   const root = document.documentElement;
 
-  // ---- Stray taps ----
-  // When something of ours closes or the feed shifts, a tap already under way
-  // (or the second half of a double tap) could land on a post and like it.
-  // For a moment afterwards, such taps are swallowed.
-  let shieldAll = 0;
-  let shieldClicks = 0;
-  const shield = (ms = 600) => { shieldAll = Math.max(shieldAll, Date.now() + ms); };
-  for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) {
+  // ---- The gate: every tap passes through here first ----
+
+  const TAP_EVENTS = ['pointerdown', 'touchstart', 'mousedown', 'pointerup', 'touchend', 'mouseup', 'click', 'dblclick'];
+  const CONTROL = 'button, a, input, textarea, select, label, [role="button"], [role="link"], [contenteditable="true"]';
+  // Things another person would see. Matched against Instagram's English labels.
+  const NOTIFIES = /^(like|follow|follow back|request|repost|react|vote|confirm|(start )?(an? )?(audio|video|voice) call|call)$/i;
+  // In a story nearly everything small is a reaction, poll or quiz, so there it
+  // is the other way round: only these are harmless.
+  const STORY_SAFE = /^(close|back|next|previous|play|pause|mute|unmute|(toggle )?(audio|sound).*|menu|more.*|view story|reply.*|send( message)?|share( story)?|cancel|not now)$/i;
+
+  let shieldUntil = 0; // drop everything until then
+  let clicksBlockedUntil = 0; // after a blocked swipe
+  const shield = (ms = 600) => { shieldUntil = Math.max(shieldUntil, Date.now() + ms); };
+
+  let verdict = 'pass'; // for the tap in progress: pass, drop or ask
+  let lastTap = { at: 0, x: 0, y: 0 };
+  let asked = { control: null, at: 0 };
+
+  // The small thing under the finger, if any. Instagram also marks whole photos
+  // as buttons (that is where double taps are caught); those don't count.
+  function controlAt(target) {
+    const control = target.closest?.(CONTROL) || target.closest?.('[aria-label]');
+    return control && control.clientHeight < Math.min(140, innerHeight * 0.3) ? control : null;
+  }
+  function labelOf(control) {
+    const icon = control.matches('[aria-label]') ? control : control.querySelector('svg[aria-label], img[alt]');
+    return (icon?.getAttribute('aria-label') || control.textContent || icon?.getAttribute('alt') || '').trim();
+  }
+
+  function judge(e) {
+    const now = Date.now();
+    if (now < shieldUntil) return 'drop';
+    const inStory = location.pathname.startsWith('/stories/');
+    const control = controlAt(e.target);
+    const again = now - lastTap.at < 600 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 60;
+    lastTap = { at: now, x: e.clientX, y: e.clientY };
+    if (!control) return again && !inStory ? 'drop' : 'pass'; // no double-tap-to-like
+    if (control.matches('input, textarea, select, [contenteditable="true"]')) return 'pass';
+    const label = labelOf(control);
+    const notifies = inStory
+      ? !control.matches('a[href]') && !STORY_SAFE.test(label)
+      : NOTIFIES.test(label);
+    if (!notifies) return 'pass';
+    const confirmed = asked.control === control && now - asked.at < 4000 && now - asked.at > 250;
+    if (confirmed) { asked = { control: null, at: 0 }; hint(''); return 'pass'; }
+    return 'ask';
+  }
+
+  const hintBox = document.createElement('div');
+  hintBox.id = 'jf-hint';
+  hintBox.setAttribute('role', 'status');
+  let hintTimer = 0;
+  function hint(message) {
+    clearTimeout(hintTimer);
+    hintBox.textContent = message;
+    if (!message) { hintBox.remove(); return; }
+    root.append(hintBox);
+    hintTimer = setTimeout(() => hintBox.remove(), 4000);
+  }
+
+  for (const type of TAP_EVENTS) {
     addEventListener(type, (e) => {
-      checkPage(); // a story may have closed since we last looked
-      if (curtain.contains(e.target)) return;
-      const now = Date.now();
-      if (now >= shieldAll && !(now < shieldClicks && /click$/.test(type))) return;
-      if (e.cancelable) e.preventDefault();
+      if (!e.isTrusted && !isOurs(e.target)) return; // Instagram talking to itself
+      checkPage(); // the page may have changed since we last looked
+      // Our own things sit inside Instagram's page, so keep Instagram from
+      // seeing taps and swipes on them at all.
+      if (isOurs(e.target)) {
+        if (type === 'click' && (e.metaKey || e.ctrlKey || e.shiftKey)) return;
+        e.stopImmediatePropagation();
+        if (type !== 'click') return;
+        e.preventDefault();
+        if (Date.now() >= shieldUntil || curtain.contains(e.target)) tapped(e.target);
+        return;
+      }
+      if (type === 'pointerdown' || (type === 'click' && e.detail === 0)) verdict = judge(e);
+      const drop = verdict !== 'pass' || Date.now() < shieldUntil ||
+        (Date.now() < clicksBlockedUntil && /click$/.test(type));
+      if (!drop) return;
+      // Leave the start of a touch cancellable by scrolling; stop everything a tap turns into.
+      if (e.cancelable && !/start$|down$/.test(type)) e.preventDefault();
       e.stopImmediatePropagation();
+      // On touch screens a stopped tap never becomes a click, so ask when the finger lifts.
+      if (verdict === 'ask' && (type === 'pointerup' || (type === 'click' && e.detail === 0))) {
+        const control = controlAt(e.target);
+        asked = { control, at: Date.now() };
+        const label = control ? labelOf(control) : '';
+        hint(label && label.length < 24 ? `Tap again to ${label.toLowerCase()}` : 'Tap again to confirm');
+      }
     }, { capture: true, passive: false });
   }
+  for (const type of ['touchmove', 'pointermove', 'touchcancel', 'pointercancel']) {
+    addEventListener(type, (e) => { if (isOurs(e.target)) e.stopImmediatePropagation(); }, { capture: true, passive: true });
+  }
+
+  const isOurs = (el) => el instanceof Node && [row, curtain, pill, storiesButton, hintBox].some((own) => own.contains(el));
+  function tapped(target) {
+    if (pill.contains(target)) {
+      root.toggleAttribute('data-jf-reveal');
+      scan();
+    } else if (storiesButton.contains(target)) location.assign(storiesMode ? FEED : STORIES);
+    else if (curtain.contains(target)) curtainTapped(target.closest('button'));
+    else {
+      const link = target.closest('#jf-row a');
+      const p = link && people.find((one) => link.getAttribute('href') === `/stories/${one.name}/`);
+      if (p) playStory(p);
+    }
+  }
+
   const startUrl = location.href;
   let feedUnavailable = false;
   // Instagram's Following feed can lack the stories row, which lives on its
@@ -83,7 +176,7 @@
     }
     #jf-row {
       display: flex; gap: 14px; box-sizing: border-box; min-height: 109px; width: 100%; max-width: 100vw; padding: 10px 14px;
-      overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+      overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
       border-bottom: 1px solid rgba(128, 128, 128, .25);
     }
     #jf-row::-webkit-scrollbar { display: none; }
@@ -114,6 +207,18 @@
       position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: 8px; width: 44px; height: 44px;
       border: 0; background: none; color: inherit; font-size: 20px;
     }
+    #jf-curtain p { margin: 0 24px; text-align: center; white-space: pre-line; }
+    #jf-curtain small { position: absolute; bottom: 12px; left: 12px; right: 12px; opacity: .45; font: 9px/1.4 monospace; white-space: pre-wrap; word-break: break-all; }
+    #jf-curtain .jf-choice { position: static; width: auto; height: 44px; padding: 0 22px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 99px; font-size: 15px; }
+    #jf-curtain [hidden] { display: none; }
+    #jf-hint {
+      position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translateX(-50%); z-index: 2147483647;
+      padding: 10px 18px; border-radius: 99px; background: rgba(0, 0, 0, .85); color: #fff; pointer-events: none;
+      font: 600 14px -apple-system, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 12px rgba(0, 0, 0, .3);
+    }
+    /* A hidden "Switch to app" prompt may have locked the page's scrolling. */
+    html[data-jf-unlock]:not([data-jf-page="reel"], [data-jf-page="stories"]), html[data-jf-unlock]:not([data-jf-page="reel"], [data-jf-page="stories"]) body { overflow: auto !important; }
+    @media (prefers-reduced-motion: reduce) { #jf-curtain img { animation: none; } }
     @keyframes jf-pulse { 50% { opacity: .45; } }
     :is(#jf-pill, #jf-stories)[hidden] { display: none; }
   `;
@@ -123,16 +228,10 @@
   pill.id = 'jf-pill';
   pill.type = 'button';
   pill.hidden = true;
-  pill.addEventListener('click', () => {
-    root.toggleAttribute('data-jf-reveal');
-    scan();
-  });
-
   const storiesButton = document.createElement('button');
   storiesButton.id = 'jf-stories';
   storiesButton.type = 'button';
   storiesButton.hidden = true;
-  storiesButton.addEventListener('click', () => location.assign(storiesMode ? FEED : STORIES));
 
   // ---- Which page are we on, and should we be on it? ----
 
@@ -160,7 +259,7 @@
   };
   const looks = () => [...document.querySelectorAll('a[href]')].filter((a) => !row.contains(a))
     .slice(0, 80).map((a) => a.getAttribute('href')).join();
-  function go(to, replace = false) {
+  function go(to, replace = false, insist = true) {
     if (!canGoSoftly()) {
       if (replace) location.replace(to);
       else location.assign(to);
@@ -170,7 +269,7 @@
     history[replace ? 'replaceState' : 'pushState'](null, '', to);
     const url = location.href;
     dispatchEvent(new PopStateEvent('popstate', { state: null }));
-    setTimeout(() => { if (location.href === url && looks() === before) location.replace(to); }, 7000);
+    if (insist) setTimeout(() => { if (location.href === url && looks() === before) location.replace(to); }, 7000);
   }
 
   // Never redirect to the same place twice in quick succession: if Instagram
@@ -195,7 +294,7 @@
   }
 
   let wentBack = false; // the Back button, as opposed to go()
-  addEventListener('popstate', (e) => { if (e.isTrusted) wentBack = true; }, true);
+  addEventListener('popstate', (e) => { if (e.isTrusted && location.href !== lastUrl) wentBack = true; }, true);
 
   // Instagram may tidy "?variant=following" out of the address while still
   // showing that feed. Reloading would only repeat that, so remember it.
@@ -224,11 +323,29 @@
     return;
   }
 
+  // Instagram remembers where things were opened from and goes back there when a
+  // story closes, which can be a DM from much earlier. Only go to the DMs when
+  // the user pressed something that leads there.
+  let strays = [];
+  function strayedToDms(before, back) {
+    if (!/^\/(u\/)?direct(\/|$)/.test(location.pathname)) return false;
+    const from = new URL(before).pathname;
+    if (from !== '/' && !from.startsWith('/stories/')) return false;
+    const afterStory = Date.now() - storyEndedAt < 5000;
+    if (Date.now() - dmPressedAt < 10000 || (back && !afterStory)) return false;
+    strays = [...strays.filter((at) => Date.now() - at < 10000), Date.now()];
+    log('stray DMs, returning');
+    return strays.length <= 4; // give up rather than fight forever
+  }
+  let dmPressedAt = 0;
+  let storyEndedAt = 0;
+
   let lastUrl = '';
   function checkPage() {
     if (location.href === lastUrl) return;
     const before = lastUrl || startUrl;
-    lastUrl = location.href;
+    const url = location.href;
+    lastUrl = url;
     const grew = history.length > historyLength;
     historyLength = history.length;
     const back = wentBack;
@@ -238,11 +355,15 @@
       if (grew) tidied = false;
       else if (before === FEED_URL && !back) tidied = true;
     }
-    if (storyMoved(back)) return checkPage();
+    if (storyMoved(back) && location.href !== url) return checkPage();
+    if (strayedToDms(before, back)) {
+      go(FEED, true);
+      return checkPage();
+    }
     if (location.pathname !== '/') storiesMode = false; // closing a story returns to the feed
     const to = storiesMode ? null : destination();
     const leaving = to !== null && redirect(to);
-    if (leaving && location.href !== lastUrl) return checkPage(); // moved without reloading
+    if (leaving && location.href !== url) return checkPage(); // moved without reloading
     const path = location.pathname;
     feedUnavailable = path === '/' && to === FEED && !leaving;
     root.dataset.jfPage = leaving ? 'leaving'
@@ -300,7 +421,7 @@
     if (e.type === 'keydown' && !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', ' '].includes(e.key)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.type === 'touchmove') shieldClicks = Date.now() + 400; // a blocked swipe is not a tap
+    if (e.type === 'touchmove') clicksBlockedUntil = Date.now() + 400; // a blocked swipe is not a tap
   }
   for (const type of ['touchmove', 'wheel', 'keydown']) {
     addEventListener(type, lockReel, { capture: true, passive: false });
@@ -392,9 +513,7 @@
     return bad;
   }
 
-  // "Switch to app" prompts: press their own "Not now" if there is one (which
-  // also releases the page), otherwise hide them.
-  const dismissed = new WeakSet();
+  // "Switch to app" prompts: hidden, never pressed.
   function appPrompts() {
     const found = [];
     for (const label of document.querySelectorAll(':is(button, a, [role="button"], h1, h2, h3, span):not(article *)')) {
@@ -405,12 +524,6 @@
       if (!box || box === document.body || box.querySelector('main, article, nav')) {
         found.push(label.closest('button, a, [role="button"]') || label);
         continue;
-      }
-      const no = [...box.querySelectorAll('button, [role="button"], [aria-label]')].find((b) =>
-        DISMISS_LABELS.has(text(b)) || DISMISS_LABELS.has((b.getAttribute('aria-label') || '').toLowerCase()));
-      if (no && !dismissed.has(box)) {
-        dismissed.add(box);
-        (no.closest('button, [role="button"]') || no).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
       }
       found.push(box);
     }
@@ -574,12 +687,6 @@
     label.className = 'jf-name';
     label.textContent = name;
     link.append(ring, label);
-    link.addEventListener('click', (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-      e.preventDefault();
-      e.stopPropagation();
-      playStory(p);
-    });
     return link;
   }
 
@@ -595,74 +702,145 @@
   const curtainFace = document.createElement('img');
   curtainFace.alt = '';
   const curtainName = document.createElement('span');
-  const curtainClose = document.createElement('button');
-  curtainClose.textContent = '✕';
+  const curtainText = document.createElement('p');
+  const curtainLog = document.createElement('small');
+  const curtainButton = (label, className) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.className = className;
+    return button;
+  };
+  const curtainClose = curtainButton('✕', '');
   curtainClose.setAttribute('aria-label', 'Close');
-  curtain.append(curtainFace, curtainName, curtainClose);
-  for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'touchmove']) {
-    curtain.addEventListener(type, (e) => e.stopPropagation());
-  }
-  curtainClose.addEventListener('click', () => {
-    playing = -1;
-    dropCurtain();
-    go(FEED, true);
-  });
+  const curtainNext = curtainButton('Next person', 'jf-choice');
+  const curtainReload = curtainButton('Try with a page load', 'jf-choice');
+  curtain.append(curtainFace, curtainName, curtainText, curtainNext, curtainReload, curtainClose, curtainLog);
   let curtainTimer = 0;
+
+  function curtainTapped(button) {
+    if (button === curtainReload) location.assign(`/stories/${queue[playing].name}/`);
+    else if (button === curtainNext && queue[playing + 1]) playAt(playing + 1, true);
+    else if (button) finishStories();
+  }
 
   function raiseCurtain(p) {
     onScreen = false;
     curtainFace.src = p.picture;
+    curtainFace.hidden = false;
     curtainName.textContent = p.name;
-    root.append(curtain);
+    curtainText.textContent = curtainLog.textContent = '';
+    curtainNext.hidden = curtainReload.hidden = true;
+    if (!curtain.isConnected) root.append(curtain);
+    watch((waited) => {
+      if (waited > 200 && storyShowing(p.name, waited > 3000)) return true;
+      if (waited < 8000) return false;
+      if (location.pathname.startsWith('/stories/') && !feedShowing()) return true; // something is there; let it be seen
+      curtainText.textContent = 'This story didn’t open.';
+      curtainNext.hidden = !queue[playing + 1];
+      curtainReload.hidden = false;
+      try { curtainLog.textContent = JSON.parse(sessionStorage.getItem(LOG_KEY)).slice(-8).join('\n'); } catch { /* no log */ }
+      clearInterval(curtainTimer);
+      return false;
+    }, () => { onScreen = true; retries = 0; startedAt = Date.now(); });
+  }
+
+  // Keep covered while going back, so no other page flashes by.
+  function coverUntilFeed() {
+    curtainFace.hidden = true;
+    curtainName.textContent = curtainText.textContent = curtainLog.textContent = '';
+    curtainNext.hidden = curtainReload.hidden = true;
+    if (!curtain.isConnected) root.append(curtain);
+    watch((waited) => (waited > 100 && location.pathname === '/' && feedShowing()) || waited > 3000, () => {});
+  }
+
+  function watch(done, then) {
     const since = Date.now();
     clearInterval(curtainTimer);
     curtainTimer = setInterval(() => {
+      const mine = curtainTimer;
       checkPage();
-      const waited = Date.now() - since;
-      if (waited > 8000 || (waited > 200 && storyShowing(p.name, waited > 3000))) dropCurtain();
-    }, 100);
+      if (mine !== curtainTimer || !done(Date.now() - since)) return;
+      dropCurtain();
+      then();
+    }, 50);
   }
 
   function dropCurtain() {
     clearInterval(curtainTimer);
     if (!curtain.isConnected) return;
     curtain.remove();
-    onScreen = true;
-    startedAt = Date.now();
     shield(300);
   }
+
+  const showing = (el) => el.getClientRects().length > 0 && !curtain.contains(el) && !row.contains(el);
+  const feedShowing = () => [...document.querySelectorAll('article')].some(showing);
 
   // Is this person's story what the page now shows?
   function storyShowing(name, anyName) {
     if (!location.pathname.startsWith(`/stories/${name}`)) return false;
-    const visible = (el) => el.getClientRects().length > 0 && !curtain.contains(el) && !row.contains(el);
-    if ([...document.querySelectorAll('article')].some(visible)) return false; // still the feed
-    const player = [...document.querySelectorAll('video, img, canvas')].some((el) => visible(el) && el.clientHeight > innerHeight * 0.4) ||
-      [...document.querySelectorAll('button, [role="button"]')].some((el) => visible(el) && text(el) === 'view story');
-    return player && (anyName || [...document.querySelectorAll('a[href], img[alt]')].some((el) => visible(el) &&
+    if (feedShowing()) return false;
+    const player = [...document.querySelectorAll('video, img, canvas')].some((el) => showing(el) && el.clientHeight > innerHeight * 0.4) ||
+      [...document.querySelectorAll('button, [role="button"]')].some((el) => showing(el) && text(el) === 'view story');
+    return player && (anyName || [...document.querySelectorAll('a[href], img[alt]')].some((el) => showing(el) &&
       (el.getAttribute('href') === `/${name}/` || (el.getAttribute('alt') || '').startsWith(name))));
   }
 
   let queue = [];
   let playing = -1; // position in queue, or -1
   let startedAt = 0;
+  let retries = 0;
   let onScreen = false; // the current story has actually appeared
-  let press = { at: 0, close: false, to: '' };
+  let press = { at: 0, close: false, back: false, to: '' };
+  let pressX = 0;
   let pressY = 0;
-  addEventListener('pointerdown', (e) => { pressY = e.clientY; }, true);
+  addEventListener('pointerdown', (e) => { [pressX, pressY] = [e.clientX, e.clientY]; }, true);
   addEventListener('pointerup', (e) => {
     const button = e.target.closest?.('button, [role="button"], a, svg');
     const close = !!button && (/^close$/i.test(button.getAttribute('aria-label') || '') || !!button.querySelector('[aria-label="Close" i]'));
     const link = e.target.closest?.('a[href]');
-    press = { at: Date.now(), close: close || e.clientY - pressY > 80, to: link?.origin === location.origin ? link.pathname : '' };
+    // The same swipes Instagram's player knows: down to close, right for the previous person.
+    const [dx, dy] = [e.clientX - pressX, e.clientY - pressY];
+    press = {
+      at: Date.now(),
+      close: close || (dy > 50 && Math.abs(dx) < 100),
+      back: dx > 50 && Math.abs(dy) < 100,
+      to: link?.origin === location.origin ? link.pathname : '',
+    };
+    const control = controlAt(e.target);
+    if (/\/direct/.test(press.to) || (control && /direct|messag|messenger|inbox|chat/i.test(labelOf(control)))) dmPressedAt = Date.now();
   }, true);
-  addEventListener('keydown', (e) => { press = { at: Date.now(), close: e.key === 'Escape', to: '' }; }, true);
+  // A swipe that scrolls ends in pointercancel instead; the finger still says where it went.
+  addEventListener('touchend', (e) => {
+    const { clientX, clientY } = e.changedTouches[0];
+    const [dx, dy] = [clientX - pressX, clientY - pressY];
+    if (Math.abs(dx) > 50 || Math.abs(dy) > 50) {
+      press = { at: Date.now(), close: dy > 50 && Math.abs(dx) < 100, back: dx > 50 && Math.abs(dy) < 100, to: '' };
+    }
+  }, true);
+  addEventListener('keydown', (e) => { press = { at: Date.now(), close: e.key === 'Escape', back: false, to: '' }; }, true);
 
   function playStory(p) {
     queue = [...people];
-    playing = queue.indexOf(p);
-    raiseCurtain(p);
-    go(`/stories/${p.name}/`);
+    retries = 0;
+    playAt(queue.indexOf(p), false);
+  }
+
+  function playAt(position, replace) {
+    playing = position;
+    raiseCurtain(queue[playing]);
+    go(`/stories/${queue[playing].name}/`, replace, false);
+  }
+
+  function finishStories() {
+    playing = -1;
+    storyEndedAt = Date.now();
+    coverUntilFeed();
+    shield(800);
+    try { sessionStorage.removeItem(GUARD_KEY); } catch { /* storage blocked */ } // going to the feed now is expected
+    drawRow();
+    setTimeout(() => loadStories(true), 1500); // pick up what Instagram now counts as seen
+    if (location.href !== FEED_URL) go(FEED, true);
   }
 
   function markSeen(p) {
@@ -688,23 +866,30 @@
     const chosen = justPressed && press.to !== '' && press.to === location.pathname && location.pathname !== '/';
     const closed = chosen || (justPressed ? press.close : back) ||
       !onScreen || Date.now() - startedAt < 700; // bounced straight out: don't race through everyone
-    if (!closed) markSeen(queue[playing]);
-    if (!closed && queue[playing + 1]) {
-      playing++;
-      shield(400);
-      raiseCurtain(queue[playing]);
-      go(`/stories/${queue[playing].name}/`, true);
+    if (!chosen && !onScreen && !(justPressed && press.close) && retries < 1) {
+      // Thrown out before it appeared, typically by the previous story closing late.
+      retries++;
+      log('story thrown out, retrying');
+      playAt(playing, true);
       return true;
     }
-    playing = -1;
-    dropCurtain();
-    shield(800);
-    try { sessionStorage.removeItem(GUARD_KEY); } catch { /* storage blocked */ } // going to the feed now is expected
-    drawRow();
-    setTimeout(() => loadStories(true), 1500); // pick up what Instagram now counts as seen
-    if (chosen || location.pathname === '/') return false;
-    // Instagram went somewhere nobody asked for, such as the DMs visited earlier.
-    go(FEED, true);
+    if (chosen) {
+      playing = -1;
+      storyEndedAt = 0;
+      dropCurtain();
+      return false;
+    }
+    if (closed) {
+      finishStories();
+      return true;
+    }
+    if (press.back && justPressed && playing > 0) {
+      playAt(playing - 1, true);
+      return true;
+    }
+    markSeen(queue[playing]);
+    if (queue[playing + 1]) playAt(playing + 1, true);
+    else finishStories();
     return true;
   }
 
@@ -797,7 +982,10 @@
     document.querySelector('meta[name="apple-itunes-app"]')?.remove(); // Safari's own app banner
     const main = location.pathname === '/' ? document.querySelector('main') : null;
     const posts = main && !storiesMode ? [...main.querySelectorAll('article')].filter(isUnwantedCached) : [];
-    const unwanted = new Set([...posts, ...appPrompts()]);
+    const prompts = appPrompts();
+    const unwanted = new Set([...posts, ...prompts]);
+    const locking = prompts.some((el) => el.matches('[role="dialog"]') || el.querySelector('[role="dialog"]'));
+    root.toggleAttribute('data-jf-unlock', locking && ![...document.querySelectorAll('[role="dialog"]')].some((d) => !prompts.some((el) => el.contains(d)) && showing(d)));
     if (main) for (const el of suggestionPanels(main)) unwanted.add(el);
     if (root.dataset.jfPage === 'explore') for (const el of exploreClutter()) unwanted.add(el);
     // Below a single post, Instagram may queue up more to scroll through.
@@ -838,6 +1026,10 @@
     queued = true;
     requestAnimationFrame(() => { queued = false; scan(); });
   }).observe(root, { childList: true, subtree: true, characterData: true });
-  setInterval(checkPage, 250); // in-page navigation doesn't always touch the DOM first
+  setInterval(checkPage, 100); // in-page navigation doesn't always touch the DOM first
+  window.navigation?.addEventListener?.('currententrychange', (e) => {
+    if (e.navigationType === 'traverse') wentBack = true; // this comes before popstate
+    checkPage();
+  });
   scan();
 })();

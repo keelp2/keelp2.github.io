@@ -7,7 +7,7 @@ top of instagram.com in your browser, using your normal login.
 - Ads, suggested posts and "Suggested for you" lists are hidden.
 - The Reels tab is gone and the search tab only finds accounts.
 - A reel can be watched but not swiped to the next one.
-- "Switch to app" prompts are dismissed.
+- "Switch to app" prompts are hidden.
 - Stories sit in a row above the feed: new ones first with a colored ring, seen ones grey.
   They play in Instagram's own player, one person after the next, so views, likes and
   replies work exactly as on Instagram.
@@ -36,8 +36,12 @@ It cannot change the Instagram phone app, so delete that app or turn off its
 
 ## Safety
 
-The script never likes, reacts, follows, comments or sends anything. It only reads, and taps left
-over when a story closes are kept from reaching the post underneath. The tests check both.
+- The script never likes, reacts, follows, comments, sends or presses anything. It only reads.
+- Double-tapping a photo or message does nothing, so it can't like by accident.
+- Like, Follow, Repost, votes, calls and story reactions need a second tap within four seconds.
+- Taps left over when a story closes, or while one loads, never reach the page underneath.
+
+Watching a story still counts as a view, as on Instagram, including people it moves on to.
 
 ## Limits
 
