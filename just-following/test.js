@@ -21,11 +21,20 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     args: [`--disable-extensions-except=${__dirname}`, `--load-extension=${__dirname}`],
   });
   let stripVariant = false;
+  let bounceReels = false;
   let homeLoads = 0;
   await ctx.route('https://www.instagram.com/**', (route) => {
     const url = new URL(route.request().url());
-    let body = shell(`<input id="search"><a id="grid" href="/p/abc/">p</a><a id="person" href="/pal/">pal</a>
-      <article id="solo">${follow}</article>`);
+    let body = shell(`<input id="search"><a id="grid" href="/p/abc/">p</a><a id="person" href="/pal/"><img alt="pal's profile picture">pal</a>
+      <a id="tag" href="/explore/tags/cats/">#cats</a><a id="advert" href="https://shop.example/">shop</a>
+      <div id="grid-block"><div><a href="/p/z/">z</a></div><div id="sentinel" style="height:9px"></div>
+        <div id="spin" role="progressbar">...</div></div>
+      <div id="tile"><img alt="A reel" width="50" height="50"></div>
+      <a id="reel" href="/reel/Clicked/">reel</a><a id="tab" href="/pal/reels/">tab</a>
+      <article id="solo">${follow}</article><article id="more">more</article>`);
+    if (bounceReels && url.pathname.startsWith('/p/')) {
+      body += `<div style="height:5000px"></div><script>history.replaceState(null, "", "/reels/Bounce/")</script>`;
+    }
     if (url.pathname === '/') {
       homeLoads++;
       body = home;
@@ -69,11 +78,46 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await open('/explore/');
     await page.locator('#grid').waitFor({ state: 'hidden' });
     assert(await shown('search')); assert(await shown('person'));
+    for (const id of ['tag', 'advert', 'tile', 'reel', 'spin', 'sentinel']) assert(!await shown(id), id);
+    await open('/explore/tags/cats/'); await at('/explore/');
   });
   await test('reels tab blocked, single reel opens as a post', async () => {
     await page.evaluate(() => sessionStorage.clear());
     await open('/reels/'); await at('/?variant=following');
     await open('/reels/XyZ_1-a/'); await at('/p/XyZ_1-a/');
+  });
+  await test('tapping a reel opens one post with nothing after it', async () => {
+    await open('/pal/'); assert(!await shown('tab'));
+    await page.click('#reel'); await at('/p/Clicked/');
+    await page.locator('#more').waitFor({ state: 'hidden' });
+    assert(await shown('solo'));
+    await open('/pal/reels/'); await at('/pal/');
+  });
+  await test('forced reel viewer cannot be scrolled', async () => {
+    bounceReels = true;
+    await open('/reels/Bounce/');
+    await page.locator('html[data-jf-page="reel"]').waitFor({ state: 'attached' });
+    await page.mouse.move(200, 200); await page.mouse.wheel(0, 800); await page.keyboard.press('PageDown');
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert(await page.evaluate(() => {
+      const e = new Event('touchmove', { bubbles: true, cancelable: true });
+      document.querySelector('main').dispatchEvent(e); return e.defaultPrevented;
+    }), 'swipe');
+    bounceReels = false;
+  });
+  await test('switch-to-app prompts are dismissed or hidden, other dialogs kept', async () => {
+    await open('/pal/');
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `
+      <div role="dialog" id="d1"><h2>Instagram is better on the app</h2><button>Switch to app</button>
+        <button onclick="window.said = 1; document.body.dataset.no = 1">Not now</button></div>
+      <div id="d2" style="position:fixed;top:0"><span>Get the full experience</span><a href="#">Open app</a></div>
+      <div role="dialog" id="d3">Save your login info?<button onclick="document.body.dataset.wrong = 1">Not now</button></div>`));
+    await page.locator('#d1').waitFor({ state: 'hidden' });
+    await page.locator('#d2').waitFor({ state: 'hidden' });
+    assert(await shown('d3'));
+    assert.deepEqual(await page.evaluate(() => [document.body.dataset.no, document.body.dataset.wrong]), ['1', undefined]);
+    await page.evaluate(() => document.querySelector('#d3').remove());
   });
   await test('in-page navigation to home is caught', async () => {
     await page.evaluate(() => { sessionStorage.clear(); history.pushState(null, '', '/'); });

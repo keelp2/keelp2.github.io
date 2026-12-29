@@ -1,9 +1,11 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.0.0
+// @version      1.1.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
+// @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
+// @downloadURL  https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
 // @run-at       document-start
 // @grant        none
 // @noframes
@@ -20,7 +22,12 @@
   const GUARD_MS = 10000;
   // Instagram's own English labels. Other languages need their wording here.
   const LABELS = new Set(['sponsored', 'ad', 'suggested for you', 'suggested posts', 'suggested']);
-  const PANEL_LABELS = new Set(['suggested for you', 'suggested posts']);
+  const PANEL_LABELS = new Set(['suggested for you', 'suggested posts', 'suggested reels', 'reels']);
+  const APP_LABELS = new Set(['switch to app', 'switch to the app', 'open app', 'open the app', 'open in app',
+    'use app', 'use the app', 'get app', 'get the app', 'open instagram', 'open in instagram', 'continue in app']);
+  const DISMISS_LABELS = new Set(['not now', 'close', 'dismiss', 'cancel', 'continue on web', 'stay on web']);
+
+  const LOADERS = '[role="progressbar"], [data-visualcompletion="loading-state"], svg[aria-label^="Loading"]';
 
   const root = document.documentElement;
   let feedUnavailable = false;
@@ -29,10 +36,11 @@
   style.textContent = `
     html:not([data-jf-reveal]) [data-jf-hidden] { display: none !important; }
     html[data-jf-page="leaving"] main { visibility: hidden !important; }
-    a[href="/reels/"] { display: none !important; }
+    a[href$="/reels/"] { display: none !important; }
+    html[data-jf-page="reels-tab"] main { display: none !important; }
+    html[data-jf-page="reel"], html[data-jf-page="reel"] body { overflow: hidden !important; }
     /* On phones the Explore tab is also the search tab, so keep it there. */
     @media (min-width: 768px) { a[href="/explore/"] { display: none !important; } }
-    html[data-jf-page="explore"] main a:is([href*="/p/"], [href*="/reel/"]) { display: none !important; }
     #jf-pill {
       position: fixed; left: 12px; bottom: 64px; z-index: 2147483647;
       padding: 7px 12px; border: 0; border-radius: 99px; cursor: pointer;
@@ -57,14 +65,22 @@
     const path = location.pathname;
     if (path === '/' && new URLSearchParams(location.search).get('variant') !== 'following') return FEED;
     if (/^\/reels\/?$/.test(path)) return FEED;
-    // A single reel (e.g. from a DM) opens as a plain post, without the endless reel scroller.
-    const reel = path.match(/^\/reels\/([\w-]+)\/?$/);
+    // Hashtag, place, keyword and people-suggestion pages: back to plain account search.
+    if (/^\/explore\/(?!search\/?$)[^/]/.test(path)) return '/explore/';
+    // A profile's Reels tab becomes the profile.
+    const profile = path.match(/^\/([\w.]+)\/reels\/?$/);
+    return profile ? `/${profile[1]}/` : singlePost(path);
+  }
+
+  // A single reel opens as a plain post, without the endless reel scroller.
+  function singlePost(path) {
+    const reel = path.match(/^\/(?:[\w.]+\/)?reels?\/([\w-]+)\/?$/);
     return reel ? `/p/${reel[1]}/` : null;
   }
 
   // Never redirect to the same place twice in quick succession: if Instagram
   // bounces us back, looping forever is worse than showing its page.
-  function redirect(to) {
+  function redirect(to, keepHistory = false) {
     try {
       const [last, at] = JSON.parse(sessionStorage.getItem(GUARD_KEY) || '["",0]');
       if (last === to && Date.now() - at < GUARD_MS) return false;
@@ -72,7 +88,8 @@
     } catch {
       return false;
     }
-    location.replace(to);
+    if (keepHistory) location.assign(to);
+    else location.replace(to);
     return true;
   }
 
@@ -82,15 +99,39 @@
     lastUrl = location.href;
     const to = destination();
     const leaving = to !== null && redirect(to);
-    feedUnavailable = to === FEED && !leaving;
-    root.dataset.jfPage = leaving ? 'leaving' : /^\/explore\/?$/.test(location.pathname) ? 'explore' : 'ok';
+    const path = location.pathname;
+    feedUnavailable = path === '/' && to === FEED && !leaving;
+    root.dataset.jfPage = leaving ? 'leaving'
+      : path.startsWith('/explore/') ? 'explore'
+      : /^\/reels\/?$/.test(path) ? 'reels-tab'
+      : singlePost(path) ? 'reel' : 'ok';
+  }
+
+  // If Instagram insists on its reel viewer, the reel still plays but can't be
+  // swiped, wheeled or arrowed to the next one. Comment sheets can still scroll.
+  function lockReel(e) {
+    checkPage();
+    if (root.dataset.jfPage !== 'reel' || e.target.closest?.('[role="dialog"], input, textarea')) return;
+    if (e.type === 'keydown' && !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', ' '].includes(e.key)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  for (const type of ['touchmove', 'wheel', 'keydown']) {
+    addEventListener(type, lockReel, { capture: true, passive: false });
   }
 
   // Go straight to the Following feed when Home is tapped, instead of letting
   // Instagram start on the algorithmic one first.
   addEventListener('click', (e) => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (!e.target.closest?.('a[href="/"]') || feedUnavailable) return;
+    const link = e.target.closest?.('a[href]');
+    if (!link || link.origin !== location.origin) return;
+    const post = singlePost(link.pathname);
+    if (post && redirect(post, true)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    if (link.getAttribute('href') !== '/' || feedUnavailable) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     location.assign(FEED);
@@ -98,7 +139,7 @@
 
   // ---- Remove whatever isn't from someone you follow ----
 
-  const text = (el) => el.textContent.trim().toLowerCase();
+  const text = (el) => el.textContent.replace(/^[\s•·]+|\s+$/g, '').toLowerCase();
   const leaves = (el) => [...el.querySelectorAll('span, div, a, h2, h3, h4')].filter((n) => !n.childElementCount);
 
   function isUnwanted(post) {
@@ -125,11 +166,67 @@
     return panels;
   }
 
+  // Search page: drop every post, reel, ad and hashtag, leaving accounts.
+  function exploreClutter() {
+    const bad = [];
+    for (const a of document.querySelectorAll('a[href]')) {
+      if (a.origin !== location.origin
+        ? a.closest('main')
+        : /\/(p|reels?)\//.test(a.pathname) || /^\/explore\/(?!search\/?$)[^/]/.test(a.pathname)) bad.push(a);
+    }
+    const junk = `video, img:not([alt*="profile picture" i]), ${LOADERS}`;
+    bad.push(...document.querySelectorAll(`main :is(${junk})`));
+    // Hide the post grid as a whole, spinner included. Hiding only its tiles
+    // leaves the "load more" marker on screen, so Instagram loads forever.
+    const isAccount = (a) => /^\/[\w.]+\/?$/.test(a.pathname) && !/^\/(explore|reels|direct|accounts)\/?$/.test(a.pathname);
+    const prune = (el) => {
+      for (const child of el.children) {
+        if (child.querySelector('input') || [...child.querySelectorAll('a[href]')].some(isAccount)) prune(child);
+        else if (child.querySelector(`${junk}, a[href*="/p/"], a[href*="/reel"]`)) bad.push(child);
+      }
+    };
+    for (const main of document.querySelectorAll('main')) prune(main);
+    return bad;
+  }
+
+  // "Switch to app" prompts: press their own "Not now" if there is one (which
+  // also releases the page), otherwise hide them.
+  const dismissed = new WeakSet();
+  function appPrompts() {
+    const found = [];
+    for (const label of document.querySelectorAll('button, a, [role="button"], h1, h2, h3, span')) {
+      if (!APP_LABELS.has(text(label)) || label.closest('article')) continue;
+      let box = label;
+      while (box && box !== document.body && !box.matches('[role="dialog"]') &&
+        getComputedStyle(box).position !== 'fixed') box = box.parentElement;
+      if (!box || box === document.body || box.querySelector('main, article, nav')) {
+        found.push(label.closest('button, a, [role="button"]') || label);
+        continue;
+      }
+      const no = [...box.querySelectorAll('button, [role="button"], [aria-label]')].find((b) =>
+        DISMISS_LABELS.has(text(b)) || DISMISS_LABELS.has((b.getAttribute('aria-label') || '').toLowerCase()));
+      if (no && !dismissed.has(box)) {
+        dismissed.add(box);
+        (no.closest('button, [role="button"]') || no).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      }
+      found.push(box);
+    }
+    return found;
+  }
+
   function scan() {
     checkPage();
+    document.querySelector('meta[name="apple-itunes-app"]')?.remove(); // Safari's own app banner
     const main = location.pathname === '/' ? document.querySelector('main') : null;
     const posts = main ? [...main.querySelectorAll('article')].filter(isUnwanted) : [];
-    const unwanted = new Set(main ? [...posts, ...suggestionPanels(main)] : []);
+    const unwanted = new Set([...posts, ...appPrompts()]);
+    if (main) for (const el of suggestionPanels(main)) unwanted.add(el);
+    if (root.dataset.jfPage === 'explore') for (const el of exploreClutter()) unwanted.add(el);
+    // Below a single post, Instagram may queue up more to scroll through.
+    if (/^\/(?:[\w.]+\/)?p\//.test(location.pathname)) {
+      const [, ...more] = [...document.querySelectorAll('main article')].filter((a) => !a.parentElement.closest('article'));
+      for (const el of more) unwanted.add(el);
+    }
     // Instagram recycles elements while scrolling, so un-hide as well as hide.
     for (const el of document.querySelectorAll('[data-jf-hidden]')) {
       if (!unwanted.has(el)) el.removeAttribute('data-jf-hidden');

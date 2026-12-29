@@ -5,7 +5,9 @@ top of instagram.com in your browser, using your normal login.
 
 - Home always opens Instagram's own chronological Following feed.
 - Ads, suggested posts and "Suggested for you" lists are hidden.
-- The Reels tab and the Explore grid are gone. Search still works.
+- The Reels tab is gone and the search tab only finds accounts.
+- A reel opens as a single post, with no swiping to the next one.
+- "Switch to app" prompts are dismissed.
 - Stories, DMs, profiles, likes and comments are untouched.
 
 A small "3 posts hidden · show" button lets you check what was removed.
@@ -21,6 +23,9 @@ Safari > Extensions and allow it on instagram.com. Use Instagram in Safari.
 
 **Android or Firefox:** install the *Violentmonkey* add-on in Firefox, create a new
 script, and paste in `just-following.user.js`.
+
+For a Home Screen icon, use Safari's Share > Add to Home Screen with **Open as Web App**
+turned off, so it opens in Safari where the script runs.
 
 It cannot change the Instagram phone app, so delete that app or turn off its
 "open links" setting to stay in the browser.
