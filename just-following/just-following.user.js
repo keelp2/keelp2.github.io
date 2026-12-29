@@ -1,0 +1,156 @@
+// ==UserScript==
+// @name         Just Following
+// @namespace    https://keelp2.github.io/
+// @version      1.0.0
+// @description  Instagram with only the posts of people you follow, newest first.
+// @match        https://www.instagram.com/*
+// @run-at       document-start
+// @grant        none
+// @noframes
+// ==/UserScript==
+
+// Runs either as a browser extension (see manifest.json) or as a userscript.
+// It only rearranges the page: no network requests, no stored data beyond one
+// sessionStorage timestamp.
+(() => {
+  'use strict';
+
+  const FEED = '/?variant=following';
+  const GUARD_KEY = 'jf-last-redirect';
+  const GUARD_MS = 10000;
+  // Instagram's own English labels. Other languages need their wording here.
+  const LABELS = new Set(['sponsored', 'ad', 'suggested for you', 'suggested posts', 'suggested']);
+  const PANEL_LABELS = new Set(['suggested for you', 'suggested posts']);
+
+  const root = document.documentElement;
+  let feedUnavailable = false;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    html:not([data-jf-reveal]) [data-jf-hidden] { display: none !important; }
+    html[data-jf-page="leaving"] main { visibility: hidden !important; }
+    a[href="/reels/"] { display: none !important; }
+    /* On phones the Explore tab is also the search tab, so keep it there. */
+    @media (min-width: 768px) { a[href="/explore/"] { display: none !important; } }
+    html[data-jf-page="explore"] main a:is([href*="/p/"], [href*="/reel/"]) { display: none !important; }
+    #jf-pill {
+      position: fixed; left: 12px; bottom: 64px; z-index: 2147483647;
+      padding: 7px 12px; border: 0; border-radius: 99px; cursor: pointer;
+      font: 500 12px system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .72);
+    }
+    #jf-pill[hidden] { display: none; }
+  `;
+  root.append(style);
+
+  const pill = document.createElement('button');
+  pill.id = 'jf-pill';
+  pill.type = 'button';
+  pill.hidden = true;
+  pill.addEventListener('click', () => {
+    root.toggleAttribute('data-jf-reveal');
+    scan();
+  });
+
+  // ---- Which page are we on, and should we be on it? ----
+
+  function destination() {
+    const path = location.pathname;
+    if (path === '/' && new URLSearchParams(location.search).get('variant') !== 'following') return FEED;
+    if (/^\/reels\/?$/.test(path)) return FEED;
+    // A single reel (e.g. from a DM) opens as a plain post, without the endless reel scroller.
+    const reel = path.match(/^\/reels\/([\w-]+)\/?$/);
+    return reel ? `/p/${reel[1]}/` : null;
+  }
+
+  // Never redirect to the same place twice in quick succession: if Instagram
+  // bounces us back, looping forever is worse than showing its page.
+  function redirect(to) {
+    try {
+      const [last, at] = JSON.parse(sessionStorage.getItem(GUARD_KEY) || '["",0]');
+      if (last === to && Date.now() - at < GUARD_MS) return false;
+      sessionStorage.setItem(GUARD_KEY, JSON.stringify([to, Date.now()]));
+    } catch {
+      return false;
+    }
+    location.replace(to);
+    return true;
+  }
+
+  let lastUrl = '';
+  function checkPage() {
+    if (location.href === lastUrl) return;
+    lastUrl = location.href;
+    const to = destination();
+    const leaving = to !== null && redirect(to);
+    feedUnavailable = to === FEED && !leaving;
+    root.dataset.jfPage = leaving ? 'leaving' : /^\/explore\/?$/.test(location.pathname) ? 'explore' : 'ok';
+  }
+
+  // Go straight to the Following feed when Home is tapped, instead of letting
+  // Instagram start on the algorithmic one first.
+  addEventListener('click', (e) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!e.target.closest?.('a[href="/"]') || feedUnavailable) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    location.assign(FEED);
+  }, true);
+
+  // ---- Remove whatever isn't from someone you follow ----
+
+  const text = (el) => el.textContent.trim().toLowerCase();
+  const leaves = (el) => [...el.querySelectorAll('span, div, a, h2, h3, h4')].filter((n) => !n.childElementCount);
+
+  function isUnwanted(post) {
+    // Instagram only offers "Follow" on a feed post when you don't follow its author.
+    if ([...post.querySelectorAll('button, [role="button"]')].some((b) => text(b) === 'follow')) return true;
+    // Labels sit above the photo; ignoring everything below avoids matching captions.
+    const media = post.querySelector('video, img:not([alt*="profile picture" i])');
+    return leaves(post).some((n) =>
+      LABELS.has(text(n)) &&
+      (!media || n.compareDocumentPosition(media) & Node.DOCUMENT_POSITION_FOLLOWING));
+  }
+
+  // "Suggested for you" account lists: hide the largest block that holds the
+  // label but none of the feed's posts.
+  function suggestionPanels(main) {
+    const panels = new Set();
+    if (!main.querySelector('article')) return panels;
+    for (const label of leaves(main)) {
+      if (!PANEL_LABELS.has(text(label)) || label.closest('article')) continue;
+      let block = label;
+      while (block.parentElement !== main && !block.parentElement.querySelector('article')) block = block.parentElement;
+      panels.add(block);
+    }
+    return panels;
+  }
+
+  function scan() {
+    checkPage();
+    const main = location.pathname === '/' ? document.querySelector('main') : null;
+    const posts = main ? [...main.querySelectorAll('article')].filter(isUnwanted) : [];
+    const unwanted = new Set(main ? [...posts, ...suggestionPanels(main)] : []);
+    // Instagram recycles elements while scrolling, so un-hide as well as hide.
+    for (const el of document.querySelectorAll('[data-jf-hidden]')) {
+      if (!unwanted.has(el)) el.removeAttribute('data-jf-hidden');
+    }
+    for (const el of unwanted) el.setAttribute('data-jf-hidden', '');
+
+    const count = `${posts.length} ${posts.length === 1 ? 'post' : 'posts'}`;
+    const message = main && feedUnavailable
+      ? 'Following feed unavailable: showing Instagram’s own order'
+      : posts.length ? (root.hasAttribute('data-jf-reveal') ? `Hide ${count} again` : `${count} hidden · show`) : '';
+    if (pill.textContent !== message) pill.textContent = message;
+    pill.hidden = !message;
+    if (!pill.isConnected && document.body) root.append(pill);
+  }
+
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; scan(); });
+  }).observe(root, { childList: true, subtree: true, characterData: true });
+  setInterval(checkPage, 250); // in-page navigation doesn't always touch the DOM first
+  scan();
+})();
