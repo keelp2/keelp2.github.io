@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.2.0
+// @version      1.2.1
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -107,6 +107,13 @@
     return true;
   }
 
+  // A tap or key press means the next redirect is the user's doing, not a loop.
+  for (const type of ['pointerdown', 'keydown']) {
+    addEventListener(type, (e) => {
+      if (e.isTrusted) try { sessionStorage.removeItem(GUARD_KEY); } catch { /* storage blocked */ }
+    }, { capture: true, passive: true });
+  }
+
   let lastUrl = '';
   function checkPage() {
     if (location.href === lastUrl) return;
@@ -156,7 +163,16 @@
   // ---- Remove whatever isn't from someone you follow ----
 
   const text = (el) => el.textContent.replace(/^[\s•·]+|\s+$/g, '').toLowerCase();
-  const leaves = (el) => [...el.querySelectorAll('span, div, a, h2, h3, h4')].filter((n) => !n.childElementCount);
+  const TEXT_TAGS = ':is(span, div, a, h2, h3, h4)';
+  const leaves = (el, selector = TEXT_TAGS) => [...el.querySelectorAll(selector)].filter((n) => !n.childElementCount);
+
+  // Verdict per post, forgotten when that post changes. Rechecking every post on
+  // every page change would make long feeds stutter.
+  const verdicts = new WeakMap();
+  function isUnwantedCached(post) {
+    if (!verdicts.has(post)) verdicts.set(post, isUnwanted(post));
+    return verdicts.get(post);
+  }
 
   function isUnwanted(post) {
     // Instagram only offers "Follow" on a feed post when you don't follow its author.
@@ -176,12 +192,13 @@
   function suggestionPanels(main) {
     const panels = new Set();
     if (!main.querySelector('article')) return panels;
-    for (const label of leaves(main)) {
-      if (!PANEL_LABELS.has(text(label)) || label.closest('article')) continue;
+    for (const label of leaves(main, `${TEXT_TAGS}:not(article *)`)) {
+      if (!PANEL_LABELS.has(text(label))) continue;
       let block = label;
       while (block.parentElement !== main && !block.parentElement.querySelector('article') &&
         !hasStories(block.parentElement)) block = block.parentElement;
-      panels.add(block);
+      // Never take Instagram's own navigation bar down with it.
+      if (!block.closest('nav') && !block.matches('a[href="/"]') && !block.querySelector('nav, a[href="/"]')) panels.add(block);
     }
     return panels;
   }
@@ -214,8 +231,8 @@
   const dismissed = new WeakSet();
   function appPrompts() {
     const found = [];
-    for (const label of document.querySelectorAll('button, a, [role="button"], h1, h2, h3, span')) {
-      if (!APP_LABELS.has(text(label)) || label.closest('article')) continue;
+    for (const label of document.querySelectorAll(':is(button, a, [role="button"], h1, h2, h3, span):not(article *)')) {
+      if (!APP_LABELS.has(text(label))) continue;
       let box = label;
       while (box && box !== document.body && !box.matches('[role="dialog"]') &&
         getComputedStyle(box).position !== 'fixed') box = box.parentElement;
@@ -238,7 +255,7 @@
     checkPage();
     document.querySelector('meta[name="apple-itunes-app"]')?.remove(); // Safari's own app banner
     const main = location.pathname === '/' ? document.querySelector('main') : null;
-    const posts = main && !storiesMode ? [...main.querySelectorAll('article')].filter(isUnwanted) : [];
+    const posts = main && !storiesMode ? [...main.querySelectorAll('article')].filter(isUnwantedCached) : [];
     const unwanted = new Set([...posts, ...appPrompts()]);
     if (main) for (const el of suggestionPanels(main)) unwanted.add(el);
     if (root.dataset.jfPage === 'explore') for (const el of exploreClutter()) unwanted.add(el);
@@ -266,7 +283,11 @@
   }
 
   let queued = false;
-  new MutationObserver(() => {
+  new MutationObserver((changes) => {
+    for (const { target } of changes) {
+      const post = (target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement)?.closest('article');
+      if (post) verdicts.delete(post);
+    }
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; scan(); });

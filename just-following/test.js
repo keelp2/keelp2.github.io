@@ -13,6 +13,7 @@ const shell = (body) => `<!doctype html><body><nav><a id="home" href="/">Home</a
 const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   ${post('friend')}${post('joker', '', 'Ad')}${post('brand', '<span>Sponsored</span>')}
   ${post('stranger', follow)}${post('algo', '<span>Suggested for you</span>')}</div>
+  <div id="bar"><a href="/">Home</a><span>Reels</span></div>
   <div id="side"><div><span>Suggested for you</span></div><a href="/x/">x</a></div></div>`);
 
 (async () => {
@@ -47,6 +48,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   const open = (path) => page.goto(IG + path).catch(() => {}); // redirects abort the first load
   const shown = (id) => page.locator('#' + id).isVisible();
   const at = (path) => page.waitForURL(IG + path);
+  const tap = () => page.keyboard.press('Shift'); // a real interaction, unlike goto()
   const test = async (name, fn) => { await fn(); console.log('ok -', name); };
 
   await test('home becomes the Following feed', async () => {
@@ -54,7 +56,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   });
   await test('only followed posts remain', async () => {
     await page.locator('#jf-pill').waitFor();
-    for (const id of ['friend', 'joker', 'stories']) assert(await shown(id), id);
+    for (const id of ['friend', 'joker', 'stories', 'bar']) assert(await shown(id), id);
     for (const id of ['brand', 'stranger', 'algo', 'side', 'reels', 'explore']) assert(!await shown(id), id);
   });
   await test('pill reveals and re-hides', async () => {
@@ -82,7 +84,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await open('/explore/tags/cats/'); await at('/explore/');
   });
   await test('reels tab blocked, single reel opens as a post', async () => {
-    await page.evaluate(() => sessionStorage.clear());
+    await tap();
     await open('/reels/'); await at('/?variant=following');
     await open('/reels/XyZ_1-a/'); await at('/p/XyZ_1-a/');
   });
@@ -120,7 +122,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.evaluate(() => document.querySelector('#d3').remove());
   });
   await test('in-page navigation to home is caught', async () => {
-    await page.evaluate(() => { sessionStorage.clear(); history.pushState(null, '', '/'); });
+    await tap(); await page.evaluate(() => history.pushState(null, '', '/'));
     await at('/?variant=following');
   });
   await test('stories button opens just the stories row, then back to the feed', async () => {
@@ -132,13 +134,13 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.evaluate(() => history.replaceState(null, '', '/')); await page.waitForTimeout(600);
     assert(await shown('story'));
     await page.evaluate(() => history.pushState(null, '', '/stories/friend/1/')); await page.waitForTimeout(600);
-    await page.evaluate(() => { sessionStorage.clear(); history.pushState(null, '', '/'); });
+    await tap(); await page.evaluate(() => history.pushState(null, '', '/'));
     await at('/?variant=following');
     await page.click('#jf-stories'); await page.getByText('Back to feed').click();
     await at('/?variant=following'); assert(await shown('friend'));
   });
   await test('no redirect loop if Instagram drops the feed', async () => {
-    await page.evaluate(() => sessionStorage.clear());
+    await tap();
     stripVariant = true; homeLoads = 0;
     await open('/');
     await page.getByText('Following feed unavailable').waitFor();
