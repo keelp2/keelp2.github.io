@@ -1,0 +1,2 @@
+JF-CHECK success({"path":"/?variant=following","script":"ok","reelsTabs":[0],"styles":4,"bottom":797,"agent":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1","text":"\n\n\n\nEnglish\n\n\n\nShare everyday moments with your close friends.\n\nOpen Instagram\n\nLog in\nor\n\nsign up\n\n"})
+io.github.keelp2.justfollowing: 26002
