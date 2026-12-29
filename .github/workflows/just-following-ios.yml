@@ -12,12 +12,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: just-following-ios
+  group: just-following-ios-macos-26
   cancel-in-progress: true
 
 jobs:
   app:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 25
     defaults:
       run:
@@ -39,7 +39,7 @@ jobs:
         run: |
           xcodebuild -project JustFollowing.xcodeproj -scheme JustFollowing -configuration Debug \
             -sdk iphonesimulator -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone 16')][-1])")
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')][-1])")
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
           xcrun simctl install "$id" build/sim/Build/Products/Debug-iphonesimulator/JustFollowing.app
           mkdir -p build/shots
