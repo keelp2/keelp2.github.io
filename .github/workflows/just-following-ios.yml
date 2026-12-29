@@ -12,13 +12,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: just-following-ios-macos-26
+  group: just-following-ios-intel
   cancel-in-progress: true
 
 jobs:
   app:
-    runs-on: macos-26
-    timeout-minutes: 25
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: just-following/ios
