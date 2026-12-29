@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.5.0
+// @version      1.5.1
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -24,7 +24,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.5.0';
+  const VERSION = '1.5.1';
   const FEED = '/?variant=following';
   const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
@@ -417,6 +417,17 @@
 
   let people = []; // everyone with a story, in the order shown
 
+  // Some ids are too long for JavaScript numbers and would be silently rounded.
+  const parse = (json) => JSON.parse(json.replace(/([:[,]\s*)(\d{16,})(?=\s*[,}\]])/g, '$1"$2"'));
+
+  // The script's only way of talking to Instagram. It can read and nothing else.
+  const get = (path, headers = {}) => fetch(location.origin + path, {
+    method: 'GET',
+    credentials: 'include',
+    signal: AbortSignal.timeout(12000),
+    headers,
+  });
+
   async function askInstagram(path) {
     let appId = /Mobi/.test(navigator.userAgent) ? '1217981644879628' : '936619743392459';
     for (const script of document.scripts) {
@@ -424,15 +435,12 @@
       if (found) { appId = found[1]; break; }
     }
     const csrf = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-    const reply = await fetch(location.origin + path, {
-      method: 'GET',
-      credentials: 'include',
-      signal: AbortSignal.timeout(12000),
-      headers: { 'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest', ...(csrf && { 'X-CSRFToken': csrf[1] }) },
+    const reply = await get(path, {
+      'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest', ...(csrf && { 'X-CSRFToken': csrf[1] }),
     });
     if (!reply.ok) throw new Error(`refused ${reply.status}`);
     if (!/json/.test(reply.headers.get('content-type') || '')) throw new Error(reply.redirected ? 'sent to login' : 'not a list');
-    return reply.json();
+    return parse(await reply.text());
   }
 
   async function loadStories() {
@@ -442,12 +450,14 @@
       if (!Array.isArray(tray)) throw new Error('unknown format');
       people = tray
         .filter((t) => /^[\w.]+$/.test(t.user?.username || '') && /^https:/.test(t.user.profile_pic_url || ''))
-        .map((t) => ({
-          id: String(t.user.pk_id || t.user.id || t.id || t.user.pk),
+        .map((t) => ({ t, ids: [...new Set([t.id, t.user.pk, t.user.pk_id, t.user.id].filter(Boolean).map(String))] }))
+        .map(({ t, ids }) => ({
+          id: ids[0] || t.user.username,
+          ids,
           name: t.user.username,
           picture: t.user.profile_pic_url,
-          seenAt: t.seen || 0,
-          latest: t.latest_reel_media || 1,
+          seenAt: Number(t.seen) || 0,
+          latest: Number(t.latest_reel_media) || 1,
         }));
       drawRow();
       storiesState = 'ready';
@@ -545,27 +555,50 @@
   let paused = false;
   let ready = false;
 
-  // Instagram has two ways to read one person's story; use whichever answers.
-  async function readStory(id) {
+  const storyOf = (reels, p) => reels.find((r) => r?.items?.length &&
+    (r.user?.username ? r.user.username === p.name : p.ids.includes(String(r.id))))?.items;
+
+  // Ask for the story by every id Instagram gave for this person. If that comes
+  // back empty, read it out of Instagram's own page for the story.
+  async function readStory(p) {
     let problem;
     try {
-      const data = await askInstagram(`/api/v1/feed/reels_media/?reel_ids=${encodeURIComponent(id)}`);
-      const reel = data.reels?.[id] || data.reels_media?.find((r) => String(r.id) === id);
-      if (reel?.items?.length) return reel.items;
-      problem = 'empty';
-    } catch (error) { problem = error.message; }
+      const query = p.ids.map((id) => `reel_ids=${encodeURIComponent(id)}`).join('&');
+      const data = await askInstagram(`/api/v1/feed/reels_media/?${query}`);
+      const keyed = Object.entries(data.reels || {}).map(([id, reel]) => ({ id, ...reel }));
+      const items = storyOf([...keyed, ...(data.reels_media || [])], p);
+      if (items) return items;
+      problem = keyed.length ? 'list: no match' : 'list: empty';
+    } catch (error) { problem = `list: ${error.message}`; }
     try {
-      const { reel } = await askInstagram(`/api/v1/feed/user/${encodeURIComponent(id)}/story/`);
-      if (reel?.items?.length) return reel.items;
+      const items = storyOf(await reelsInPage(`/stories/${p.name}/`), p);
+      if (items) return items;
       throw new Error('empty');
-    } catch (error) { throw new Error(`${problem}, ${error.message}`); }
+    } catch (error) { throw new Error(`${problem}; page: ${error.message}`); }
+  }
+
+  // Instagram's pages carry their data as JSON in script tags.
+  async function reelsInPage(path) {
+    const reply = await get(path);
+    if (!reply.ok) throw new Error(`refused ${reply.status}`);
+    const page = new DOMParser().parseFromString(await reply.text(), 'text/html');
+    const reels = [];
+    const collect = (value, key) => {
+      if (!value || typeof value !== 'object') return;
+      if (/reels_media$/.test(key) && Array.isArray(value)) reels.push(...value);
+      for (const k of Object.keys(value)) collect(value[k], k);
+    };
+    for (const script of page.querySelectorAll('script[type="application/json"]')) {
+      if (script.textContent.includes('reels_media')) try { collect(parse(script.textContent), ''); } catch { /* not ours */ }
+    }
+    return reels;
   }
 
   function loadItems(p) {
     if (!itemsOf.has(p.id)) {
-      const request = readStory(p.id).then((found) => {
+      const request = readStory(p).then((found) => {
         const list = (found || []).map((i) => ({
-          at: i.taken_at || 0,
+          at: Number(i.taken_at) || 0,
           photo: i.image_versions2?.candidates?.[0]?.url,
           video: i.video_versions?.[0]?.url,
         })).filter((i) => i.photo || i.video);

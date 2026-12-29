@@ -30,6 +30,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   let bounceReels = false;
   let trayWorks = true;
   let mediaWorks = false;
+  let oddIds = false;
   let pageLoads = 0;
   // One second of flat colour.
   const clip = Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAALKEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggK07AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAxV0GNTGF2ZjYwLjE2LjEwMUSJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYit0KvQ9otUopyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhAX14QDgibCBILqBOJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDFzc9ZjwItjxYit0KvQ9otUomfIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnVBD+eBAKO7gQAAgFADAJ0BKiAAOAAARwiFhYiFhIgCAgJ1qgP4A/gCB4SHfNrlAJv/3wJmnY3/b//97BYJz7/0+ACjlYEAZACxAQABEBAAGAAYWC/0AAiUAKOVgQDIALEBAAEQEAAYABhYL/QACJQAo5WBASwAsQEAARAQABgAGFgv9AAIlACjlYEBkACxAQABEBAAGAAYWC/0AAiUAKOVgQH0ALEBAAEQEAAYABhYL/QACJQAo5WBAlgAsQEAARAQABgAGFgv9AAIlACjlYECvACxAQABEBAUYABhYL/QACJQAKOVgQMgALEBAAEQEAAYABhYL/QACJQAo5WBA4QAsQEAARAQABgAGFgv9AAIlAAcU7trkbuPs4EAt4r3gQHxggGf8IED', 'base64');
@@ -52,13 +53,27 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     if (url.pathname === '/pic.png') return route.fulfill({ contentType: 'image/png', body: png });
     if (url.pathname === '/clip.webm') return route.fulfill({ contentType: 'video/webm', body: clip });
     if (url.pathname.includes('reels_media')) {
-      const id = url.searchParams.get('reel_ids');
+      const ids = url.searchParams.getAll('reel_ids');
+      if (oddIds) { // answers only to one of the ids, and that one is too long for a JS number
+        return route.fulfill({ contentType: 'application/json', body: ids.includes('17841400000000001')
+          ? `{"reels":{"999":{"id":999,"user":{"username":"odd"},"items":${JSON.stringify(reels.watched)}}}}` : '{"reels":{}}' });
+      }
+      const id = ids[0];
       return route.fulfill(mediaWorks ? { json: { reels: { [id]: { items: reels[id] } } } } : { status: 500, body: 'no' });
     }
     if (url.pathname.startsWith('/api/')) {
+      if (oddIds) {
+        return route.fulfill({ contentType: 'application/json', body: `{"tray":[
+          {"id":5,"user":{"username":"odd","pk":17841400000000001,"profile_pic_url":"${IMG}"},"latest_reel_media":${T}},
+          {"id":6,"user":{"username":"paged","profile_pic_url":"${IMG}"},"latest_reel_media":${T}}]}` });
+      }
       return route.fulfill(trayWorks ? { json: { tray } } : { status: 500, body: 'no' });
     }
-    pageLoads++;
+    if (url.pathname === '/stories/paged/') {
+      return route.fulfill({ contentType: 'text/html', body: `<script type="application/json">${JSON.stringify(
+        { deep: [{ xdt_api__v1__feed__reels_media: { reels_media: [{ id: '6', items: reels.watched }] } }] })}</script>` });
+    }
+    if (route.request().isNavigationRequest()) pageLoads++;
     let body = shell(`<input id="search"><a id="grid" href="/p/abc/">p</a><a id="person" href="/pal/"><img alt="pal's profile picture">pal</a>
       <a id="tag" href="/explore/tags/cats/">#cats</a><a id="advert" href="https://shop.example/">shop</a>
       <div id="grid-block"><div><a href="/p/z/">z</a></div><div id="sentinel" style="height:9px"></div>
@@ -243,6 +258,20 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.evaluate(() => { document.body.style.height = '5000px'; document.querySelector('nav').style.cssText = 'position:fixed;top:0'; scrollTo(0, 900); });
     await page.click('#home'); await page.waitForFunction(() => scrollY === 0);
     assert.equal(pageLoads, loads);
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
+  });
+  await test('stories load whatever id Instagram uses, or from its story page', async () => {
+    oddIds = true;
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
+    for (const name of ['odd', 'paged']) {
+      await page.waitForTimeout(300);
+      if (name === 'odd') await page.locator('#jf-row a').first().click(); else await page.mouse.click(1000, 400);
+      await page.locator('.jf-bars > i').first().waitFor({ state: 'attached' });
+      assert.equal(await page.textContent('#jf-viewer b'), name);
+      assert.equal(await page.textContent('.jf-note'), '');
+    }
+    oddIds = false;
+    await page.evaluate(() => localStorage.clear());
     await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor(); await page.waitForTimeout(400);
   });
   await test('a story that fails to load says so, without leaving the page', async () => {

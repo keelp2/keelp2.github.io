@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Just Following",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Instagram with only the posts of people you follow, newest first.",
   "content_scripts": [
     {
