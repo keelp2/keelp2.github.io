@@ -91,6 +91,10 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   const at = (path) => page.waitForURL(IG + path);
   const tap = () => page.keyboard.press('Shift'); // a real interaction, unlike goto()
   const test = async (name, fn) => {
+    // `node test.js 1` and `node test.js 2` each run half, and can run side by side.
+    const story = /^(stories play|closing a story|a story (that (runs|just)|opened with|ending)|tapping the person)/.test(name);
+    const part = process.argv[2];
+    if (part && !/^nothing was ever sent/.test(name) && story !== (part === '2')) return;
     try { await fn(); console.log('ok -', name); } catch (e) { process.exitCode = 1; console.log('FAIL -', name, '\n  ', e.stack.split('\n').filter((l) => /rror|test\.js|===?|^\s*[+-] /.test(l)).slice(0, 5).join('\n   ')); }
   };
 
@@ -233,6 +237,33 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.locator('#jf-row a').first().click(); await page.locator('#close').waitFor(); await pause(); await page.waitForTimeout(600);
     await page.evaluate(() => history.back()); await at('/?variant=following'); await row();
     assert.equal(pageLoads, loads);
+  });
+  await test('a story that runs out moves on, even when it ends by going back', async () => {
+    const loads = pageLoads;
+    await page.locator('#jf-row a').first().click(); await watching('new.one'); await pause();
+    await page.waitForTimeout(3800); await page.evaluate(() => history.back()); // Instagram, not the user
+    await watching('more_new'); await pause();
+    await page.waitForTimeout(3800); await page.goBack(); await at('/?variant=following'); await row(); // the user
+    assert.equal(pageLoads, loads);
+  });
+  await test('a story that just stops moves on, but not while paused, typing or still playing', async () => {
+    await page.locator('#jf-row a').first().click(); await watching('new.one'); await pause();
+    await page.evaluate(() => {
+      document.querySelector('main').insertAdjacentHTML('beforeend', '<i id="bar2">.</i><svg id="play" aria-label="Play" width="20" height="20"></svg>');
+      window.beat = setInterval(() => { document.querySelector('#bar2').style.width = Math.random() + 'px'; }, 200);
+    });
+    await page.waitForTimeout(8000); // still playing
+    await page.evaluate(() => clearInterval(beat)); await page.waitForTimeout(8000); // paused
+    assert.equal(await page.textContent('#player'), 'new.one');
+    await page.evaluate(() => document.querySelector('#play').remove());
+    await watching('more_new'); await pause();
+    await page.click('#close'); await at('/?variant=following'); await row();
+  });
+  await test('a story opened with a page load still leads on', async () => {
+    await page.locator('#jf-row a').first().click(); await watching('new.one'); await pause();
+    await page.reload(); await page.waitForTimeout(1000);
+    await page.evaluate(() => leave('/')); await watching('more_new'); await pause();
+    await open('/?variant=following'); await row();
   });
   await test('a story ending in the DMs goes on to the next person, or to the feed', async () => {
     await open('/?variant=following'); await row();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      3.0.0
+// @version      3.1.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -26,7 +26,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '3.0.0';
+  const VERSION = '3.1.0';
   const FEED = '/?variant=following';
   const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
@@ -184,7 +184,10 @@
       flex: 0 0 68px; width: 68px; text-align: center; text-decoration: none; color: inherit;
       font: 12px/16px -apple-system, system-ui, sans-serif; -webkit-tap-highlight-color: transparent;
     }
-    #jf-row a:active { opacity: .6; }
+    #jf-row .jf-ring { transition: transform .15s ease-out; }
+    #jf-row a:active .jf-ring { transform: scale(.92); }
+    #jf-row:empty { background: radial-gradient(circle at 34px 34px, rgba(128, 128, 128, .2) 29px, transparent 30px) 12px 10px / 82px 100px repeat-x; }
+    a, button, [role="button"] { touch-action: manipulation; }
     #jf-row .jf-ring { position: relative; display: block; width: 68px; height: 68px; margin-bottom: 4px; }
     #jf-row .jf-ring::before {
       content: ""; position: absolute; inset: 0; border-radius: 50%;
@@ -202,6 +205,14 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
       font: 14px -apple-system, system-ui, sans-serif; user-select: none; -webkit-user-select: none;
     }
+    /* Opens out of the row like the app does, over a blur of the person's picture. */
+    #jf-curtain { animation: jf-open .2s ease-out; transition: opacity .18s ease-out; overflow: hidden; }
+    #jf-curtain.jf-going { opacity: 0; }
+    #jf-curtain::before {
+      content: ""; position: absolute; z-index: -1; inset: -60px; background: var(--jf-face) center / cover; filter: blur(40px) brightness(.35);
+    }
+    #jf-curtain:has(img[hidden])::before { display: none; }
+    @keyframes jf-open { from { opacity: 0; transform: scale(.94); } }
     #jf-curtain img { width: 72px; height: 72px; border-radius: 50%; animation: jf-pulse 1.2s ease-in-out infinite; }
     #jf-curtain button {
       position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: 8px; width: 44px; height: 44px;
@@ -218,7 +229,7 @@
     }
     /* A hidden "Switch to app" prompt may have locked the page's scrolling. */
     html[data-jf-unlock]:not([data-jf-page="reel"], [data-jf-page="stories"]), html[data-jf-unlock]:not([data-jf-page="reel"], [data-jf-page="stories"]) body { overflow: auto !important; }
-    @media (prefers-reduced-motion: reduce) { #jf-curtain img { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #jf-curtain, #jf-curtain img { animation: none; } }
     @keyframes jf-pulse { 50% { opacity: .45; } }
     :is(#jf-pill, #jf-stories)[hidden] { display: none; }
   `;
@@ -640,8 +651,21 @@
     } catch { /* fine */ }
   }
 
+  // The last list, kept on this device so the row is there straight away.
+  const PEOPLE_KEY = 'jf-people';
+  function savePeople() {
+    try { localStorage.setItem(PEOPLE_KEY, JSON.stringify({ at: Date.now(), people })); } catch { /* fine */ }
+  }
+
   async function loadStories(quietly = false) {
     if (!quietly) storiesState = 'loading';
+    if (!quietly && !people.length) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PEOPLE_KEY) || '{}');
+        if (Date.now() - saved.at < 12 * 3600000) people = saved.people;
+      } catch { /* start empty */ }
+      drawRow();
+    }
     try {
       const known = new Map(people.map((p) => [p.name, p.seenAt]));
       people = (await getTray())
@@ -654,6 +678,7 @@
         }));
       drawRow();
       storiesState = 'ready';
+      savePeople();
     } catch (error) {
       console.info('Just Following:', error);
       if (quietly) return;
@@ -667,16 +692,25 @@
   function drawRow() {
     people = [...people.filter((p) => !isSeen(p)), ...people.filter(isSeen)];
     const extra = pill.parentElement === row ? [pill] : [];
-    row.replaceChildren(...people.map(storyLink), ...extra);
+    const wanted = [...people.map(storyLink), ...extra];
+    if (wanted.length !== row.childNodes.length || wanted.some((el, i) => el !== row.childNodes[i])) row.replaceChildren(...wanted);
   }
 
+  const links = new Map();
   function storyLink(p) {
     const { name, picture } = p;
     const seen = isSeen(p);
-    const link = document.createElement('a');
+    const drawn = links.get(name); // reused, so pictures don't blink
+    const link = drawn || document.createElement('a');
+    if (!drawn) links.set(name, link);
     link.href = `/stories/${name}/`;
     link.className = seen ? 'jf-seen' : '';
     link.setAttribute('aria-label', `${name}'s story, ${seen ? 'seen' : 'new'}`);
+    if (drawn) {
+      const img = drawn.querySelector('img');
+      if (img.src.split('?')[0] !== picture.split('?')[0] || !img.naturalWidth) img.src = picture;
+      return link;
+    }
     const ring = document.createElement('span');
     ring.className = 'jf-ring';
     const img = document.createElement('img');
@@ -719,6 +753,7 @@
   let curtainTimer = 0;
 
   function curtainTapped(button) {
+    if (Date.now() - raisedAt < 450) return; // the second half of a double tap on the row
     if (button === curtainReload) location.assign(`/stories/${queue[playing].name}/`);
     else if (button === curtainNext && queue[playing + 1]) playAt(playing + 1, true);
     else if (button) finishStories();
@@ -727,11 +762,14 @@
   function raiseCurtain(p) {
     onScreen = false;
     curtainFace.src = p.picture;
+    curtain.style.setProperty('--jf-face', `url("${p.picture.replace(/["\\\n]/g, encodeURIComponent)}")`);
+    const next = queue[playing + 1];
+    if (next) new Image().src = next.picture; // ready for when it's their turn
     curtainFace.hidden = false;
     curtainName.textContent = p.name;
     curtainText.textContent = curtainLog.textContent = '';
     curtainNext.hidden = curtainReload.hidden = true;
-    if (!curtain.isConnected) root.append(curtain);
+    showCurtain();
     watch((waited) => {
       if (waited > 200 && storyShowing(p.name, waited > 3000)) return true;
       if (waited < 8000) return false;
@@ -742,7 +780,12 @@
       try { curtainLog.textContent = JSON.parse(sessionStorage.getItem(LOG_KEY)).slice(-8).join('\n'); } catch { /* no log */ }
       clearInterval(curtainTimer);
       return false;
-    }, () => { onScreen = true; retries = 0; startedAt = Date.now(); });
+    }, () => {
+      onScreen = true;
+      retries = 0;
+      startedAt = itemSince = movedAt = Date.now();
+      endedSince = 0;
+    });
   }
 
   // Keep covered while going back, so no other page flashes by.
@@ -750,8 +793,19 @@
     curtainFace.hidden = true;
     curtainName.textContent = curtainText.textContent = curtainLog.textContent = '';
     curtainNext.hidden = curtainReload.hidden = true;
-    if (!curtain.isConnected) root.append(curtain);
+    showCurtain();
     watch((waited) => (waited > 100 && location.pathname === '/' && feedShowing()) || waited > 3000, () => {});
+  }
+
+  let fadeTimer = 0;
+  let raisedAt = 0;
+  function showCurtain() {
+    clearTimeout(fadeTimer);
+    curtain.classList.remove('jf-going');
+    if (!curtain.isConnected) {
+      raisedAt = Date.now();
+      root.append(curtain);
+    }
   }
 
   function watch(done, then) {
@@ -768,9 +822,55 @@
 
   function dropCurtain() {
     clearInterval(curtainTimer);
-    if (!curtain.isConnected) return;
-    curtain.remove();
-    shield(300);
+    if (!curtain.isConnected || curtain.matches('.jf-going')) return;
+    curtain.classList.add('jf-going'); // fades out; taps already go nowhere
+    fadeTimer = setTimeout(() => curtain.remove(), 180);
+    shield(400);
+  }
+
+  // ---- Has this story finished by itself? ----
+
+  // Instagram may end a story by going back, which looks just like the Back
+  // button, or may simply stop on it. So keep an eye on the story itself.
+  let movedAt = 0; // when the user last touched something, or something last changed
+  let itemSince = 0; // when this photo or video came up, or was last touched
+  let nearEnd = false;
+  let endedSince = 0;
+  let fingerDown = false;
+  let userBack = false; // the browser says so itself; only newer ones do
+  let backAt = 0;
+  addEventListener('pointerdown', () => { fingerDown = true; movedAt = Date.now(); }, true);
+  for (const type of ['pointerup', 'pointercancel']) {
+    addEventListener(type, () => { fingerDown = false; movedAt = itemSince = Date.now(); }, true);
+  }
+  window.navigation?.addEventListener?.('navigate', (e) => { userBack = e.navigationType === 'traverse' && e.userInitiated; });
+
+  function watchStory() {
+    if (playing < 0 || !onScreen || (curtain.isConnected && !curtain.matches('.jf-going')) || !location.pathname.startsWith('/stories/')) return;
+    const now = Date.now();
+    const video = [...document.querySelectorAll('video')].find((v) => showing(v) && v.clientHeight > innerHeight * 0.3);
+    const timed = video && Number.isFinite(video.duration) && video.duration > 0;
+    nearEnd = timed ? video.ended || video.duration - video.currentTime < 1 : now - itemSince > 4000;
+    if (video && !video.ended && !video.paused) movedAt = now;
+    if (document.getAnimations?.().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)) movedAt = now;
+    if (!video?.ended) endedSince = 0;
+    else if (!endedSince) endedSince = now;
+
+    // Finished, but still here? Never while the user is holding, pausing, typing or being asked something.
+    const quiet = now - movedAt;
+    if (quiet < 2000 || fingerDown || document.hidden) return;
+    if (!(endedSince && now - endedSince > 2000) && (video || quiet < 7000)) return;
+    if (document.activeElement?.matches('input, textarea, [contenteditable="true"]')) return;
+    if ([...document.querySelectorAll('[role="dialog"], [aria-label="Play" i]')].some((el) => showing(el) && el.clientHeight < innerHeight * 0.9)) return;
+    if ([...document.querySelectorAll('button, [role="button"]')].some((el) => showing(el) && text(el) === 'view story')) return;
+    log('story finished but stayed, moving on');
+    nextStory(true);
+  }
+
+  function nextStory(replace) {
+    markSeen(queue[playing]);
+    if (queue[playing + 1]) playAt(playing + 1, replace);
+    else finishStories();
   }
 
   const showing = (el) => el.getClientRects().length > 0 && !curtain.contains(el) && !row.contains(el);
@@ -826,14 +926,36 @@
     playAt(queue.indexOf(p), false);
   }
 
+  // So that a story opened with a page load still leads on to the next person.
+  const QUEUE_KEY = 'jf-queue';
+  function rememberQueue() {
+    try { sessionStorage.setItem(QUEUE_KEY, JSON.stringify({ at: Date.now(), queue, playing })); } catch { /* fine */ }
+  }
+  function resumeQueue() {
+    const name = location.pathname.match(/^\/stories\/([\w.]+)/)?.[1];
+    if (!name) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(QUEUE_KEY) || '{}');
+      const at = Date.now() - saved.at < 20 * 60000 ? saved.queue.findIndex((p) => p.name === name) : -1;
+      if (at < 0) return;
+      queue = saved.queue;
+      playing = at;
+      onScreen = true;
+      startedAt = itemSince = movedAt = Date.now();
+    } catch { /* start fresh */ }
+  }
+
   function playAt(position, replace) {
     playing = position;
+    nearEnd = false;
+    rememberQueue();
     raiseCurtain(queue[playing]);
     go(`/stories/${queue[playing].name}/`, replace, false);
   }
 
   function finishStories() {
     playing = -1;
+    try { sessionStorage.removeItem(QUEUE_KEY); } catch { /* fine */ }
     storyEndedAt = Date.now();
     coverUntilFeed();
     shield(800);
@@ -844,8 +966,9 @@
   }
 
   function markSeen(p) {
-    p.seenAt = p.latest;
+    for (const one of [p, ...people]) if (one.name === p.name) one.seenAt = one.latest;
     rememberWatched(p);
+    if (people.length) savePeople();
   }
 
   // Called when the address changes. True if this moved on to another story.
@@ -858,13 +981,19 @@
         markSeen(queue[playing]);
         playing = at;
         startedAt = Date.now();
+        rememberQueue();
       }
+      itemSince = movedAt = Date.now();
+      nearEnd = false;
       return false;
     }
     const justPressed = Date.now() - press.at < 1500;
     // Leaving for a page the user tapped a link to (say, the person's profile).
     const chosen = justPressed && press.to !== '' && press.to === location.pathname && location.pathname !== '/';
-    const closed = chosen || (justPressed ? press.close : back) ||
+    // Back closes, unless the story had just run out by itself. A second Back always closes.
+    const asked = back && (userBack || !nearEnd || Date.now() - backAt < 4000);
+    if (back) backAt = Date.now();
+    const closed = chosen || (justPressed ? press.close : asked) ||
       !onScreen || Date.now() - startedAt < 700; // bounced straight out: don't race through everyone
     if (!chosen && !onScreen && !(justPressed && press.close) && retries < 1) {
       // Thrown out before it appeared, typically by the previous story closing late.
@@ -887,9 +1016,7 @@
       playAt(playing - 1, true);
       return true;
     }
-    markSeen(queue[playing]);
-    if (queue[playing + 1]) playAt(playing + 1, true);
-    else finishStories();
+    nextStory(!back); // after going back, a new entry, so the feed stays underneath
     return true;
   }
 
@@ -1018,6 +1145,7 @@
 
   let queued = false;
   new MutationObserver((changes) => {
+    if (playing >= 0 && changes.some(({ target }) => !isOurs(target))) movedAt = Date.now();
     for (const { target } of changes) {
       const post = (target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement)?.closest('article');
       if (post) verdicts.delete(post);
@@ -1026,7 +1154,11 @@
     queued = true;
     requestAnimationFrame(() => { queued = false; scan(); });
   }).observe(root, { childList: true, subtree: true, characterData: true });
-  setInterval(checkPage, 100); // in-page navigation doesn't always touch the DOM first
+  new MutationObserver((changes) => {
+    if (playing >= 0 && changes.some(({ target }) => !isOurs(target))) movedAt = Date.now();
+  }).observe(root, { subtree: true, attributes: true, attributeFilter: ['style'] });
+  resumeQueue();
+  setInterval(() => { checkPage(); watchStory(); }, 100); // in-page navigation doesn't always touch the DOM first
   window.navigation?.addEventListener?.('currententrychange', (e) => {
     if (e.navigationType === 'traverse') wentBack = true; // this comes before popstate
     checkPage();

@@ -41,6 +41,8 @@ It cannot change the Instagram phone app, so delete that app or turn off its
 - Like, Follow, Repost, votes, calls and story reactions need a second tap within four seconds.
 - Taps left over when a story closes, or while one loads, never reach the page underneath.
 
+The names and pictures in the stories row are remembered in the browser, on this device only.
+
 Watching a story still counts as a view, as on Instagram, including people it moves on to.
 
 ## Limits
@@ -58,3 +60,4 @@ In the same tab, open `instagram.com/#jf-log`. It lists the last page changes, k
 ## Test
 
 `node just-following/test.js` runs the extension in Chromium against a stand-in page.
+Add `1` or `2` to run half of it; the halves can run side by side.
