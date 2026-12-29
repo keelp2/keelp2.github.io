@@ -9,7 +9,7 @@ on:
       - .github/workflows/just-following-ios.yml
 
 permissions:
-  contents: read
+  contents: write # saves the finished app next to its source
 
 concurrency:
   group: just-following-ios-intel
@@ -24,6 +24,7 @@ jobs:
         working-directory: just-following/ios
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - run: brew install xcodegen && xcodegen generate
       - name: Build for iPhone, unsigned
         run: |
@@ -58,3 +59,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: just-following/ios/build/shots }
+      - name: Save the app and what the simulator showed
+        run: |
+          mkdir -p built
+          cp build/out/JustFollowing.ipa build/shots/*.txt built/
+          for shot in build/shots/*.png; do sips -Z 1100 -s format jpeg "$shot" --out "built/$(basename "$shot" .png).jpg" > /dev/null; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add built && git commit -qm "Just Following iPhone app: new build"
+          git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"
