@@ -145,9 +145,9 @@ final class BrowserViewController: UIViewController {
     }
 
     #if DEBUG
-    private func report() {
+    private func report(after waited: Int = 5) {
         guard ProcessInfo.processInfo.environment["JF_START"] != nil else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             guard let self else { return }
             let question = """
             JSON.stringify({ path: location.pathname + location.search, script: document.documentElement.dataset.jfPage || null,
@@ -156,6 +156,8 @@ final class BrowserViewController: UIViewController {
               text: (document.body?.innerText || '').slice(0, 160) })
             """
             self.webView.evaluateJavaScript(question, in: nil, in: self.world) { result in
+                let ready = (try? result.get() as? String)?.contains("\"script\":\"") == true
+                if !ready || waited < 15, waited < 100 { return self.report(after: waited + 5) } // give the page time to fill in
                 print("JF-CHECK \(result)")
                 fflush(stdout)
             }

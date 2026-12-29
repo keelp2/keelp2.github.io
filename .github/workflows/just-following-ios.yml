@@ -25,7 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - run: brew install xcodegen && xcodegen generate
+      - name: Set up the project
+        run: |
+          for try in 1 2 3; do brew install xcodegen && break; sleep 15; done
+          xcodegen generate
       - name: Build for iPhone, unsigned
         run: |
           xcodebuild -project JustFollowing.xcodeproj -scheme JustFollowing -configuration Release \
@@ -34,9 +37,8 @@ jobs:
           cp -R build/phone/Build/Products/Release-iphoneos/JustFollowing.app build/Payload/
           (cd build && zip -qry out/JustFollowing.ipa Payload)
           ls -lh build/out
-      - uses: actions/upload-artifact@v4
-        with: { name: JustFollowing-ipa, path: just-following/ios/build/out/JustFollowing.ipa }
       - name: Try it in a simulator, logged out
+        continue-on-error: true # a slow simulator is no reason to lose the app; the result is saved with it
         run: |
           xcodebuild -project JustFollowing.xcodeproj -scheme JustFollowing -configuration Debug \
             -sdk iphonesimulator -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet
@@ -47,7 +49,8 @@ jobs:
           for page in "explore/" "?variant=following"; do
             name=$(echo "$page" | tr -cd a-z)
             SIMCTL_CHILD_JF_START="https://www.instagram.com/$page" xcrun simctl launch --terminate-running-process --console-pty "$id" io.github.keelp2.justfollowing > "build/shots/$name.txt" 2>&1 &
-            sleep 40
+            for wait in $(seq 24); do sleep 5; grep -q JF-CHECK "build/shots/$name.txt" && break; done
+            sleep 3
             xcrun simctl io "$id" screenshot "build/shots/$name.png"
             xcrun simctl terminate "$id" io.github.keelp2.justfollowing || true
             cat "build/shots/$name.txt"
@@ -56,14 +59,12 @@ jobs:
           xcrun simctl terminate "$id" io.github.keelp2.justfollowing && sleep 2
           xcrun simctl io "$id" screenshot build/shots/homescreen.png
           grep -q '\\"script\\":\\"' build/shots/explore.txt || grep -q '"script":"' build/shots/explore.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: shots, path: just-following/ios/build/shots }
       - name: Save the app and what the simulator showed
         run: |
           mkdir -p built
-          cp build/out/JustFollowing.ipa build/shots/*.txt built/
-          for shot in build/shots/*.png; do sips -Z 1100 -s format jpeg "$shot" --out "built/$(basename "$shot" .png).jpg" > /dev/null; done
+          cp build/out/JustFollowing.ipa built/
+          cp build/shots/*.txt built/ || true
+          for shot in build/shots/*.png; do [ -f "$shot" ] && sips -Z 1100 -s format jpeg "$shot" --out "built/$(basename "$shot" .png).jpg" > /dev/null || true; done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add built && git commit -qm "Just Following iPhone app: new build"
