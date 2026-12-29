@@ -171,6 +171,13 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     assert(!await shown('jf-stories'));
     assert.equal(await page.locator('#jf-row #jf-pill').count(), 1);
   });
+  await test('stories row still appears when posts are not recognised', async () => {
+    await open('/?variant=following');
+    await page.evaluate(() => { document.querySelector('main').innerHTML = '<section>unfamiliar</section>'; });
+    await page.locator('#jf-row a').first().waitFor({ timeout: 5000 });
+    assert(!await shown('jf-stories'));
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+  });
   await test('tapping a story opens it without the extra question', async () => {
     await page.locator('#jf-row a').first().click(); await at('/stories/new.one/');
     const ask = () => page.evaluate(() => document.body.insertAdjacentHTML('beforeend',
@@ -198,7 +205,8 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   await test('stories button does not depend on page markup, but skips login', async () => {
     await open('/?variant=following');
     await page.evaluate(() => { document.querySelector('main').outerHTML = '<div>new layout</div>'; });
-    await page.waitForTimeout(200); assert(await shown('jf-stories'));
+    await page.locator('#jf-stories').waitFor({ timeout: 5000 });
+    assert.match(await page.textContent('#jf-stories'), /^Stories \(1\.\d+\.\d+: .+\)$/);
     await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<input type="password">'));
     await page.locator('#jf-stories').waitFor({ state: 'hidden' });
     await open('/pal/'); assert(!await shown('jf-stories'));

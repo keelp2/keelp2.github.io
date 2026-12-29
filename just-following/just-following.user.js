@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.3.0
+// @version      1.3.1
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -18,6 +18,7 @@
 (() => {
   'use strict';
 
+  const VERSION = '1.3.1';
   const FEED = '/?variant=following';
   const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
@@ -321,6 +322,8 @@
   const row = document.createElement('div');
   row.id = 'jf-row';
   let storiesState = 'idle'; // idle, loading, ready or failed
+  let storiesProblem = ''; // shown on the fallback button, so a screenshot explains itself
+  let feedSince = 0;
 
   async function loadStories() {
     storiesState = 'loading';
@@ -330,12 +333,15 @@
         const found = script.textContent.match(/"(?:APP_ID|X-IG-App-ID)":"(\d+)"/);
         if (found) { appId = found[1]; break; }
       }
-      const reply = await fetch('/api/v1/feed/reels_tray/', {
-        credentials: 'same-origin',
-        headers: { 'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest' },
+      const csrf = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+      const reply = await fetch(`${location.origin}/api/v1/feed/reels_tray/`, {
+        credentials: 'include',
+        headers: { 'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest', ...(csrf && { 'X-CSRFToken': csrf[1] }) },
       });
-      if (!reply.ok) throw new Error(`stories: ${reply.status}`);
+      if (!reply.ok) throw new Error(`refused ${reply.status}`);
+      if (!/json/.test(reply.headers.get('content-type') || '')) throw new Error(reply.redirected ? 'sent to login' : 'not a list');
       const { tray } = await reply.json();
+      if (!Array.isArray(tray)) throw new Error('unknown format');
       const people = tray
         .filter((t) => /^[\w.]+$/.test(t.user?.username || '') && /^https:/.test(t.user.profile_pic_url || ''))
         .map((t) => ({ name: t.user.username, picture: t.user.profile_pic_url, seen: (t.seen || 0) >= (t.latest_reel_media || 1) }));
@@ -344,6 +350,7 @@
       storiesState = 'ready';
     } catch (error) {
       console.info('Just Following:', error);
+      storiesProblem = String(error.message || error).slice(0, 40);
       storiesState = 'failed'; // the Stories button takes over; no retry until the next page load
     }
     scan();
@@ -387,14 +394,29 @@
   // The spot just above the list of posts, in the same column. Placed outside
   // the list itself, whose children Instagram recycles while scrolling.
   function placeForRow() {
+    return placeAbovePosts() || (Date.now() - feedSince > 2500 ? placeInMain() : null);
+  }
+
+  // Unfamiliar layout: settle for the top of the page's main area.
+  function placeInMain() {
+    const main = document.querySelector('main, [role="main"]');
+    if (!main?.firstElementChild) return null;
+    return stacks(main) ? main.firstElementChild : stacks(main.parentElement) ? main : null;
+  }
+
+  const stacks = (el) => {
+    const { display, flexDirection } = getComputedStyle(el);
+    return display === 'block' || (display.endsWith('flex') && flexDirection === 'column');
+  };
+
+  function placeAbovePosts() {
     let posts = [...document.querySelectorAll('article')];
     if (!posts.length) posts = [...document.querySelectorAll('a[href*="/p/"] time')];
     if (!posts.length || (posts.length === 1 && !posts[0].matches('article'))) return null;
     let list = posts[0].parentElement;
     while (posts[1] && !list.contains(posts[1])) list = list.parentElement;
     for (let el = list; el.parentElement && !el.matches('main, body'); el = el.parentElement) {
-      const { display, flexDirection } = getComputedStyle(el.parentElement);
-      if (display === 'block' || (display.endsWith('flex') && flexDirection === 'column')) return el;
+      if (stacks(el.parentElement)) return el;
     }
     return list.matches('main, body') ? posts[0].matches('article') ? posts[0] : null : null;
   }
@@ -405,8 +427,15 @@
       .some((n) => !row.contains(n) && !n.closest('article') && n.getClientRects().length);
     if (!onFeed || native) { row.remove(); return native; }
     if (row.isConnected) return true;
+    if (!feedSince) {
+      feedSince = Date.now();
+      setTimeout(scan, 2600); // for placeForRow's second choice
+    }
     const place = placeForRow();
-    if (!place) return false;
+    if (!place) {
+      if (storiesState !== 'failed') storiesProblem = 'no spot found';
+      return Date.now() - feedSince < 2500;
+    }
     if (storiesState === 'idle') loadStories();
     if (storiesState !== 'ready' || !row.childElementCount) return storiesState !== 'failed';
     place.before(row);
@@ -445,7 +474,7 @@
       : posts.length ? (root.hasAttribute('data-jf-reveal') ? `Hide ${count} again` : `${count} hidden · show`) : '';
     if (pill.textContent !== message) pill.textContent = message;
     pill.hidden = !message;
-    const label = storiesMode ? 'Back to feed' : 'Stories';
+    const label = storiesMode ? 'Back to feed' : `Stories (${VERSION}: ${storiesProblem})`;
     if (storiesButton.textContent !== label) storiesButton.textContent = label;
     // Only the fallback for when the row can't be shown; never on the login page.
     storiesButton.hidden = location.pathname !== '/' || (rowHandled && !storiesMode) || !!document.querySelector('input[type="password"]');
