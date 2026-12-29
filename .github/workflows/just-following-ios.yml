@@ -1,0 +1,60 @@
+name: just following iphone app
+
+on:
+  push:
+    branches: [claude/zealous-newton-ldz10w]
+    paths:
+      - just-following/ios/**
+      - just-following/just-following.user.js
+      - .github/workflows/just-following-ios.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: just-following-ios
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: just-following/ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: Build for iPhone, unsigned
+        run: |
+          xcodebuild -project JustFollowing.xcodeproj -scheme JustFollowing -configuration Release \
+            -sdk iphoneos -derivedDataPath build/phone CODE_SIGNING_ALLOWED=NO -quiet
+          mkdir -p build/Payload build/out
+          cp -R build/phone/Build/Products/Release-iphoneos/JustFollowing.app build/Payload/
+          (cd build && zip -qry out/JustFollowing.ipa Payload)
+          ls -lh build/out
+      - uses: actions/upload-artifact@v4
+        with: { name: JustFollowing-ipa, path: just-following/ios/build/out/JustFollowing.ipa }
+      - name: Try it in a simulator, logged out
+        run: |
+          xcodebuild -project JustFollowing.xcodeproj -scheme JustFollowing -configuration Debug \
+            -sdk iphonesimulator -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone 16')][-1])")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
+          xcrun simctl install "$id" build/sim/Build/Products/Debug-iphonesimulator/JustFollowing.app
+          mkdir -p build/shots
+          for page in "explore/" "?variant=following"; do
+            name=$(echo "$page" | tr -cd a-z)
+            SIMCTL_CHILD_JF_START="https://www.instagram.com/$page" xcrun simctl launch --terminate-running-process --console-pty "$id" io.github.keelp2.justfollowing > "build/shots/$name.txt" 2>&1 &
+            sleep 40
+            xcrun simctl io "$id" screenshot "build/shots/$name.png"
+            xcrun simctl terminate "$id" io.github.keelp2.justfollowing || true
+            cat "build/shots/$name.txt"
+          done
+          xcrun simctl launch "$id" io.github.keelp2.justfollowing && sleep 5
+          xcrun simctl terminate "$id" io.github.keelp2.justfollowing && sleep 2
+          xcrun simctl io "$id" screenshot build/shots/homescreen.png
+          grep -q '\\"script\\":\\"' build/shots/explore.txt || grep -q '"script":"' build/shots/explore.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: just-following/ios/build/shots }

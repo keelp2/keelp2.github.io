@@ -1,0 +1,37 @@
+name: JustFollowing
+options:
+  bundleIdPrefix: io.github.keelp2
+  deploymentTarget: { iOS: "16.0" }
+targets:
+  JustFollowing:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      - path: ../just-following.user.js
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.keelp2.justfollowing
+        PRODUCT_NAME: JustFollowing
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Just Following
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: { UIColorName: Background }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIViewControllerBasedStatusBarAppearance: true
+        NSCameraUsageDescription: Used only when you take a photo or video to post or send on Instagram.
+        NSMicrophoneUsageDescription: Used only when you record a video or voice message, or join a call, on Instagram.
+        NSPhotoLibraryUsageDescription: Used only when you choose photos to post or send on Instagram.
+        NSPhotoLibraryAddUsageDescription: Used only when you save a picture to your photos.
