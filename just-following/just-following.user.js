@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.5.1
+// @version      1.6.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -24,7 +24,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.5.1';
+  const VERSION = '1.6.0';
   const FEED = '/?variant=following';
   const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
@@ -74,7 +74,7 @@
     /* Invisible rather than removed: an empty page makes Instagram load forever. */
     html[data-jf-page="stories"] main article { visibility: hidden !important; }
     html[data-jf-page="stories"], html[data-jf-page="stories"] body { overflow: hidden !important; }
-    #jf-stories { left: auto !important; right: 12px; }
+    #jf-stories { left: auto !important; right: 12px; max-width: 70vw; text-align: left; }
     #jf-pill, #jf-stories {
       position: fixed; left: 12px; bottom: 64px; z-index: 2147483647;
       padding: 7px 12px; border: 0; border-radius: 99px; cursor: pointer;
@@ -428,14 +428,32 @@
     headers,
   });
 
-  async function askInstagram(path) {
+  // Instagram's pages carry their data as JSON in script tags. Returns every
+  // value stored under a matching name.
+  async function readPage(path, name) {
+    const reply = await get(path);
+    if (!reply.ok) throw new Error(`refused ${reply.status}`);
+    const page = new DOMParser().parseFromString(await reply.text(), 'text/html');
+    const found = [];
+    const collect = (value, key) => {
+      if (!value || typeof value !== 'object') return;
+      if (name.test(key)) found.push(value);
+      for (const k of Object.keys(value)) collect(value[k], k);
+    };
+    for (const script of page.querySelectorAll('script[type="application/json"]')) {
+      if (/reels_|tray/.test(script.textContent)) try { collect(parse(script.textContent), ''); } catch { /* not ours */ }
+    }
+    return found;
+  }
+
+  async function askInstagram(path, plain = false) {
     let appId = /Mobi/.test(navigator.userAgent) ? '1217981644879628' : '936619743392459';
     for (const script of document.scripts) {
       const found = script.textContent.match(/"(?:APP_ID|X-IG-App-ID)":"(\d+)"/);
       if (found) { appId = found[1]; break; }
     }
     const csrf = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-    const reply = await get(path, {
+    const reply = await get(path, plain ? { 'X-IG-App-ID': '936619743392459' } : {
       'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest', ...(csrf && { 'X-CSRFToken': csrf[1] }),
     });
     if (!reply.ok) throw new Error(`refused ${reply.status}`);
@@ -443,12 +461,68 @@
     return parse(await reply.text());
   }
 
+  // Who has a story. Instagram's list can fail for some logins, so there are
+  // several ways to get it; the one that worked is tried first next time.
+  const WAY_KEY = 'jf-stories-way';
+  const NATIVE_KEY = 'jf-native-row';
+  const usable = (tray) => {
+    if (!Array.isArray(tray)) throw new Error('no list');
+    return tray;
+  };
+  const ways = {
+    list: async () => usable((await askInstagram('/api/v1/feed/reels_tray/')).tray),
+    plain: async () => usable((await askInstagram('/api/v1/feed/reels_tray/', true)).tray),
+    home: async () => usable((await readPage('/', /reels_tray/)).map((v) => v.tray || v).find((v) => Array.isArray(v) && v.length)),
+    // What Instagram's own row showed when it was last on screen (see rememberRow).
+    row: async () => {
+      const { at, tray } = JSON.parse(sessionStorage.getItem(NATIVE_KEY) || '{}');
+      return usable(Date.now() - at < 3600000 ? tray : null);
+    },
+  };
+
+  async function getTray() {
+    let first = '';
+    try { first = sessionStorage.getItem(WAY_KEY) || ''; } catch { /* no memory, start from the top */ }
+    const problems = [];
+    for (const way of [...new Set([first, ...Object.keys(ways)])].filter((w) => ways[w])) {
+      try {
+        const tray = await ways[way]();
+        try { sessionStorage.setItem(WAY_KEY, way); } catch { /* fine */ }
+        return tray;
+      } catch (error) { problems.push(`${way} ${error.message}`); }
+    }
+    throw new Error(problems.join(', '));
+  }
+
+  // On Instagram's normal home page, note who is in its own stories row.
+  function rememberRow() {
+    const tray = [];
+    const now = Math.floor(Date.now() / 1000); // the row doesn't say when a story was posted
+    for (const el of document.querySelectorAll('main [aria-label^="Story by" i]')) {
+      const [, name, state] = el.getAttribute('aria-label').match(/^story by ([\w.]+)(.*)$/i) || [];
+      const picture = el.querySelector('img')?.src;
+      if (!name || !picture || el.closest('article')) continue;
+      const seen = /seen/i.test(state) && !/not seen|unseen/i.test(state);
+      tray.push({ user: { username: name.replace(/\.$/, ''), profile_pic_url: picture }, seen: seen ? now : 0, latest_reel_media: now });
+    }
+    if (tray.length) try { sessionStorage.setItem(NATIVE_KEY, JSON.stringify({ at: Date.now(), tray })); } catch { /* fine */ }
+  }
+
+  // Keep that note current as stories are watched here.
+  function rememberWatched(p) {
+    try {
+      const note = JSON.parse(sessionStorage.getItem(NATIVE_KEY) || '{}');
+      const entry = note.tray?.find((t) => t.user.username === p.name);
+      if (!entry) return;
+      entry.seen = entry.latest_reel_media;
+      sessionStorage.setItem(NATIVE_KEY, JSON.stringify(note));
+    } catch { /* fine */ }
+  }
+
   async function loadStories() {
     storiesState = 'loading';
     try {
-      const { tray } = await askInstagram('/api/v1/feed/reels_tray/');
-      if (!Array.isArray(tray)) throw new Error('unknown format');
-      people = tray
+      people = (await getTray())
         .filter((t) => /^[\w.]+$/.test(t.user?.username || '') && /^https:/.test(t.user.profile_pic_url || ''))
         .map((t) => ({ t, ids: [...new Set([t.id, t.user.pk, t.user.pk_id, t.user.id].filter(Boolean).map(String))] }))
         .map(({ t, ids }) => ({
@@ -463,7 +537,7 @@
       storiesState = 'ready';
     } catch (error) {
       console.info('Just Following:', error);
-      storiesProblem = String(error.message || error).slice(0, 40);
+      storiesProblem = String(error.message || error).slice(0, 160);
       storiesState = 'failed'; // the Stories button takes over; no retry until the next page load
     }
     scan();
@@ -561,8 +635,8 @@
   // Ask for the story by every id Instagram gave for this person. If that comes
   // back empty, read it out of Instagram's own page for the story.
   async function readStory(p) {
-    let problem;
-    try {
+    let problem = 'list: no id';
+    if (p.ids.length) try {
       const query = p.ids.map((id) => `reel_ids=${encodeURIComponent(id)}`).join('&');
       const data = await askInstagram(`/api/v1/feed/reels_media/?${query}`);
       const keyed = Object.entries(data.reels || {}).map(([id, reel]) => ({ id, ...reel }));
@@ -577,21 +651,8 @@
     } catch (error) { throw new Error(`${problem}; page: ${error.message}`); }
   }
 
-  // Instagram's pages carry their data as JSON in script tags.
   async function reelsInPage(path) {
-    const reply = await get(path);
-    if (!reply.ok) throw new Error(`refused ${reply.status}`);
-    const page = new DOMParser().parseFromString(await reply.text(), 'text/html');
-    const reels = [];
-    const collect = (value, key) => {
-      if (!value || typeof value !== 'object') return;
-      if (/reels_media$/.test(key) && Array.isArray(value)) reels.push(...value);
-      for (const k of Object.keys(value)) collect(value[k], k);
-    };
-    for (const script of page.querySelectorAll('script[type="application/json"]')) {
-      if (script.textContent.includes('reels_media')) try { collect(parse(script.textContent), ''); } catch { /* not ours */ }
-    }
-    return reels;
+    return (await readPage(path, /reels_media$/)).filter(Array.isArray).flat();
   }
 
   function loadItems(p) {
@@ -661,6 +722,7 @@
     }
     if (mine !== ticket) return;
     items = list;
+    p.latest = Math.max(...items.map((i) => i.at));
     bars.replaceChildren(...items.map(() => {
       const bar = document.createElement('i');
       bar.append(document.createElement('i'));
@@ -694,6 +756,7 @@
       if (mine !== ticket) return;
       ready = true;
       seenHere[p.id] = Math.max(seenHere[p.id] || 0, current.at);
+      if (current.at >= p.latest) rememberWatched(p);
       try { localStorage.setItem(SEEN_KEY, JSON.stringify(seenHere)); } catch { /* forgotten on reload */ }
     };
     const fail = () => {
@@ -854,6 +917,7 @@
   function scan() {
     checkPage();
     freezeViewers();
+    if (storiesMode) rememberRow();
     const rowHandled = updateRow();
     document.querySelector('meta[name="apple-itunes-app"]')?.remove(); // Safari's own app banner
     const main = location.pathname === '/' ? document.querySelector('main') : null;

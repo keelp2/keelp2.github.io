@@ -31,6 +31,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   let trayWorks = true;
   let mediaWorks = false;
   let oddIds = false;
+  let homeHasTray = false;
   let pageLoads = 0;
   // One second of flat colour.
   const clip = Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAALKEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggK07AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAxV0GNTGF2ZjYwLjE2LjEwMUSJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYit0KvQ9otUopyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhAX14QDgibCBILqBOJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDFzc9ZjwItjxYit0KvQ9otUomfIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnVBD+eBAKO7gQAAgFADAJ0BKiAAOAAARwiFhYiFhIgCAgJ1qgP4A/gCB4SHfNrlAJv/3wJmnY3/b//97BYJz7/0+ACjlYEAZACxAQABEBAAGAAYWC/0AAiUAKOVgQDIALEBAAEQEAAYABhYL/QACJQAo5WBASwAsQEAARAQABgAGFgv9AAIlACjlYEBkACxAQABEBAAGAAYWC/0AAiUAKOVgQH0ALEBAAEQEAAYABhYL/QACJQAo5WBAlgAsQEAARAQABgAGFgv9AAIlACjlYECvACxAQABEBAUYABhYL/QACJQAKOVgQMgALEBAAEQEAAYABhYL/QACJQAo5WBA4QAsQEAARAQABgAGFgv9AAIlAAcU7trkbuPs4EAt4r3gQHxggGf8IED', 'base64');
@@ -69,9 +70,9 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
       }
       return route.fulfill(trayWorks ? { json: { tray } } : { status: 500, body: 'no' });
     }
-    if (url.pathname === '/stories/paged/') {
+    if (['/stories/paged/', '/stories/pal.one/'].includes(url.pathname)) {
       return route.fulfill({ contentType: 'text/html', body: `<script type="application/json">${JSON.stringify(
-        { deep: [{ xdt_api__v1__feed__reels_media: { reels_media: [{ id: '6', items: reels.watched }] } }] })}</script>` });
+        { deep: [{ xdt_api__v1__feed__reels_media: { reels_media: [{ id: '6', user: { username: url.pathname.split('/')[2] }, items: reels.watched }] } }] })}</script>` });
     }
     if (route.request().isNavigationRequest()) pageLoads++;
     let body = shell(`<input id="search"><a id="grid" href="/p/abc/">p</a><a id="person" href="/pal/"><img alt="pal's profile picture">pal</a>
@@ -86,7 +87,12 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     }
     if (url.pathname === '/') {
       homeLoads++;
-      body = url.search ? home : home.replace('>stories<', '><a id="story" href="/stories/friend/1/">friend</a><span>Suggested for you</span><');
+      if (homeHasTray && !route.request().isNavigationRequest()) {
+        body = `<script type="application/json">${JSON.stringify({ a: [{ xdt_api__v1__feed__reels_tray: { tray } }] })}</script>`;
+        return route.fulfill({ contentType: 'text/html', body });
+      }
+      body = url.search ? home : home.replace('>stories<', '><a id="story" href="/stories/friend/1/">friend</a><div aria-label="Story by pal.one, not seen"><img src="/pic.png"></div>' +
+        '<div aria-label="Story by pal_two, seen"><img src="/pic.png"></div><span>Suggested for you</span><');
       if (stripVariant && url.search) body = '<script>location.replace("/")</script>';
       if (tidyVariant && url.search) body += '<script>history.replaceState(null, "", "/")</script>';
     }
@@ -295,8 +301,26 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     await page.evaluate(() => history.pushState(null, '', '/stories/friend/1/')); await page.waitForTimeout(600);
     await tap(); await page.evaluate(() => history.pushState(null, '', '/'));
     await at('/?variant=following');
-    await page.locator('#jf-stories').waitFor(); await page.waitForTimeout(400); await page.click('#jf-stories'); await page.getByText('Back to feed').click();
+    await open('/#jf-stories'); await page.getByText('Back to feed').click();
     await at('/?variant=following'); assert(await shown('friend'));
+  });
+  await test('stories list refused: row comes from Instagram\'s own row once seen', async () => {
+    await page.locator('#jf-row a').first().waitFor(); // the test above visited Instagram's row
+    assert.deepEqual(await page.locator('#jf-row .jf-name').allTextContents(), ['pal.one', 'pal_two']);
+    assert.equal(await page.locator('#jf-row .jf-seen').count(), 1);
+    await page.waitForTimeout(400); await page.locator('#jf-row a').first().click();
+    await page.locator('.jf-bars > i').first().waitFor({ state: 'attached' }); await page.waitForTimeout(200);
+    await page.locator('.jf-shut').click();
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+    assert.equal(await page.locator('#jf-row .jf-seen').count(), 2, 'watched stays watched');
+  });
+  await test('stories list refused: row comes from the home page', async () => {
+    await page.evaluate(() => sessionStorage.clear());
+    homeHasTray = true;
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+    assert.deepEqual(await page.locator('#jf-row .jf-name').allTextContents(), ['new.one', 'more_new', 'watched']);
+    homeHasTray = false;
+    await page.evaluate(() => sessionStorage.clear());
   });
   await test('stories button does not depend on page markup, but skips login', async () => {
     await open('/?variant=following');
