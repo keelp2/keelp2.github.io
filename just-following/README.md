@@ -9,7 +9,11 @@ top of instagram.com in your browser, using your normal login.
 - A reel opens as a single post, with no swiping to the next one.
 - "Switch to app" prompts are dismissed.
 - Stories sit in a row above the feed: new ones first with a colored ring, seen ones grey.
-  If the list can't be loaded, a **Stories** button opens Instagram's own row instead.
+  They play over the feed: tap right or left to move, swipe sideways to change person, hold to
+  pause, swipe down to close. Tap the name to open the story in Instagram itself.
+- Watching this way doesn't tell Instagram: friends won't see you in their viewer list, and
+  other devices will still show the story as new.
+- If the stories list can't be loaded, a **Stories** button opens Instagram's own row instead.
 - DMs, profiles, likes and comments are untouched.
 
 A small "3 posts hidden · show" button lets you check what was removed.

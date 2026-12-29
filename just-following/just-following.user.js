@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.3.1
+// @version      1.4.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -12,13 +12,14 @@
 // ==/UserScript==
 
 // Runs either as a browser extension (see manifest.json) or as a userscript.
-// It rearranges the page and makes one request per feed load: Instagram's own
-// list of stories, from Instagram, with the login already in the browser.
-// Nothing is sent anywhere else.
+// It rearranges the page, and asks Instagram for your stories using the login
+// already in the browser: the list once per feed load, and each person's as you
+// watch. Nothing is sent anywhere else. Watching here does not tell Instagram,
+// so what you have seen is remembered in this browser only.
 (() => {
   'use strict';
 
-  const VERSION = '1.3.1';
+  const VERSION = '1.4.0';
   const FEED = '/?variant=following';
   const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
@@ -80,6 +81,25 @@
     #jf-row .jf-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #jf-row .jf-seen .jf-name { opacity: .6; }
     #jf-row #jf-pill { position: static; flex: none; align-self: center; }
+    #jf-viewer {
+      position: fixed; inset: 0; z-index: 2147483647; background: #000; color: #fff; overflow: hidden;
+      font: 14px -apple-system, system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #jf-viewer [hidden] { display: none !important; }
+    #jf-viewer .jf-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+    #jf-viewer .jf-bars { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 8px; right: 8px; display: flex; gap: 3px; }
+    #jf-viewer .jf-bars > i { flex: 1; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, .35); }
+    #jf-viewer .jf-bars > i > i { display: block; height: 100%; width: 0; background: #fff; }
+    #jf-viewer .jf-head {
+      position: absolute; top: calc(env(safe-area-inset-top) + 14px); left: 0; right: 0; padding: 4px 4px 4px 12px;
+      display: flex; align-items: center; text-shadow: 0 0 4px rgba(0, 0, 0, .6);
+    }
+    #jf-viewer .jf-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+    #jf-viewer .jf-who img { width: 32px; height: 32px; border-radius: 50%; }
+    #jf-viewer .jf-who span { opacity: .7; }
+    #jf-viewer button { width: 44px; height: 44px; border: 0; padding: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+    #jf-viewer .jf-note { position: absolute; top: 50%; left: 0; right: 0; text-align: center; pointer-events: none; }
     :is(#jf-pill, #jf-stories)[hidden] { display: none; }
   `;
   root.append(style);
@@ -167,7 +187,7 @@
   // changing, so recognise the viewer by a video filling the screen's middle.
   function reelOnScreen() {
     if (root.dataset.jfPage === 'reel') return true;
-    if (location.pathname.startsWith('/stories/')) return false;
+    if (viewer.isConnected || location.pathname.startsWith('/stories/')) return false;
     return [...document.querySelectorAll('video')].some((video) => {
       if (location.pathname === '/' && video.closest('article')) return false; // a video in the feed
       const { top, bottom, height } = video.getBoundingClientRect();
@@ -179,6 +199,7 @@
   // for wide reels too short for the check above. Freeze them outright.
   function freezeViewers() {
     for (const video of document.querySelectorAll('video')) {
+      if (viewer.contains(video)) continue;
       for (let el = video.parentElement; el && el !== document.body; el = el.parentElement) {
         if (el.hasAttribute('data-jf-frozen')) break;
         if (el.clientHeight < innerHeight * 0.6) continue;
@@ -222,8 +243,25 @@
     if (link.getAttribute('href') !== '/' || feedUnavailable) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    location.assign(FEED);
+    goHome();
   }, true);
+
+  // Home without a reload where possible. On the feed: scroll to the top, or
+  // refresh if already there. Elsewhere: step back to the feed still in memory.
+  function goHome() {
+    if (location.pathname === '/' && !storiesMode) {
+      if (scrollY > 10) scrollTo({ top: 0, behavior: 'smooth' });
+      else location.assign(FEED);
+      return;
+    }
+    const nav = window.navigation;
+    const here = nav?.currentEntry?.index ?? -1;
+    const feed = here < 0 ? null : nav.entries().slice(0, here).reverse()
+      .find((n) => n.sameDocument && n.url === location.origin + FEED);
+    if (!feed) { location.assign(FEED); return; }
+    history.go(feed.index - here);
+    setTimeout(() => { if (location.pathname !== '/') location.assign(FEED); }, 1000);
+  }
 
   // ---- Remove whatever isn't from someone you follow ----
 
@@ -325,28 +363,39 @@
   let storiesProblem = ''; // shown on the fallback button, so a screenshot explains itself
   let feedSince = 0;
 
+  let people = []; // everyone with a story, in the order shown
+
+  async function askInstagram(path) {
+    let appId = /Mobi/.test(navigator.userAgent) ? '1217981644879628' : '936619743392459';
+    for (const script of document.scripts) {
+      const found = script.textContent.match(/"(?:APP_ID|X-IG-App-ID)":"(\d+)"/);
+      if (found) { appId = found[1]; break; }
+    }
+    const csrf = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+    const reply = await fetch(location.origin + path, {
+      credentials: 'include',
+      headers: { 'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest', ...(csrf && { 'X-CSRFToken': csrf[1] }) },
+    });
+    if (!reply.ok) throw new Error(`refused ${reply.status}`);
+    if (!/json/.test(reply.headers.get('content-type') || '')) throw new Error(reply.redirected ? 'sent to login' : 'not a list');
+    return reply.json();
+  }
+
   async function loadStories() {
     storiesState = 'loading';
     try {
-      let appId = /Mobi/.test(navigator.userAgent) ? '1217981644879628' : '936619743392459';
-      for (const script of document.scripts) {
-        const found = script.textContent.match(/"(?:APP_ID|X-IG-App-ID)":"(\d+)"/);
-        if (found) { appId = found[1]; break; }
-      }
-      const csrf = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-      const reply = await fetch(`${location.origin}/api/v1/feed/reels_tray/`, {
-        credentials: 'include',
-        headers: { 'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest', ...(csrf && { 'X-CSRFToken': csrf[1] }) },
-      });
-      if (!reply.ok) throw new Error(`refused ${reply.status}`);
-      if (!/json/.test(reply.headers.get('content-type') || '')) throw new Error(reply.redirected ? 'sent to login' : 'not a list');
-      const { tray } = await reply.json();
+      const { tray } = await askInstagram('/api/v1/feed/reels_tray/');
       if (!Array.isArray(tray)) throw new Error('unknown format');
-      const people = tray
+      people = tray
         .filter((t) => /^[\w.]+$/.test(t.user?.username || '') && /^https:/.test(t.user.profile_pic_url || ''))
-        .map((t) => ({ name: t.user.username, picture: t.user.profile_pic_url, seen: (t.seen || 0) >= (t.latest_reel_media || 1) }));
-      // Instagram's order, with anything new before anything already watched.
-      row.replaceChildren(...[...people.filter((p) => !p.seen), ...people.filter((p) => p.seen)].map(storyLink));
+        .map((t) => ({
+          id: String(t.id ?? t.user.pk),
+          name: t.user.username,
+          picture: t.user.profile_pic_url,
+          seenAt: t.seen || 0,
+          latest: t.latest_reel_media || 1,
+        }));
+      drawRow();
       storiesState = 'ready';
     } catch (error) {
       console.info('Just Following:', error);
@@ -356,7 +405,16 @@
     scan();
   }
 
-  function storyLink({ name, picture, seen }) {
+  // Instagram's order, with anything new before anything already watched.
+  function drawRow() {
+    people = [...people.filter((p) => !isSeen(p)), ...people.filter(isSeen)];
+    const extra = pill.parentElement === row ? [pill] : [];
+    row.replaceChildren(...people.map(storyLink), ...extra);
+  }
+
+  function storyLink(p) {
+    const { name, picture } = p;
+    const seen = isSeen(p);
     const link = document.createElement('a');
     link.href = `/stories/${name}/`;
     link.className = seen ? 'jf-seen' : '';
@@ -371,11 +429,257 @@
     label.className = 'jf-name';
     label.textContent = name;
     link.append(ring, label);
-    link.addEventListener('click', () => {
-      try { sessionStorage.setItem(STORY_KEY, String(Date.now())); } catch { /* asks to confirm instead */ }
+    link.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openViewer(p);
     });
     return link;
   }
+
+  // ---- Story viewer: plays over the feed, so nothing reloads ----
+
+  const SEEN_KEY = 'jf-seen';
+  const PHOTO_MS = 5000;
+  const seenHere = (() => {
+    try {
+      const all = Object.entries(JSON.parse(localStorage.getItem(SEEN_KEY) || '{}'));
+      return Object.fromEntries(all.filter(([, at]) => at > Date.now() / 1000 - 172800)); // stories last a day
+    } catch { return {}; }
+  })();
+  const seenUpTo = (p) => Math.max(p.seenAt, seenHere[p.id] || 0);
+  const isSeen = (p) => seenUpTo(p) >= p.latest;
+
+  const viewer = document.createElement('div');
+  viewer.id = 'jf-viewer';
+  viewer.setAttribute('role', 'dialog');
+  viewer.setAttribute('aria-label', 'Stories');
+  const make = (tag, className, parent = viewer) => {
+    const el = document.createElement(tag);
+    el.className = className;
+    parent.append(el);
+    return el;
+  };
+  const photo = make('img', 'jf-media');
+  // One video element throughout: iOS keeps sound allowed on an element once a tap has started it.
+  const video = make('video', 'jf-media');
+  video.playsInline = true;
+  const bars = make('div', 'jf-bars');
+  const head = make('div', 'jf-head');
+  const who = make('a', 'jf-who', head);
+  const face = make('img', '', who);
+  const whoName = make('b', '', who);
+  const when = make('span', '', who);
+  const sound = make('button', 'jf-sound', head);
+  const shut = make('button', 'jf-shut', head);
+  shut.textContent = '✕';
+  shut.setAttribute('aria-label', 'Close');
+  const note = make('div', 'jf-note');
+
+  const itemsOf = new Map(); // reel id -> promise of its items
+  let queue = [];
+  let person = 0;
+  let item = 0;
+  let items = [];
+  let ticket = 0; // goes up on every move, so late replies for an earlier story are ignored
+  let elapsed = 0;
+  let paused = false;
+  let ready = false;
+
+  function loadItems(p) {
+    if (!itemsOf.has(p.id)) {
+      const request = askInstagram(`/api/v1/feed/reels_media/?reel_ids=${encodeURIComponent(p.id)}`).then((data) => {
+        const reel = data.reels?.[p.id] || data.reels_media?.find((r) => String(r.id) === p.id);
+        const list = (reel?.items || []).map((i) => ({
+          at: i.taken_at || 0,
+          photo: i.image_versions2?.candidates?.[0]?.url,
+          video: i.video_versions?.[0]?.url,
+        })).filter((i) => i.photo || i.video);
+        if (!list.length) throw new Error('no items');
+        return list;
+      });
+      request.catch(() => itemsOf.delete(p.id));
+      itemsOf.set(p.id, request);
+    }
+    return itemsOf.get(p.id);
+  }
+
+  function openInInstagram(p) {
+    try { sessionStorage.setItem(STORY_KEY, String(Date.now())); } catch { /* asks to confirm instead */ }
+    location.assign(`/stories/${p.name}/`);
+  }
+
+  function openViewer(p) {
+    queue = [...people];
+    video.muted = false;
+    video.play().catch(() => {}); // inside the tap, to allow sound later
+    root.append(viewer);
+    showPerson(queue.indexOf(p));
+    requestAnimationFrame(tick);
+  }
+
+  function closeViewer() {
+    ticket++;
+    video.pause();
+    video.removeAttribute('src');
+    viewer.remove();
+    const { scrollLeft } = row;
+    drawRow();
+    row.scrollLeft = scrollLeft;
+  }
+
+  async function showPerson(index, fromEnd = false) {
+    if (index < 0) index = 0;
+    if (index >= queue.length) return closeViewer();
+    const p = queue[person = index];
+    const mine = ++ticket;
+    ready = false;
+    items = [];
+    video.pause();
+    photo.hidden = video.hidden = true;
+    bars.replaceChildren();
+    note.textContent = '';
+    face.src = p.picture;
+    face.alt = '';
+    whoName.textContent = p.name;
+    when.textContent = '';
+    who.href = `/stories/${p.name}/`;
+    let list;
+    try {
+      list = await loadItems(p);
+    } catch {
+      if (mine === ticket) { closeViewer(); openInInstagram(p); }
+      return;
+    }
+    if (mine !== ticket) return;
+    items = list;
+    bars.replaceChildren(...items.map(() => {
+      const bar = document.createElement('i');
+      bar.append(document.createElement('i'));
+      return bar;
+    }));
+    const firstNew = items.findIndex((i) => i.at > seenUpTo(p));
+    showItem(fromEnd ? items.length - 1 : Math.max(firstNew, 0));
+    // Have the next person ready, as the app does.
+    const next = queue[person + 1];
+    if (next) loadItems(next).then(([first]) => { if (first.photo) new Image().src = first.photo; }).catch(() => {});
+  }
+
+  function showItem(index) {
+    if (index >= items.length) return showPerson(person + 1);
+    if (index < 0) return person ? showPerson(person - 1, true) : showItem(0);
+    const mine = ++ticket;
+    const current = items[item = index];
+    const p = queue[person];
+    elapsed = 0;
+    ready = false;
+    note.textContent = '';
+    video.pause();
+    photo.hidden = !!current.video;
+    video.hidden = !current.video;
+    sound.hidden = !current.video;
+    const minutes = Math.max(0, Math.floor((Date.now() / 1000 - current.at) / 60));
+    when.textContent = !current.at ? '' : minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h`;
+    [...bars.children].forEach((bar, i) => { bar.firstChild.style.width = i < index ? '100%' : '0'; });
+
+    const start = () => {
+      if (mine !== ticket) return;
+      ready = true;
+      seenHere[p.id] = Math.max(seenHere[p.id] || 0, current.at);
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seenHere)); } catch { /* forgotten on reload */ }
+    };
+    const fail = () => {
+      if (mine !== ticket) return;
+      note.textContent = 'This story couldn’t be loaded';
+      setTimeout(() => { if (mine === ticket) showItem(index + 1); }, 1500);
+    };
+    if (current.video) {
+      video.poster = current.photo || '';
+      video.onplaying = start;
+      video.onended = () => { if (mine === ticket) showItem(index + 1); };
+      video.onerror = fail;
+      video.src = current.video;
+      video.play().catch(() => {
+        if (mine !== ticket || video.error) return;
+        video.muted = true; // the phone refused sound without a fresh tap
+        video.play().catch(() => {});
+        drawSound();
+      });
+      drawSound();
+    } else {
+      photo.onload = start;
+      photo.onerror = fail;
+      photo.src = current.photo;
+    }
+    const after = items[index + 1];
+    if (after?.photo) new Image().src = after.photo;
+  }
+
+  function drawSound() {
+    sound.textContent = video.muted ? '🔇' : '🔊';
+    sound.setAttribute('aria-label', video.muted ? 'Turn sound on' : 'Turn sound off');
+  }
+
+  let lastTick = 0;
+  function tick(now) {
+    if (!viewer.isConnected) return;
+    const step = Math.min(now - lastTick, 100);
+    lastTick = now;
+    if (ready && !paused && items[item]) {
+      if (!items[item].video) elapsed += step;
+      const done = items[item].video ? video.currentTime / (video.duration || Infinity) : elapsed / PHOTO_MS;
+      const bar = bars.children[item]?.firstChild;
+      if (bar) bar.style.width = `${Math.min(done, 1) * 100}%`;
+      if (done >= 1 && !items[item].video) showItem(item + 1);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function pause(on) {
+    paused = on;
+    if (video.hidden || !ready) return;
+    if (on) video.pause();
+    else video.play().catch(() => {});
+  }
+
+  // Tap right or left to move, hold to pause, swipe sideways to change person,
+  // swipe down to close.
+  let press = null;
+  viewer.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.jf-head')) return;
+    press = { x: e.clientX, y: e.clientY, at: Date.now() };
+    pause(true);
+  });
+  viewer.addEventListener('pointerup', (e) => {
+    if (!press) return;
+    const { x, y, at } = press;
+    const [dx, dy] = [e.clientX - x, e.clientY - y];
+    press = null;
+    pause(false);
+    if (dy > 80 && dy > Math.abs(dx)) closeViewer();
+    else if (Math.abs(dx) > 50) showPerson(person + (dx < 0 ? 1 : -1));
+    else if (Date.now() - at < 300) showItem(item + (e.clientX < innerWidth * 0.3 ? -1 : 1));
+  });
+  viewer.addEventListener('pointercancel', () => { press = null; pause(false); });
+  viewer.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  shut.addEventListener('click', closeViewer);
+  sound.addEventListener('click', () => {
+    video.muted = !video.muted;
+    drawSound();
+    video.play().catch(() => {});
+  });
+  who.addEventListener('click', (e) => { e.preventDefault(); openInInstagram(queue[person]); });
+  addEventListener('keydown', (e) => {
+    if (!viewer.isConnected) return;
+    if (e.key === 'Escape') closeViewer();
+    else if (e.key === 'ArrowRight') showItem(item + 1);
+    else if (e.key === 'ArrowLeft') showItem(item - 1);
+    else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  document.addEventListener('visibilitychange', () => { if (viewer.isConnected) pause(document.hidden); });
 
   // Opening a story by address makes Instagram ask "View story?". The tap on
   // the row already answered that, so answer it once, for that tap only.

@@ -21,22 +21,41 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     channel: 'chromium',
     args: [`--disable-extensions-except=${__dirname}`, `--load-extension=${__dirname}`],
   });
+  const IMG = 'https://www.instagram.com/pic.png';
+  const CLIP = 'https://www.instagram.com/clip.webm';
+  const T = Math.floor(Date.now() / 1000) - 3600;
   let stripVariant = false;
   let bounceReels = false;
   let trayWorks = true;
-  const pic = 'https://www.instagram.com/pic.png';
+  let mediaWorks = false;
+  let pageLoads = 0;
+  // One second of flat colour.
+  const clip = Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAALKEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggK07AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAxV0GNTGF2ZjYwLjE2LjEwMUSJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYit0KvQ9otUopyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhAX14QDgibCBILqBOJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDFzc9ZjwItjxYit0KvQ9otUomfIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnVBD+eBAKO7gQAAgFADAJ0BKiAAOAAARwiFhYiFhIgCAgJ1qgP4A/gCB4SHfNrlAJv/3wJmnY3/b//97BYJz7/0+ACjlYEAZACxAQABEBAAGAAYWC/0AAiUAKOVgQDIALEBAAEQEAAYABhYL/QACJQAo5WBASwAsQEAARAQABgAGFgv9AAIlACjlYEBkACxAQABEBAAGAAYWC/0AAiUAKOVgQH0ALEBAAEQEAAYABhYL/QACJQAo5WBAlgAsQEAARAQABgAGFgv9AAIlACjlYECvACxAQABEBAUYABhYL/QACJQAKOVgQMgALEBAAEQEAAYABhYL/QACJQAo5WBA4QAsQEAARAQABgAGFgv9AAIlAAcU7trkbuPs4EAt4r3gQHxggGf8IED', 'base64');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const reels = {
+    'new.one': [{ taken_at: T + 29, image_versions2: { candidates: [{ url: IMG }] } }, { taken_at: T + 30, video_versions: [{ url: CLIP }] }],
+    more_new: [{ taken_at: T + 5, image_versions2: { candidates: [{ url: IMG }] } }, { taken_at: T + 40, image_versions2: { candidates: [{ url: IMG }] } }],
+    watched: [{ taken_at: T + 20, image_versions2: { candidates: [{ url: IMG }] } }],
+  };
   const tray = [
-    { user: { username: 'watched', profile_pic_url: pic }, seen: 20, latest_reel_media: 20 },
-    { user: { username: 'new.one', profile_pic_url: pic }, seen: 0, latest_reel_media: 30 },
-    { user: { username: 'more_new', profile_pic_url: pic }, seen: 5, latest_reel_media: 40 },
-    { user: { username: 'bad/name', profile_pic_url: pic } }, { id: 'no user' },
+    { id: 'watched', user: { username: 'watched', profile_pic_url: IMG }, seen: T + 20, latest_reel_media: T + 20 },
+    { id: 'new.one', user: { username: 'new.one', profile_pic_url: IMG }, seen: 0, latest_reel_media: T + 30 },
+    { id: 'more_new', user: { username: 'more_new', profile_pic_url: IMG }, seen: T + 5, latest_reel_media: T + 40 },
+    { user: { username: 'bad/name', profile_pic_url: IMG } }, { id: 'no user' },
   ];
   let homeLoads = 0;
   await ctx.route('https://www.instagram.com/**', (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/pic.png') return route.fulfill({ contentType: 'image/png', body: png });
+    if (url.pathname === '/clip.webm') return route.fulfill({ contentType: 'video/webm', body: clip });
+    if (url.pathname.includes('reels_media')) {
+      const id = url.searchParams.get('reel_ids');
+      return route.fulfill(mediaWorks ? { json: { reels: { [id]: { items: reels[id] } } } } : { status: 500, body: 'no' });
+    }
     if (url.pathname.startsWith('/api/')) {
       return route.fulfill(trayWorks ? { json: { tray } } : { status: 500, body: 'no' });
     }
+    pageLoads++;
     let body = shell(`<input id="search"><a id="grid" href="/p/abc/">p</a><a id="person" href="/pal/"><img alt="pal's profile picture">pal</a>
       <a id="tag" href="/explore/tags/cats/">#cats</a><a id="advert" href="https://shop.example/">shop</a>
       <div id="grid-block"><div><a href="/p/z/">z</a></div><div id="sentinel" style="height:9px"></div>
@@ -178,7 +197,48 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     assert(!await shown('jf-stories'));
     await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
   });
-  await test('tapping a story opens it without the extra question', async () => {
+  await test('story viewer: tap through people without a page load', async () => {
+    mediaWorks = true;
+    await open('/?variant=following');
+    await page.locator('#jf-row a').first().waitFor();
+    const loads = pageLoads;
+    const now = () => page.evaluate(() => [document.querySelector('#jf-viewer b')?.textContent,
+      [...document.querySelectorAll('.jf-bars > i > i')].filter((b) => b.style.width === '100%').length]);
+    const settle = () => page.waitForTimeout(250);
+    const right = async () => { await page.mouse.click(1000, 400); await settle(); };
+    const left = async () => { await page.mouse.click(50, 400); await settle(); };
+    await page.locator('#jf-row a').first().click(); await settle();
+    assert.deepEqual(await now(), ['new.one', 0]);
+    await right(); assert.deepEqual(await now(), ['new.one', 1]);
+    await page.waitForFunction(() => document.querySelector('#jf-viewer b').textContent === 'more_new'); // clip ends by itself
+    await settle(); assert.deepEqual(await now(), ['more_new', 1], 'starts at the first unseen item');
+    await left(); await left(); assert.deepEqual(await now(), ['new.one', 1], 'back to the previous person');
+    await page.keyboard.press('ArrowRight'); await settle(); assert.equal((await now())[0], 'more_new');
+    await page.mouse.move(900, 400); await page.mouse.down(); await page.mouse.move(600, 400); await page.mouse.up(); await settle();
+    assert.equal((await now())[0], 'watched', 'sideways swipe');
+    await right(); assert(!await page.locator('#jf-viewer').count(), 'closes after the last');
+    assert.equal(await page.locator('#jf-row .jf-seen').count(), 3, 'all marked seen');
+    assert.equal(pageLoads, loads);
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+    assert.equal(await page.locator('#jf-row .jf-seen').count(), 3, 'remembered');
+    await page.locator('#jf-row a').first().click(); await settle();
+    await page.mouse.move(600, 200); await page.mouse.down(); await page.mouse.move(610, 400); await page.mouse.up(); await settle();
+    assert(!await page.locator('#jf-viewer').count(), 'swipe down closes');
+    await page.evaluate(() => localStorage.clear());
+    mediaWorks = false;
+  });
+  await test('home returns to the feed in memory, then to the top', async () => {
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+    const loads = pageLoads;
+    await page.evaluate(() => { history.pushState(null, '', '/pal/'); });
+    await page.waitForTimeout(300);
+    await page.click('#home'); await at('/?variant=following'); await page.waitForTimeout(1200);
+    await page.evaluate(() => { document.body.style.height = '5000px'; document.querySelector('nav').style.cssText = 'position:fixed;top:0'; scrollTo(0, 900); });
+    await page.click('#home'); await page.waitForFunction(() => scrollY === 0);
+    assert.equal(pageLoads, loads);
+    await open('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+  });
+  await test('without viewer access, tapping a story opens it without the extra question', async () => {
     await page.locator('#jf-row a').first().click(); await at('/stories/new.one/');
     const ask = () => page.evaluate(() => document.body.insertAdjacentHTML('beforeend',
       '<button onclick="document.body.dataset.viewed = 1 + +(document.body.dataset.viewed || 0)">View story</button>'));
