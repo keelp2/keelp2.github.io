@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.1.0
+// @version      1.2.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -18,6 +18,7 @@
   'use strict';
 
   const FEED = '/?variant=following';
+  const STORIES = '/#jf-stories';
   const GUARD_KEY = 'jf-last-redirect';
   const GUARD_MS = 10000;
   // Instagram's own English labels. Other languages need their wording here.
@@ -31,6 +32,9 @@
 
   const root = document.documentElement;
   let feedUnavailable = false;
+  // Instagram's Following feed can lack the stories row, which lives on its
+  // normal home page. This mode shows that page with only the row visible.
+  let storiesMode = location.pathname === '/' && location.hash === '#jf-stories';
 
   const style = document.createElement('style');
   style.textContent = `
@@ -41,12 +45,16 @@
     html[data-jf-page="reel"], html[data-jf-page="reel"] body { overflow: hidden !important; }
     /* On phones the Explore tab is also the search tab, so keep it there. */
     @media (min-width: 768px) { a[href="/explore/"] { display: none !important; } }
-    #jf-pill {
+    /* Invisible rather than removed: an empty page makes Instagram load forever. */
+    html[data-jf-page="stories"] main article { visibility: hidden !important; }
+    html[data-jf-page="stories"], html[data-jf-page="stories"] body { overflow: hidden !important; }
+    #jf-stories { left: auto !important; right: 12px; }
+    #jf-pill, #jf-stories {
       position: fixed; left: 12px; bottom: 64px; z-index: 2147483647;
       padding: 7px 12px; border: 0; border-radius: 99px; cursor: pointer;
       font: 500 12px system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .72);
     }
-    #jf-pill[hidden] { display: none; }
+    :is(#jf-pill, #jf-stories)[hidden] { display: none; }
   `;
   root.append(style);
 
@@ -58,6 +66,12 @@
     root.toggleAttribute('data-jf-reveal');
     scan();
   });
+
+  const storiesButton = document.createElement('button');
+  storiesButton.id = 'jf-stories';
+  storiesButton.type = 'button';
+  storiesButton.hidden = true;
+  storiesButton.addEventListener('click', () => location.assign(storiesMode ? FEED : STORIES));
 
   // ---- Which page are we on, and should we be on it? ----
 
@@ -97,11 +111,13 @@
   function checkPage() {
     if (location.href === lastUrl) return;
     lastUrl = location.href;
-    const to = destination();
+    if (location.pathname !== '/') storiesMode = false; // closing a story returns to the feed
+    const to = storiesMode ? null : destination();
     const leaving = to !== null && redirect(to);
     const path = location.pathname;
     feedUnavailable = path === '/' && to === FEED && !leaving;
     root.dataset.jfPage = leaving ? 'leaving'
+      : storiesMode ? 'stories'
       : path.startsWith('/explore/') ? 'explore'
       : /^\/reels\/?$/.test(path) ? 'reels-tab'
       : singlePost(path) ? 'reel' : 'ok';
@@ -152,15 +168,19 @@
       (!media || n.compareDocumentPosition(media) & Node.DOCUMENT_POSITION_FOLLOWING));
   }
 
+  const hasStories = (el) => [...el.querySelectorAll('[aria-label^="Story by" i], a[href^="/stories/"], canvas')]
+    .some((n) => !n.closest('article'));
+
   // "Suggested for you" account lists: hide the largest block that holds the
-  // label but none of the feed's posts.
+  // label but none of the feed's posts or stories.
   function suggestionPanels(main) {
     const panels = new Set();
     if (!main.querySelector('article')) return panels;
     for (const label of leaves(main)) {
       if (!PANEL_LABELS.has(text(label)) || label.closest('article')) continue;
       let block = label;
-      while (block.parentElement !== main && !block.parentElement.querySelector('article')) block = block.parentElement;
+      while (block.parentElement !== main && !block.parentElement.querySelector('article') &&
+        !hasStories(block.parentElement)) block = block.parentElement;
       panels.add(block);
     }
     return panels;
@@ -218,7 +238,7 @@
     checkPage();
     document.querySelector('meta[name="apple-itunes-app"]')?.remove(); // Safari's own app banner
     const main = location.pathname === '/' ? document.querySelector('main') : null;
-    const posts = main ? [...main.querySelectorAll('article')].filter(isUnwanted) : [];
+    const posts = main && !storiesMode ? [...main.querySelectorAll('article')].filter(isUnwanted) : [];
     const unwanted = new Set([...posts, ...appPrompts()]);
     if (main) for (const el of suggestionPanels(main)) unwanted.add(el);
     if (root.dataset.jfPage === 'explore') for (const el of exploreClutter()) unwanted.add(el);
@@ -239,7 +259,10 @@
       : posts.length ? (root.hasAttribute('data-jf-reveal') ? `Hide ${count} again` : `${count} hidden · show`) : '';
     if (pill.textContent !== message) pill.textContent = message;
     pill.hidden = !message;
-    if (!pill.isConnected && document.body) root.append(pill);
+    const label = storiesMode ? 'Back to feed' : 'Stories';
+    if (storiesButton.textContent !== label) storiesButton.textContent = label;
+    storiesButton.hidden = !storiesMode && !(main?.querySelector('article') && !hasStories(main));
+    if (!pill.isConnected && document.body) root.append(pill, storiesButton);
   }
 
   let queued = false;

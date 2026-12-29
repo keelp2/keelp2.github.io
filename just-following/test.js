@@ -37,7 +37,7 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     }
     if (url.pathname === '/') {
       homeLoads++;
-      body = home;
+      body = url.search ? home : home.replace('>stories<', '><a id="story" href="/stories/friend/1/">friend</a><span>Suggested for you</span><');
       if (stripVariant) body += '<script>history.replaceState(null, "", "/")</script>';
     }
     return route.fulfill({ contentType: 'text/html', body });
@@ -122,6 +122,20 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   await test('in-page navigation to home is caught', async () => {
     await page.evaluate(() => { sessionStorage.clear(); history.pushState(null, '', '/'); });
     await at('/?variant=following');
+  });
+  await test('stories button opens just the stories row, then back to the feed', async () => {
+    await open('/?variant=following');
+    await page.click('#jf-stories'); await at('/#jf-stories');
+    await page.locator('html[data-jf-page="stories"]').waitFor();
+    assert(await shown('story')); assert(!await shown('friend')); assert(!await shown('stranger'));
+    // Instagram tidying the address must not end the mode.
+    await page.evaluate(() => history.replaceState(null, '', '/')); await page.waitForTimeout(600);
+    assert(await shown('story'));
+    await page.evaluate(() => history.pushState(null, '', '/stories/friend/1/')); await page.waitForTimeout(600);
+    await page.evaluate(() => { sessionStorage.clear(); history.pushState(null, '', '/'); });
+    await at('/?variant=following');
+    await page.click('#jf-stories'); await page.getByText('Back to feed').click();
+    await at('/?variant=following'); assert(await shown('friend'));
   });
   await test('no redirect loop if Instagram drops the feed', async () => {
     await page.evaluate(() => sessionStorage.clear());
