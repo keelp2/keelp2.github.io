@@ -9,10 +9,8 @@ top of instagram.com in your browser, using your normal login.
 - A reel can be watched but not swiped to the next one.
 - "Switch to app" prompts are dismissed.
 - Stories sit in a row above the feed: new ones first with a colored ring, seen ones grey.
-  They play over the feed: tap right or left to move, swipe sideways to change person, hold to
-  pause, swipe down to close. **Reply or react in Instagram** opens the story in Instagram itself.
-- Watching this way doesn't tell Instagram: friends won't see you in their viewer list, and
-  other devices will still show the story as new.
+  They play in Instagram's own player, one person after the next, so views, likes and
+  replies work exactly as on Instagram.
 - If the stories list can't be loaded, a **Stories** button opens Instagram's own row instead.
 - DMs, profiles, likes and comments are untouched.
 
@@ -38,8 +36,8 @@ It cannot change the Instagram phone app, so delete that app or turn off its
 
 ## Safety
 
-The script never likes, reacts, follows, comments or sends anything. It only reads, and stray taps
-from its own screens are kept from reaching posts underneath. The tests check both.
+The script never likes, reacts, follows, comments or sends anything. It only reads, and taps left
+over when a story closes are kept from reaching the post underneath. The tests check both.
 
 ## Limits
 
