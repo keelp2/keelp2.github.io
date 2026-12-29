@@ -1,54 +1,54 @@
 {
- "generated": "2026-12-29 01:01 UTC",
- "generated_iso": "2026-12-29T01:01:24Z",
+ "generated": "2026-12-29 01:31 UTC",
+ "generated_iso": "2026-12-29T01:31:21Z",
  "rows": 174400,
  "freshness": {
   "Bridgewatch": {
-   "quotes": 6134,
-   "within_1h": 0.478,
-   "within_6h": 0.542,
-   "within_24h": 0.997,
-   "median_age_h": 1.0,
-   "newest_age_h": 0.34
-  },
-  "Fort Sterling": {
-   "quotes": 4138,
-   "within_1h": 0.039,
-   "within_6h": 0.543,
-   "within_24h": 0.995,
-   "median_age_h": 4.8,
-   "newest_age_h": 0.01
-  },
-  "Lymhurst": {
-   "quotes": 5254,
-   "within_1h": 0.25,
-   "within_6h": 0.481,
-   "within_24h": 0.999,
-   "median_age_h": 6.8,
-   "newest_age_h": 0.09
-  },
-  "Martlock": {
-   "quotes": 5509,
-   "within_1h": 0.006,
-   "within_6h": 0.071,
-   "within_24h": 0.99,
-   "median_age_h": 15.1,
+   "quotes": 6040,
+   "within_1h": 0.011,
+   "within_6h": 0.548,
+   "within_24h": 1.0,
+   "median_age_h": 1.5,
    "newest_age_h": 0.18
   },
-  "Thetford": {
-   "quotes": 7269,
-   "within_1h": 0.024,
-   "within_6h": 0.287,
+  "Fort Sterling": {
+   "quotes": 4451,
+   "within_1h": 0.129,
+   "within_6h": 0.594,
+   "within_24h": 0.996,
+   "median_age_h": 3.3,
+   "newest_age_h": 0.18
+  },
+  "Lymhurst": {
+   "quotes": 4969,
+   "within_1h": 0.241,
+   "within_6h": 0.53,
+   "within_24h": 0.998,
+   "median_age_h": 5.4,
+   "newest_age_h": 0.01
+  },
+  "Martlock": {
+   "quotes": 5449,
+   "within_1h": 0.002,
+   "within_6h": 0.072,
    "within_24h": 0.999,
-   "median_age_h": 19.3,
-   "newest_age_h": 0.09
+   "median_age_h": 15.6,
+   "newest_age_h": 0.51
+  },
+  "Thetford": {
+   "quotes": 7123,
+   "within_1h": 0.02,
+   "within_6h": 0.294,
+   "within_24h": 0.994,
+   "median_age_h": 19.7,
+   "newest_age_h": 0.34
   }
  },
  "qc": {
-  "quote_crossed": 25,
-  "history_outlier": 23,
-  "book_superseded_level": 396,
-  "book_superseded_by_quote": 38
+  "quote_crossed": 20,
+  "history_outlier": 22,
+  "book_superseded_level": 451,
+  "book_superseded_by_quote": 43
  },
- "trades": 66
+ "trades": 67
 }
