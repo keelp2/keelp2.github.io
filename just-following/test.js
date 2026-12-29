@@ -23,9 +23,20 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   });
   let stripVariant = false;
   let bounceReels = false;
+  let trayWorks = true;
+  const pic = 'https://www.instagram.com/pic.png';
+  const tray = [
+    { user: { username: 'watched', profile_pic_url: pic }, seen: 20, latest_reel_media: 20 },
+    { user: { username: 'new.one', profile_pic_url: pic }, seen: 0, latest_reel_media: 30 },
+    { user: { username: 'more_new', profile_pic_url: pic }, seen: 5, latest_reel_media: 40 },
+    { user: { username: 'bad/name', profile_pic_url: pic } }, { id: 'no user' },
+  ];
   let homeLoads = 0;
   await ctx.route('https://www.instagram.com/**', (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/api/')) {
+      return route.fulfill(trayWorks ? { json: { tray } } : { status: 500, body: 'no' });
+    }
     let body = shell(`<input id="search"><a id="grid" href="/p/abc/">p</a><a id="person" href="/pal/"><img alt="pal's profile picture">pal</a>
       <a id="tag" href="/explore/tags/cats/">#cats</a><a id="advert" href="https://shop.example/">shop</a>
       <div id="grid-block"><div><a href="/p/z/">z</a></div><div id="sentinel" style="height:9px"></div>
@@ -108,6 +119,31 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
     }), 'swipe');
     bounceReels = false;
   });
+  await test('a reel opened over a DM cannot be scrolled, chat and comments can', async () => {
+    const swipe = (id) => page.evaluate((i) => {
+      const e = new Event('touchmove', { bubbles: true, cancelable: true });
+      document.getElementById(i).dispatchEvent(e); return e.defaultPrevented;
+    }, id);
+    const viewer = (snap, height) => `<div role="dialog" id="viewer" style="position:fixed;inset:0;background:#fff">
+      <div id="scroller" style="height:100vh;overflow-y:scroll;${snap}">
+        <div id="r1" style="height:100vh"><video style="height:${height};width:100%"></video></div>
+        <div style="height:100vh"><video style="height:${height};width:100%"></video></div></div>
+      <div id="comments" style="position:fixed;bottom:0;height:90px;overflow-y:auto"><p id="c1" style="height:900px">c</p></div></div>`;
+    await open('/direct/t/1/');
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend',
+      '<div id="chat" style="height:200px;overflow-y:auto"><video height="90"></video><p id="msg" style="height:900px">hi</p></div>'));
+    assert(!await swipe('msg'), 'chat scrolls');
+    for (const [snap, height] of [['scroll-snap-type:y mandatory', '30vh'], ['', '90vh']]) {
+      await page.evaluate((h) => document.body.insertAdjacentHTML('beforeend', h), viewer(snap, height));
+      await page.waitForTimeout(150);
+      assert(await swipe('r1'), 'reel locked');
+      assert(!await swipe('c1'), 'comments scroll');
+      await page.mouse.move(300, 100); await page.mouse.wheel(0, 900); await page.waitForTimeout(200);
+      assert.equal(await page.evaluate(() => document.querySelector('#scroller').scrollTop), 0);
+      await page.evaluate(() => document.querySelector('#viewer').remove());
+      assert(!await swipe('msg'), 'chat scrolls again');
+    }
+  });
   await test('switch-to-app prompts are dismissed or hidden, other dialogs kept', async () => {
     await open('/pal/');
     await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `
@@ -124,6 +160,26 @@ const home = shell(`<div><div id="feed"><div id="stories">stories</div>
   await test('in-page navigation to home is caught', async () => {
     await tap(); await page.evaluate(() => history.pushState(null, '', '/'));
     await at('/?variant=following');
+  });
+  await test('stories row sits above the posts, new before seen', async () => {
+    await open('/?variant=following');
+    await page.locator('#jf-row a').first().waitFor();
+    assert.deepEqual(await page.locator('#jf-row .jf-name').allTextContents(), ['new.one', 'more_new', 'watched']);
+    assert.deepEqual(await page.locator('#jf-row .jf-seen').count(), 1);
+    assert(await page.evaluate(() => document.querySelector('#jf-row').getBoundingClientRect().bottom <=
+      document.querySelector('#friend').getBoundingClientRect().top));
+    assert(!await shown('jf-stories'));
+    assert.equal(await page.locator('#jf-row #jf-pill').count(), 1);
+  });
+  await test('tapping a story opens it without the extra question', async () => {
+    await page.locator('#jf-row a').first().click(); await at('/stories/new.one/');
+    const ask = () => page.evaluate(() => document.body.insertAdjacentHTML('beforeend',
+      '<button onclick="document.body.dataset.viewed = 1 + +(document.body.dataset.viewed || 0)">View story</button>'));
+    await ask(); await page.waitForTimeout(200); await ask(); await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => document.body.dataset.viewed), '1');
+    await tap(); await page.evaluate(() => history.pushState(null, '', '/'));
+    await at('/?variant=following'); await page.locator('#jf-row a').first().waitFor();
+    trayWorks = false; // from here on, exercise the fallback button
   });
   await test('stories button opens just the stories row, then back to the feed', async () => {
     await open('/?variant=following');

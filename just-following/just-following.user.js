@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Just Following
 // @namespace    https://keelp2.github.io/
-// @version      1.2.2
+// @version      1.3.0
 // @description  Instagram with only the posts of people you follow, newest first.
 // @match        https://www.instagram.com/*
 // @updateURL    https://raw.githubusercontent.com/keelp2/keelp2.github.io/claude/zealous-newton-ldz10w/just-following/just-following.user.js
@@ -12,8 +12,9 @@
 // ==/UserScript==
 
 // Runs either as a browser extension (see manifest.json) or as a userscript.
-// It only rearranges the page: no network requests, no stored data beyond one
-// sessionStorage timestamp.
+// It rearranges the page and makes one request per feed load: Instagram's own
+// list of stories, from Instagram, with the login already in the browser.
+// Nothing is sent anywhere else.
 (() => {
   'use strict';
 
@@ -41,6 +42,7 @@
     html:not([data-jf-reveal]) [data-jf-hidden] { display: none !important; }
     html[data-jf-page="leaving"] main { visibility: hidden !important; }
     a[href$="/reels/"] { display: none !important; }
+    [data-jf-frozen] { overflow-y: hidden !important; }
     html[data-jf-page="reels-tab"] main { display: none !important; }
     html[data-jf-page="reel"], html[data-jf-page="reel"] body { overflow: hidden !important; }
     /* On phones the Explore tab is also the search tab, so keep it there. */
@@ -54,6 +56,29 @@
       padding: 7px 12px; border: 0; border-radius: 99px; cursor: pointer;
       font: 500 12px system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .72);
     }
+    #jf-row {
+      display: flex; gap: 14px; box-sizing: border-box; width: 100%; max-width: 100vw; padding: 10px 14px;
+      overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+      border-bottom: 1px solid rgba(128, 128, 128, .25);
+    }
+    #jf-row::-webkit-scrollbar { display: none; }
+    #jf-row a {
+      flex: 0 0 68px; width: 68px; text-align: center; text-decoration: none; color: inherit;
+      font: 12px/16px -apple-system, system-ui, sans-serif; -webkit-tap-highlight-color: transparent;
+    }
+    #jf-row a:active { opacity: .6; }
+    #jf-row .jf-ring { position: relative; display: block; width: 68px; height: 68px; margin-bottom: 4px; }
+    #jf-row .jf-ring::before {
+      content: ""; position: absolute; inset: 0; border-radius: 50%;
+      background: linear-gradient(45deg, #feda75, #fa7e1e 25%, #d62976 55%, #962fbf 80%, #4f5bd5);
+      -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+      mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+    }
+    #jf-row .jf-seen .jf-ring::before { background: rgba(128, 128, 128, .45); }
+    #jf-row img { position: absolute; inset: 5px; width: 58px; height: 58px; border-radius: 50%; object-fit: cover; }
+    #jf-row .jf-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #jf-row .jf-seen .jf-name { opacity: .6; }
+    #jf-row #jf-pill { position: static; flex: none; align-self: center; }
     :is(#jf-pill, #jf-stories)[hidden] { display: none; }
   `;
   root.append(style);
@@ -130,11 +155,50 @@
       : singlePost(path) ? 'reel' : 'ok';
   }
 
-  // If Instagram insists on its reel viewer, the reel still plays but can't be
-  // swiped, wheeled or arrowed to the next one. Comment sheets can still scroll.
+  // ---- Reels never scroll to the next one ----
+
+  const scrollsVertically = (el) => {
+    const { overflowY } = getComputedStyle(el);
+    return (overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1;
+  };
+
+  // A reel can open over any page (a DM, a profile) without the address
+  // changing, so recognise the viewer by a video filling the screen's middle.
+  function reelOnScreen() {
+    if (root.dataset.jfPage === 'reel') return true;
+    if (location.pathname.startsWith('/stories/')) return false;
+    return [...document.querySelectorAll('video')].some((video) => {
+      if (location.pathname === '/' && video.closest('article')) return false; // a video in the feed
+      const { top, bottom, height } = video.getBoundingClientRect();
+      return height >= innerHeight * 0.55 && top < innerHeight / 2 && bottom > innerHeight / 2;
+    });
+  }
+
+  // Page-by-page vertical scrollers holding videos are reel viewers, including
+  // for wide reels too short for the check above. Freeze them outright.
+  function freezeViewers() {
+    for (const video of document.querySelectorAll('video')) {
+      for (let el = video.parentElement; el && el !== document.body; el = el.parentElement) {
+        if (el.hasAttribute('data-jf-frozen')) break;
+        if (el.clientHeight < innerHeight * 0.6) continue;
+        const { scrollSnapType, overflowY } = getComputedStyle(el);
+        if (/^(y|block|both)\b/.test(scrollSnapType) && overflowY !== 'visible') el.setAttribute('data-jf-frozen', '');
+      }
+    }
+  }
+
+  // Swipes, wheel and arrow keys do nothing on a reel, except inside something
+  // that scrolls by itself and holds no video, such as the comments.
   function lockReel(e) {
     checkPage();
-    if (root.dataset.jfPage !== 'reel' || e.target.closest?.('[role="dialog"], input, textarea')) return;
+    if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+    if (!e.target.closest?.('[data-jf-frozen]') && !reelOnScreen()) return;
+    for (let el = e.target; el instanceof Element && el !== document.body && el !== root; el = el.parentElement) {
+      if (scrollsVertically(el)) {
+        if (!el.querySelector('video')) return;
+        break;
+      }
+    }
     if (e.type === 'keydown' && !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', ' '].includes(e.key)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -184,7 +248,7 @@
       (!media || n.compareDocumentPosition(media) & Node.DOCUMENT_POSITION_FOLLOWING));
   }
 
-  const hasStories = (el) => [...el.querySelectorAll('[aria-label^="Story by" i], a[href^="/stories/"], canvas')]
+  const hasStories = (el) => [...el.querySelectorAll('[aria-label^="Story by" i], a[href^="/stories/"]')]
     .some((n) => !n.closest('article'));
 
   // "Suggested for you" account lists: hide the largest block that holds the
@@ -251,8 +315,113 @@
     return found;
   }
 
+  // ---- Stories row ----
+
+  const STORY_KEY = 'jf-opened-story';
+  const row = document.createElement('div');
+  row.id = 'jf-row';
+  let storiesState = 'idle'; // idle, loading, ready or failed
+
+  async function loadStories() {
+    storiesState = 'loading';
+    try {
+      let appId = /Mobi/.test(navigator.userAgent) ? '1217981644879628' : '936619743392459';
+      for (const script of document.scripts) {
+        const found = script.textContent.match(/"(?:APP_ID|X-IG-App-ID)":"(\d+)"/);
+        if (found) { appId = found[1]; break; }
+      }
+      const reply = await fetch('/api/v1/feed/reels_tray/', {
+        credentials: 'same-origin',
+        headers: { 'X-IG-App-ID': appId, 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      if (!reply.ok) throw new Error(`stories: ${reply.status}`);
+      const { tray } = await reply.json();
+      const people = tray
+        .filter((t) => /^[\w.]+$/.test(t.user?.username || '') && /^https:/.test(t.user.profile_pic_url || ''))
+        .map((t) => ({ name: t.user.username, picture: t.user.profile_pic_url, seen: (t.seen || 0) >= (t.latest_reel_media || 1) }));
+      // Instagram's order, with anything new before anything already watched.
+      row.replaceChildren(...[...people.filter((p) => !p.seen), ...people.filter((p) => p.seen)].map(storyLink));
+      storiesState = 'ready';
+    } catch (error) {
+      console.info('Just Following:', error);
+      storiesState = 'failed'; // the Stories button takes over; no retry until the next page load
+    }
+    scan();
+  }
+
+  function storyLink({ name, picture, seen }) {
+    const link = document.createElement('a');
+    link.href = `/stories/${name}/`;
+    link.className = seen ? 'jf-seen' : '';
+    link.setAttribute('aria-label', `${name}'s story, ${seen ? 'seen' : 'new'}`);
+    const ring = document.createElement('span');
+    ring.className = 'jf-ring';
+    const img = document.createElement('img');
+    img.alt = `${name}'s profile picture`;
+    img.src = picture;
+    ring.append(img);
+    const label = document.createElement('span');
+    label.className = 'jf-name';
+    label.textContent = name;
+    link.append(ring, label);
+    link.addEventListener('click', () => {
+      try { sessionStorage.setItem(STORY_KEY, String(Date.now())); } catch { /* asks to confirm instead */ }
+    });
+    return link;
+  }
+
+  // Opening a story by address makes Instagram ask "View story?". The tap on
+  // the row already answered that, so answer it once, for that tap only.
+  function confirmStory() {
+    if (!location.pathname.startsWith('/stories/')) return;
+    try {
+      const opened = Number(sessionStorage.getItem(STORY_KEY));
+      if (!opened) return;
+      const button = [...document.querySelectorAll('button, [role="button"]')].find((b) => text(b) === 'view story');
+      if (!button && Date.now() - opened < 20000) return;
+      sessionStorage.removeItem(STORY_KEY);
+      button?.click();
+    } catch { /* storage blocked */ }
+  }
+
+  // The spot just above the list of posts, in the same column. Placed outside
+  // the list itself, whose children Instagram recycles while scrolling.
+  function placeForRow() {
+    let posts = [...document.querySelectorAll('article')];
+    if (!posts.length) posts = [...document.querySelectorAll('a[href*="/p/"] time')];
+    if (!posts.length || (posts.length === 1 && !posts[0].matches('article'))) return null;
+    let list = posts[0].parentElement;
+    while (posts[1] && !list.contains(posts[1])) list = list.parentElement;
+    for (let el = list; el.parentElement && !el.matches('main, body'); el = el.parentElement) {
+      const { display, flexDirection } = getComputedStyle(el.parentElement);
+      if (display === 'block' || (display.endsWith('flex') && flexDirection === 'column')) return el;
+    }
+    return list.matches('main, body') ? posts[0].matches('article') ? posts[0] : null : null;
+  }
+
+  function updateRow() {
+    const onFeed = location.pathname === '/' && !storiesMode && root.dataset.jfPage === 'ok';
+    const native = [...document.querySelectorAll('main [aria-label^="Story by" i], main a[href^="/stories/"]')]
+      .some((n) => !row.contains(n) && !n.closest('article') && n.getClientRects().length);
+    if (!onFeed || native) { row.remove(); return native; }
+    if (row.isConnected) return true;
+    const place = placeForRow();
+    if (!place) return false;
+    if (storiesState === 'idle') loadStories();
+    if (storiesState !== 'ready' || !row.childElementCount) return storiesState !== 'failed';
+    place.before(row);
+    return true;
+  }
+  // Coming back with the Back button: refresh which stories have been seen.
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) { row.remove(); storiesState = 'idle'; scan(); }
+  });
+
   function scan() {
     checkPage();
+    confirmStory();
+    freezeViewers();
+    const rowHandled = updateRow();
     document.querySelector('meta[name="apple-itunes-app"]')?.remove(); // Safari's own app banner
     const main = location.pathname === '/' ? document.querySelector('main') : null;
     const posts = main && !storiesMode ? [...main.querySelectorAll('article')].filter(isUnwantedCached) : [];
@@ -278,9 +447,13 @@
     pill.hidden = !message;
     const label = storiesMode ? 'Back to feed' : 'Stories';
     if (storiesButton.textContent !== label) storiesButton.textContent = label;
-    // Always offered on the feed, whatever its markup, unless this is the login page.
-    storiesButton.hidden = location.pathname !== '/' || !!document.querySelector('input[type="password"]');
-    if (!pill.isConnected && document.body) root.append(pill, storiesButton);
+    // Only the fallback for when the row can't be shown; never on the login page.
+    storiesButton.hidden = location.pathname !== '/' || (rowHandled && !storiesMode) || !!document.querySelector('input[type="password"]');
+    if (!document.body) return;
+    // The "posts hidden" button lives at the far end of the row when there is one.
+    const pillHome = row.isConnected && !feedUnavailable ? row : root;
+    if (pill.parentElement !== pillHome) pillHome.append(pill);
+    if (!storiesButton.isConnected) root.append(storiesButton);
   }
 
   let queued = false;
