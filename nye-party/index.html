@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>NYE Party Shopping List</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍾</text></svg>">
+<style>
+:root{color-scheme:light dark;--bg:#faf8f5;--fg:#241c1e;--mut:#6d6063;--line:#e2dad6;--acc:#a3163a}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1517;--fg:#f4ecec;--mut:#b5a6a9;--line:#3b3033;--acc:#f27a96}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif}
+main{max-width:600px;margin:auto;padding:24px 18px 60px}
+h1{font-size:1.7rem;margin:0}
+h2{font-size:1.1rem;color:var(--acc);margin:30px 0 4px}
+.bar{position:sticky;top:0;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+button{font:inherit;font-size:.9rem;color:var(--acc);background:none;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+label{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--acc)}
+b{display:block;font-weight:600}
+small{display:block;font-size:.88rem;color:var(--mut)}
+label:has(:checked) b{text-decoration:line-through;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>NYE Party Shopping List</h1>
+<div class="bar"><span id="count" aria-live="polite"></span><button id="reset">Uncheck all</button></div>
+<div id="list"></div>
+</main>
+<script>
+// id, item, what it's for. Keep ids stable: saved checkmarks use them.
+const LIST = {
+  "Absolutely need": [
+    ["prosecco","8 bottles prosecco","5 for the toast, 3 for sipping"],
+    ["wine","2 bottles wine, 1 red and 1 white","For guests to pour"],
+    ["cranjuice","1 bottle (64 oz) cranberry juice cocktail","For the punch"],
+    ["ginger","4 cans (12 oz each) ginger beer","For the punch"],
+    ["limejuice","1 bottle (8 oz or more) 100% lime juice","For the punch"],
+    ["tonic","1 liter tonic water","For gin and tonics"],
+    ["limes","5 limes","2 for the punch, 3 for wedges"],
+    ["ice","30 lbs ice","For drinks. Buy on the 31st"]
+  ],
+  "Maybe": [
+    ["ginger2","4 more cans ginger beer","For bourbon, tequila, or mezcal. First maybe to buy"],
+    ["grapefruit","Grapefruit soda, 2 liters or a 6-pack","For palomas with tequila or mezcal"],
+    ["club","1 liter club soda","For mixing with any of the liquor"],
+    ["red2","1 more bottle red wine","If your crowd likes wine"],
+    ["cranberries","1 bag (12 oz) fresh cranberries","Half in the punch, half frozen for glasses"],
+    ["oranges","2 oranges","Sliced for the punch"],
+    ["rosemary","Rosemary","Garnish for punch glasses"],
+    ["pom","Pomegranate seeds","For the prosecco"],
+    ["ice2","20 lbs more ice","Only if chilling bottles in a cooler"],
+    ["napkins","Cocktail napkins","For the drinks table"],
+    ["label","Marker and tape or a card","For the punch label"]
+  ],
+  "From home": [
+    ["punchliquor","375 ml vodka and 1,125 ml gin","For the punch"],
+    ["liquor","Remaining gin, bourbon, tequila, and mezcal","For guests to pour"]
+  ]
+};
+const KEY = "nye-party-list";
+let done = {};
+try { done = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const root = document.getElementById("list");
+for (const [name, items] of Object.entries(LIST)) {
+  const h = document.createElement("h2");
+  h.textContent = name;
+  root.append(h);
+  for (const [id, item, why] of items) {
+    const l = document.createElement("label"), c = document.createElement("input"),
+          s = document.createElement("span"), b = document.createElement("b"), w = document.createElement("small");
+    c.type = "checkbox"; c.id = id; c.checked = !!done[id];
+    b.textContent = item; w.textContent = why;
+    s.append(b, w); l.append(c, s); root.append(l);
+  }
+}
+const boxes = [...root.querySelectorAll("input")];
+function update() {
+  done = Object.fromEntries(boxes.filter(b => b.checked).map(b => [b.id, 1]));
+  try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {}
+  document.getElementById("count").textContent = Object.keys(done).length + " of " + boxes.length + " checked";
+}
+root.addEventListener("change", update);
+document.getElementById("reset").onclick = () => {
+  if (confirm("Uncheck everything?")) { boxes.forEach(b => b.checked = false); update(); }
+};
+update();
+</script>
+</body>
+</html>
