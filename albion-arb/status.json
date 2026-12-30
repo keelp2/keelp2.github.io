@@ -1,54 +1,53 @@
 {
- "generated": "2026-12-30 12:48 UTC",
- "generated_iso": "2026-12-30T12:48:47Z",
+ "generated": "2026-12-30 13:18 UTC",
+ "generated_iso": "2026-12-30T13:18:51Z",
  "rows": 174400,
  "freshness": {
   "Bridgewatch": {
-   "quotes": 2338,
-   "within_1h": 0.063,
-   "within_6h": 0.212,
-   "within_24h": 0.997,
-   "median_age_h": 9.6,
-   "newest_age_h": 0.06
+   "quotes": 2385,
+   "within_1h": 0.068,
+   "within_6h": 0.235,
+   "within_24h": 0.993,
+   "median_age_h": 10.0,
+   "newest_age_h": 0.39
   },
   "Fort Sterling": {
-   "quotes": 2417,
-   "within_1h": 0.02,
-   "within_6h": 0.036,
+   "quotes": 2386,
+   "within_1h": 0.007,
+   "within_6h": 0.035,
    "within_24h": 1.0,
-   "median_age_h": 13.7,
-   "newest_age_h": 0.06
+   "median_age_h": 14.2,
+   "newest_age_h": 0.48
   },
   "Lymhurst": {
-   "quotes": 5676,
-   "within_1h": 0.012,
-   "within_6h": 0.445,
-   "within_24h": 1.0,
-   "median_age_h": 9.0,
+   "quotes": 5712,
+   "within_1h": 0.03,
+   "within_6h": 0.447,
+   "within_24h": 0.999,
+   "median_age_h": 9.4,
    "newest_age_h": 0.06
   },
   "Martlock": {
-   "quotes": 1614,
-   "within_1h": 0.024,
-   "within_6h": 0.145,
-   "within_24h": 1.0,
-   "median_age_h": 12.6,
-   "newest_age_h": 0.14
+   "quotes": 1615,
+   "within_1h": 0.014,
+   "within_6h": 0.098,
+   "within_24h": 0.998,
+   "median_age_h": 13.1,
+   "newest_age_h": 0.39
   },
   "Thetford": {
-   "quotes": 8219,
+   "quotes": 8215,
    "within_1h": 0.001,
-   "within_6h": 0.01,
+   "within_6h": 0.009,
    "within_24h": 1.0,
-   "median_age_h": 6.2,
-   "newest_age_h": 0.64
+   "median_age_h": 6.7,
+   "newest_age_h": 0.31
   }
  },
  "qc": {
   "quote_crossed": 19,
   "history_outlier": 5,
-  "book_superseded_level": 89,
-  "book_superseded_by_quote": 1
+  "book_superseded_level": 124
  },
- "trades": 7
+ "trades": 18
 }
