@@ -1,54 +1,54 @@
 {
- "generated": "2026-12-31 14:31 UTC",
- "generated_iso": "2026-12-31T14:31:34Z",
+ "generated": "2026-12-31 15:01 UTC",
+ "generated_iso": "2026-12-31T15:01:36Z",
  "rows": 174400,
  "freshness": {
   "Bridgewatch": {
-   "quotes": 7252,
-   "within_1h": 0.009,
-   "within_6h": 0.046,
+   "quotes": 7261,
+   "within_1h": 0.008,
+   "within_6h": 0.048,
    "within_24h": 1.0,
-   "median_age_h": 10.8,
-   "newest_age_h": 0.19
-  },
-  "Fort Sterling": {
-   "quotes": 4901,
-   "within_1h": 0.028,
-   "within_6h": 0.05,
-   "within_24h": 1.0,
-   "median_age_h": 12.1,
-   "newest_age_h": 0.19
-  },
-  "Lymhurst": {
-   "quotes": 3583,
-   "within_1h": 0.038,
-   "within_6h": 0.097,
-   "within_24h": 0.998,
-   "median_age_h": 13.4,
-   "newest_age_h": 0.1
-  },
-  "Martlock": {
-   "quotes": 2135,
-   "within_1h": 0.014,
-   "within_6h": 0.352,
-   "within_24h": 1.0,
-   "median_age_h": 10.9,
+   "median_age_h": 11.3,
    "newest_age_h": 0.02
   },
+  "Fort Sterling": {
+   "quotes": 4903,
+   "within_1h": 0.007,
+   "within_6h": 0.054,
+   "within_24h": 1.0,
+   "median_age_h": 12.6,
+   "newest_age_h": 0.44
+  },
+  "Lymhurst": {
+   "quotes": 3485,
+   "within_1h": 0.033,
+   "within_6h": 0.098,
+   "within_24h": 1.0,
+   "median_age_h": 13.4,
+   "newest_age_h": 0.19
+  },
+  "Martlock": {
+   "quotes": 2147,
+   "within_1h": 0.034,
+   "within_6h": 0.37,
+   "within_24h": 1.0,
+   "median_age_h": 11.2,
+   "newest_age_h": 0.19
+  },
   "Thetford": {
-   "quotes": 4999,
+   "quotes": 4954,
    "within_1h": 0.002,
-   "within_6h": 0.49,
-   "within_24h": 0.991,
-   "median_age_h": 6.7,
-   "newest_age_h": 0.1
+   "within_6h": 0.494,
+   "within_24h": 0.999,
+   "median_age_h": 7.2,
+   "newest_age_h": 0.6
   }
  },
  "qc": {
-  "quote_crossed": 16,
-  "history_outlier": 38,
-  "book_superseded_level": 685,
-  "book_superseded_by_quote": 24
+  "quote_crossed": 17,
+  "history_outlier": 42,
+  "book_superseded_level": 1154,
+  "book_superseded_by_quote": 22
  },
- "trades": 57
+ "trades": 60
 }
