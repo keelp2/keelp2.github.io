@@ -1,5 +1,5 @@
 {
- "run": "2026-12-31T23:37",
+ "run": "2027-01-01T06:56",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
@@ -28,7 +28,7 @@
    "level": "OK",
    "dataset": "log/reservoir_level.csv",
    "check": "fresh (latest within 1 day, 6:00:00)",
-   "detail": "latest 2026-12-31 17:15"
+   "detail": "latest 2027-01-01 00:15"
   },
   {
    "level": "OK",
@@ -52,13 +52,13 @@
    "level": "OK",
    "dataset": "log/weather_daily.csv",
    "check": "continuous daily record",
-   "detail": "1980-01-01 .. 2026-12-30"
+   "detail": "1980-01-01 .. 2026-12-31"
   },
   {
    "level": "OK",
    "dataset": "log/weather_daily.csv",
    "check": "fresh (latest within 6 days, 0:00:00)",
-   "detail": "latest 2026-12-30 00:00"
+   "detail": "latest 2026-12-31 00:00"
   },
   {
    "level": "OK",
@@ -166,7 +166,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "at least 7 days of recommendations",
-   "detail": "16"
+   "detail": "15"
   },
   {
    "level": "OK",
@@ -190,7 +190,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2026-12-31T23:37"
+   "detail": "2027-01-01T06:56"
   },
   {
    "level": "OK",
@@ -219,8 +219,8 @@
   {
    "level": "OK",
    "dataset": "regulations.json",
-   "check": "opener known for 2027",
-   "detail": "2027-05-15"
+   "check": "opener known for 2028",
+   "detail": "2028-05-13"
   },
   {
    "level": "OK",
@@ -244,7 +244,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "depth adjustment for water level within -6..+2 ft",
-   "detail": "-0.91 ft vs map pool 1452.9"
+   "detail": "-0.92 ft vs map pool 1452.9"
   },
   {
    "level": "OK",
