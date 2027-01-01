@@ -1,5 +1,5 @@
 {
- "run": "2027-01-01T16:42",
+ "run": "2027-01-01T23:38",
  "summary": {
   "ERROR": 0,
   "WARN": 0,
@@ -28,7 +28,7 @@
    "level": "OK",
    "dataset": "log/reservoir_level.csv",
    "check": "fresh (latest within 1 day, 6:00:00)",
-   "detail": "latest 2027-01-01 10:15"
+   "detail": "latest 2027-01-01 17:15"
   },
   {
    "level": "OK",
@@ -190,7 +190,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "generated within 30 h",
-   "detail": "2027-01-01T16:42"
+   "detail": "2027-01-01T23:38"
   },
   {
    "level": "OK",
@@ -244,7 +244,7 @@
    "level": "OK",
    "dataset": "app/conditions.json",
    "check": "depth adjustment for water level within -6..+2 ft",
-   "detail": "-0.93 ft vs map pool 1452.9"
+   "detail": "-0.94 ft vs map pool 1452.9"
   },
   {
    "level": "OK",
